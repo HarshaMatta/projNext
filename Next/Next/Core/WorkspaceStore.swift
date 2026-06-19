@@ -59,6 +59,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         projectionBuilder.projectTitles(from: projectRoutes)
     }
 
+    var aiRoutableTasks: [TaskItem] {
+        currentTasks
+    }
+
     init(
         parser: (any MarkdownTaskParsing)? = nil,
         worker: (any VaultWorkering)? = nil,

@@ -9,6 +9,13 @@ final class AIWorkspaceStore: ObservableObject {
 
     private let provider: AIProviding
     private let conversationStore: AIConversationStore
+    private let intentRouter: IntentRouter
+    private let contextBuilder: (
+        _ projectTitle: String,
+        _ rawLines: [String],
+        _ referencedDates: Set<String>,
+        _ referencedKeywords: Set<String>
+    ) -> MarkdownTaskParser.CompactedContext
 
     var selectedConversation: Conversation? {
         guard let selectedConversationID else { return nil }
@@ -17,10 +24,26 @@ final class AIWorkspaceStore: ObservableObject {
 
     init(
         provider: AIProviding? = nil,
-        conversationStore: AIConversationStore? = nil
+        conversationStore: AIConversationStore? = nil,
+        intentRouter: IntentRouter = IntentRouter(),
+        contextBuilder: ((
+            _ projectTitle: String,
+            _ rawLines: [String],
+            _ referencedDates: Set<String>,
+            _ referencedKeywords: Set<String>
+        ) -> MarkdownTaskParser.CompactedContext)? = nil
     ) {
         self.provider = provider ?? MockAIProvider()
         self.conversationStore = conversationStore ?? AIConversationStore()
+        self.intentRouter = intentRouter
+        self.contextBuilder = contextBuilder ?? { projectTitle, rawLines, referencedDates, referencedKeywords in
+            MarkdownTaskParser().compactedContext(
+                for: projectTitle,
+                rawLines: rawLines,
+                referencedDates: referencedDates,
+                referencedKeywords: referencedKeywords
+            )
+        }
         self.conversations = self.conversationStore.loadConversations()
         self.selectedConversationID = nil
     }
@@ -111,11 +134,31 @@ final class AIWorkspaceStore: ObservableObject {
     private func requestResponse(for prompt: String, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) async {
         respondingConversationID = conversationID
 
-        let context = MarkdownTaskParser.CompactedContext(
-            projectTitle: workspaceRouter.projectTitles.first ?? "Workspace",
-            activeLines: [],
-            flaggedLines: [],
-            droppedArchiveCount: 0
+        switch intentRouter.resolve(prompt, knownTaskTitles: workspaceRouter.aiRoutableTasks.map(\.displayDescription)) {
+        case let .markComplete(taskTitle):
+            if let task = workspaceRouter.aiRoutableTasks.first(where: { $0.displayDescription == taskTitle }) {
+                workspaceRouter.completeTask(task)
+                appendMessage(ChatMessage(sender: .assistant, text: "Marked \(taskTitle) complete."), to: conversationID)
+            }
+
+            if respondingConversationID == conversationID {
+                respondingConversationID = nil
+            }
+            return
+        case .none:
+            break
+        }
+
+        let referencedDates = extractReferencedDates(from: prompt)
+        let referencedKeywords = extractReferencedKeywords(
+            from: prompt,
+            taskTitles: workspaceRouter.aiRoutableTasks.map(\.displayDescription)
+        )
+        let context = contextBuilder(
+            "Workspace",
+            workspaceRouter.aiRoutableTasks.map(\.rawLine),
+            referencedDates,
+            referencedKeywords
         )
         let messages = conversations.first { $0.id == conversationID }?.messages ?? [
             ChatMessage(sender: .user, text: prompt)
@@ -175,6 +218,69 @@ final class AIWorkspaceStore: ObservableObject {
         let normalized = text.normalizedWhitespace()
         guard !normalized.isEmpty else { return "New Chat" }
         return normalized.count > 40 ? "\(normalized.prefix(40))..." : normalized
+    }
+
+    private func extractReferencedDates(from prompt: String) -> Set<String> {
+        let regex = try! NSRegularExpression(pattern: #"\b\d{4}-\d{2}-\d{2}\b"#)
+        let range = NSRange(prompt.startIndex..<prompt.endIndex, in: prompt)
+        return Set(
+            regex.matches(in: prompt, range: range).compactMap { match in
+                guard let dateRange = Range(match.range, in: prompt) else { return nil }
+                return String(prompt[dateRange])
+            }
+        )
+    }
+
+    private func extractReferencedKeywords(from prompt: String, taskTitles: [String]) -> Set<String> {
+        let normalizedPrompt = prompt.normalizedWhitespace()
+        let lowercasedPrompt = normalizedPrompt.lowercased()
+        var keywords = Set<String>()
+
+        for taskTitle in taskTitles where lowercasedPrompt.contains(taskTitle.lowercased()) {
+            keywords.insert(taskTitle)
+        }
+
+        let quotedPhraseRegex = try! NSRegularExpression(pattern: #""([^"]+)""#)
+        let quotedRange = NSRange(normalizedPrompt.startIndex..<normalizedPrompt.endIndex, in: normalizedPrompt)
+        for match in quotedPhraseRegex.matches(in: normalizedPrompt, range: quotedRange) {
+            guard let phraseRange = Range(match.range(at: 1), in: normalizedPrompt) else { continue }
+            let phrase = String(normalizedPrompt[phraseRange]).normalizedWhitespace()
+            if !phrase.isEmpty {
+                keywords.insert(phrase)
+            }
+        }
+
+        let stopWords: Set<String> = [
+            "about",
+            "after",
+            "before",
+            "complete",
+            "done",
+            "help",
+            "mark",
+            "please",
+            "should",
+            "task",
+            "that",
+            "the",
+            "think",
+            "this",
+            "what",
+            "when",
+            "why",
+            "with"
+        ]
+        let wordRegex = try! NSRegularExpression(pattern: #"[A-Za-z0-9][A-Za-z0-9_-]{2,}"#)
+        let wordRange = NSRange(normalizedPrompt.startIndex..<normalizedPrompt.endIndex, in: normalizedPrompt)
+        for match in wordRegex.matches(in: normalizedPrompt, range: wordRange) {
+            guard let matchRange = Range(match.range, in: normalizedPrompt) else { continue }
+            let word = String(normalizedPrompt[matchRange]).normalizedWhitespace()
+            if !stopWords.contains(word.lowercased()) {
+                keywords.insert(word)
+            }
+        }
+
+        return keywords
     }
 }
 

@@ -58,8 +58,10 @@ protocol BookmarkStoring: AnyObject {
 @MainActor
 protocol AIWorkspaceRouting: AnyObject {
     var projectTitles: [String] { get }
+    var aiRoutableTasks: [TaskItem] { get }
     func appendAIContext(_ text: String, matching prompt: String)
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
+    func completeTask(_ task: TaskItem)
 }
 
 nonisolated protocol MarkdownTaskParsing: Sendable {

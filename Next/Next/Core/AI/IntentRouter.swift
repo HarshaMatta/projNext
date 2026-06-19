@@ -5,7 +5,7 @@ enum LocalIntent: Equatable, Sendable {
     case none
 }
 
-struct IntentRouter: Sendable {
+nonisolated struct IntentRouter: Sendable {
     func resolve(_ input: String, knownTaskTitles: [String]) -> LocalIntent {
         let trimmedInput = input.normalizedWhitespace()
         guard !trimmedInput.isEmpty else { return .none }
