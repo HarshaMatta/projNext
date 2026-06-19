@@ -19,7 +19,12 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         options: [.caseInsensitive]
     )
 
-
+    struct CompactedContext: Equatable, Sendable {
+        let projectTitle: String
+        let activeLines: [String]
+        let flaggedLines: [String]
+        let droppedArchiveCount: Int
+    }
 
     func parseTaskLine(
         rawLine: String,
@@ -110,6 +115,58 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         return "\(rawLine.normalizedWhitespace()) \(token)".normalizedWhitespace()
     }
 
+    func compactedContext(
+        for projectTitle: String,
+        rawLines: [String],
+        referencedDates: Set<String> = [],
+        referencedKeywords: Set<String> = []
+    ) -> CompactedContext {
+        let now = Date()
+        let fileURL = URL(fileURLWithPath: "/Next/\(projectTitle).tasks.md")
+        var activeLines: [String] = []
+        var flaggedLines: [String] = []
+        var droppedArchiveCount = 0
+
+        for (index, rawLine) in rawLines.enumerated() {
+            guard let task = parseTaskLine(
+                rawLine: rawLine,
+                fileURL: fileURL,
+                lineNumber: index,
+                fileModificationDate: nil,
+                projectTitle: projectTitle,
+                isGeneralTask: false
+            ) else {
+                continue
+            }
+
+            let denseLine = densifiedContextLine(from: task)
+            let explicitlyReferenced = isExplicitlyReferenced(
+                task: task,
+                denseLine: denseLine,
+                referencedDates: referencedDates,
+                referencedKeywords: referencedKeywords
+            )
+
+            if isArchivedCompletedTask(task, now: now), !explicitlyReferenced {
+                droppedArchiveCount += 1
+                continue
+            }
+
+            activeLines.append(denseLine)
+
+            if explicitlyReferenced || isDueTodayOrEarlier(task, now: now) {
+                flaggedLines.append(denseLine)
+            }
+        }
+
+        return CompactedContext(
+            projectTitle: projectTitle,
+            activeLines: activeLines,
+            flaggedLines: flaggedLines,
+            droppedArchiveCount: droppedArchiveCount
+        )
+    }
+
     private func parseStatus(from rawLine: String) -> TaskLifecycleStatus? {
         guard let match = match(in: rawLine, regex: statusRegex) else { return nil }
         return TaskLifecycleStatus(rawValue: value(for: match, in: rawLine, at: 1).lowercased())
@@ -185,6 +242,66 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
 
     private func timeString(totalMinutes: Int) -> String {
         String(format: "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+    }
+
+    private func densifiedContextLine(from task: TaskItem) -> String {
+        guard let match = match(in: task.rawLine, regex: checkboxRegex) else {
+            return task.rawLine.normalizedWhitespace()
+        }
+
+        return value(for: match, in: task.rawLine, at: 2).normalizedWhitespace()
+    }
+
+    private func isArchivedCompletedTask(_ task: TaskItem, now: Date) -> Bool {
+        guard task.isCompletedCheckbox || task.effectiveStatus == .completed else { return false }
+        guard let scheduledDate = task.scheduledDate, let date = contextDateFormatter.date(from: scheduledDate) else {
+            return false
+        }
+
+        return now.timeIntervalSince(date) > Double(30 * 24 * 60 * 60)
+    }
+
+    private func isDueTodayOrEarlier(_ task: TaskItem, now: Date) -> Bool {
+        guard let scheduledDate = task.scheduledDate, let date = contextDateFormatter.date(from: scheduledDate) else {
+            return false
+        }
+
+        return contextCalendar.startOfDay(for: date) <= contextCalendar.startOfDay(for: now)
+    }
+
+    private func isExplicitlyReferenced(
+        task: TaskItem,
+        denseLine: String,
+        referencedDates: Set<String>,
+        referencedKeywords: Set<String>
+    ) -> Bool {
+        if let scheduledDate = task.scheduledDate, referencedDates.contains(scheduledDate) {
+            return true
+        }
+
+        if referencedDates.contains(where: { !$0.isEmpty && task.rawLine.contains($0) }) {
+            return true
+        }
+
+        return referencedKeywords.contains { keyword in
+            let normalizedKeyword = keyword.normalizedWhitespace()
+            guard !normalizedKeyword.isEmpty else { return false }
+            return task.rawLine.localizedCaseInsensitiveContains(normalizedKeyword) ||
+                denseLine.localizedCaseInsensitiveContains(normalizedKeyword)
+        }
+    }
+
+    private var contextCalendar: Calendar {
+        Calendar(identifier: .gregorian)
+    }
+
+    private var contextDateFormatter: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.calendar = contextCalendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        formatter.isLenient = false
+        return formatter
     }
 
     private func match(in source: String, regex: NSRegularExpression) -> NSTextCheckingResult? {

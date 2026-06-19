@@ -141,4 +141,65 @@ final class MarkdownTaskParserTests: XCTestCase {
             XCTAssertEqual(parsedCount, lines.count)
         }
     }
+
+    func testCompactedContextRetainsExplicitlyReferencedArchivedTask() {
+        let oldDate = dateString(daysFromToday: -31)
+        let lines = [
+            "# Project Notes",
+            "- [x] Renew archive permit [status: completed] [date: \(oldDate)]",
+            "- [x] Drop quiet completed task [status: completed] [date: \(oldDate)]"
+        ]
+
+        let context = parser.compactedContext(
+            for: "Licensing",
+            rawLines: lines,
+            referencedDates: [],
+            referencedKeywords: ["archive permit"]
+        )
+
+        XCTAssertEqual(context.projectTitle, "Licensing")
+        XCTAssertEqual(context.droppedArchiveCount, 1)
+        XCTAssertTrue(context.activeLines.contains("Renew archive permit [status: completed] [date: \(oldDate)]"))
+        XCTAssertTrue(context.flaggedLines.contains("Renew archive permit [status: completed] [date: \(oldDate)]"))
+        XCTAssertFalse(context.activeLines.contains { $0.contains("Drop quiet completed task") })
+    }
+
+    func testCompactedContextDroppedArchiveCountOnlyCountsDroppedCompletedTasks() {
+        let oldDate = dateString(daysFromToday: -45)
+        let recentDate = dateString(daysFromToday: -2)
+        let today = dateString(daysFromToday: 0)
+        let lines = [
+            "- [x] Old completed one [status: completed] [date: \(oldDate)]",
+            "- [x] Old completed two [status: completed] [date: \(oldDate)]",
+            "- [x] Recent completed [status: completed] [date: \(recentDate)]",
+            "- [ ] Active task [status: active] [date: \(today)]",
+            "- [x] Referenced old completed [status: completed] [date: \(oldDate)]"
+        ]
+
+        let context = parser.compactedContext(
+            for: "General",
+            rawLines: lines,
+            referencedDates: [],
+            referencedKeywords: ["Referenced old completed"]
+        )
+
+        XCTAssertEqual(context.droppedArchiveCount, 2)
+        XCTAssertTrue(context.activeLines.contains("Recent completed [status: completed] [date: \(recentDate)]"))
+        XCTAssertTrue(context.activeLines.contains("Active task [status: active] [date: \(today)]"))
+        XCTAssertTrue(context.activeLines.contains("Referenced old completed [status: completed] [date: \(oldDate)]"))
+        XCTAssertFalse(context.activeLines.contains { $0.contains("Old completed one") })
+        XCTAssertFalse(context.activeLines.contains { $0.contains("Old completed two") })
+    }
+
+    private func dateString(daysFromToday offset: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(byAdding: .day, value: offset, to: Date())!
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
 }
