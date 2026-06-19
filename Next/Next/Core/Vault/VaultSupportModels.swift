@@ -1,0 +1,309 @@
+import Foundation
+
+nonisolated struct TimeIntervalBlock: Hashable, Codable, Sendable {
+    let startHour: Int
+    let startMinute: Int
+    let endHour: Int
+    let endMinute: Int
+
+    var durationInMinutes: Int {
+        max(0, endTotalMinutes - startTotalMinutes)
+    }
+
+    var rawValue: String {
+        "\(Self.timeString(totalMinutes: startTotalMinutes))-\(Self.timeString(totalMinutes: endTotalMinutes))"
+    }
+
+    init(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) {
+        self.startHour = startHour
+        self.startMinute = startMinute
+        self.endHour = endHour
+        self.endMinute = endMinute
+    }
+
+    init(rawValue: String) {
+        let token = rawValue.normalizedWhitespace()
+        let components = token.components(separatedBy: "-").map { $0.normalizedWhitespace() }
+        let fallbackStart = 0
+        let start = components.first.flatMap(Self.minutesSinceMidnight) ?? fallbackStart
+
+        let parsedEnd = components.count == 2 ? Self.minutesSinceMidnight(components[1]) : nil
+        let end: Int
+        if let parsedEnd, parsedEnd > start {
+            end = parsedEnd
+        } else {
+            end = min(start + 60, 24 * 60)
+        }
+
+        self.init(
+            startHour: start / 60,
+            startMinute: start % 60,
+            endHour: end / 60,
+            endMinute: end % 60
+        )
+    }
+
+    private var startTotalMinutes: Int {
+        (startHour * 60) + startMinute
+    }
+
+    private var endTotalMinutes: Int {
+        (endHour * 60) + endMinute
+    }
+
+    private static func minutesSinceMidnight(_ token: String) -> Int? {
+        let pieces = token.components(separatedBy: ":")
+        guard pieces.count == 2, let hour = Int(pieces[0]), let minute = Int(pieces[1]) else { return nil }
+        guard (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
+        return (hour * 60) + minute
+    }
+
+    private static func timeString(totalMinutes: Int) -> String {
+        String(format: "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+    }
+}
+
+nonisolated enum ProjectPalette: String, Codable, Sendable, CaseIterable {
+    case matcha
+    case terracotta
+    case slate
+    case warmSand
+    case dustyRose
+    case indigoIris
+    case none
+
+    init?(rawValue: String) {
+        let normalized = rawValue
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: "-", with: "")
+            .replacingOccurrences(of: " ", with: "")
+        switch normalized {
+        case "matcha": self = .matcha
+        case "terracotta": self = .terracotta
+        case "slate": self = .slate
+        case "warmsand": self = .warmSand
+        case "dustyrose": self = .dustyRose
+        case "indigoiris": self = .indigoIris
+        case "none": self = .none
+        default: return nil
+        }
+    }
+
+    init(frontmatterValue: String?) {
+        guard let frontmatterValue else {
+            self = .none
+            return
+        }
+        self = ProjectPalette(rawValue: frontmatterValue) ?? .none
+    }
+}
+
+nonisolated enum TaskLifecycleStatus: String, Codable, Sendable {
+    case active
+    case scheduled
+    case completed
+}
+
+nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
+    case invalidDate
+    case invalidTime
+    case invalidRolled
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .invalidDate: "Date"
+        case .invalidTime: "Time"
+        case .invalidRolled: "Rolled"
+        }
+    }
+}
+
+nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let rawLine: String
+    let displayDescription: String
+    let projectTitle: String
+    let sourceFileURL: URL
+    let sourceLineNumber: Int
+    let sourceLineHash: String
+    let sourceFileModificationDate: Date?
+    let isCompletedCheckbox: Bool
+    let explicitStatus: TaskLifecycleStatus?
+    let effectiveStatus: TaskLifecycleStatus
+    let scheduledDate: String?
+    let scheduledTimeWindow: String?
+    let scheduledTimeBlock: TimeIntervalBlock?
+    let rolledCount: Int?
+    let isRolled: Bool
+    let warnings: [TaskFormatWarning]
+    let isGeneralTask: Bool
+
+    var hasScheduledTime: Bool {
+        scheduledDate != nil && scheduledTimeWindow != nil
+    }
+
+    var scheduledHour: Int? {
+        scheduledTimeBlock?.startHour
+    }
+
+    var showsFormatWarning: Bool {
+        !warnings.isEmpty
+    }
+
+    var hasFormatAlert: Bool {
+        !warnings.isEmpty
+    }
+}
+
+nonisolated struct ScheduleBlock: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let interval: TimeIntervalBlock
+    let palette: ProjectPalette
+    let isCompleted: Bool
+    let isGhost: Bool
+}
+
+nonisolated struct ProjectTaskGroup: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let tasks: [TaskItem]
+}
+
+nonisolated struct ProjectVaultRoute: Hashable, Sendable {
+    let title: String
+    let noteURL: URL?
+    let tasksURL: URL?
+}
+
+nonisolated struct VaultSnapshot: Sendable {
+    let rootURL: URL
+    let generalTasksURL: URL
+    let projectRoutes: [ProjectVaultRoute]
+}
+
+nonisolated struct ProjectRouteMatch: Sendable {
+    let route: ProjectVaultRoute
+    let confidence: Double
+}
+
+nonisolated struct ConflictSafeLineMutation: Sendable {
+    let fileURL: URL
+    let lineNumber: Int
+    let expectedLineHash: String
+    let expectedModificationDate: Date?
+    let updatedLine: String
+}
+
+nonisolated struct ConflictSafeLineDeletion: Sendable {
+    let fileURL: URL
+    let lineNumber: Int
+    let expectedLineHash: String
+    let expectedModificationDate: Date?
+}
+
+nonisolated enum ConflictSafeWriteResult: Sendable {
+    case success
+    case conflict
+}
+
+nonisolated struct PendingCheckboxTransfer: Hashable, Sendable {
+    let originalLine: String
+    let sanitizedLine: String
+}
+
+nonisolated struct TimelineSlotIdentifier: Hashable, Sendable {
+    let date: String
+    let hour: Int
+}
+
+nonisolated enum AIConversationRole: String, Codable, Sendable {
+    case user
+    case assistant
+    case system
+}
+
+nonisolated enum SenderType: String, Codable, Sendable {
+    case user
+    case assistant
+    case system
+}
+
+nonisolated struct AITaskProposal: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let displayText: String
+    let proposedTaskLine: String
+    let preferredProjectTitle: String?
+}
+
+nonisolated struct ChatMessage: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let sender: SenderType
+    let text: String
+    let timestamp: Date
+    let proposal: AITaskProposal?
+
+    init(
+        id: UUID = UUID(),
+        sender: SenderType,
+        text: String,
+        timestamp: Date = .now,
+        proposal: AITaskProposal? = nil
+    ) {
+        self.id = id
+        self.sender = sender
+        self.text = text
+        self.timestamp = timestamp
+        self.proposal = proposal
+    }
+}
+
+nonisolated struct Conversation: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    var title: String
+    var messages: [ChatMessage]
+    var updatedAt: Date
+
+    init(
+        id: UUID = UUID(),
+        title: String,
+        messages: [ChatMessage],
+        updatedAt: Date = .now
+    ) {
+        self.id = id
+        self.title = title
+        self.messages = messages
+        self.updatedAt = updatedAt
+    }
+}
+
+nonisolated struct AIConversationEntry: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let role: AIConversationRole
+    let text: String
+    let timestamp: Date
+    let proposal: AITaskProposal?
+
+    init(
+        id: UUID = UUID(),
+        role: AIConversationRole,
+        text: String,
+        timestamp: Date = .now,
+        proposal: AITaskProposal? = nil
+    ) {
+        self.id = id
+        self.role = role
+        self.text = text
+        self.timestamp = timestamp
+        self.proposal = proposal
+    }
+}
+
+nonisolated enum AIProviderResponse: Sendable {
+    case commentary(String)
+    case proposal(AITaskProposal)
+}

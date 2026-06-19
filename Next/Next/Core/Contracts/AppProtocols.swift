@@ -1,0 +1,241 @@
+import Foundation
+
+@MainActor
+protocol VaultAccessing: AnyObject {
+    func restoreBookmarkedVaultIfAvailable()
+    func linkWorkspaceFolder(at url: URL)
+    func reloadVaultContents()
+    func flush()
+}
+
+@MainActor
+protocol WorkspaceStateApplying: AnyObject {
+    var currentTasks: [TaskItem] { get }
+    var currentTaskRoutes: [ProjectVaultRoute] { get }
+    var currentGeneralTasksURL: URL? { get }
+    var currentRootFolderURL: URL? { get }
+
+    func task(for id: TaskItem.ID) -> TaskItem?
+    func applyLinkedVault(rootURL: URL)
+    func clearLinkedVault()
+    func applyVaultSnapshot(tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
+    func applyOptimisticTasks(_ tasks: [TaskItem])
+    func emitBanner(_ message: String)
+    func revertLatestTransaction(dueTo error: Error)
+    func pushTransaction(for taskIDs: [TaskItem.ID])
+    func pruneTransactionStack()
+    func reloadVaultContents()
+}
+
+@MainActor
+protocol TaskMutating: AnyObject {
+    func scheduleTask(_ task: TaskItem, on date: String, timeWindow: String)
+    func completeTask(_ task: TaskItem)
+    func toggleTaskCompletion(_ task: TaskItem)
+    func updateTaskDescription(_ task: TaskItem, newDescription: String)
+    func updateTaskScheduledDate(_ task: TaskItem, newScheduledDate: String?)
+    func deleteTask(taskID: TaskItem.ID)
+    func moveTask(_ task: TaskItem, toProject projectTitle: String)
+    func assignDate(_ task: TaskItem, date: String)
+    func createTask(description: String, projectTitle: String?, scheduledDate: String?)
+    func appendAIContext(_ text: String, matching prompt: String)
+    func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
+    func toggleCompletion(for block: ScheduleBlock)
+    func updateTaskInterval(for block: ScheduleBlock, to newInterval: TimeIntervalBlock)
+    func updateProjectColor(for projectTitle: String, to newPalette: ProjectPalette)
+    func updateTaskProperties(for block: ScheduleBlock, newDescription: String, newDate: String?, newInterval: TimeIntervalBlock?)
+    func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int)
+    func removeTaskTiming(for block: ScheduleBlock)
+}
+
+@MainActor
+protocol BookmarkStoring: AnyObject {
+    func restoreBookmarkedVaultIfAvailable(state: WorkspaceStateApplying, worker: any VaultWorkering, scheduler: any RolloverScheduling)
+    func linkWorkspaceFolder(at url: URL, state: WorkspaceStateApplying, worker: any VaultWorkering, scheduler: any RolloverScheduling)
+    func stopAccessingActiveVault()
+}
+
+@MainActor
+protocol AIWorkspaceRouting: AnyObject {
+    var projectTitles: [String] { get }
+    func appendAIContext(_ text: String, matching prompt: String)
+    func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
+}
+
+nonisolated protocol MarkdownTaskParsing: Sendable {
+    func parseTaskLine(
+        rawLine: String,
+        fileURL: URL,
+        lineNumber: Int,
+        fileModificationDate: Date?,
+        projectTitle: String,
+        isGeneralTask: Bool
+    ) -> TaskItem?
+
+    func sanitizedCheckboxLine(from rawLine: String) -> String?
+    func generalTransferLine(from rawLine: String) -> String?
+    func removingToken(named tokenName: String, in rawLine: String) -> String
+    func upsertingToken(named tokenName: String, value: String, in rawLine: String) -> String
+}
+
+nonisolated protocol AIProviding {
+    func respond(to prompt: String, projectTitles: [String]) async -> AIProviderResponse
+}
+
+nonisolated protocol DateProviding: Sendable {
+    var now: Date { get }
+}
+
+nonisolated struct SystemDateProvider: DateProviding {
+    var now: Date { Date() }
+}
+
+nonisolated protocol CalendarProviding: Sendable {
+    var calendar: Calendar { get }
+}
+
+nonisolated struct SystemCalendarProvider: CalendarProviding {
+    var calendar: Calendar { Calendar.current }
+}
+
+nonisolated protocol FileManaging: AnyObject {
+    func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any]
+    func contentsOfDirectory(
+        at url: URL,
+        includingPropertiesForKeys keys: [URLResourceKey]?,
+        options mask: FileManager.DirectoryEnumerationOptions
+    ) throws -> [URL]
+    func fileExists(atPath path: String) -> Bool
+    func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool) throws
+    func stringContents(of url: URL) throws -> String
+    func writeString(_ string: String, to url: URL, atomically useAuxiliaryFile: Bool) throws
+}
+
+nonisolated extension FileManager: FileManaging {
+    func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool) throws {
+        try createDirectory(at: url, withIntermediateDirectories: createIntermediates, attributes: nil)
+    }
+
+    func stringContents(of url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+
+    func writeString(_ string: String, to url: URL, atomically useAuxiliaryFile: Bool) throws {
+        try string.write(to: url, atomically: useAuxiliaryFile, encoding: .utf8)
+    }
+}
+
+nonisolated enum VaultBookmarkError: Error, LocalizedError, Sendable {
+    case missingBookmark
+    case staleBookmark
+    case securityScopeDenied
+
+    var errorDescription: String? {
+        switch self {
+        case .missingBookmark:
+            return "No linked vault bookmark was found."
+        case .staleBookmark:
+            return "The linked vault bookmark expired and needs to be reauthorized."
+        case .securityScopeDenied:
+            return "The linked vault could not be accessed."
+        }
+    }
+}
+
+nonisolated protocol BookmarkResolving: AnyObject {
+    func resolvedVaultURL() throws -> URL
+}
+
+nonisolated protocol SecurityScopeManaging: AnyObject {
+    func startAccessing(_ url: URL) -> Bool
+    func stopAccessing(_ url: URL)
+}
+
+nonisolated final class SystemSecurityScopeManager: SecurityScopeManaging {
+    func startAccessing(_ url: URL) -> Bool {
+        url.startAccessingSecurityScopedResource()
+    }
+
+    func stopAccessing(_ url: URL) {
+        url.stopAccessingSecurityScopedResource()
+    }
+}
+
+nonisolated protocol FileCoordinating: AnyObject {
+    func coordinateRead<T>(at url: URL, block: (URL) throws -> T) throws -> T
+    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T
+}
+
+nonisolated final class SystemFileCoordinator: FileCoordinating {
+    func coordinateRead<T>(at url: URL, block: (URL) throws -> T) throws -> T {
+        let coordinator = NSFileCoordinator()
+        var coordinationError: NSError?
+        var result: Result<T, Error>?
+
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinationError) { coordinatedURL in
+            result = Result { try block(coordinatedURL) }
+        }
+
+        if let coordinationError {
+            throw coordinationError
+        }
+
+        switch result {
+        case .success(let value):
+            return value
+        case .failure(let error):
+            throw error
+        case nil:
+            throw CocoaError(.fileReadUnknown)
+        }
+    }
+
+    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T {
+        let coordinator = NSFileCoordinator()
+        var coordinationError: NSError?
+        var result: Result<T, Error>?
+
+        coordinator.coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { coordinatedURL in
+            result = Result { try block(coordinatedURL) }
+        }
+
+        if let coordinationError {
+            throw coordinationError
+        }
+
+        switch result {
+        case .success(let value):
+            return value
+        case .failure(let error):
+            throw error
+        case nil:
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+}
+
+nonisolated protocol VaultWorkering: AnyObject {
+    func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
+    func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult
+    func appendLine(_ line: String, to fileURL: URL, expectedModificationDate: Date?) async throws -> ConflictSafeWriteResult
+    func deleteLine(deletion: ConflictSafeLineDeletion) async throws -> ConflictSafeWriteResult
+    func fileModificationDate(for fileURL: URL) async throws -> Date?
+    func readContents(of fileURL: URL) async throws -> String
+    func ensureVaultStructure(at rootURL: URL) async throws
+    func ensureFileExists(at fileURL: URL) async throws
+    func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette
+    func overwriteFile(at fileURL: URL, with contents: String) async throws
+    func flush()
+}
+
+nonisolated protocol ConflictSafeWriting: Sendable {
+    func replaceLine(_ mutation: ConflictSafeLineMutation) throws -> ConflictSafeWriteResult
+    func deleteLine(_ deletion: ConflictSafeLineDeletion) throws -> ConflictSafeWriteResult
+    func appendLine(_ line: String, to fileURL: URL, expectedModificationDate: Date?) throws -> ConflictSafeWriteResult
+}
+
+@MainActor
+protocol RolloverScheduling: AnyObject {
+    func schedule(_ handler: @escaping @MainActor () -> Void)
+    func invalidate()
+}

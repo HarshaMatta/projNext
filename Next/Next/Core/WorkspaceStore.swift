@@ -1,0 +1,422 @@
+import Combine
+import Foundation
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+@MainActor
+final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateApplying, AIWorkspaceRouting {
+    @Published var isInitialized = false
+    @Published private(set) var rootFolderURL: URL?
+    @Published private(set) var projectTaskGroups: [ProjectTaskGroup] = []
+    @Published private(set) var bannerMessage: String?
+    @Published private(set) var projectRoutes: [ProjectVaultRoute] = []
+    @Published private(set) var cachedStagingGroups: [StagingTaskGroup] = []
+    @Published private(set) var scheduledBlocksByDate: [String: [ScheduleBlock]] = [:]
+    @Published private(set) var isSyncing = false
+
+    private let parser: any MarkdownTaskParsing
+    private let worker: any VaultWorkering
+    private let rolloverScheduler: any RolloverScheduling
+    private let bookmarkStorage: any BookmarkStoring
+    private let projectionBuilder: WorkspaceProjectionBuilder
+    private var transactionStack = OptimisticTaskTransactionStack()
+    private var mutationServiceOverride: (any TaskMutating)?
+
+    private var tasksByID: [TaskItem.ID: TaskItem] = [:]
+    private var stagingTasksByDateIndex: [String: [TaskItem]] = [:]
+    private var stagingBacklogTasks: [TaskItem] = []
+    private var generalTasksURL: URL?
+
+    private lazy var defaultMutationService: any TaskMutating = TaskMutationService(
+        state: self,
+        parser: parser,
+        worker: worker
+    )
+
+    private var taskMutationService: any TaskMutating {
+        mutationServiceOverride ?? defaultMutationService
+    }
+
+    var currentTasks: [TaskItem] {
+        Array(tasksByID.values)
+    }
+
+    var currentTaskRoutes: [ProjectVaultRoute] {
+        projectRoutes
+    }
+
+    var currentGeneralTasksURL: URL? {
+        generalTasksURL
+    }
+
+    var currentRootFolderURL: URL? {
+        rootFolderURL
+    }
+
+    var projectTitles: [String] {
+        projectionBuilder.projectTitles(from: projectRoutes)
+    }
+
+    init(
+        parser: (any MarkdownTaskParsing)? = nil,
+        worker: (any VaultWorkering)? = nil,
+        writer: (any ConflictSafeWriting)? = nil,
+        rolloverScheduler: (any RolloverScheduling)? = nil,
+        bookmarkStorage: (any BookmarkStoring)? = nil,
+        projectionBuilder: WorkspaceProjectionBuilder = WorkspaceProjectionBuilder(),
+        taskMutationService: (any TaskMutating)? = nil
+    ) {
+        self.parser = parser ?? MarkdownTaskParser()
+        self.worker = worker ?? BackgroundVaultWorker(writer: writer ?? VaultWriter())
+        self.rolloverScheduler = rolloverScheduler ?? MidnightRolloverScheduler()
+        self.bookmarkStorage = bookmarkStorage ?? BookmarkStorageService()
+        self.projectionBuilder = projectionBuilder
+        self.mutationServiceOverride = taskMutationService
+        // Force evaluation of lazy defaultMutationService to populate TaskMutationService.shared safely on launch
+        _ = defaultMutationService
+        
+        #if os(macOS)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleLifecycleFlush),
+            name: NSApplication.willResignActiveNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleLifecycleFlush),
+            name: NSWindow.didResignKeyNotification,
+            object: nil
+        )
+        #endif
+    }
+
+    func restoreBookmarkedVaultIfAvailable() {
+        bookmarkStorage.restoreBookmarkedVaultIfAvailable(
+            state: self,
+            worker: worker,
+            scheduler: rolloverScheduler
+        )
+    }
+
+    func linkWorkspaceFolder(at url: URL) {
+        bookmarkStorage.linkWorkspaceFolder(
+            at: url,
+            state: self,
+            worker: worker,
+            scheduler: rolloverScheduler
+        )
+    }
+
+    private var activeReloadTask: Task<Void, Never>?
+
+    func reloadVaultContents() {
+        guard let rootFolderURL else {
+            isInitialized = false
+            return
+        }
+
+        activeReloadTask?.cancel()
+        isSyncing = true
+
+        activeReloadTask = Task(priority: .background) { @MainActor in
+            defer { self.isSyncing = false }
+            do {
+                try Task.checkCancellation()
+                let result = try await worker.loadSnapshotAndParse(rootURL: rootFolderURL)
+                guard !Task.isCancelled, self.rootFolderURL == rootFolderURL else { return }
+
+                var paletteMapping: [String: ProjectPalette] = [:]
+                for route in result.routes {
+                    if let noteURL = route.noteURL {
+                        if let palette = try? await worker.readFrontmatterPalette(for: noteURL), palette != .none {
+                            paletteMapping[route.title] = palette
+                        }
+                    }
+                }
+                ProjectAccentCatalog.shared.replaceCatalog(paletteMapping)
+
+                applyVaultSnapshot(
+                    tasks: result.tasks,
+                    routes: result.routes,
+                    generalTasksURL: result.generalTasksURL
+                )
+            } catch is CancellationError {
+                // Reload was superseded by a newer reload — no action needed
+            } catch {
+                emitBanner("Unable to refresh vault")
+            }
+        }
+    }
+
+    func task(for id: TaskItem.ID) -> TaskItem? {
+        tasksByID[id]
+    }
+
+    func scheduledTask(for date: String, hour: Int) -> TaskItem? {
+        guard let block = scheduledBlocksByDate[date]?.first(where: { $0.interval.startHour == hour }) else {
+            return nil
+        }
+
+        return tasksByID[block.id]
+    }
+
+    func scheduleTask(_ task: TaskItem, on date: String, timeWindow: String) {
+        taskMutationService.scheduleTask(task, on: date, timeWindow: timeWindow)
+    }
+
+    func completeTask(_ task: TaskItem) {
+        taskMutationService.completeTask(task)
+    }
+
+    func toggleTaskCompletion(_ task: TaskItem) {
+        taskMutationService.toggleTaskCompletion(task)
+    }
+
+    func toggleTaskCompletion(taskID: TaskItem.ID) {
+        guard let task = tasksByID[taskID] else { return }
+        taskMutationService.toggleTaskCompletion(task)
+    }
+
+    func toggleCompletion(for block: ScheduleBlock) {
+        taskMutationService.toggleCompletion(for: block)
+    }
+
+    func updateTaskInterval(for block: ScheduleBlock, to newInterval: TimeIntervalBlock) {
+        taskMutationService.updateTaskInterval(for: block, to: newInterval)
+    }
+
+    func updateTaskDescription(_ task: TaskItem, newDescription: String) {
+        taskMutationService.updateTaskDescription(task, newDescription: newDescription)
+    }
+
+    func updateTaskDescription(taskID: TaskItem.ID, newDescription: String) {
+        guard let task = tasksByID[taskID] else { return }
+        taskMutationService.updateTaskDescription(task, newDescription: newDescription)
+    }
+
+    func updateTaskScheduledDate(_ task: TaskItem, newScheduledDate: String?) {
+        taskMutationService.updateTaskScheduledDate(task, newScheduledDate: newScheduledDate)
+    }
+
+    func deleteTask(taskID: TaskItem.ID) {
+        taskMutationService.deleteTask(taskID: taskID)
+    }
+
+    func moveTask(_ task: TaskItem, toProject projectTitle: String) {
+        taskMutationService.moveTask(task, toProject: projectTitle)
+    }
+
+    func assignDate(_ task: TaskItem, date: String) {
+        taskMutationService.assignDate(task, date: date)
+    }
+
+    func createTask(description: String, projectTitle: String?, scheduledDate: String?) {
+        taskMutationService.createTask(
+            description: description,
+            projectTitle: projectTitle,
+            scheduledDate: scheduledDate
+        )
+    }
+
+    func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
+        let tasks = group.tasks
+        guard fromOffsets.allSatisfy({ $0 >= 0 && $0 < tasks.count }) else { return }
+        guard toOffset >= 0 && toOffset <= tasks.count else { return }
+        guard let fileURL = tasks.first?.sourceFileURL else { return }
+        
+        var reorderedTasks = tasks
+        reorderedTasks.move(fromOffsets: fromOffsets, toOffset: toOffset)
+        
+        let lineNumbers = tasks.map { $0.sourceLineNumber }
+        
+        // Optimistic UI update
+        var updatedTasks = currentTasks
+        let taskIDsInGroup = tasks.map { $0.id }
+        let indicesInCurrentTasks = taskIDsInGroup.compactMap { id in
+            updatedTasks.firstIndex(where: { $0.id == id })
+        }
+        if indicesInCurrentTasks.count == tasks.count {
+            var newTasksInGroup = tasks
+            newTasksInGroup.move(fromOffsets: fromOffsets, toOffset: toOffset)
+            
+            // Assign new line numbers to match their reordered positions
+            for idx in 0..<newTasksInGroup.count {
+                let originalTask = newTasksInGroup[idx]
+                let updatedTask = TaskItem(
+                    id: originalTask.id,
+                    rawLine: originalTask.rawLine,
+                    displayDescription: originalTask.displayDescription,
+                    projectTitle: originalTask.projectTitle,
+                    sourceFileURL: originalTask.sourceFileURL,
+                    sourceLineNumber: lineNumbers[idx],
+                    sourceLineHash: originalTask.sourceLineHash,
+                    sourceFileModificationDate: originalTask.sourceFileModificationDate,
+                    isCompletedCheckbox: originalTask.isCompletedCheckbox,
+                    explicitStatus: originalTask.explicitStatus,
+                    effectiveStatus: originalTask.effectiveStatus,
+                    scheduledDate: originalTask.scheduledDate,
+                    scheduledTimeWindow: originalTask.scheduledTimeWindow,
+                    scheduledTimeBlock: originalTask.scheduledTimeBlock,
+                    rolledCount: originalTask.rolledCount,
+                    isRolled: originalTask.isRolled,
+                    warnings: originalTask.warnings,
+                    isGeneralTask: originalTask.isGeneralTask
+                )
+                newTasksInGroup[idx] = updatedTask
+            }
+            
+            for (idx, originalIndex) in indicesInCurrentTasks.enumerated() {
+                updatedTasks[originalIndex] = newTasksInGroup[idx]
+            }
+            applyOptimisticTasks(updatedTasks)
+        }
+        
+        Task(priority: .background) { @MainActor in
+            do {
+                let contents = try await worker.readContents(of: fileURL)
+                var lines = contents.components(separatedBy: .newlines)
+                
+                let maxLineNumber = lineNumbers.max() ?? 0
+                while lines.count <= maxLineNumber {
+                    lines.append("")
+                }
+                
+                for i in 0..<reorderedTasks.count {
+                    let targetLineNumber = lineNumbers[i]
+                    let task = reorderedTasks[i]
+                    if targetLineNumber < lines.count {
+                        lines[targetLineNumber] = task.rawLine
+                    }
+                }
+                
+                let newContents = lines.joined(separator: "\n")
+                try await worker.overwriteFile(at: fileURL, with: newContents)
+                reloadVaultContents()
+            } catch {
+                emitBanner("Unable to reorder tasks")
+            }
+        }
+    }
+
+
+
+    func updateProjectColor(for projectTitle: String, to newPalette: ProjectPalette) {
+        taskMutationService.updateProjectColor(for: projectTitle, to: newPalette)
+    }
+
+    func appendAIContext(_ text: String, matching prompt: String) {
+        taskMutationService.appendAIContext(text, matching: prompt)
+    }
+
+    func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?) {
+        taskMutationService.injectApprovedTask(
+            line,
+            matching: prompt,
+            preferredProjectTitle: preferredProjectTitle
+        )
+    }
+
+    func applyLinkedVault(rootURL: URL) {
+        rootFolderURL = rootURL
+    }
+
+    func clearLinkedVault() {
+        rootFolderURL = nil
+        generalTasksURL = nil
+        projectRoutes = []
+        applyOptimisticTasks([])
+        isInitialized = false
+    }
+
+    func applyVaultSnapshot(tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL) {
+        self.generalTasksURL = generalTasksURL
+        projectRoutes = routes
+        applyProjection(projectionBuilder.build(from: tasks))
+        isInitialized = true
+    }
+
+    func applyOptimisticTasks(_ tasks: [TaskItem]) {
+        applyProjection(projectionBuilder.build(from: tasks))
+    }
+
+    func pushTransaction(for taskIDs: [TaskItem.ID]) {
+        let records = taskIDs.map { id in
+            TaskMutationRecord(taskID: id, previousTaskState: tasksByID[id])
+        }
+        transactionStack.push(records)
+    }
+
+    func pruneTransactionStack() {
+        transactionStack.pruneAfterSuccess()
+    }
+
+    func revertLatestTransaction(dueTo error: Error) {
+        guard let records = transactionStack.popRollbackTransaction() else { return }
+
+        withAnimation(.spring(response: 0.38, dampingFraction: 0.75)) {
+            var updatedTasks = currentTasks
+            for record in records {
+                if let previousState = record.previousTaskState {
+                    if let index = updatedTasks.firstIndex(where: { $0.id == record.taskID }) {
+                        updatedTasks[index] = previousState
+                    } else {
+                        updatedTasks.append(previousState)
+                    }
+                } else {
+                    updatedTasks.removeAll { $0.id == record.taskID }
+                }
+            }
+            self.applyOptimisticTasks(updatedTasks)
+            self.emitBanner(friendlyErrorMessage(for: error))
+        }
+    }
+
+    private func friendlyErrorMessage(for error: Error) -> String {
+        if let cocoaError = error as? CocoaError {
+            switch cocoaError.code {
+            case .fileNoSuchFile:
+                return "File not found — your vault may have moved."
+            case .fileWriteOutOfSpace:
+                return "Disk full — unable to save changes."
+            case .fileWriteVolumeReadOnly:
+                return "Vault is read-only — unable to save changes."
+            default:
+                break
+            }
+        }
+        return "Unable to save — your changes were reverted."
+    }
+
+    func emitBanner(_ message: String) {
+        bannerMessage = message
+
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if self.bannerMessage == message {
+                self.bannerMessage = nil
+            }
+        }
+    }
+
+    private func applyProjection(_ projection: WorkspaceProjection) {
+        projectTaskGroups = projection.projectTaskGroups
+        tasksByID = projection.tasksByID
+        scheduledBlocksByDate = projection.scheduledBlocksByDate
+        stagingTasksByDateIndex = projection.stagingTasksByDateIndex
+        stagingBacklogTasks = projection.stagingBacklogTasks
+        cachedStagingGroups = projection.cachedStagingGroups
+    }
+
+    func flush() {
+        worker.flush()
+    }
+
+    #if os(macOS)
+    @objc private func handleLifecycleFlush() {
+        flush()
+    }
+    #endif
+}

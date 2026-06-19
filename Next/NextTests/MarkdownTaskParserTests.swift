@@ -1,0 +1,144 @@
+import XCTest
+@testable import Next
+
+final class MarkdownTaskParserTests: XCTestCase {
+    private let parser = MarkdownTaskParser()
+
+    func testParsesValidTaskFormats() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let cases: [(line: String, completed: Bool, status: TaskLifecycleStatus?, date: String?, time: String?, duration: Int?, rolledCount: Int?, isRolled: Bool)] = [
+            ("- [ ] Plan day [status: active] [date: 2026-06-14] [time: 14:15] [rolled: true]", false, .active, "2026-06-14", "14:15-15:15", 60, nil, true),
+            ("- [/] Draft notes [status: scheduled] [date: 2026-06-15] [time: 14:00-15:00] [rolled: 2]", false, .scheduled, "2026-06-15", "14:00-15:00", 60, 2, true),
+            ("- [x] Ship build [status: completed] [date: 2026-06-16] [time: 09:00] [rolled: false]", true, .completed, "2026-06-16", "09:00-10:00", 60, nil, false)
+        ]
+
+        for (index, testCase) in cases.enumerated() {
+            let task = try XCTUnwrap(parser.parseTaskLine(
+                rawLine: testCase.line,
+                fileURL: fileURL,
+                lineNumber: index,
+                fileModificationDate: nil,
+                projectTitle: "General",
+                isGeneralTask: true
+            ), "Expected parser to accept valid task line: \(testCase.line)")
+
+            XCTAssertEqual(task.isCompletedCheckbox, testCase.completed, "Completed checkbox mismatch for \(testCase.line)")
+            XCTAssertEqual(task.explicitStatus, testCase.status, "Status mismatch for \(testCase.line)")
+            XCTAssertEqual(task.scheduledDate, testCase.date, "Date mismatch for \(testCase.line)")
+            XCTAssertEqual(task.scheduledTimeWindow, testCase.time, "Time mismatch for \(testCase.line)")
+            XCTAssertEqual(task.scheduledTimeBlock?.durationInMinutes, testCase.duration, "Duration mismatch for \(testCase.line)")
+            XCTAssertEqual(task.rolledCount, testCase.rolledCount, "Rolled count mismatch for \(testCase.line)")
+            XCTAssertEqual(task.isRolled, testCase.isRolled, "Rolled boolean mismatch for \(testCase.line)")
+            XCTAssertFalse(task.hasFormatAlert, "Valid task should not raise format alert: \(testCase.line)")
+        }
+    }
+
+    func testMalformedMetadataFlagsWarningsAndStripsTimeTokensFromDisplayText() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let cases: [(line: String, warning: TaskFormatWarning)] = [
+            ("- [ ] Bad hour [time: 25:00] [status: active]", .invalidTime),
+            ("- [ ] Empty time [time: ] [status: active]", .invalidTime),
+            ("- [ ] Bad date [date: 14/06/26] [status: active]", .invalidDate),
+            ("- [ ] Bad rolled [rolled: maybe] [status: active]", .invalidRolled)
+        ]
+
+        for (index, testCase) in cases.enumerated() {
+            let task = try XCTUnwrap(parser.parseTaskLine(
+                rawLine: testCase.line,
+                fileURL: fileURL,
+                lineNumber: index,
+                fileModificationDate: nil,
+                projectTitle: "General",
+                isGeneralTask: true
+            ))
+
+            XCTAssertTrue(task.hasFormatAlert, "Malformed metadata should raise an alert for \(testCase.line)")
+            XCTAssertTrue(task.warnings.contains(testCase.warning), "Expected \(testCase.warning) for \(testCase.line)")
+            XCTAssertEqual(task.rawLine, testCase.line, "Parser must preserve raw user text exactly")
+            if testCase.warning == .invalidTime {
+                XCTAssertFalse(task.displayDescription.contains("[time:"), "Time metadata should not leak into display text: \(task.displayDescription)")
+            } else {
+                XCTAssertTrue(task.displayDescription.contains("["), "Non-time malformed metadata should remain visible: \(task.displayDescription)")
+            }
+        }
+    }
+
+    func testMetadataLikeTimeTextIsStrippedFromDisplayText() throws {
+        let line = "- [ ] Review notes on [time: morning schedules] layout errors [status: active]"
+        let task = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: line,
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"),
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+
+        XCTAssertTrue(task.hasFormatAlert)
+        XCTAssertEqual(task.rawLine, line)
+        XCTAssertFalse(task.displayDescription.contains("[time:"), "Time metadata-like text must not leak into display text")
+        XCTAssertEqual(task.displayDescription, "Review notes on layout errors")
+    }
+
+    func testEmptyWhitespaceAndCorruptedLinesDoNotParse() {
+        let cases = ["", "   ", "not a task", "- [] missing marker", "- [ ] broken [date: 2026-06-14"]
+        for (index, line) in cases.enumerated() {
+            let task = parser.parseTaskLine(
+                rawLine: line,
+                fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"),
+                lineNumber: index,
+                fileModificationDate: nil,
+                projectTitle: "General",
+                isGeneralTask: true
+            )
+
+            if line.hasPrefix("- [ ]") {
+                XCTAssertNotNil(task, "Checkbox text with corrupted metadata should still parse as a task")
+            } else {
+                XCTAssertNil(task, "Non-task input should not parse: \(line)")
+            }
+        }
+    }
+
+    func testUnicodeDescriptionAndMetadataRangesRemainStable() throws {
+        let line = "- [ ] Fix café notes 👩🏽‍💻 日本語 [status: active] [date: 2026-06-14] [time: 10:30]"
+        let task = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: line,
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"),
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+
+        XCTAssertEqual(task.rawLine, line)
+        XCTAssertEqual(task.scheduledHour, 10)
+        XCTAssertTrue(task.displayDescription.contains("café"))
+        XCTAssertTrue(task.displayDescription.contains("👩🏽‍💻"))
+        XCTAssertTrue(task.displayDescription.contains("日本語"))
+    }
+
+    func testParsingFiveThousandLineLedgerPerformance() {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let lines = (0..<5_000).map { index in
+            "- [ ] Task \(index) [status: active] [date: 2026-06-14] [time: 09:00-10:00]"
+        }
+
+        measure {
+            var parsedCount = 0
+            for (index, line) in lines.enumerated() {
+                if parser.parseTaskLine(
+                    rawLine: line,
+                    fileURL: fileURL,
+                    lineNumber: index,
+                    fileModificationDate: nil,
+                    projectTitle: "General",
+                    isGeneralTask: true
+                ) != nil {
+                    parsedCount += 1
+                }
+            }
+            XCTAssertEqual(parsedCount, lines.count)
+        }
+    }
+}

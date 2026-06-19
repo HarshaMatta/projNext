@@ -1,0 +1,76 @@
+import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
+enum AIWorkspaceLayout {
+    static let defaultBottomPadding: CGFloat = 10
+    static let previewConversationCount = 3
+    static let minimumSidebarWidth: CGFloat = 280
+    static let maximumSidebarWidth: CGFloat = 420
+    static let headerButtonSize: CGFloat = 44
+    static let bottomAnchorID = "ai-conversation-bottom-anchor"
+    static let verificationCommand = "xcodebuild -project Next.xcodeproj -scheme Next -destination 'generic/platform=iOS' -derivedDataPath /private/tmp/next-derived CODE_SIGNING_ALLOWED=NO build"
+}
+
+#if canImport(UIKit)
+enum AIWorkspaceHaptics {
+    static func selection() {
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    static func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred()
+    }
+
+    static func notification(_ type: UINotificationFeedbackGenerator.FeedbackType) {
+        let generator = UINotificationFeedbackGenerator()
+        generator.prepare()
+        generator.notificationOccurred(type)
+    }
+}
+#else
+enum AIWorkspaceHaptics {
+    enum MockFeedbackStyle { case light, medium, heavy, soft, rigid }
+    enum MockFeedbackType { case success, warning, error }
+
+    static func selection() {}
+    static func impact(_ style: MockFeedbackStyle) {}
+    static func notification(_ type: MockFeedbackType) {}
+}
+
+enum DummyImpactGenerator {
+    typealias FeedbackStyle = AIWorkspaceHaptics.MockFeedbackStyle
+}
+
+enum DummyNotificationGenerator {
+    typealias FeedbackType = AIWorkspaceHaptics.MockFeedbackType
+}
+
+typealias UIImpactFeedbackGenerator = DummyImpactGenerator
+typealias UINotificationFeedbackGenerator = DummyNotificationGenerator
+#endif
+
+enum AIWorkspacePasteboard {
+    static func copy(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+        #endif
+    }
+}
+
+extension Date {
+    var relativeTimestampLabel: String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: self, relativeTo: .now)
+    }
+}

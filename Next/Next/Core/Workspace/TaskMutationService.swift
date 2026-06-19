@@ -1,0 +1,806 @@
+import Combine
+import Foundation
+import SwiftUI
+
+@MainActor
+final class TaskMutationService: TaskMutating {
+    static var shared: TaskMutationService!
+
+    private weak var state: (any WorkspaceStateApplying)?
+    private let parser: any MarkdownTaskParsing
+    private let worker: any VaultWorkering
+
+    init(
+        state: any WorkspaceStateApplying,
+        parser: any MarkdownTaskParsing = MarkdownTaskParser(),
+        worker: any VaultWorkering
+    ) {
+        self.state = state
+        self.parser = parser
+        self.worker = worker
+        Self.shared = self
+    }
+
+    func scheduleTask(_ task: TaskItem, on date: String, timeWindow: String) {
+        var updatedLine = parser.removingToken(named: "rolled", in: task.rawLine)
+        updatedLine = parser.upsertingToken(named: "status", value: "scheduled", in: updatedLine)
+        updatedLine = parser.upsertingToken(named: "date", value: date, in: updatedLine)
+        updatedLine = parser.upsertingToken(named: "time", value: timeWindow, in: updatedLine)
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: false,
+            explicitStatus: .scheduled,
+            effectiveStatus: .scheduled,
+            scheduledDate: date,
+            scheduledTimeWindow: timeWindow,
+            scheduledTimeBlock: TimeIntervalBlock(rawValue: timeWindow),
+            rolledCount: nil,
+            isRolled: false
+        )
+    }
+
+    func completeTask(_ task: TaskItem) {
+        var updatedLine = updateCheckbox(in: task.rawLine, completed: true)
+        updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: true,
+            explicitStatus: .completed,
+            effectiveStatus: .completed,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: task.scheduledTimeWindow,
+            scheduledTimeBlock: task.scheduledTimeBlock,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled
+        )
+    }
+
+    func toggleTaskCompletion(_ task: TaskItem) {
+        let shouldComplete = !(task.isCompletedCheckbox || task.effectiveStatus == .completed)
+        var updatedLine = updateCheckbox(in: task.rawLine, completed: shouldComplete)
+        updatedLine = parser.upsertingToken(named: "status", value: shouldComplete ? "completed" : "active", in: updatedLine)
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: shouldComplete,
+            explicitStatus: shouldComplete ? .completed : .active,
+            effectiveStatus: shouldComplete ? .completed : .active,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: task.scheduledTimeWindow,
+            scheduledTimeBlock: task.scheduledTimeBlock,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled
+        )
+    }
+
+    func toggleCompletion(for block: ScheduleBlock) {
+        guard let state, let task = state.task(for: block.id) else { return }
+        toggleTaskCompletion(task)
+    }
+
+    func updateTaskInterval(for block: ScheduleBlock, to newInterval: TimeIntervalBlock) {
+        guard let state, let task = state.task(for: block.id) else { return }
+        let updatedLine = parser.upsertingToken(named: "time", value: newInterval.rawValue, in: task.rawLine)
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: task.explicitStatus,
+            effectiveStatus: task.effectiveStatus,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: newInterval.rawValue,
+            scheduledTimeBlock: newInterval,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled
+        )
+    }
+
+    func updateTaskDescription(_ task: TaskItem, newDescription: String) {
+        let normalizedDescription = newDescription.normalizedWhitespace()
+        guard !normalizedDescription.isEmpty else { return }
+
+        let originalLine = task.rawLine
+        let matches = MarkdownTaskParser.metadataRegex.matches(
+            in: originalLine,
+            options: [],
+            range: originalLine.nsRange
+        )
+
+        let metadataTokens = matches.map { result -> String in
+            guard let range = Range(result.range, in: originalLine) else { return "" }
+            return String(originalLine[range])
+        }.filter { !$0.isEmpty }
+
+        let checkbox = task.isCompletedCheckbox ? "- [x]" : "- [ ]"
+        var updatedLine = "\(checkbox) \(normalizedDescription)"
+        for token in metadataTokens {
+            updatedLine += " \(token)"
+        }
+
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: task.explicitStatus,
+            effectiveStatus: task.effectiveStatus,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: task.scheduledTimeWindow,
+            scheduledTimeBlock: task.scheduledTimeBlock,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled
+        )
+    }
+
+    func updateTaskScheduledDate(_ task: TaskItem, newScheduledDate: String?) {
+        var updatedLine = parser.removingToken(named: "rolled", in: task.rawLine)
+        updatedLine = parser.removingToken(named: "date", in: updatedLine)
+
+        let explicitStatus: TaskLifecycleStatus?
+        let effectiveStatus: TaskLifecycleStatus
+        let scheduledTimeWindow: String?
+
+        if let newScheduledDate, !newScheduledDate.isEmpty {
+            updatedLine = parser.upsertingToken(named: "date", value: newScheduledDate, in: updatedLine)
+
+            if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+                updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
+                explicitStatus = .completed
+                effectiveStatus = .completed
+                scheduledTimeWindow = task.scheduledTimeWindow
+            } else if let existingTimeWindow = task.scheduledTimeWindow {
+                updatedLine = parser.upsertingToken(named: "status", value: "scheduled", in: updatedLine)
+                explicitStatus = .scheduled
+                effectiveStatus = .scheduled
+                scheduledTimeWindow = existingTimeWindow
+            } else {
+                updatedLine = parser.removingToken(named: "time", in: updatedLine)
+                updatedLine = parser.upsertingToken(named: "status", value: "active", in: updatedLine)
+                explicitStatus = .active
+                effectiveStatus = .active
+                scheduledTimeWindow = nil
+            }
+
+            applyOptimisticLineMutation(
+                for: task,
+                updatedLine: updatedLine,
+                isCompletedCheckbox: task.isCompletedCheckbox,
+                explicitStatus: explicitStatus,
+                effectiveStatus: effectiveStatus,
+                scheduledDate: newScheduledDate,
+                scheduledTimeWindow: scheduledTimeWindow,
+                scheduledTimeBlock: scheduledTimeWindow.map(TimeIntervalBlock.init(rawValue:)),
+                rolledCount: nil,
+                isRolled: false
+            )
+            return
+        }
+
+        updatedLine = parser.removingToken(named: "time", in: updatedLine)
+        if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+            updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
+            explicitStatus = .completed
+            effectiveStatus = .completed
+        } else {
+            updatedLine = parser.upsertingToken(named: "status", value: "active", in: updatedLine)
+            explicitStatus = .active
+            effectiveStatus = .active
+        }
+
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: explicitStatus,
+            effectiveStatus: effectiveStatus,
+            scheduledDate: nil,
+            scheduledTimeWindow: nil,
+            scheduledTimeBlock: nil,
+            rolledCount: nil,
+            isRolled: false
+        )
+    }
+
+    func deleteTask(taskID: TaskItem.ID) {
+        guard let state, let task = state.task(for: taskID) else { return }
+
+        state.pushTransaction(for: [taskID])
+        var updatedTasks = state.currentTasks
+        updatedTasks.removeAll { $0.id == taskID }
+        state.applyOptimisticTasks(updatedTasks)
+
+        let deletion = ConflictSafeLineDeletion(
+            fileURL: task.sourceFileURL,
+            lineNumber: task.sourceLineNumber,
+            expectedLineHash: task.sourceLineHash,
+            expectedModificationDate: task.sourceFileModificationDate
+        )
+
+        persistDeletion(deletion, failureMessage: "Unable to delete task")
+    }
+
+    func moveTask(_ task: TaskItem, toProject projectTitle: String) {
+        guard let state else { return }
+        let normalizedProject = projectTitle.normalizedWhitespace()
+        guard !normalizedProject.isEmpty, normalizedProject != task.projectTitle else { return }
+        guard let resolvedURL = taskTargetURL(for: normalizedProject, state: state) else { return }
+
+        let updatedTask = TaskItem(
+            id: "\(resolvedURL.path)#new",
+            rawLine: task.rawLine,
+            displayDescription: task.displayDescription,
+            projectTitle: normalizedProject,
+            sourceFileURL: resolvedURL,
+            sourceLineNumber: 999999,
+            sourceLineHash: task.sourceLineHash,
+            sourceFileModificationDate: nil,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: task.explicitStatus,
+            effectiveStatus: task.effectiveStatus,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: task.scheduledTimeWindow,
+            scheduledTimeBlock: task.scheduledTimeBlock,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled,
+            warnings: [],
+            isGeneralTask: normalizedProject == "General"
+        )
+
+        state.pushTransaction(for: [task.id, updatedTask.id])
+        var updatedTasks = state.currentTasks
+        guard let taskIndex = updatedTasks.firstIndex(where: { $0.id == task.id }) else { return }
+        updatedTasks.remove(at: taskIndex)
+        updatedTasks.append(updatedTask)
+        state.applyOptimisticTasks(updatedTasks)
+
+        let deletion = ConflictSafeLineDeletion(
+            fileURL: task.sourceFileURL,
+            lineNumber: task.sourceLineNumber,
+            expectedLineHash: task.sourceLineHash,
+            expectedModificationDate: task.sourceFileModificationDate
+        )
+
+        Task(priority: .background) { @MainActor in
+            do {
+                // Append-then-delete: if append fails we have not yet mutated the source file,
+                // so the task is safe and we can simply revert the optimistic UI update.
+                try await worker.ensureFileExists(at: resolvedURL)
+                let appendResult = try await worker.appendLine(task.rawLine, to: resolvedURL, expectedModificationDate: nil)
+                guard appendResult == .success else {
+                    state.emitBanner("Unable to move task — destination write conflict")
+                    state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
+                    return
+                }
+
+                let delResult = try await worker.deleteLine(deletion: deletion)
+                handleWriteResult(delResult)
+            } catch {
+                state.emitBanner("Unable to move task")
+                state.revertLatestTransaction(dueTo: error)
+            }
+        }
+    }
+
+    func assignDate(_ task: TaskItem, date: String) {
+        var updatedLine = parser.removingToken(named: "rolled", in: task.rawLine)
+        updatedLine = parser.removingToken(named: "time", in: updatedLine)
+        updatedLine = parser.upsertingToken(named: "status", value: "active", in: updatedLine)
+        updatedLine = parser.upsertingToken(named: "date", value: date, in: updatedLine)
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: false,
+            explicitStatus: .active,
+            effectiveStatus: .active,
+            scheduledDate: date,
+            scheduledTimeWindow: nil,
+            scheduledTimeBlock: nil,
+            rolledCount: nil,
+            isRolled: false
+        )
+    }
+
+    func createTask(description: String, projectTitle: String?, scheduledDate: String?) {
+        guard let state, let generalTasksURL = state.currentGeneralTasksURL else { return }
+        let normalizedDescription = description.normalizedWhitespace()
+        guard !normalizedDescription.isEmpty else { return }
+
+        let baseLine = "- [ ] \(normalizedDescription)"
+        var taskLine = parser.sanitizedCheckboxLine(from: baseLine) ?? "\(baseLine) [status: active]"
+        if let scheduledDate, !scheduledDate.isEmpty {
+            taskLine = parser.upsertingToken(named: "date", value: scheduledDate, in: taskLine)
+        }
+        let targetURL = taskTargetURL(for: projectTitle, state: state) ?? generalTasksURL
+
+        Task(priority: .background) { @MainActor in
+            do {
+                try await worker.ensureFileExists(at: targetURL)
+                // Pass nil so we don't race against iCloud between ensureFileExists and appendLine
+                let result = try await worker.appendLine(taskLine, to: targetURL, expectedModificationDate: nil)
+                handleWriteResult(result)
+            } catch {
+                state.emitBanner("Unable to add task")
+            }
+        }
+    }
+
+    func appendAIContext(_ text: String, matching prompt: String) {
+        guard let state else { return }
+        guard let route = bestProjectMatch(for: prompt + " " + text, routes: state.currentTaskRoutes)?.route else { return }
+        guard let noteURL = noteURL(for: route) else { return }
+
+        let sanitizedText = text.normalizedWhitespace()
+        let sectionHeader = "## AI Context"
+
+        Task(priority: .background) { @MainActor in
+            do {
+                try await worker.ensureFileExists(at: noteURL)
+                let existingContents = try await worker.readContents(of: noteURL)
+
+                if !existingContents.contains(sectionHeader) {
+                    _ = try await worker.appendLine(sectionHeader, to: noteURL, expectedModificationDate: nil)
+                }
+
+                _ = try await worker.appendLine("- \(sanitizedText)", to: noteURL, expectedModificationDate: nil)
+            } catch {
+                state.emitBanner("Unable to append AI context")
+            }
+        }
+    }
+
+    func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?) {
+        guard let state, let generalTasksURL = state.currentGeneralTasksURL else { return }
+
+        let preferredRoute = preferredProjectTitle.flatMap { exactProjectRoute(named: $0, routes: state.currentTaskRoutes) }
+        let routedMatch = preferredRoute.map { ProjectRouteMatch(route: $0, confidence: 1) } ?? bestProjectMatch(for: prompt, routes: state.currentTaskRoutes)
+        let targetURL: URL
+
+        if let routedMatch, routedMatch.confidence >= 0.90, let tasksURL = routedMatch.route.tasksURL {
+            targetURL = tasksURL
+        } else {
+            targetURL = generalTasksURL
+        }
+
+        let sanitizedLine = parser.sanitizedCheckboxLine(from: line) ?? line.normalizedTaskLine
+
+        Task(priority: .background) { @MainActor in
+            do {
+                try await worker.ensureFileExists(at: targetURL)
+                // Pass nil so we don't race against iCloud between ensureFileExists and appendLine
+                let result = try await worker.appendLine(sanitizedLine, to: targetURL, expectedModificationDate: nil)
+                handleWriteResult(result)
+            } catch {
+                state.emitBanner("Unable to inject task")
+            }
+        }
+    }
+
+    private func applyOptimisticLineMutation(
+        for task: TaskItem,
+        updatedLine: String,
+        isCompletedCheckbox: Bool,
+        explicitStatus: TaskLifecycleStatus?,
+        effectiveStatus: TaskLifecycleStatus,
+        scheduledDate: String?,
+        scheduledTimeWindow: String?,
+        scheduledTimeBlock: TimeIntervalBlock?,
+        rolledCount: Int?,
+        isRolled: Bool
+    ) {
+        guard let state, let existingTask = state.task(for: task.id) else { return }
+
+        state.pushTransaction(for: [task.id])
+
+        let normalizedLine = updatedLine.normalizedTaskLine
+        let updatedTask = TaskItem(
+            id: existingTask.id,
+            rawLine: normalizedLine,
+            displayDescription: normalizedLine.displayLineWithoutMetadata,
+            projectTitle: existingTask.projectTitle,
+            sourceFileURL: existingTask.sourceFileURL,
+            sourceLineNumber: existingTask.sourceLineNumber,
+            sourceLineHash: existingTask.sourceLineHash,
+            sourceFileModificationDate: existingTask.sourceFileModificationDate,
+            isCompletedCheckbox: isCompletedCheckbox,
+            explicitStatus: explicitStatus,
+            effectiveStatus: effectiveStatus,
+            scheduledDate: scheduledDate,
+            scheduledTimeWindow: scheduledTimeWindow,
+            scheduledTimeBlock: scheduledTimeBlock,
+            rolledCount: rolledCount,
+            isRolled: isRolled,
+            warnings: [],
+            isGeneralTask: existingTask.isGeneralTask
+        )
+
+        var updatedTasks = state.currentTasks
+        guard let taskIndex = updatedTasks.firstIndex(where: { $0.id == existingTask.id }) else { return }
+        updatedTasks[taskIndex] = updatedTask
+        state.applyOptimisticTasks(updatedTasks)
+
+        let mutation = ConflictSafeLineMutation(
+            fileURL: existingTask.sourceFileURL,
+            lineNumber: existingTask.sourceLineNumber,
+            expectedLineHash: existingTask.sourceLineHash,
+            expectedModificationDate: existingTask.sourceFileModificationDate,
+            updatedLine: normalizedLine
+        )
+
+        persistMutation(mutation, failureMessage: "Unable to update task line")
+    }
+
+    private func persistMutation(_ mutation: ConflictSafeLineMutation, failureMessage: String) {
+        Task(priority: .background) { @MainActor in
+            do {
+                let result = try await worker.writeMutation(mutation: mutation)
+                handleWriteResult(result)
+            } catch {
+                state?.emitBanner(failureMessage)
+                state?.revertLatestTransaction(dueTo: error)
+                state?.reloadVaultContents()
+            }
+        }
+    }
+
+    private func persistDeletion(_ deletion: ConflictSafeLineDeletion, failureMessage: String) {
+        Task(priority: .background) { @MainActor in
+            do {
+                let result = try await worker.deleteLine(deletion: deletion)
+                handleWriteResult(result)
+            } catch {
+                state?.emitBanner(failureMessage)
+                state?.revertLatestTransaction(dueTo: error)
+                state?.reloadVaultContents()
+            }
+        }
+    }
+
+    private func handleWriteResult(_ result: ConflictSafeWriteResult) {
+        guard let state else { return }
+        switch result {
+        case .success:
+            state.pruneTransactionStack()
+            state.reloadVaultContents()
+        case .conflict:
+            state.emitBanner("File updated via iCloud — layout refreshed")
+            state.revertLatestTransaction(dueTo: NSError(domain: "WorkspaceStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Conflict detected"]))
+            state.reloadVaultContents()
+        }
+    }
+
+    private func taskTargetURL(for projectTitle: String?, state: WorkspaceStateApplying) -> URL? {
+        guard let generalTasksURL = state.currentGeneralTasksURL else { return nil }
+        guard let projectTitle, projectTitle != "General" else { return generalTasksURL }
+        guard let rootFolderURL = state.currentRootFolderURL else { return generalTasksURL }
+
+        if let existingTasksURL = exactProjectRoute(named: projectTitle, routes: state.currentTaskRoutes)?.tasksURL {
+            return existingTasksURL
+        }
+
+        return rootFolderURL
+            .appendingPathComponent("01_Projects", isDirectory: true)
+            .appendingPathComponent("\(projectTitle).tasks.md")
+    }
+
+    private func bestProjectMatch(for text: String, routes: [ProjectVaultRoute]) -> ProjectRouteMatch? {
+        let textTokens = normalizedTokens(from: text)
+
+        return routes
+            .map { route in
+                let projectTokens = normalizedTokens(from: route.title)
+                guard !projectTokens.isEmpty else {
+                    return ProjectRouteMatch(route: route, confidence: 0)
+                }
+
+                let overlap = textTokens.intersection(projectTokens)
+                let confidence = Double(overlap.count) / Double(projectTokens.count)
+                return ProjectRouteMatch(route: route, confidence: confidence)
+            }
+            .max { lhs, rhs in
+                if lhs.confidence == rhs.confidence {
+                    return lhs.route.title > rhs.route.title
+                }
+                return lhs.confidence < rhs.confidence
+            }
+    }
+
+    private func exactProjectRoute(named title: String, routes: [ProjectVaultRoute]) -> ProjectVaultRoute? {
+        routes.first { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+    }
+
+    private func noteURL(for route: ProjectVaultRoute) -> URL? {
+        if let noteURL = route.noteURL {
+            return noteURL
+        }
+
+        guard let tasksURL = route.tasksURL else { return nil }
+        return tasksURL.deletingLastPathComponent().appendingPathComponent("\(route.title).md")
+    }
+
+    private func normalizedTokens(from text: String) -> Set<String> {
+        Set(
+            text
+                .lowercased()
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { $0.count >= 2 }
+        )
+    }
+
+    func updateProjectColor(for projectTitle: String, to newPalette: ProjectPalette) {
+        guard let state, let rootURL = state.currentRootFolderURL else { return }
+
+        let noteURL = rootURL
+            .appendingPathComponent("01_Projects", isDirectory: true)
+            .appendingPathComponent("\(projectTitle).md")
+
+        ProjectAccentCatalog.shared.setPalette(newPalette, for: projectTitle)
+        (state as? WorkspaceStore)?.objectWillChange.send()
+
+        let worker = self.worker
+        Task(priority: .background) {
+            do {
+                // Ensure the project note file and its parent directory exist via
+                // NSFileCoordinator (avoids uncoordinated FileManager.createDirectory race)
+                try await worker.ensureFileExists(at: noteURL)
+                var contents = ""
+                let fileExists = FileManager.default.fileExists(atPath: noteURL.path)
+                if fileExists {
+                    contents = try await worker.readContents(of: noteURL)
+                }
+
+                let updatedContents: String
+                if fileExists {
+                    var lines = contents.components(separatedBy: .newlines)
+                    let firstDashIndex = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == "---" }
+                    let secondDashIndex = firstDashIndex.flatMap { firstIdx in
+                        lines[(firstIdx + 1)...].firstIndex { $0.trimmingCharacters(in: .whitespaces) == "---" }
+                    }
+
+                    if let firstIdx = firstDashIndex, let secondIdx = secondDashIndex {
+                        let colorLineIndex = lines[(firstIdx + 1)..<secondIdx].firstIndex { line in
+                            line.trimmingCharacters(in: .whitespaces).hasPrefix("color:")
+                        }
+                        if let colorIdx = colorLineIndex {
+                            lines[colorIdx] = "color: \"\(newPalette.rawValue)\""
+                        } else {
+                            let titleLineIndex = lines[(firstIdx + 1)..<secondIdx].firstIndex { line in
+                                line.trimmingCharacters(in: .whitespaces).hasPrefix("title:")
+                            }
+                            if let titleIdx = titleLineIndex {
+                                lines.insert("color: \"\(newPalette.rawValue)\"", at: titleIdx + 1)
+                            } else {
+                                lines.insert("color: \"\(newPalette.rawValue)\"", at: firstIdx + 1)
+                            }
+                        }
+                        updatedContents = lines.joined(separator: "\n")
+                    } else {
+                        let header = """
+                        ---
+                        title: "\(projectTitle)"
+                        color: "\(newPalette.rawValue)"
+                        ---
+                        
+                        """
+                        updatedContents = header + contents
+                    }
+                } else {
+                    updatedContents = """
+                    ---
+                    title: "\(projectTitle)"
+                    color: "\(newPalette.rawValue)"
+                    ---
+                    """
+                }
+
+                try await worker.overwriteFile(at: noteURL, with: updatedContents)
+
+                await MainActor.run {
+                    ProjectAccentCatalog.shared.setPalette(newPalette, for: projectTitle)
+                    state.reloadVaultContents()
+                }
+            } catch {
+                await MainActor.run {
+                    state.emitBanner("Unable to update project color")
+                }
+            }
+        }
+    }
+
+    func updateTaskProperties(for block: ScheduleBlock, newDescription: String, newDate: String?, newInterval: TimeIntervalBlock?) {
+        guard let state, let task = state.task(for: block.id) else { return }
+
+        var line = task.rawLine
+
+        let normalizedDescription = newDescription.normalizedWhitespace()
+        if !normalizedDescription.isEmpty {
+            let matches = MarkdownTaskParser.metadataRegex.matches(
+                in: line,
+                options: [],
+                range: line.nsRange
+            )
+            let metadataTokens = matches.map { result -> String in
+                guard let range = Range(result.range, in: line) else { return "" }
+                return String(line[range])
+            }.filter { !$0.isEmpty }
+
+            let checkbox = task.isCompletedCheckbox ? "- [x]" : "- [ ]"
+            line = "\(checkbox) \(normalizedDescription)"
+            for token in metadataTokens {
+                line += " \(token)"
+            }
+        }
+
+        line = parser.removingToken(named: "rolled", in: line)
+        line = parser.removingToken(named: "date", in: line)
+        if let newDate = newDate, !newDate.isEmpty {
+            line = parser.upsertingToken(named: "date", value: newDate, in: line)
+        }
+
+        line = parser.removingToken(named: "time", in: line)
+        if let newInterval = newInterval {
+            line = parser.upsertingToken(named: "time", value: newInterval.rawValue, in: line)
+        }
+
+        line = parser.removingToken(named: "status", in: line)
+        let explicitStatus: TaskLifecycleStatus?
+        let effectiveStatus: TaskLifecycleStatus
+        if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+            line = parser.upsertingToken(named: "status", value: "completed", in: line)
+            explicitStatus = .completed
+            effectiveStatus = .completed
+        } else if newInterval != nil && newDate != nil && !newDate!.isEmpty {
+            line = parser.upsertingToken(named: "status", value: "scheduled", in: line)
+            explicitStatus = .scheduled
+            effectiveStatus = .scheduled
+        } else {
+            line = parser.upsertingToken(named: "status", value: "active", in: line)
+            explicitStatus = .active
+            effectiveStatus = .active
+        }
+
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: line,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: explicitStatus,
+            effectiveStatus: effectiveStatus,
+            scheduledDate: newDate,
+            scheduledTimeWindow: newInterval?.rawValue,
+            scheduledTimeBlock: newInterval,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled
+        )
+    }
+
+    func removeTaskTiming(for block: ScheduleBlock) {
+        guard let state, let task = state.task(for: block.id) else { return }
+        var updatedLine = parser.removingToken(named: "time", in: task.rawLine)
+        updatedLine = parser.removingToken(named: "status", in: updatedLine)
+        
+        let explicitStatus: TaskLifecycleStatus?
+        let effectiveStatus: TaskLifecycleStatus
+        if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+            updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
+            explicitStatus = .completed
+            effectiveStatus = .completed
+        } else {
+            updatedLine = parser.upsertingToken(named: "status", value: "active", in: updatedLine)
+            explicitStatus = .active
+            effectiveStatus = .active
+        }
+
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: explicitStatus,
+            effectiveStatus: effectiveStatus,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: nil,
+            scheduledTimeBlock: nil,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled
+        )
+    }
+
+    func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
+        guard let state = self.state, !group.tasks.isEmpty else { return }
+        let fileURL = group.tasks[0].sourceFileURL
+
+        // 1. Compute new task order optimistically
+        var updatedTasksInGroup = group.tasks
+        updatedTasksInGroup.move(fromOffsets: fromOffsets, toOffset: toOffset)
+
+        // 2. Identify the line numbers corresponding to the slots of these tasks in the file
+        let lineNumbers = group.tasks.map(\.sourceLineNumber)
+
+        // 3. Register optimistic transaction for rollbacks
+        let taskIDs = group.tasks.map(\.id)
+        state.pushTransaction(for: taskIDs)
+
+        // 4. Update the tasks in memory optimistically (updating their sourceLineNumbers to match their new positions)
+        var updatedTasks = state.currentTasks
+        for (i, lineNum) in lineNumbers.enumerated() {
+            let movedTask = updatedTasksInGroup[i]
+            let originalTask = group.tasks[i]
+
+            let updatedTask = TaskItem(
+                id: movedTask.id,
+                rawLine: movedTask.rawLine,
+                displayDescription: movedTask.displayDescription,
+                projectTitle: movedTask.projectTitle,
+                sourceFileURL: movedTask.sourceFileURL,
+                sourceLineNumber: lineNum,
+                sourceLineHash: movedTask.rawLine.sha256Digest,
+                sourceFileModificationDate: originalTask.sourceFileModificationDate,
+                isCompletedCheckbox: movedTask.isCompletedCheckbox,
+                explicitStatus: movedTask.explicitStatus,
+                effectiveStatus: movedTask.effectiveStatus,
+                scheduledDate: movedTask.scheduledDate,
+                scheduledTimeWindow: movedTask.scheduledTimeWindow,
+                scheduledTimeBlock: movedTask.scheduledTimeBlock,
+                rolledCount: movedTask.rolledCount,
+                isRolled: movedTask.isRolled,
+                warnings: movedTask.warnings,
+                isGeneralTask: movedTask.isGeneralTask
+            )
+
+            if let index = updatedTasks.firstIndex(where: { $0.id == movedTask.id }) {
+                updatedTasks[index] = updatedTask
+            }
+        }
+        state.applyOptimisticTasks(updatedTasks)
+
+        // 5. Write to file asynchronously
+        Task(priority: .background) { @MainActor in
+            do {
+                let fileContents = try await worker.readContents(of: fileURL)
+                var lines = fileContents.components(separatedBy: .newlines)
+
+                // Verify hashes of all target lines first to prevent race conditions / stale writes
+                for (i, task) in group.tasks.enumerated() {
+                    guard task.sourceLineNumber < lines.count else {
+                        state.emitBanner("Reorder conflict detected — reloading...")
+                        state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
+                        state.reloadVaultContents()
+                        return
+                    }
+                    let fileLine = lines[task.sourceLineNumber]
+                    if fileLine.sha256Digest != task.sourceLineHash {
+                        state.emitBanner("Reorder conflict detected — reloading...")
+                        state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
+                        state.reloadVaultContents()
+                        return
+                    }
+                }
+
+                // Insert new task representations at pre-existing slots
+                for (i, lineNum) in lineNumbers.enumerated() {
+                    if lineNum < lines.count {
+                        lines[lineNum] = updatedTasksInGroup[i].rawLine
+                    }
+                }
+
+                let updatedContents = lines.joined(separator: "\n")
+                try await worker.overwriteFile(at: fileURL, with: updatedContents)
+
+                state.pruneTransactionStack()
+                state.reloadVaultContents()
+            } catch {
+                state.emitBanner("Unable to save task order")
+                state.revertLatestTransaction(dueTo: error)
+                state.reloadVaultContents()
+            }
+        }
+    }
+
+
+    private func updateCheckbox(in rawLine: String, completed: Bool) -> String {
+        rawLine.replacingOccurrences(
+            of: #"- \[( |/|x|X)\]"#,
+            with: completed ? "- [x]" : "- [ ]",
+            options: .regularExpression
+        )
+    }
+}

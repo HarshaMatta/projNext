@@ -1,0 +1,480 @@
+#if os(macOS)
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct MacTodoView: View {
+    @ObservedObject var workspaceStore: WorkspaceStore
+    var denseRowHeight: CGFloat = 30
+    var expandedProjectGroups: Set<String> = []
+
+    @State private var uiExpandedProjectGroups: Set<String> = []
+    @State private var quickAddDescription: String = ""
+    @State private var quickAddProject: String = "General"
+    @State private var hasDate: Bool = false
+    @State private var quickAddDate: Date = Date()
+    @State private var draggedTask: TaskItem? = nil
+    @State private var editingTask: TaskItem? = nil
+    @FocusState private var isQuickAddFocused: Bool
+
+    init(store: WorkspaceStore) {
+        self.workspaceStore = store
+    }
+
+    var availableProjects: [String] {
+        ["General"] + workspaceStore.projectTitles.filter { $0 != "General" }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("To-do List")
+                        .font(.largeTitle)
+                        .bold()
+                    
+                    // Quick-Add row
+                    HStack(spacing: 12) {
+                        TextField("Add a task...", text: $quickAddDescription)
+                            .focused($isQuickAddFocused)
+                            .onSubmit {
+                                addQuickTask()
+                            }
+                            .textFieldStyle(.roundedBorder)
+                        
+                        Picker("", selection: $quickAddProject) {
+                            ForEach(availableProjects, id: \.self) { project in
+                                Text(project).tag(project)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(width: 120)
+                        .labelsHidden()
+                        
+                        Toggle(isOn: $hasDate) {
+                            Image(systemName: "calendar")
+                        }
+                        .toggleStyle(.button)
+                        .help("Schedule date")
+                        
+                        if hasDate {
+                            DatePicker("", selection: $quickAddDate, displayedComponents: .date)
+                                .datePickerStyle(.compact)
+                                .labelsHidden()
+                                .frame(width: 100)
+                        }
+                        
+                        Button(action: addQuickTask) {
+                            Image(systemName: "plus")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.vertical, 8)
+                    .padding(.horizontal)
+                    .background(Color.surfaceMuted)
+                    .cornerRadius(6)
+                }
+                
+                if workspaceStore.projectTaskGroups.isEmpty {
+                    Text("No tasks found.")
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(workspaceStore.projectTaskGroups) { group in
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Image(systemName: "chevron.right")
+                                    .rotationEffect(uiExpandedProjectGroups.contains(group.title) ? .degrees(90) : .degrees(0))
+                                    .foregroundColor(.secondary)
+                                    .font(.system(size: 11, weight: .bold))
+                                
+                                Text(group.title)
+                                    .font(.title2)
+                                    .bold()
+                                
+                                Spacer()
+                                
+                                Text("\(group.tasks.count) tasks")
+                                    .font(.subheadline)
+                                    .foregroundColor(.secondary)
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                    if uiExpandedProjectGroups.contains(group.title) {
+                                        uiExpandedProjectGroups.remove(group.title)
+                                    } else {
+                                        uiExpandedProjectGroups.insert(group.title)
+                                    }
+                                }
+                            }
+                            .padding(.bottom, 4)
+
+                            if uiExpandedProjectGroups.contains(group.title) {
+                                ForEach(group.tasks) { task in
+                                    MacTaskRow(
+                                        task: task,
+                                        projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
+                                        availableProjectTitles: availableProjects,
+                                        workspaceStore: workspaceStore
+                                    )
+                                    .frame(height: denseRowHeight)
+                                    .padding(.leading, 8)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture(count: 2) {
+                                        editingTask = task
+                                    }
+                                    .contextMenu {
+                                        Button("Edit Task...") {
+                                            editingTask = task
+                                        }
+                                        
+                                        Divider()
+                                        
+                                        Button(task.isCompletedCheckbox ? "Mark Incomplete" : "Mark Complete") {
+                                            workspaceStore.toggleTaskCompletion(task)
+                                        }
+                                        
+                                        Menu("Move to Project") {
+                                            let otherProjects = workspaceStore.projectTitles.filter { $0 != task.projectTitle }
+                                            if otherProjects.isEmpty {
+                                                Text("No other projects")
+                                                    .foregroundColor(.secondary)
+                                            } else {
+                                                ForEach(otherProjects, id: \.self) { projectTitle in
+                                                    Button(projectTitle) {
+                                                        workspaceStore.moveTask(task, toProject: projectTitle)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        
+                                        Divider()
+                                        
+                                        Button("Delete Task", role: .destructive) {
+                                            workspaceStore.deleteTask(taskID: task.id)
+                                        }
+                                    }
+                                    .onDrag {
+                                        self.draggedTask = task
+                                        return NSItemProvider(object: task.id as NSString)
+                                    }
+                                    .onDrop(of: [.text], delegate: TaskDropDelegate(
+                                        item: task,
+                                        group: group,
+                                        draggedItem: $draggedTask,
+                                        onMove: { fromOffsets, toOffset in
+                                            self.reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
+                                        }
+                                    ))
+                                }
+                            }
+                        }
+                        .padding()
+                        .background(Color.surface)
+                        .cornerRadius(8)
+                    }
+                }
+            }
+            .padding()
+        }
+        .background(Color.canvas)
+        .popover(item: $editingTask) { task in
+            MacTaskEditorPopover(
+                task: task,
+                workspaceStore: workspaceStore,
+                availableProjectTitles: availableProjects
+            )
+            .frame(width: 320)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macFocusQuickAdd)) { _ in
+            isQuickAddFocused = true
+        }
+        .onAppear {
+            if expandedProjectGroups.isEmpty {
+                uiExpandedProjectGroups = Set(workspaceStore.projectTaskGroups.map(\.title))
+            } else {
+                uiExpandedProjectGroups = expandedProjectGroups
+            }
+            if let firstProject = workspaceStore.projectTitles.first {
+                quickAddProject = firstProject
+            }
+        }
+        .onChange(of: workspaceStore.projectTaskGroups.map(\.title)) { oldTitles, newTitles in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                let newlyAdded = Set(newTitles).subtracting(Set(oldTitles))
+                uiExpandedProjectGroups.formUnion(newlyAdded)
+            }
+        }
+    }
+
+    private func isoDateString(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = .current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    func addQuickTask() {
+        let trimmedDesc = quickAddDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedDesc.isEmpty else { return }
+        
+        let dateParam = hasDate ? isoDateString(for: quickAddDate) : nil
+        let projectParam = quickAddProject == "General" ? nil : quickAddProject
+        
+        workspaceStore.createTask(description: trimmedDesc, projectTitle: projectParam, scheduledDate: dateParam)
+        quickAddDescription = ""
+        hasDate = false
+    }
+
+    func addTask(title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        workspaceStore.createTask(description: trimmed, projectTitle: "General", scheduledDate: nil)
+    }
+
+    func reorderTasks(fromOffsets: IndexSet, toOffset: Int) {
+        guard let firstGroup = workspaceStore.projectTaskGroups.first else { return }
+        reorderTasks(in: firstGroup, fromOffsets: fromOffsets, toOffset: toOffset)
+    }
+
+    func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
+        workspaceStore.reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
+    }
+}
+
+struct TaskDropDelegate: DropDelegate {
+    let item: TaskItem
+    let group: ProjectTaskGroup
+    @Binding var draggedItem: TaskItem?
+    let onMove: (IndexSet, Int) -> Void
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggedItem = nil
+        return true
+    }
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged = draggedItem else { return }
+        guard dragged.id != item.id else { return }
+        guard dragged.projectTitle == item.projectTitle else { return }
+
+        guard let fromIndex = group.tasks.firstIndex(where: { $0.id == dragged.id }),
+              let toIndex = group.tasks.firstIndex(where: { $0.id == item.id }) else { return }
+
+        if fromIndex != toIndex {
+            onMove(IndexSet(integer: fromIndex), toIndex > fromIndex ? toIndex + 1 : toIndex)
+        }
+    }
+}
+
+// MARK: - Mac Task Row
+struct MacTaskRow: View {
+    let task: TaskItem
+    let projectPalette: ProjectPalette
+    let availableProjectTitles: [String]
+    @ObservedObject var workspaceStore: WorkspaceStore
+    @Environment(\.colorScheme) private var colorScheme
+    
+    var projectColor: Color {
+        if projectPalette == .none {
+            return Color.inkSecondary
+        } else {
+            return PaperTheme.color(for: projectPalette, isLight: colorScheme != .dark)
+        }
+    }
+    
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            // Circular checkbox
+            Button(action: {
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                    workspaceStore.toggleTaskCompletion(task)
+                }
+            }) {
+                ZStack {
+                    if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+                        Circle()
+                            .fill(projectColor)
+                            .frame(width: 14, height: 14)
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundColor(Color.surface)
+                    } else {
+                        Circle()
+                            .stroke(projectColor, lineWidth: 1)
+                            .frame(width: 14, height: 14)
+                    }
+                }
+                .frame(width: 20, height: 20)
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            
+            // Task description
+            Text(task.displayDescription)
+                .font(.editorialSans(13, weight: .medium))
+                .strikethrough(task.isCompletedCheckbox || task.effectiveStatus == .completed, color: Color.inkMuted)
+                .foregroundColor((task.isCompletedCheckbox || task.effectiveStatus == .completed) ? .secondary : .primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            
+            // Warnings
+            if task.showsFormatWarning {
+                HStack(spacing: 3) {
+                    ForEach(task.warnings) { warning in
+                        Text(warning.label)
+                            .font(.organicMono(8, weight: .bold))
+                            .foregroundColor(.inkPrimary)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.surfaceAccentSelected)
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+            
+            Spacer()
+            
+            // Date pill
+            if let scheduledDate = task.scheduledDate {
+                Text(task.dateString)
+                    .font(.system(size: 10, weight: .medium))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(projectColor.opacity(0.12))
+                    .foregroundColor(projectColor)
+                    .clipShape(Capsule())
+            }
+            
+            // Time / Duration
+            if let durationStr = formattedDurationString(for: task) {
+                Text(durationStr)
+                    .font(.organicMono(10, weight: .medium))
+                    .foregroundColor(.inkSecondary)
+            }
+        }
+    }
+    
+    // Duration formatting helper (same as TaskRowView)
+    private func formattedDurationString(for task: TaskItem) -> String? {
+        guard let block = task.scheduledTimeBlock else { return nil }
+        let timeRegex = try! NSRegularExpression(pattern: #"\[time:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+        let range = NSRange(task.rawLine.startIndex..<task.rawLine.endIndex, in: task.rawLine)
+        if let match = timeRegex.firstMatch(in: task.rawLine, range: range) {
+            if let tokenRange = Range(match.range(at: 1), in: task.rawLine) {
+                let token = String(task.rawLine[tokenRange]).normalizedWhitespace()
+                if !token.contains("-") {
+                    return String(format: "%02d:%02d", block.startHour, block.startMinute)
+                }
+            }
+        }
+        
+        let startStr = String(format: "%02d:%02d", block.startHour, block.startMinute)
+        let minutes = block.durationInMinutes
+        if minutes < 60 {
+            return "\(startStr) (\(minutes)m)"
+        } else {
+            let hoursDecimal = Double(minutes) / 60.0
+            let formattedHours: String
+            if hoursDecimal.truncatingRemainder(dividingBy: 1) == 0 {
+                formattedHours = String(format: "%.0f", hoursDecimal)
+            } else {
+                let str = String(format: "%.2f", hoursDecimal)
+                if str.hasSuffix(".00") {
+                    formattedHours = String(str.dropLast(3))
+                } else if str.hasSuffix("0") {
+                    formattedHours = String(str.dropLast())
+                } else {
+                    formattedHours = str
+                }
+            }
+            return "\(startStr) (\(formattedHours)h)"
+        }
+    }
+}
+
+// MARK: - Mac Task Editor Popover
+struct MacTaskEditorPopover: View {
+    let task: TaskItem
+    @ObservedObject var workspaceStore: WorkspaceStore
+    let availableProjectTitles: [String]
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var draftDescription: String = ""
+    @State private var selectedProjectTitle: String = "General"
+    @State private var includesScheduledDate: Bool = false
+    @State private var draftScheduledDate: Date = Date()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Edit Task")
+                .font(.headline)
+
+            TextField("Task name", text: $draftDescription)
+                .textFieldStyle(.roundedBorder)
+
+            Picker("Project", selection: $selectedProjectTitle) {
+                ForEach(availableProjectTitles, id: \.self) { title in
+                    Text(title).tag(title)
+                }
+            }
+            .pickerStyle(.menu)
+
+            Toggle("Schedule Date", isOn: $includesScheduledDate)
+
+            if includesScheduledDate {
+                DatePicker("Date", selection: $draftScheduledDate, displayedComponents: .date)
+                    .datePickerStyle(.compact)
+            }
+
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.plain)
+                Spacer()
+                Button("Save") {
+                    let cleanDesc = draftDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !cleanDesc.isEmpty && cleanDesc != task.displayDescription {
+                        workspaceStore.updateTaskDescription(task, newDescription: cleanDesc)
+                    }
+                    let newDate = includesScheduledDate ? isoDateString(for: draftScheduledDate) : nil
+                    if newDate != task.scheduledDate {
+                        workspaceStore.updateTaskScheduledDate(task, newScheduledDate: newDate)
+                    }
+                    if selectedProjectTitle != task.projectTitle {
+                        workspaceStore.moveTask(task, toProject: selectedProjectTitle)
+                    }
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding()
+        .onAppear {
+            draftDescription = task.displayDescription
+            selectedProjectTitle = task.projectTitle
+            includesScheduledDate = task.scheduledDate != nil
+            if let dateStr = task.scheduledDate, let date = dateFromString(dateStr) {
+                draftScheduledDate = date
+            } else {
+                draftScheduledDate = Date()
+            }
+        }
+    }
+
+    private func isoDateString(for date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = .current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
+    }
+
+    private func dateFromString(_ string: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.calendar = .current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: string)
+    }
+}
+#endif

@@ -1,0 +1,28 @@
+.DS_Store
+build.log
+.agents/
+
+# Xcode local state
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+
+# Swift Package Manager / build outputs
+.build/
+build/
+*.swiftpm/
+
+# App/package products
+*.app
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Editor and local environment files
+.vscode/
+.idea/
+*.swp
+*.swo
+.env
+.env.*

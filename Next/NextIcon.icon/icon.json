@@ -1,0 +1,110 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "display-p3:0.72157,0.71373,0.69804,1.00000",
+      "display-p3:0.96191,0.94971,0.93115,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 1
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 0.3
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "HELLO.svg",
+          "name" : "HELLO",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              171.49437750000004,
+              781.0405472411999
+            ]
+          }
+        },
+        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "display-p3:0.80859,0.79639,0.78027,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "extended-gray:1.00000,1.00000"
+              }
+            }
+          ],
+          "image-name" : "HELLO.svg",
+          "name" : "HELLO",
+          "position" : {
+            "scale" : 1.32,
+            "translation-in-points" : [
+              137.32861079999998,
+              142.083709716768
+            ]
+          }
+        },
+        {
+          "image-name" : "pen-nib-svgrepo-com 1.svg",
+          "name" : "pen-nib-svgrepo-com 1",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              402.6776625,
+              667.7265625
+            ]
+          }
+        },
+        {
+          "fill-specializations" : [
+            {
+              "appearance" : "dark",
+              "value" : {
+                "solid" : "display-p3:0.80859,0.79639,0.78027,1.00000"
+              }
+            },
+            {
+              "appearance" : "tinted",
+              "value" : {
+                "solid" : "extended-gray:1.00000,1.00000"
+              }
+            }
+          ],
+          "image-name" : "pen-nib-svgrepo-com 1.svg",
+          "name" : "pen-nib-svgrepo-com 1",
+          "position" : {
+            "scale" : 1.32,
+            "translation-in-points" : [
+              0.4274374999998827,
+              -192.67088999999999
+            ]
+          }
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
