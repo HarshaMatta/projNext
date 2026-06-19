@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-struct KeychainService: Sendable {
+nonisolated struct KeychainService: Sendable {
     enum KeychainError: Error, Equatable {
         case storeFailed(OSStatus)
         case retrieveFailed(OSStatus)

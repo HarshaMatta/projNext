@@ -79,7 +79,10 @@ nonisolated protocol MarkdownTaskParsing: Sendable {
 }
 
 nonisolated protocol AIProviding {
-    func respond(to prompt: String, projectTitles: [String]) async -> AIProviderResponse
+    func generateResponse(
+        for messages: [ChatMessage],
+        context: MarkdownTaskParser.CompactedContext
+    ) async throws -> AIProviderResponse
 }
 
 nonisolated protocol DateProviding: Sendable {

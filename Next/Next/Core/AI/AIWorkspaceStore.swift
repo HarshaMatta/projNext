@@ -110,7 +110,23 @@ final class AIWorkspaceStore: ObservableObject {
 
     private func requestResponse(for prompt: String, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) async {
         respondingConversationID = conversationID
-        let response = await provider.respond(to: prompt, projectTitles: workspaceRouter.projectTitles)
+
+        let context = MarkdownTaskParser.CompactedContext(
+            projectTitle: workspaceRouter.projectTitles.first ?? "Workspace",
+            activeLines: [],
+            flaggedLines: [],
+            droppedArchiveCount: 0
+        )
+        let messages = conversations.first { $0.id == conversationID }?.messages ?? [
+            ChatMessage(sender: .user, text: prompt)
+        ]
+
+        let response: AIProviderResponse
+        do {
+            response = try await provider.generateResponse(for: messages, context: context)
+        } catch {
+            response = .commentary("I couldn't complete that request. Please try again.")
+        }
 
         switch response {
         case let .commentary(text):
@@ -163,15 +179,19 @@ final class AIWorkspaceStore: ObservableObject {
 }
 
 struct MockAIProvider: AIProviding {
-    func respond(to prompt: String, projectTitles: [String]) async -> AIProviderResponse {
+    func generateResponse(
+        for messages: [ChatMessage],
+        context: MarkdownTaskParser.CompactedContext
+    ) async throws -> AIProviderResponse {
         // Brief pause so the UI doesn't flash instantaneously — local heuristics are
         // intentionally fast; we are transparent about this via the disclosure banner.
         try? await Task.sleep(nanoseconds: 150_000_000) // 150ms
+        let prompt = messages.last?.text ?? ""
         let normalizedPrompt = prompt.lowercased()
         let taskIntentTokens = ["task", "todo", "to-do", "add", "follow up", "remember", "schedule"]
 
         if taskIntentTokens.contains(where: normalizedPrompt.contains) {
-            let preferredProject = projectTitles.first(where: { normalizedPrompt.contains($0.lowercased()) })
+            let preferredProject = normalizedPrompt.contains(context.projectTitle.lowercased()) ? context.projectTitle : nil
             let proposalLine = "- [ ] \(prompt.normalizedWhitespace()) [status: active]"
             return .proposal(
                 AITaskProposal(

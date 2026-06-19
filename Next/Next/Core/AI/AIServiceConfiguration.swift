@@ -1,11 +1,11 @@
 import Foundation
 
-enum AIServiceConfiguration: Sendable {
+nonisolated enum AIServiceConfiguration: Sendable {
     case byok(provider: ExternalProvider, apiKey: String)
     case subscriptionProxy(sessionToken: String)
 }
 
-enum ExternalProvider: Hashable, Sendable {
+nonisolated enum ExternalProvider: Hashable, Sendable {
     case anthropic
     case openAI
     #if DEBUG

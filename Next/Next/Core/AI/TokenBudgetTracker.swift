@@ -9,7 +9,7 @@ nonisolated struct TokenUsage: Equatable, Sendable {
     }
 }
 
-final class TokenBudgetTracker {
+nonisolated final class TokenBudgetTracker {
     static let shared = TokenBudgetTracker()
 
     enum BudgetError: Error, Equatable {
