@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 struct ScheduleTimelineGrid: View {
@@ -31,17 +30,14 @@ struct ScheduleTimelineGrid: View {
     let updateTaskInterval: (ScheduleBlock, TimeIntervalBlock) -> Void
     let executeTimelineDrop: (TaskItem, String, String) -> Void
 
-    @State private var nowYOffset: CGFloat = 0
-    @State private var todayDateString: String = ""
     @State private var hasScrolledToCurrentTime = false
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var activeEditBlockID: String? = nil
     @State private var blockEditState: BlockEditState = .idle
     @State private var showEditSheet = false
     @State private var selectedBlock: ScheduleBlock? = nil
-
-    private let timer = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private var dayColumnWidth: CGFloat {
         ScheduleTimelineLayoutMetrics.dayColumnWidth(screenWidth: screenWidth, columnCount: columnCount)
@@ -88,21 +84,6 @@ struct ScheduleTimelineGrid: View {
         isLightMode ? .white : Color.warmAlabaster
     }
 
-    private func updateNowIndicator() {
-        let now = Date()
-        let calendar = Calendar.current
-        let hour = calendar.component(.hour, from: now)
-        let minute = calendar.component(.minute, from: now)
-        let totalMinutes = CGFloat(hour * 60 + minute)
-        self.nowYOffset = (totalMinutes / 1440.0) * totalCanvasHeight
-        
-        // BUG-20: Use static formatter; only assign if date actually changed to avoid spurious re-renders
-        let newDateString = Self.isoDateFormatter.string(from: now)
-        if newDateString != todayDateString {
-            todayDateString = newDateString
-        }
-    }
-
     var body: some View {
         let colWidth = dayColumnWidth
         let canvasHeight = totalCanvasHeight
@@ -121,7 +102,7 @@ struct ScheduleTimelineGrid: View {
                             .foregroundColor(headerSecondaryInk)
                         
                         // Date number (e.g. "15") below it — 14px, primary text color
-                        if day.date == todayDateString {
+                        if day.date == Self.isoDateFormatter.string(from: Date()) {
                             Text(parseDateNumber(from: day.date))
                                 .font(.editorialSans(14, weight: .bold))
                                 .foregroundColor(todayBadgeTextColor)
@@ -182,7 +163,6 @@ struct ScheduleTimelineGrid: View {
                                             .offset(y: y)
                                     }
                                 }
-                                .drawingGroup()
                                 
                                 // Foreground Task Card Layers
                                 ForEach(blocks) { block in
@@ -224,25 +204,16 @@ struct ScheduleTimelineGrid: View {
                                                 }
                                         )
                                         .opacity(activeEditBlockID != nil && !isTarget ? 0.40 : 1.0)
-                                        .blur(radius: activeEditBlockID != nil && !isTarget ? 1.0 : 0.0)
-                                        .compositingGroup()
-                                        .animation(.easeInOut(duration: 0.2), value: activeEditBlockID)
+                                        .animation(PaperMotion.animation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion), value: activeEditBlockID)
                                     }
                                 }
                                 
                                 // Real-time "now" indicator (only on today's column)
-                                if day.date == todayDateString {
-                                    Path { path in
-                                        path.move(to: CGPoint(x: 0, y: nowYOffset))
-                                        path.addLine(to: CGPoint(x: colWidth, y: nowYOffset))
-                                    }
-                                    .stroke(Color.accentPill, lineWidth: 2)
-                                    
-                                    Circle()
-                                        .fill(Color.accentPill)
-                                        .frame(width: 7, height: 7)
-                                        .position(x: 0, y: nowYOffset)
-                                }
+                                ScheduleTimelineNowIndicator(
+                                    dayDate: day.date,
+                                    columnWidth: colWidth,
+                                    canvasHeight: canvasHeight
+                                )
                             }
                             .frame(width: colWidth, height: canvasHeight)
                             .background(canvasFillColor)
@@ -272,16 +243,12 @@ struct ScheduleTimelineGrid: View {
                     .padding(.horizontal, ScheduleTimelineLayoutMetrics.panelPadding)
                 }
                 .onAppear {
-                    updateNowIndicator()
                     if !hasScrolledToCurrentTime {
                         let currentHour = Calendar.current.component(.hour, from: Date())
                         let targetHour = max(0, currentHour - 1)
                         verticalProxy.scrollTo(targetHour, anchor: .top)
                         hasScrolledToCurrentTime = true
                     }
-                }
-                .onReceive(timer) { _ in
-                    updateNowIndicator()
                 }
             }
         }
@@ -294,7 +261,7 @@ struct ScheduleTimelineGrid: View {
                     .presentationDetents([.height(380)])
                     .presentationDragIndicator(.visible)
                     .presentationCornerRadius(24)
-                    .presentationBackground(Color(red: 250/255, green: 248/255, blue: 245/255))
+                    .presentationBackground(Color.canvas)
             }
         }
     }
@@ -345,5 +312,43 @@ struct ScheduleTimelineGrid: View {
         // BUG-19: Use static cached formatters
         guard let date = Self.isoDateFormatter.date(from: dateString) else { return "" }
         return Self.dateNumberFormatter.string(from: date)
+    }
+}
+
+private struct ScheduleTimelineNowIndicator: View {
+    private static let isoDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    let dayDate: String
+    let columnWidth: CGFloat
+    let canvasHeight: CGFloat
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            if Self.isoDateFormatter.string(from: context.date) == dayDate {
+                let calendar = Calendar.current
+                let totalMinutes = CGFloat(
+                    calendar.component(.hour, from: context.date) * 60
+                    + calendar.component(.minute, from: context.date)
+                )
+                let yOffset = (totalMinutes / 1440) * canvasHeight
+
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: yOffset))
+                    path.addLine(to: CGPoint(x: columnWidth, y: yOffset))
+                }
+                .stroke(Color.accentPill, lineWidth: 2)
+
+                Circle()
+                    .fill(Color.accentPill)
+                    .frame(width: 7, height: 7)
+                    .position(x: 0, y: yOffset)
+            }
+        }
     }
 }

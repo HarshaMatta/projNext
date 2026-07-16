@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 
 struct MacTodoView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
+    let startChat: (String) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var denseRowHeight: CGFloat = 30
     var expandedProjectGroups: Set<String> = []
 
@@ -14,23 +17,29 @@ struct MacTodoView: View {
     @State private var quickAddDate: Date = Date()
     @State private var draggedTask: TaskItem? = nil
     @State private var editingTask: TaskItem? = nil
+    @State private var colorEditingGroup: ProjectTaskGroup? = nil
     @FocusState private var isQuickAddFocused: Bool
 
-    init(store: WorkspaceStore) {
+    init(store: WorkspaceStore, startChat: @escaping (String) -> Void = { _ in }) {
         self.workspaceStore = store
+        self.startChat = startChat
     }
 
     var availableProjects: [String] {
         ["General"] + workspaceStore.projectTitles.filter { $0 != "General" }
     }
 
+    private var effectiveRowHeight: CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? max(denseRowHeight, 40) : denseRowHeight
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            LazyVStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("To-do List")
-                        .font(.largeTitle)
-                        .bold()
+                        .font(.literarySerif(30, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
                     
                     // Quick-Add row
                     HStack(spacing: 12) {
@@ -39,7 +48,11 @@ struct MacTodoView: View {
                             .onSubmit {
                                 addQuickTask()
                             }
-                            .textFieldStyle(.roundedBorder)
+                            .font(.editorialSans(14))
+                            .textFieldStyle(.plain)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 32)
+                            .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.emphasisLine)
                         
                         Picker("", selection: $quickAddProject) {
                             ForEach(availableProjects, id: \.self) { project in
@@ -65,13 +78,16 @@ struct MacTodoView: View {
                         
                         Button(action: addQuickTask) {
                             Image(systemName: "plus")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(Color.inkPrimary)
+                                .frame(width: 32, height: 32)
+                                .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine, shadow: true)
                         }
                         .buttonStyle(.plain)
                     }
                     .padding(.vertical, 8)
                     .padding(.horizontal)
-                    .background(Color.surfaceMuted)
-                    .cornerRadius(6)
+                    .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: true)
                 }
                 
                 if workspaceStore.projectTaskGroups.isEmpty {
@@ -87,18 +103,26 @@ struct MacTodoView: View {
                                     .font(.system(size: 11, weight: .bold))
                                 
                                 Text(group.title)
-                                    .font(.title2)
-                                    .bold()
+                                    .font(.literarySerif(20, weight: .semibold))
+                                    .foregroundStyle(Color.inkPrimary)
                                 
                                 Spacer()
                                 
                                 Text("\(group.tasks.count) tasks")
-                                    .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                                    .font(.organicMono(10, weight: .medium))
+                                    .foregroundStyle(Color.inkMuted)
                             }
                             .contentShape(Rectangle())
+                            .contextMenu {
+                                Button("Edit Project Color…") {
+                                    colorEditingGroup = group
+                                }
+                                Button("Ask AI about this Project") {
+                                    startChat(TodoAIHandoffPrompt.project(group.title))
+                                }
+                            }
                             .onTapGesture {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
                                     if uiExpandedProjectGroups.contains(group.title) {
                                         uiExpandedProjectGroups.remove(group.title)
                                     } else {
@@ -109,15 +133,18 @@ struct MacTodoView: View {
                             .padding(.bottom, 4)
 
                             if uiExpandedProjectGroups.contains(group.title) {
-                                ForEach(group.tasks) { task in
+                                LazyVStack(spacing: 0) {
+                                    ForEach(group.tasks) { task in
                                     MacTaskRow(
                                         task: task,
                                         projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
                                         availableProjectTitles: availableProjects,
                                         workspaceStore: workspaceStore
                                     )
-                                    .frame(height: denseRowHeight)
-                                    .padding(.leading, 8)
+                                    .frame(minHeight: effectiveRowHeight)
+                                    .padding(.horizontal, 8)
+                                    .background(Color.surfaceMuted.opacity(0.55))
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     .contentShape(Rectangle())
                                     .onTapGesture(count: 2) {
                                         editingTask = task
@@ -148,6 +175,12 @@ struct MacTodoView: View {
                                         }
                                         
                                         Divider()
+
+                                        Button("Ask AI about this Task") {
+                                            startChat(TodoAIHandoffPrompt.task(task))
+                                        }
+
+                                        Divider()
                                         
                                         Button("Delete Task", role: .destructive) {
                                             workspaceStore.deleteTask(taskID: task.id)
@@ -165,12 +198,12 @@ struct MacTodoView: View {
                                             self.reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
                                         }
                                     ))
+                                    }
                                 }
                             }
                         }
                         .padding()
-                        .background(Color.surface)
-                        .cornerRadius(8)
+                        .paperCardStyle()
                     }
                 }
             }
@@ -184,6 +217,10 @@ struct MacTodoView: View {
                 availableProjectTitles: availableProjects
             )
             .frame(width: 320)
+        }
+        .popover(item: $colorEditingGroup) { group in
+            MacProjectColorPopover(group: group, workspaceStore: workspaceStore)
+                .frame(minWidth: 320)
         }
         .onReceive(NotificationCenter.default.publisher(for: .macFocusQuickAdd)) { _ in
             isQuickAddFocused = true
@@ -199,7 +236,7 @@ struct MacTodoView: View {
             }
         }
         .onChange(of: workspaceStore.projectTaskGroups.map(\.title)) { oldTitles, newTitles in
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+            PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
                 let newlyAdded = Set(newTitles).subtracting(Set(oldTitles))
                 uiExpandedProjectGroups.formUnion(newlyAdded)
             }
@@ -242,6 +279,40 @@ struct MacTodoView: View {
     }
 }
 
+enum TodoAIHandoffPrompt {
+    static func task(_ task: TaskItem) -> String {
+        "Help me plan this task: \"\(task.displayDescription)\" in the \"\(task.projectTitle)\" project."
+    }
+
+    static func project(_ projectTitle: String) -> String {
+        "Help me review and plan the \"\(projectTitle)\" project."
+    }
+}
+
+private struct MacProjectColorPopover: View {
+    let group: ProjectTaskGroup
+    @ObservedObject var workspaceStore: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(group.title)
+                .font(.literarySerif(20, weight: .semibold))
+                .foregroundStyle(Color.inkPrimary)
+
+            ProjectPalettePicker(
+                projectTitle: group.title,
+                selectedPalette: ProjectAccentCatalog.shared.palette(for: group.title)
+            ) { palette in
+                workspaceStore.updateProjectColor(for: group.title, to: palette)
+                dismiss()
+            }
+        }
+        .padding(16)
+        .background(Color.canvas)
+    }
+}
+
 struct TaskDropDelegate: DropDelegate {
     let item: TaskItem
     let group: ProjectTaskGroup
@@ -274,6 +345,7 @@ struct MacTaskRow: View {
     let availableProjectTitles: [String]
     @ObservedObject var workspaceStore: WorkspaceStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     var projectColor: Color {
         if projectPalette == .none {
@@ -287,7 +359,7 @@ struct MacTaskRow: View {
         HStack(alignment: .center, spacing: 8) {
             // Circular checkbox
             Button(action: {
-                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                PaperMotion.perform(.spring(response: 0.25, dampingFraction: 0.8), reduceMotion: reduceMotion) {
                     workspaceStore.toggleTaskCompletion(task)
                 }
             }) {

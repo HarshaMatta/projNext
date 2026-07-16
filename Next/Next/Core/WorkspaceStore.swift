@@ -360,7 +360,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     func revertLatestTransaction(dueTo error: Error) {
         guard let records = transactionStack.popRollbackTransaction() else { return }
 
-        withAnimation(.spring(response: 0.38, dampingFraction: 0.75)) {
+        PaperMotion.perform(
+            .spring(response: 0.38, dampingFraction: 0.75),
+            reduceMotion: PaperMotion.systemReduceMotionEnabled
+        ) {
             var updatedTasks = currentTasks
             for record in records {
                 if let previousState = record.previousTaskState {

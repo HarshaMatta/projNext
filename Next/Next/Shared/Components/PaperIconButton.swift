@@ -15,10 +15,7 @@ struct PaperIconButton: View {
                 .frame(width: 44, height: 44)
                 .background(fill)
                 .clipShape(Circle())
-                .overlay(
-                    Circle()
-                        .stroke(PaperTheme.emphasisLine, lineWidth: PaperTheme.borderWidth)
-                )
+                .paperControlBorder(Circle(), stroke: PaperTheme.emphasisLine)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)

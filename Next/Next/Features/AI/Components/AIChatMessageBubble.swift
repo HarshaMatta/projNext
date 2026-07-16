@@ -48,12 +48,7 @@ struct AIChatMessageBubble: View {
             }
         }
         .padding(14)
-        .background(Color.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(PaperTheme.softLine, lineWidth: 0.5)
-        )
+        .paperSurface(fill: Color.surface, stroke: PaperTheme.softLine)
     }
 
     private var senderLabel: String {

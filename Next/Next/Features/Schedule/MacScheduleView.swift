@@ -6,6 +6,27 @@ import UniformTypeIdentifiers
 struct MacScheduleView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let isoDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static let dayTitleFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEE d"
+        return formatter
+    }()
+
+    private static let headerDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMMM d, yyyy"
+        return formatter
+    }()
 
     // Layout constants from design spec (internal for test access)
     var stagingRibbonHeight: CGFloat = 88
@@ -25,13 +46,9 @@ struct MacScheduleView: View {
 
     private var visibleDays: [ScheduleDay] {
         let count = selectedSpan.columnCount
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd"
-        let titleFmt = DateFormatter()
-        titleFmt.dateFormat = "EEE d"
         return (0..<count).compactMap { offset in
             guard let d = Calendar.current.date(byAdding: .day, value: offset, to: centerDate) else { return nil }
-            return ScheduleDay(title: titleFmt.string(from: d), date: fmt.string(from: d))
+            return ScheduleDay(title: Self.dayTitleFormatter.string(from: d), date: Self.isoDateFormatter.string(from: d))
         }
     }
 
@@ -50,21 +67,19 @@ struct MacScheduleView: View {
     private var darkPaper: Color { Color(red: 28/255, green: 28/255, blue: 30/255) }
 
     private var canvasBackground: Color {
-        isLightMode ? Color.warmAlabaster : darkPaper
+        Color.canvas
     }
 
     private var headerBackground: Color {
-        isLightMode ? Color.linen : darkPaper
+        Color.surface
     }
 
     private var ribbonBackground: Color {
-        isLightMode ? Color.linen : darkPaper
+        Color.surfaceMuted
     }
 
     private func isoToday() -> String {
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd"
-        return fmt.string(from: today)
+        Self.isoDateFormatter.string(from: today)
     }
 
     var body: some View {
@@ -72,12 +87,8 @@ struct MacScheduleView: View {
             // ── Canvas Toolbar ──────────────────────────────────────────
             canvasToolbar
 
-            Divider()
-
             // ── Staging Ribbon ──────────────────────────────────────────
             stagingRibbon
-
-            Divider()
 
             // ── Timeline Grid ───────────────────────────────────────────
             GeometryReader { geo in
@@ -104,7 +115,7 @@ struct MacScheduleView: View {
             .frame(width: 320)
         }
         .onReceive(NotificationCenter.default.publisher(for: .macJumpToToday)) { _ in
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+            PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
                 centerDate = today
             }
         }
@@ -121,8 +132,7 @@ struct MacScheduleView: View {
     func dropTaskOnTimeline(taskID: String, toTime: String) {
         guard let task = workspaceStore.task(for: taskID) else { return }
         let today = {
-            let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"
-            return fmt.string(from: Calendar.current.startOfDay(for: .now))
+            Self.isoDateFormatter.string(from: Calendar.current.startOfDay(for: .now))
         }()
         workspaceStore.scheduleTask(task, on: today, timeWindow: toTime)
     }
@@ -145,24 +155,31 @@ struct MacScheduleView: View {
             // Day navigation
             Button(action: { shiftDays(by: -1) }) {
                 Image(systemName: "chevron.left")
+                    .frame(width: 24, height: 24)
+                    .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
             }
             .buttonStyle(.plain)
             .keyboardShortcut("[", modifiers: .command)
 
             Button(action: { shiftDays(by: 1) }) {
                 Image(systemName: "chevron.right")
+                    .frame(width: 24, height: 24)
+                    .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
             }
             .buttonStyle(.plain)
             .keyboardShortcut("]", modifiers: .command)
 
             Button("Today") {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
                     centerDate = today
                 }
             }
             .buttonStyle(.plain)
             .keyboardShortcut("t", modifiers: .command)
             .foregroundColor(.steelBlue)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
 
             Spacer()
 
@@ -173,18 +190,18 @@ struct MacScheduleView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(headerBackground)
+        .paperSurface(fill: headerBackground, stroke: PaperTheme.emphasisLine, shadow: true)
+        .padding(12)
+        .padding(.bottom, 0)
     }
 
     private var headerDateLabel: String {
-        let fmt = DateFormatter()
-        fmt.dateFormat = "MMMM d, yyyy"
-        return fmt.string(from: centerDate)
+        Self.headerDateFormatter.string(from: centerDate)
     }
 
     private func shiftDays(by count: Int) {
         guard let newDate = Calendar.current.date(byAdding: .day, value: count, to: centerDate) else { return }
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
             centerDate = newDate
         }
     }
@@ -210,7 +227,7 @@ struct MacScheduleView: View {
                 }
 
                 // Visual drop hint at end
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(Color.inkMuted.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     .frame(width: 90, height: 56)
                     .overlay(
@@ -223,7 +240,9 @@ struct MacScheduleView: View {
             .padding(.vertical, 16)
         }
         .frame(height: stagingRibbonHeight)
-        .background(ribbonBackground)
+        .paperSurface(fill: ribbonBackground, stroke: PaperTheme.line, shadow: true)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
     }
 
     // MARK: - Time Gutter
@@ -414,12 +433,7 @@ struct MacStagingChip: View {
         .frame(height: 56)
         .padding(.horizontal, 8)
         .padding(.vertical, 6)
-        .background(chipBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(chipBorder, lineWidth: 0.5)
-        )
+        .paperSurface(fill: chipBackground, stroke: chipBorder, shadow: true)
     }
 }
 
@@ -483,14 +497,14 @@ struct MacScheduleBlockView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Card background
-            RoundedRectangle(cornerRadius: 7)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(cardFillColor.opacity(block.isCompleted ? 0.5 : 1.0))
             if !isLightMode {
-                RoundedRectangle(cornerRadius: 7)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(cardTintColor.opacity(0.14))
             }
-            RoundedRectangle(cornerRadius: 7)
-                .stroke(cardBorderColor.opacity(isHovered ? 1.0 : 0.8), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(isHovered ? PaperTheme.emphasisLine : cardBorderColor, lineWidth: isHovered ? 1 : 0.5)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(block.title)
@@ -521,6 +535,7 @@ struct MacScheduleBlockView: View {
                 .padding(4)
             }
         }
+        .shadow(color: PaperTheme.shadow.opacity(isHovered ? 1 : 0.55), radius: isHovered ? 3 : 2, x: 0, y: 1)
         .onHover { isHovered = $0 }
         .onTapGesture(count: 2) { onDoubleClick() }
         .contextMenu {

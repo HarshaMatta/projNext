@@ -41,21 +41,11 @@ struct AIProposalCard: View {
                     .font(.editorialSans(12, weight: .bold))
                     .foregroundStyle(Color.inkPrimary)
                     .frame(minWidth: 84, minHeight: 44)
-                    .background(Color.surfaceSuccess)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(Color.matcha, lineWidth: 0.5)
-                    )
+                    .paperSurface(fill: Color.surfaceSuccess, stroke: Color.matcha)
             }
             .buttonStyle(.plain)
         }
         .padding(10)
-        .background(Color.surfaceEditor)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(PaperTheme.softLine, lineWidth: 0.5)
-        )
+        .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.softLine)
     }
 }

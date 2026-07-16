@@ -12,6 +12,7 @@ struct AIConversationListView: View {
     let isCompact: Bool
     let sendMessage: (String) -> Void
     @State private var isShowingAllConversations = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var displayedConversations: [Conversation] {
         if isShowingAllConversations || conversations.count <= AIWorkspaceLayout.previewConversationCount {
@@ -70,7 +71,7 @@ struct AIConversationListView: View {
 
                             if conversations.count > AIWorkspaceLayout.previewConversationCount {
                                 Button {
-                                    withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                                    PaperMotion.perform(.spring(response: 0.28, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                                         isShowingAllConversations.toggle()
                                     }
                                 } label: {

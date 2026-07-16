@@ -5,6 +5,7 @@ import UIKit
 
 struct TodoView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var workspaceStore: WorkspaceStore
     let startChat: (String) -> Void
     @State private var expandedGroupIDs: Set<String> = []
@@ -139,7 +140,7 @@ struct TodoView: View {
             }
         }
         .onChange(of: workspaceStore.projectTaskGroups.map(\.id)) { _, newIDs in
-            withAnimation(.spring(response: 0.30, dampingFraction: 0.84)) {
+            PaperMotion.perform(.spring(response: 0.30, dampingFraction: 0.84), reduceMotion: reduceMotion) {
                 expandedGroupIDs.formUnion(newIDs)
             }
         }
@@ -202,7 +203,7 @@ struct TodoView: View {
         draftScheduledDate = Calendar.current.startOfDay(for: .now)
         selectedProjectTitle = "General"
 
-        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+        PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
             isComposerExpanded = false
         }
     }
@@ -227,6 +228,7 @@ private struct QuickAddTaskCard: View {
     @Binding var draftScheduledDate: Date
     let availableProjectTitles: [String]
     let addTask: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var composerStrokeColor: Color {
         let projectTitleToLookup: String
@@ -274,7 +276,7 @@ private struct QuickAddTaskCard: View {
                     .padding(.vertical, 11)
                     .paperSurface(fill: Color.surfaceMuted, stroke: composerStrokeColor, shadow: false)
                     .onTapGesture {
-                        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                        PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                             isExpanded = true
                         }
                     }
@@ -284,7 +286,7 @@ private struct QuickAddTaskCard: View {
                     if isExpanded {
                         addTask()
                     } else {
-                        withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                        PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                             isExpanded = true
                         }
                     }
@@ -308,7 +310,7 @@ private struct QuickAddTaskCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
                         Button {
-                            withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                            PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                                 includesScheduledDate.toggle()
                             }
                         } label: {
@@ -356,7 +358,7 @@ private struct QuickAddTaskCard: View {
                         Spacer()
 
                         Button {
-                            withAnimation(.spring(response: 0.26, dampingFraction: 0.86)) {
+                            PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                                 isExpanded = false
                             }
                         } label: {
@@ -423,49 +425,19 @@ private struct ProjectColorEditorSheet: View {
                 
                 Text(group.title)
                     .font(.literarySerif(24, weight: .semibold))
-                    .foregroundStyle(Color(red: 44/255, green: 42/255, blue: 41/255))
+                    .foregroundStyle(Color.inkPrimary)
                 Spacer()
             }
             
-            // Palette Picker
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Project Color")
-                    .font(.organicMono(11, weight: .medium))
-                    .foregroundStyle(Color.inkSecondary)
-                    .textCase(.uppercase)
-                
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 16) {
-                        ForEach(ProjectPalette.allCases.filter { $0 != .none }, id: \.self) { p in
-                            let pColor = PaperTheme.color(for: p, isLight: isLight)
-                            let isSelected = palette == p
-                            
-                            Button {
-                                workspaceStore.updateProjectColor(for: group.title, to: p)
-                                #if canImport(UIKit)
-                                let generator = UISelectionFeedbackGenerator()
-                                generator.selectionChanged()
-                                #endif
-                                dismiss()
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(pColor)
-                                        .frame(width: 44, height: 44)
-                                    
-                                    if isSelected {
-                                        Circle()
-                                            .stroke(Color.inkPrimary, lineWidth: 2)
-                                            .frame(width: 52, height: 52)
-                                    }
-                                }
-                                .padding(4)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.horizontal, 4)
-                }
+            ProjectPalettePicker(
+                projectTitle: group.title,
+                selectedPalette: palette
+            ) { newPalette in
+                workspaceStore.updateProjectColor(for: group.title, to: newPalette)
+                #if canImport(UIKit)
+                UISelectionFeedbackGenerator().selectionChanged()
+                #endif
+                dismiss()
             }
             
             Spacer()

@@ -43,4 +43,33 @@ final class FoundationsTests: XCTestCase {
         XCTAssertEqual(parser.colorValue(from: contents), "terracotta")
         XCTAssertEqual(parser.palette(from: contents), .terracotta)
     }
+
+    func testPaperAccessibilityPolicyUsesSolidBackingForReducedTransparency() {
+        let policy = PaperAccessibilityPolicy(
+            reduceTransparency: true,
+            increasedContrast: false,
+            showBorders: false
+        )
+
+        XCTAssertTrue(policy.usesSolidBacking)
+        XCTAssertEqual(policy.borderWidth(base: 0.5), 0.9)
+    }
+
+    func testPaperAccessibilityPolicyStrengthensBorders() {
+        let contrastPolicy = PaperAccessibilityPolicy(
+            reduceTransparency: false,
+            increasedContrast: true,
+            showBorders: false
+        )
+        let showBordersPolicy = PaperAccessibilityPolicy(
+            reduceTransparency: false,
+            increasedContrast: false,
+            showBorders: true
+        )
+
+        XCTAssertTrue(contrastPolicy.strengthensSeparation)
+        XCTAssertEqual(contrastPolicy.borderWidth(base: 0.5), 0.9)
+        XCTAssertTrue(showBordersPolicy.strengthensSeparation)
+        XCTAssertEqual(showBordersPolicy.borderWidth(base: 0.5), 1.25)
+    }
 }

@@ -25,6 +25,7 @@ struct TaskRowView: View, Equatable {
     let deleteTask: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isEditing: Bool
     @State private var draftDescription: String = ""
     @State private var isDetailEditorPresented = false
@@ -148,7 +149,7 @@ struct TaskRowView: View, Equatable {
                 }
             }
             .opacity(isCompleted ? 0.48 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isCompleted)
+            .animation(PaperMotion.animation(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion), value: isCompleted)
             .layoutPriority(1)
 
             if task.showsFormatWarning {
@@ -195,7 +196,7 @@ struct TaskRowView: View, Equatable {
                 .strokeBorder(rowBorderColor, lineWidth: 0.5)
         )
         .modifier(TaskSwipeModifier(markComplete: toggleCompletion))
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isCompleted)
+        .animation(PaperMotion.animation(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion), value: isCompleted)
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onLongPressGesture(minimumDuration: 0.5) {
             handleLongPress()
@@ -303,7 +304,7 @@ struct TaskRowView: View, Equatable {
         UISelectionFeedbackGenerator().selectionChanged()
         #endif
 
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion) {
             toggleCompletion()
         }
     }
@@ -344,6 +345,7 @@ private struct TaskPropertyEditorSheet: View {
     let onDelete: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var draftDescription: String
     @State private var selectedProjectTitle: String
     @State private var includesScheduledDate: Bool
@@ -422,7 +424,7 @@ private struct TaskPropertyEditorSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
                             Button {
-                                withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                                PaperMotion.perform(.spring(response: 0.24, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                                     if includesScheduledDate {
                                         includesScheduledDate = false
                                     } else {
@@ -452,7 +454,7 @@ private struct TaskPropertyEditorSheet: View {
 
                             if includesScheduledDate {
                                 Button("Clear") {
-                                    withAnimation(.spring(response: 0.24, dampingFraction: 0.86)) {
+                                    PaperMotion.perform(.spring(response: 0.24, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                                         includesScheduledDate = false
                                     }
                                 }

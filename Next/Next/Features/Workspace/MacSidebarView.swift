@@ -26,34 +26,33 @@ struct MacSidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Vault Navigator section
             VStack(alignment: .leading, spacing: 6) {
                 Text("VAULT NAVIGATOR")
-                    .font(.caption)
-                    .fontWeight(.bold)
-                    .foregroundColor(.secondary)
+                    .font(.organicMono(10, weight: .bold))
+                    .foregroundStyle(Color.inkMuted)
 
-                HStack {
+                HStack(spacing: 10) {
                     Image(systemName: "folder.fill")
-                        .foregroundColor(.accentColor)
+                        .foregroundStyle(Color.matcha)
                     if let rootURL = workspaceStore.currentRootFolderURL {
                         Text(rootURL.lastPathComponent)
-                            .font(.body)
+                            .font(.editorialSans(13, weight: .medium))
+                            .foregroundStyle(Color.inkPrimary)
                             .lineLimit(1)
                     } else {
                         Text("No Vault Linked")
-                            .font(.body)
-                            .foregroundColor(.secondary)
+                            .font(.editorialSans(13))
+                            .foregroundStyle(Color.inkSecondary)
                     }
                 }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .paperSurface(fill: Color.surface, stroke: PaperTheme.line, shadow: true)
             }
-            .padding()
+            .padding(12)
 
-            Divider()
-
-            // Shortcuts to Tabs
             List {
-                Section(header: Text("SHORTCUTS").font(.caption).bold()) {
+                Section(header: Text("SHORTCUTS").font(.organicMono(10, weight: .bold)).foregroundStyle(Color.inkMuted)) {
                     ForEach(WorkspaceTab.allCases) { tab in
                         Button(action: {
                             activeTabBinding.wrappedValue = tab
@@ -67,27 +66,33 @@ struct MacSidebarView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .padding(.vertical, 4)
-                        .padding(.horizontal, 8)
-                        .background(activeTabBinding.wrappedValue == tab ? Color.pressedCotton : Color.clear)
-                        .cornerRadius(6)
+                        .font(.editorialSans(13, weight: activeTabBinding.wrappedValue == tab ? .semibold : .medium))
+                        .foregroundStyle(Color.inkPrimary)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 10)
+                        .paperSurface(
+                            fill: activeTabBinding.wrappedValue == tab ? Color.surfaceSuccess : Color.surfaceMuted,
+                            stroke: activeTabBinding.wrappedValue == tab ? PaperTheme.emphasisLine : PaperTheme.softLine,
+                            shadow: activeTabBinding.wrappedValue == tab
+                        )
+                        .listRowBackground(Color.clear)
                     }
                 }
 
-                // Active Project List
-                Section(header: Text("ACTIVE PROJECTS").font(.caption).bold()) {
+                Section(header: Text("ACTIVE PROJECTS").font(.organicMono(10, weight: .bold)).foregroundStyle(Color.inkMuted)) {
                     if workspaceStore.projectRoutes.isEmpty {
                         Text("No projects")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
+                            .font(.editorialSans(12))
+                            .foregroundStyle(Color.inkMuted)
                             .padding(.leading, 8)
                     } else {
                         ForEach(workspaceStore.projectRoutes, id: \.self) { route in
                             HStack {
                                 Image(systemName: "number")
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(Color.inkMuted)
                                 Text(route.title)
-                                    .font(.body)
+                                    .font(.editorialSans(13))
+                                    .foregroundStyle(Color.inkPrimary)
                                     .lineLimit(1)
                             }
                             .padding(.vertical, 2)
@@ -97,7 +102,9 @@ struct MacSidebarView: View {
                 }
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
         }
+        .background(Color.canvas)
     }
 }
 #endif

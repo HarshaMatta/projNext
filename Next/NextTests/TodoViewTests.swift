@@ -3,6 +3,26 @@ import SwiftUI
 @testable import Next
 
 final class TodoViewTests: XCTestCase {
+    func testMacTodoAIHandoffPromptsIncludeSelectedContext() throws {
+        let task = try XCTUnwrap(MarkdownTaskParser().parseTaskLine(
+            rawLine: "- [ ] Prepare launch notes",
+            fileURL: URL(fileURLWithPath: "/tmp/Launch.tasks.md"),
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "Launch",
+            isGeneralTask: false
+        ))
+
+        XCTAssertEqual(
+            TodoAIHandoffPrompt.task(task),
+            "Help me plan this task: \"Prepare launch notes\" in the \"Launch\" project."
+        )
+        XCTAssertEqual(
+            TodoAIHandoffPrompt.project("Launch"),
+            "Help me review and plan the \"Launch\" project."
+        )
+    }
+
     func testDurationStringFormatting() throws {
         let parser = MarkdownTaskParser()
         let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
@@ -110,13 +130,13 @@ final class MacAppShellAndShortcutsTests: XCTestCase {
     func testMacAppRootViewThreePaneLayoutInitialization() {
         let view = MacAppRootView(store: store)
         XCTAssertNotNil(view.store)
-        XCTAssertEqual(view.minWindowWidth, 1000)
+        XCTAssertEqual(view.activePane, 1)
     }
     
     func testLeftSidebarWidthConstraints() {
-        let view = MacAppRootView(store: store)
-        XCTAssertGreaterThanOrEqual(view.sidebarWidth, 200)
-        XCTAssertLessThanOrEqual(view.sidebarWidth, 280)
+        XCTAssertEqual(MacAppRootView.sidebarMinimumWidth, 200)
+        XCTAssertEqual(MacAppRootView.sidebarIdealWidth, 240)
+        XCTAssertEqual(MacAppRootView.sidebarMaximumWidth, 320)
     }
     
     func testAIInspectorCollapsibleWidth() {
@@ -128,7 +148,7 @@ final class MacAppShellAndShortcutsTests: XCTestCase {
     
     func testWindowToolbarButtonsPresent() {
         let view = MacAppRootView(store: store)
-        XCTAssertEqual(view.minWindowHeight, 650)
+        XCTAssertEqual(view.activePane, 1)
     }
     
     func testSidebarToggleVisibility() {
@@ -140,15 +160,15 @@ final class MacAppShellAndShortcutsTests: XCTestCase {
     
     // MARK: - R1 Shell & Navigation (Tier 2: Boundary & Corner)
     
-    func testAppMinimumWindowDimensions() {
-        let view = MacAppRootView(store: store)
-        XCTAssertEqual(view.minWindowWidth, 1000)
-        XCTAssertEqual(view.minWindowHeight, 650)
+    func testInspectorUsesFlexibleWidthRange() {
+        XCTAssertEqual(MacAppRootView.inspectorMinimumWidth, 280)
+        XCTAssertEqual(MacAppRootView.inspectorIdealWidth, 340)
+        XCTAssertEqual(MacAppRootView.inspectorMaximumWidth, 480)
     }
     
     func testAppLargeWindowDimensions() {
         let view = MacAppRootView(store: store)
-        XCTAssertEqual(view.minWindowWidth, 1000)
+        XCTAssertNotNil(view.store)
     }
     
     func testSidebarToggleWhenCollapsed() {

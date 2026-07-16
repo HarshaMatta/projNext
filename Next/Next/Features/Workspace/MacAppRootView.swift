@@ -4,15 +4,20 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct MacAppRootView: View {
+    nonisolated static let sidebarMinimumWidth: CGFloat = 200
+    nonisolated static let sidebarIdealWidth: CGFloat = 240
+    nonisolated static let sidebarMaximumWidth: CGFloat = 320
+    nonisolated static let inspectorMinimumWidth: CGFloat = 280
+    nonisolated static let inspectorIdealWidth: CGFloat = 340
+    nonisolated static let inspectorMaximumWidth: CGFloat = 480
+
     @ObservedObject var store: WorkspaceStore
     @StateObject private var aiWorkspaceStore = AIWorkspaceStore()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     var isSidebarCollapsed: Bool = false
     var isInspectorCollapsed: Bool = false
     
-    var minWindowWidth: CGFloat = 1000
-    var minWindowHeight: CGFloat = 650
-    var sidebarWidth: CGFloat = 240
     var activePane: Int = 1
     
     @Binding var selectedTab: WorkspaceTab
@@ -71,12 +76,16 @@ struct MacAppRootView: View {
             if store.isInitialized {
                 NavigationSplitView(columnVisibility: computedColumnVisibility) {
                     MacSidebarView(workspaceStore: store, selectedTab: $selectedTab)
-                        .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 280)
+                        .navigationSplitViewColumnWidth(
+                            min: Self.sidebarMinimumWidth,
+                            ideal: Self.sidebarIdealWidth,
+                            max: Self.sidebarMaximumWidth
+                        )
                 } detail: {
                     VStack(spacing: 0) {
                         switch selectedTab {
                         case .todo:
-                            MacTodoView(store: store)
+                            MacTodoView(store: store, startChat: startChatFromTodo(_:))
                         case .schedule:
                             MacScheduleView(workspaceStore: store)
                         case .ai:
@@ -86,7 +95,11 @@ struct MacAppRootView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .inspector(isPresented: computedInspectorPresented) {
                         MacAIInspectorView(store: store, aiWorkspaceStore: aiWorkspaceStore)
-                            .inspectorColumnWidth(240)
+                            .inspectorColumnWidth(
+                                min: Self.inspectorMinimumWidth,
+                                ideal: Self.inspectorIdealWidth,
+                                max: Self.inspectorMaximumWidth
+                            )
                     }
                 }
             } else {
@@ -101,7 +114,7 @@ struct MacAppRootView: View {
             if let bannerMessage = store.bannerMessage {
                 TransientBannerView(message: bannerMessage)
                     .padding(.top, 14)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .transition(PaperMotion.transition(.move(edge: .top).combined(with: .opacity), reduceMotion: reduceMotion))
             }
         }
         .fileImporter(
@@ -160,6 +173,14 @@ struct MacAppRootView: View {
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
             }
+        }
+    }
+
+    func startChatFromTodo(_ prompt: String) {
+        uiInspectorCollapsed = false
+        Task {
+            _ = await aiWorkspaceStore.startConversation(initialPrompt: prompt, using: store)
+            uiInspectorCollapsed = false
         }
     }
 }

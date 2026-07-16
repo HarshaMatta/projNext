@@ -21,6 +21,7 @@ struct ScheduleBlockView: View {
     @State private var isResizing: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pressedCotton: Color {
         Color(red: 250/255, green: 248/255, blue: 245/255)
@@ -291,7 +292,7 @@ struct ScheduleBlockView: View {
         .animation(.none, value: blockYOffset)
         .scaleEffect(scale)
         .shadow(color: Color.black.opacity(isLifted ? 0.12 : 0), radius: shadowRadius, x: 0, y: shadowY)
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: editState)
+        .animation(PaperMotion.animation(.spring(response: 0.35, dampingFraction: 0.8), reduceMotion: reduceMotion), value: editState)
         .opacity(block.isCompleted ? 0.60 : 1.0)
         .geometryGroup()
         .contentShape(Rectangle())

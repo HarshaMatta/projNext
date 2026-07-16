@@ -11,6 +11,7 @@ struct WorkspaceTabContainerView: View {
     @State private var scheduleSpan: ScheduleSpan = .oneDay
     @State private var isScheduleSheetPresented = false
     @State private var scheduleSheetDetent: BottomSheetDetent = .collapsed
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let scheduleDays = ScheduleDay.upcoming()
 
@@ -50,7 +51,7 @@ struct WorkspaceTabContainerView: View {
                         detent: $scheduleSheetDetent,
                         availableHeight: sheetGeometry.size.height,
                         onClose: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                            PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                                 isScheduleSheetPresented = false
                                 scheduleSheetDetent = .collapsed
                             }
@@ -62,7 +63,7 @@ struct WorkspaceTabContainerView: View {
                 }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
                 .zIndex(2)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(PaperMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -81,7 +82,7 @@ struct WorkspaceTabContainerView: View {
 
             guard newTab != .schedule else { return }
 
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+            PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                 isScheduleSheetPresented = false
                 scheduleSheetDetent = .collapsed
             }

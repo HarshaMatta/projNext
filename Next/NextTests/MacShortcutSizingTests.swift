@@ -28,7 +28,7 @@ final class MacShortcutSizingTests: XCTestCase {
     }
     
     @MainActor
-    func testAppMinimumWindowDimensionsEnforced() throws {
+    func testAppDoesNotEnforceLegacyMinimumWindowDimensions() throws {
         let contentView = ContentView()
             .environmentObject(AppearanceController())
         
@@ -42,9 +42,8 @@ final class MacShortcutSizingTests: XCTestCase {
         window.contentViewController = hostingController
         window.layoutIfNeeded()
         
-        // Assert that the native AppKit window minimum size matches the required 1000x650 limits
-        XCTAssertEqual(window.contentMinSize.width, 1000, "Window minimum width should be 1000pt")
-        XCTAssertEqual(window.contentMinSize.height, 650, "Window minimum height should be 650pt")
+        XCTAssertLessThan(window.contentMinSize.width, 1000, "The legacy 1000pt minimum width should be removed")
+        XCTAssertLessThan(window.contentMinSize.height, 650, "The legacy 650pt minimum height should be removed")
     }
     
     @MainActor

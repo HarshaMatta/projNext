@@ -5,6 +5,7 @@ struct ScheduleView: View {
     @Binding var scheduleSpan: ScheduleSpan
     @Binding var isSheetPresented: Bool
     @Binding var sheetDetent: BottomSheetDetent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let horizontalEdgeBuffer: CGFloat = 6
     private let topPadding: CGFloat = 10
@@ -81,7 +82,7 @@ struct ScheduleView: View {
     }
 
     private func toggleSheetDetent() {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
             if isSheetPresented {
                 isSheetPresented = false
                 sheetDetent = .collapsed
@@ -95,12 +96,13 @@ struct ScheduleView: View {
 
 private struct ScheduleSpanPicker: View {
     @Binding var selection: ScheduleSpan
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(ScheduleSpan.allCases) { span in
                 Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) {
+                    PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
                         selection = span
                     }
                 } label: {

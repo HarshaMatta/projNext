@@ -29,7 +29,6 @@ struct ContentView: View {
         Group {
             #if os(macOS)
             MacAppRootView(store: workspaceStore, selectedTab: $selectedTab)
-                .frame(minWidth: 1000, minHeight: 650)
             #else
             AppRootView(workspaceStore: workspaceStore)
             #endif

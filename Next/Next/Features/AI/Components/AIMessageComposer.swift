@@ -44,22 +44,14 @@ struct AIMessageComposer: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(isSendDisabled ? Color.disabledForeground : Color.surface)
                     }
-                    .overlay(
-                        Circle()
-                            .stroke(PaperTheme.softLine, lineWidth: 0.5)
-                    )
+                    .paperControlBorder(Circle(), stroke: PaperTheme.softLine)
                 }
                 .buttonStyle(.plain)
                 .disabled(isSendDisabled)
             }
         }
         .padding(14)
-        .background(Color.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(PaperTheme.emphasisLine, lineWidth: 0.5)
-        )
+        .paperSurface(fill: Color.surface, stroke: PaperTheme.emphasisLine)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

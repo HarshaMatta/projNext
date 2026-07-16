@@ -1,6 +1,14 @@
 import SwiftUI
 
 struct EditScheduleItemView: View {
+    private static let isoDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
     let block: ScheduleBlock
     let task: TaskItem?
     @Environment(\.dismiss) private var dismiss
@@ -10,18 +18,13 @@ struct EditScheduleItemView: View {
     @State private var startTime: Date
     @State private var endTime: Date
     
-    private let pressedCotton = Color(red: 250/255, green: 248/255, blue: 245/255)
-    private let charcoalWalnut = Color(red: 44/255, green: 40/255, blue: 37/255)
-    
     init(block: ScheduleBlock, task: TaskItem?) {
         self.block = block
         self.task = task
         
         _title = State(initialValue: block.title)
         
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let date = task?.scheduledDate.flatMap { formatter.date(from: $0) } ?? Date()
+        let date = task?.scheduledDate.flatMap { Self.isoDateFormatter.date(from: $0) } ?? Date()
         _targetDate = State(initialValue: date)
         
         let calendar = Calendar.current
@@ -38,39 +41,34 @@ struct EditScheduleItemView: View {
             HStack {
                 Text("Edit Item")
                     .font(.literarySerif(20, weight: .bold))
-                    .foregroundColor(charcoalWalnut)
+                    .foregroundColor(.inkPrimary)
                 Spacer()
                 Button("Delete") {
                     TaskMutationService.shared.removeTaskTiming(for: block)
                     dismiss()
                 }
                 .font(.editorialSans(14, weight: .semibold))
-                .foregroundColor(.red)
+                .foregroundColor(.destructive)
             }
             .padding(.bottom, 8)
             
             VStack(alignment: .leading, spacing: 6) {
                 Text("Title")
                     .font(.editorialSans(12, weight: .bold))
-                    .foregroundColor(charcoalWalnut.opacity(0.6))
+                    .foregroundColor(.inkSecondary)
                 TextField("Task title", text: $title)
                     .font(.editorialSans(16))
-                    .foregroundColor(charcoalWalnut)
+                    .foregroundColor(.inkPrimary)
                     .textFieldStyle(.plain)
                     .padding(10)
-                    .background(Color.white)
-                    .cornerRadius(8)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(charcoalWalnut.opacity(0.12), lineWidth: 1)
-                    )
+                    .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.emphasisLine)
             }
             
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Date")
                         .font(.editorialSans(12, weight: .bold))
-                        .foregroundColor(charcoalWalnut.opacity(0.6))
+                        .foregroundColor(.inkSecondary)
                     DatePicker("", selection: $targetDate, displayedComponents: .date)
                         .datePickerStyle(.compact)
                         .labelsHidden()
@@ -83,7 +81,7 @@ struct EditScheduleItemView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Starts")
                         .font(.editorialSans(12, weight: .bold))
-                        .foregroundColor(charcoalWalnut.opacity(0.6))
+                        .foregroundColor(.inkSecondary)
                     DatePicker("", selection: $startTime, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.compact)
                         .labelsHidden()
@@ -92,7 +90,7 @@ struct EditScheduleItemView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Ends")
                         .font(.editorialSans(12, weight: .bold))
-                        .foregroundColor(charcoalWalnut.opacity(0.6))
+                        .foregroundColor(.inkSecondary)
                     DatePicker("", selection: $endTime, displayedComponents: .hourAndMinute)
                         .datePickerStyle(.compact)
                         .labelsHidden()
@@ -108,15 +106,10 @@ struct EditScheduleItemView: View {
                     dismiss()
                 }
                 .font(.editorialSans(16, weight: .semibold))
-                .foregroundColor(charcoalWalnut.opacity(0.6))
+                .foregroundColor(.inkSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .background(Color.white)
-                .cornerRadius(12)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(charcoalWalnut.opacity(0.12), lineWidth: 1)
-                )
+                .paperSurface(fill: Color.surface, stroke: PaperTheme.emphasisLine)
                 
                 Button("Save") {
                     let calendar = Calendar.current
@@ -127,9 +120,7 @@ struct EditScheduleItemView: View {
                     
                     let interval = TimeIntervalBlock(startHour: startH, startMinute: startM, endHour: endH, endMinute: endM)
                     
-                    let dateFormatter = DateFormatter()
-                    dateFormatter.dateFormat = "yyyy-MM-dd"
-                    let dateStr = dateFormatter.string(from: targetDate)
+                    let dateStr = Self.isoDateFormatter.string(from: targetDate)
                     
                     TaskMutationService.shared.updateTaskProperties(
                         for: block,
@@ -140,15 +131,14 @@ struct EditScheduleItemView: View {
                     dismiss()
                 }
                 .font(.editorialSans(16, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(.surface)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
-                .background(charcoalWalnut)
-                .cornerRadius(12)
+                .paperSurface(fill: Color.inkPrimary, stroke: PaperTheme.emphasisLine, shadow: true)
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(pressedCotton)
+        .background(Color.canvas)
     }
 }

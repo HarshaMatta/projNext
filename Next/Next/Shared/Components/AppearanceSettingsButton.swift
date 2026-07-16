@@ -14,9 +14,9 @@ struct AppearanceSettingsButton: View {
                     .frame(width: 38, height: 38)
                     .background(Color.surfaceEditor)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(PaperTheme.emphasisLine, lineWidth: PaperTheme.borderWidth)
+                    .paperControlBorder(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous),
+                        stroke: PaperTheme.emphasisLine
                     )
 
                 if let indicatorColor = indicatorColor {

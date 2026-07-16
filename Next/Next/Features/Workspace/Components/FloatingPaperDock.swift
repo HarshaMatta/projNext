@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FloatingPaperDock: View {
     @Binding var activeTab: WorkspaceTab
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var showBorders
 
     var body: some View {
         HStack(spacing: 8) {
@@ -21,10 +22,11 @@ struct FloatingPaperDock: View {
                     .padding(.vertical, 12)
                     .paperSurface(
                         fill: activeTab == tab ? Color.surfaceSuccess : Color.surfaceMuted,
-                        stroke: PaperTheme.emphasisLine
+                        stroke: activeTab == tab || showBorders ? PaperTheme.emphasisLine : PaperTheme.softLine
                     )
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(activeTab == tab ? .isSelected : [])
             }
         }
         .padding(10)

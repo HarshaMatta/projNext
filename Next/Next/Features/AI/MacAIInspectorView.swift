@@ -12,7 +12,7 @@ struct MacAIInspectorView: View {
     @State private var uiStatusLogCollapsed: Bool = true
     @State private var uiComposerText: String = ""
     @FocusState private var composerFocused: Bool
-    @Namespace private var bottomID
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: WorkspaceStore) {
         self.workspaceStore = store
@@ -31,32 +31,21 @@ struct MacAIInspectorView: View {
 
             Divider()
 
-            // ── Scrollable Thread Area ──────────────────────────────────
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
-                        // Context Engine Log (collapsible)
-                        contextEngineLog
+            contextEngineLog
+                .padding(.vertical, 8)
 
-                        Divider()
+            Divider()
 
-                        // Message thread
-                        if let conversation = aiWorkspaceStore.selectedConversation {
-                            threadMessages(conversation: conversation, proxy: proxy)
-                        } else {
-                            emptyThreadState
-                        }
-
-                        // Scroll anchor
-                        Color.clear
-                            .frame(height: 1)
-                            .id(bottomID)
-                    }
-                    .padding(.vertical, 12)
+            if let conversation = aiWorkspaceStore.selectedConversation {
+                AIConversationThreadView(
+                    conversation: conversation,
+                    showsIndicators: true
+                ) { proposal in
+                    aiWorkspaceStore.confirmProposal(proposal, in: conversation.id, using: workspaceStore)
                 }
-                .onChange(of: aiWorkspaceStore.selectedConversation?.messages.count) { _, _ in
-                    withAnimation { proxy.scrollTo(bottomID, anchor: .bottom) }
-                }
+                .padding(.horizontal, 12)
+            } else {
+                emptyThreadState
             }
 
             Divider()
@@ -64,7 +53,7 @@ struct MacAIInspectorView: View {
             // ── Persistent Composer ─────────────────────────────────────
             composerSection
         }
-        .background(Color.pressedCotton)
+        .background(Color.canvas)
         .onAppear {
             uiStatusLogCollapsed = isStatusLogCollapsed
             uiComposerText = composerText
@@ -76,7 +65,7 @@ struct MacAIInspectorView: View {
     private var inspectorHeader: some View {
         HStack {
             Text("AI Inspector")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.literarySerif(16, weight: .semibold))
                 .foregroundColor(.inkPrimary)
 
             Spacer()
@@ -105,14 +94,19 @@ struct MacAIInspectorView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color.linen)
+        .paperSurface(fill: Color.surface, stroke: PaperTheme.emphasisLine, shadow: true)
+        .padding(10)
     }
 
     // MARK: - Context Engine Log
 
     private var contextEngineLog: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button(action: { withAnimation { uiStatusLogCollapsed.toggle() } }) {
+            Button(action: {
+                PaperMotion.perform(.spring(response: 0.28, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+                    uiStatusLogCollapsed.toggle()
+                }
+            }) {
                 HStack(spacing: 4) {
                     Image(systemName: uiStatusLogCollapsed ? "chevron.right" : "chevron.down")
                         .font(.system(size: 9, weight: .bold))
@@ -135,8 +129,7 @@ struct MacAIInspectorView: View {
                     contextLogRow(aiWorkspaceStore.respondingConversationID != nil ? "Status: Responding…" : "Status: Idle")
                 }
                 .padding(8)
-                .background(Color.linen)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
             }
         }
         .padding(.horizontal, 12)
@@ -146,65 +139,6 @@ struct MacAIInspectorView: View {
         Text(text)
             .font(.system(size: 10, weight: .regular, design: .monospaced))
             .foregroundColor(.inkSecondary)
-    }
-
-    // MARK: - Thread Messages
-
-    private func threadMessages(conversation: Conversation, proxy: ScrollViewProxy) -> some View {
-        ForEach(conversation.messages) { message in
-            VStack(alignment: message.sender == .user ? .trailing : .leading, spacing: 6) {
-                // Message bubble
-                messageBubble(message: message)
-
-                // Proposal card (if present)
-                if let proposal = message.proposal {
-                    MacAIProposalCard(
-                        proposal: proposal,
-                        onApprove: {
-                            aiWorkspaceStore.confirmProposal(proposal, in: conversation.id, using: workspaceStore)
-                        },
-                        onDismiss: {
-                            // Dismiss: no-op stub; future: call dismiss on store
-                        }
-                    )
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: message.sender == .user ? .trailing : .leading)
-            .padding(.horizontal, 12)
-        }
-    }
-
-    private func messageBubble(message: ChatMessage) -> some View {
-        Group {
-            if message.sender == .user {
-                Text(message.text)
-                    .font(.system(size: 12))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(Color.steelBlue)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-            } else if message.sender == .system {
-                Text(message.text)
-                    .font(.system(size: 11))
-                    .foregroundColor(.inkSecondary)
-                    .italic()
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-            } else {
-                Text(message.text)
-                    .font(.system(size: 12))
-                    .foregroundColor(.inkPrimary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(Color.linen)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(Color.black.opacity(0.08), lineWidth: 0.5)
-                    )
-            }
-        }
     }
 
     // MARK: - Empty State
@@ -267,88 +201,6 @@ struct MacAIInspectorView: View {
     }
 }
 
-// MARK: - Mac AI Proposal Card
-
-struct MacAIProposalCard: View {
-    let proposal: AITaskProposal
-    let onApprove: () -> Void
-    let onDismiss: () -> Void
-
-    @State private var isApproved: Bool = false
-    @State private var isDismissed: Bool = false
-
-    var body: some View {
-        if !isApproved && !isDismissed {
-            VStack(alignment: .leading, spacing: 10) {
-                // Monospace preview of the proposed task line
-                Text(proposal.proposedTaskLine)
-                    .font(.system(size: 11, weight: .regular, design: .monospaced))
-                    .foregroundColor(.inkPrimary)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.pressedCotton)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-
-                if let projectTitle = proposal.preferredProjectTitle {
-                    HStack(spacing: 4) {
-                        Image(systemName: "folder")
-                            .font(.system(size: 10))
-                            .foregroundColor(.inkMuted)
-                        Text(projectTitle)
-                            .font(.system(size: 10))
-                            .foregroundColor(.inkSecondary)
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    Button("Approve & inject") {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                            isApproved = true
-                        }
-                        onApprove()
-                    }
-                    .font(.system(size: 11, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Color(red: 90/255, green: 122/255, blue: 90/255))
-                    .foregroundColor(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 5))
-                    .buttonStyle(.plain)
-
-                    Button("Dismiss") {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                            isDismissed = true
-                        }
-                        onDismiss()
-                    }
-                    .font(.system(size: 11))
-                    .foregroundColor(.inkSecondary)
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(10)
-            .background(Color.linen)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.black.opacity(0.1), lineWidth: 0.5)
-            )
-        } else if isApproved {
-            HStack(spacing: 6) {
-                Image(systemName: "checkmark.circle.fill")
-                    .foregroundColor(Color(red: 90/255, green: 122/255, blue: 90/255))
-                    .font(.system(size: 12))
-                Text("Task added to your vault")
-                    .font(.system(size: 11))
-                    .foregroundColor(.inkSecondary)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .transition(.opacity.combined(with: .scale))
-        }
-    }
-}
-
 // MARK: - Mac AI Composer View
 
 struct MacAIComposerView: View {
@@ -389,11 +241,9 @@ struct MacAIComposerView: View {
                     }
             }
             .padding(6)
-            .background(Color.pressedCotton)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(isFocused ? Color.steelBlue.opacity(0.5) : Color.black.opacity(0.1), lineWidth: 0.5)
+            .paperSurface(
+                fill: Color.surfaceEditor,
+                stroke: isFocused ? Color.steelBlue.opacity(0.7) : PaperTheme.softLine
             )
 
             // Responding indicator or send hint
@@ -403,8 +253,8 @@ struct MacAIComposerView: View {
                     .frame(width: 20, height: 20)
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(10)
+        .background(Color.surfaceOverlay)
     }
 }
 #endif

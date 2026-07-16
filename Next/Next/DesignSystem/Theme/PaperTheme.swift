@@ -113,20 +113,76 @@ extension Font {
     }
 }
 
+struct PaperAccessibilityPolicy: Equatable {
+    let reduceTransparency: Bool
+    let increasedContrast: Bool
+    let showBorders: Bool
+
+    var usesSolidBacking: Bool { reduceTransparency }
+    var strengthensSeparation: Bool { increasedContrast || showBorders }
+
+    func borderWidth(base: CGFloat) -> CGFloat {
+        if showBorders { return max(base, 1.25) }
+        if increasedContrast || reduceTransparency { return max(base, 0.9) }
+        return base
+    }
+}
+
 private struct PaperSurfaceModifier: ViewModifier {
     let fill: Color
     let stroke: Color
     let shadow: Bool
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var showBorders
+
+    private var policy: PaperAccessibilityPolicy {
+        PaperAccessibilityPolicy(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased,
+            showBorders: showBorders
+        )
+    }
+
     func body(content: Content) -> some View {
         content
             .background(fill)
+            .background(policy.usesSolidBacking ? PaperTheme.canvas : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: PaperTheme.cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: PaperTheme.cornerRadius, style: .continuous)
-                    .stroke(stroke, lineWidth: PaperTheme.borderWidth)
+                    .stroke(
+                        policy.strengthensSeparation ? PaperTheme.emphasisLine : stroke,
+                        lineWidth: policy.borderWidth(base: PaperTheme.borderWidth)
+                    )
             )
             .shadow(color: shadow ? PaperTheme.shadow : .clear, radius: 2, x: 0, y: 1)
+    }
+}
+
+private struct PaperControlBorderModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let stroke: Color
+    let baseWidth: CGFloat
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var showBorders
+
+    func body(content: Content) -> some View {
+        let policy = PaperAccessibilityPolicy(
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased,
+            showBorders: showBorders
+        )
+
+        content.overlay(
+            shape.strokeBorder(
+                policy.strengthensSeparation ? PaperTheme.emphasisLine : stroke,
+                lineWidth: policy.borderWidth(base: baseWidth)
+            )
+        )
     }
 }
 
@@ -141,5 +197,13 @@ extension View {
 
     func paperCardStyle() -> some View {
         paperSurface(shadow: true)
+    }
+
+    func paperControlBorder<S: InsettableShape>(
+        _ shape: S,
+        stroke: Color = PaperTheme.emphasisLine,
+        lineWidth: CGFloat = PaperTheme.borderWidth
+    ) -> some View {
+        modifier(PaperControlBorderModifier(shape: shape, stroke: stroke, baseWidth: lineWidth))
     }
 }

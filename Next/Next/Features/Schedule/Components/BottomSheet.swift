@@ -6,6 +6,7 @@ struct BottomSheet<Content: View>: View {
     let availableHeight: CGFloat
     let onClose: () -> Void
     let content: () -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         title: String = "Staging Pool",
@@ -55,6 +56,6 @@ struct BottomSheet<Content: View>: View {
         .frame(maxWidth: .infinity)
         .frame(height: activeHeight, alignment: .top)
         .paperSurface()
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: detent)
+        .animation(PaperMotion.animation(.spring(response: 0.28, dampingFraction: 0.84), reduceMotion: reduceMotion), value: detent)
     }
 }
