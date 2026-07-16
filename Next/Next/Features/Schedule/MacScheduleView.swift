@@ -1,6 +1,5 @@
 #if os(macOS)
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Mac Schedule View (M3)
 struct MacScheduleView: View {
@@ -31,6 +30,7 @@ struct MacScheduleView: View {
     // Layout constants from design spec (internal for test access)
     var stagingRibbonHeight: CGFloat = 88
     var hourHeight: CGFloat = 52
+    var dayHeaderHeight: CGFloat = 24
     var snapIntervalMinutes: Int = 15
     var activePopoverBlockID: String? = nil
     private let timeGutterWidth: CGFloat = 48
@@ -40,7 +40,6 @@ struct MacScheduleView: View {
     @State private var selectedSpan: ScheduleSpan = .oneDay
     @State private var centerDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var editingBlock: ScheduleBlock? = nil
-    @State private var draggedStagingTaskID: String? = nil
 
     private var today: Date { Calendar.current.startOfDay(for: .now) }
 
@@ -93,16 +92,20 @@ struct MacScheduleView: View {
             // ── Timeline Grid ───────────────────────────────────────────
             GeometryReader { geo in
                 ScrollView(.vertical, showsIndicators: true) {
-                    HStack(spacing: 0) {
+                    HStack(alignment: .top, spacing: 0) {
                         // Time gutter
                         timeGutter
+                            .padding(.top, dayHeaderHeight)
 
                         // Day columns
                         ForEach(visibleDays) { day in
                             dayColumn(day: day, availableWidth: geo.size.width)
                         }
                     }
-                    .frame(height: totalTimelineHeight)
+                    .frame(
+                        height: dayHeaderHeight + totalTimelineHeight,
+                        alignment: .top
+                    )
                 }
             }
         }
@@ -219,9 +222,8 @@ struct MacScheduleView: View {
                 } else {
                     ForEach(unstagingTasks) { task in
                         MacStagingChip(task: task)
-                            .onDrag {
-                                draggedStagingTaskID = task.id
-                                return NSItemProvider(object: task.id as NSString)
+                            .draggable(task.id) {
+                                MacStagingChip(task: task)
                             }
                     }
                 }
@@ -275,8 +277,8 @@ struct MacScheduleView: View {
             Text(day.title)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundColor(isToday ? .steelBlue : .inkSecondary)
-                .padding(.vertical, 4)
                 .frame(maxWidth: .infinity)
+                .frame(height: dayHeaderHeight)
                 .background(isToday ? Color.steelBlue.opacity(0.06) : Color.clear)
 
             // Timeline area
@@ -327,6 +329,7 @@ struct MacScheduleView: View {
 
                         MacScheduleBlockView(
                             block: block,
+                            availableHeight: blockH,
                             onDoubleClick: { editingBlock = block },
                             onComplete: { workspaceStore.toggleCompletion(for: block) },
                             onUnschedule: {
@@ -342,15 +345,29 @@ struct MacScheduleView: View {
                 }
             }
             .frame(width: columnWidth, height: totalTimelineHeight)
-            .onDrop(of: [.text], delegate: MacTimelineDropDelegate(
-                date: day.date,
-                hourHeight: hourHeight,
-                snapMinutes: snapMinutes,
-                draggedTaskID: $draggedStagingTaskID,
-                workspaceStore: workspaceStore
-            ))
+            .dropDestination(for: String.self) { taskIDs, location in
+                guard let taskID = taskIDs.first else { return false }
+                return dropStagingTask(taskID, on: day.date, at: location.y)
+            }
         }
         .frame(width: columnWidth)
+    }
+
+    private func dropStagingTask(_ taskID: String, on date: String, at yOffset: CGFloat) -> Bool {
+        guard let task = workspaceStore.task(for: taskID) else { return false }
+
+        let totalMinutes = Int(yOffset / hourHeight * 60)
+        let snapped = (totalMinutes / snapMinutes) * snapMinutes
+        let hour = min(23, max(0, snapped / 60))
+        let minute = min(59, max(0, snapped % 60))
+        let timeWindow = TimelineLayoutEngine.timeWindow(
+            hour: hour,
+            minute: minute,
+            durationMinutes: 60
+        )
+
+        workspaceStore.scheduleTask(task, on: date, timeWindow: timeWindow)
+        return true
     }
 
     // MARK: - Current Time Line
@@ -440,7 +457,11 @@ struct MacStagingChip: View {
 // MARK: - Mac Schedule Block View
 
 struct MacScheduleBlockView: View {
+    nonisolated static let minimumHeightForTimeRange: CGFloat = 38
+    nonisolated static let minimumHeightForWrappedTitle: CGFloat = 50
+
     let block: ScheduleBlock
+    let availableHeight: CGFloat
     let onDoubleClick: () -> Void
     let onComplete: () -> Void
     let onUnschedule: () -> Void
@@ -494,6 +515,14 @@ struct MacScheduleBlockView: View {
         isLightMode ? Color.inkSecondary : Color.white.opacity(0.60)
     }
 
+    private var showsTimeRange: Bool {
+        availableHeight >= Self.minimumHeightForTimeRange
+    }
+
+    private var titleLineLimit: Int {
+        availableHeight >= Self.minimumHeightForWrappedTitle ? 2 : 1
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Card background
@@ -512,12 +541,15 @@ struct MacScheduleBlockView: View {
                     .foregroundColor(titleInk)
                     .strikethrough(block.isCompleted)
                     .opacity(block.isCompleted ? 0.5 : 1.0)
-                    .lineLimit(2)
+                    .lineLimit(titleLineLimit)
+                    .minimumScaleFactor(0.85)
 
-                Text(timeRangeLabel)
-                    .font(.system(size: 10))
-                    .foregroundColor(secondaryInk)
-                    .opacity(block.isCompleted ? 0.5 : 1.0)
+                if showsTimeRange {
+                    Text(timeRangeLabel)
+                        .font(.system(size: 10))
+                        .foregroundColor(secondaryInk)
+                        .opacity(block.isCompleted ? 0.5 : 1.0)
+                }
             }
             .padding(5)
 
@@ -560,40 +592,6 @@ struct MacScheduleBlockView: View {
         let suffix = hour < 12 ? "am" : "pm"
         let h = hour == 0 ? 12 : (hour > 12 ? hour - 12 : hour)
         return minute == 0 ? "\(h)\(suffix)" : "\(h):\(String(format: "%02d", minute))\(suffix)"
-    }
-}
-
-// MARK: - Timeline Drop Delegate
-
-struct MacTimelineDropDelegate: DropDelegate {
-    let date: String
-    let hourHeight: CGFloat
-    let snapMinutes: Int
-    @Binding var draggedTaskID: String?
-    let workspaceStore: WorkspaceStore
-
-    func performDrop(info: DropInfo) -> Bool {
-        guard let taskID = draggedTaskID,
-              let task = workspaceStore.task(for: taskID) else { return false }
-
-        let yOffset = info.location.y
-        let totalMinutes = Int(yOffset / hourHeight * 60)
-        let snapped = (totalMinutes / snapMinutes) * snapMinutes
-        let hour = min(23, snapped / 60)
-        let minute = min(59, snapped % 60)
-
-        let timeWindow = TimelineLayoutEngine.timeWindow(hour: hour, minute: minute, durationMinutes: 60)
-        workspaceStore.scheduleTask(task, on: date, timeWindow: timeWindow)
-        draggedTaskID = nil
-        return true
-    }
-
-    func validateDrop(info: DropInfo) -> Bool {
-        draggedTaskID != nil
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
     }
 }
 
