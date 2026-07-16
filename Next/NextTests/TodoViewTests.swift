@@ -420,6 +420,17 @@ final class MacTodoAndScheduleTests: XCTestCase {
         let scheduleView = MacScheduleView(workspaceStore: store)
         XCTAssertEqual(scheduleView.hourHeight, 52)
     }
+
+    @MainActor
+    func testDayHeaderUsesIntrinsicHeightAtLargestAccessibilityDynamicTypeSize() throws {
+        let accessibilityHeight = try renderedDayHeaderHeight(dynamicTypeSize: .accessibility5)
+
+        XCTAssertGreaterThan(
+            accessibilityHeight,
+            24,
+            "The accessibility header must not be constrained to the old fixed 24-point offset."
+        )
+    }
     
     func testTimelineCurrentTimeIndicatorLine() {
         let scheduleView = MacScheduleView(workspaceStore: store)
@@ -459,6 +470,18 @@ final class MacTodoAndScheduleTests: XCTestCase {
     func testEditPopoverCommitPersistence() {
         let scheduleView = MacScheduleView(workspaceStore: store)
         XCTAssertNotNil(scheduleView)
+    }
+
+    @MainActor
+    private func renderedDayHeaderHeight(dynamicTypeSize: DynamicTypeSize) throws -> CGFloat {
+        let renderer = ImageRenderer(
+            content: MacScheduleDayHeader(title: "Wednesday 31", isToday: true)
+                .frame(width: 40)
+                .fixedSize(horizontal: false, vertical: true)
+                .dynamicTypeSize(dynamicTypeSize)
+        )
+        renderer.scale = 1
+        return try XCTUnwrap(renderer.nsImage).size.height
     }
 }
 

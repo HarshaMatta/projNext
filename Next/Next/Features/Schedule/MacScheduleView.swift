@@ -30,7 +30,6 @@ struct MacScheduleView: View {
     // Layout constants from design spec (internal for test access)
     var stagingRibbonHeight: CGFloat = 88
     var hourHeight: CGFloat = 52
-    var dayHeaderHeight: CGFloat = 24
     var snapIntervalMinutes: Int = 15
     var activePopoverBlockID: String? = nil
     private let timeGutterWidth: CGFloat = 48
@@ -91,21 +90,37 @@ struct MacScheduleView: View {
 
             // ── Timeline Grid ───────────────────────────────────────────
             GeometryReader { geo in
-                ScrollView(.vertical, showsIndicators: true) {
-                    HStack(alignment: .top, spacing: 0) {
-                        // Time gutter
-                        timeGutter
-                            .padding(.top, dayHeaderHeight)
+                let columnWidth = max(
+                    0,
+                    (geo.size.width - timeGutterWidth) / CGFloat(selectedSpan.columnCount)
+                )
 
-                        // Day columns
-                        ForEach(visibleDays) { day in
-                            dayColumn(day: day, availableWidth: geo.size.width)
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(spacing: 0) {
+                        // This row owns its intrinsic height so Dynamic Type can
+                        // grow without overlapping the timeline below it.
+                        HStack(alignment: .bottom, spacing: 0) {
+                            Color.clear
+                                .frame(width: timeGutterWidth)
+
+                            ForEach(visibleDays) { day in
+                                MacScheduleDayHeader(
+                                    title: day.title,
+                                    isToday: day.date == isoToday()
+                                )
+                                .frame(width: columnWidth)
+                            }
                         }
+
+                        HStack(alignment: .top, spacing: 0) {
+                            timeGutter
+
+                            ForEach(visibleDays) { day in
+                                dayTimeline(day: day, columnWidth: columnWidth)
+                            }
+                        }
+                        .frame(height: totalTimelineHeight, alignment: .top)
                     }
-                    .frame(
-                        height: dayHeaderHeight + totalTimelineHeight,
-                        alignment: .top
-                    )
                 }
             }
         }
@@ -265,92 +280,78 @@ struct MacScheduleView: View {
         }
     }
 
-    // MARK: - Day Column
+    // MARK: - Day Timeline
 
-    private func dayColumn(day: ScheduleDay, availableWidth: CGFloat) -> some View {
-        let columnWidth = max(0, (availableWidth - timeGutterWidth) / CGFloat(selectedSpan.columnCount))
+    private func dayTimeline(day: ScheduleDay, columnWidth: CGFloat) -> some View {
         let isToday = day.date == isoToday()
         let blocks = workspaceStore.scheduledBlocksByDate[day.date] ?? []
 
-        return VStack(spacing: 0) {
-            // Day header
-            Text(day.title)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundColor(isToday ? .steelBlue : .inkSecondary)
-                .frame(maxWidth: .infinity)
-                .frame(height: dayHeaderHeight)
-                .background(isToday ? Color.steelBlue.opacity(0.06) : Color.clear)
-
-            // Timeline area
-            ZStack(alignment: .topLeading) {
-                // Hour grid lines
-                VStack(spacing: 0) {
-                    ForEach(visibleHours, id: \.self) { hour in
-                        VStack(spacing: 0) {
-                            // Full hour line
-                            Rectangle()
-                                .fill(Color.black.opacity(0.06))
-                                .frame(height: 0.5)
-                            // Half-hour dashed line at middle
-                            Spacer()
-                                .frame(height: hourHeight / 2 - 0.5)
-                            Rectangle()
-                                .fill(Color.black.opacity(0.04))
-                                .frame(height: 0.5)
-                            Spacer()
-                                .frame(height: hourHeight / 2 - 0.5)
-                        }
-                        .frame(height: hourHeight)
+        return ZStack(alignment: .topLeading) {
+            // Hour grid lines
+            VStack(spacing: 0) {
+                ForEach(visibleHours, id: \.self) { hour in
+                    VStack(spacing: 0) {
+                        // Full hour line
+                        Rectangle()
+                            .fill(Color.black.opacity(0.06))
+                            .frame(height: 0.5)
+                        // Half-hour dashed line at middle
+                        Spacer()
+                            .frame(height: hourHeight / 2 - 0.5)
+                        Rectangle()
+                            .fill(Color.black.opacity(0.04))
+                            .frame(height: 0.5)
+                        Spacer()
+                            .frame(height: hourHeight / 2 - 0.5)
                     }
-                }
-
-                // Today column tint
-                if isToday {
-                    Color.steelBlue.opacity(0.04)
-                }
-
-                // Current time line
-                if isToday {
-                    currentTimeLine
-                }
-
-                // Schedule blocks
-                let engine = TimelineLayoutEngine(visibleHours: Array(0...23), rowHeight: hourHeight)
-                let layouts = engine.layoutParameters(for: blocks, totalCanvasHeight: totalTimelineHeight)
-
-                ForEach(blocks) { block in
-                    if let layout = layouts[block.id] {
-                        let width = columnWidth * CGFloat(layout.widthFactor)
-                        let x = columnWidth * CGFloat(layout.xOffsetFactor)
-                        
-                        let startMin = block.interval.startHour * 60 + block.interval.startMinute
-                        let blockY = CGFloat(startMin) / 60.0 * hourHeight
-                        let blockH = max(CGFloat(block.interval.durationInMinutes) / 60.0 * hourHeight, hourHeight / 2)
-
-                        MacScheduleBlockView(
-                            block: block,
-                            availableHeight: blockH,
-                            onDoubleClick: { editingBlock = block },
-                            onComplete: { workspaceStore.toggleCompletion(for: block) },
-                            onUnschedule: {
-                                if let task = workspaceStore.task(for: block.id) {
-                                    workspaceStore.updateTaskScheduledDate(task, newScheduledDate: nil)
-                                }
-                            },
-                            onDelete: { workspaceStore.deleteTask(taskID: block.id) }
-                        )
-                        .frame(width: width - 4, height: blockH)
-                        .offset(x: x + 2, y: blockY)
-                    }
+                    .frame(height: hourHeight)
                 }
             }
-            .frame(width: columnWidth, height: totalTimelineHeight)
-            .dropDestination(for: String.self) { taskIDs, location in
-                guard let taskID = taskIDs.first else { return false }
-                return dropStagingTask(taskID, on: day.date, at: location.y)
+
+            // Today column tint
+            if isToday {
+                Color.steelBlue.opacity(0.04)
+            }
+
+            // Current time line
+            if isToday {
+                currentTimeLine
+            }
+
+            // Schedule blocks
+            let engine = TimelineLayoutEngine(visibleHours: Array(0...23), rowHeight: hourHeight)
+            let layouts = engine.layoutParameters(for: blocks, totalCanvasHeight: totalTimelineHeight)
+
+            ForEach(blocks) { block in
+                if let layout = layouts[block.id] {
+                    let width = columnWidth * CGFloat(layout.widthFactor)
+                    let x = columnWidth * CGFloat(layout.xOffsetFactor)
+
+                    let startMin = block.interval.startHour * 60 + block.interval.startMinute
+                    let blockY = CGFloat(startMin) / 60.0 * hourHeight
+                    let blockH = max(CGFloat(block.interval.durationInMinutes) / 60.0 * hourHeight, hourHeight / 2)
+
+                    MacScheduleBlockView(
+                        block: block,
+                        onDoubleClick: { editingBlock = block },
+                        onComplete: { workspaceStore.toggleCompletion(for: block) },
+                        onUnschedule: {
+                            if let task = workspaceStore.task(for: block.id) {
+                                workspaceStore.updateTaskScheduledDate(task, newScheduledDate: nil)
+                            }
+                        },
+                        onDelete: { workspaceStore.deleteTask(taskID: block.id) }
+                    )
+                    .frame(width: width - 4, height: blockH)
+                    .offset(x: x + 2, y: blockY)
+                }
             }
         }
-        .frame(width: columnWidth)
+        .frame(width: columnWidth, height: totalTimelineHeight)
+        .dropDestination(for: String.self) { taskIDs, location in
+            guard let taskID = taskIDs.first else { return false }
+            return dropStagingTask(taskID, on: day.date, at: location.y)
+        }
     }
 
     private func dropStagingTask(_ taskID: String, on date: String, at yOffset: CGFloat) -> Bool {
@@ -401,6 +402,27 @@ struct MacScheduleView: View {
         let suffix = hour < 12 ? "AM" : "PM"
         let h = hour == 12 ? 12 : hour % 12
         return "\(h)\(suffix)"
+    }
+}
+
+// MARK: - Day Header
+
+struct MacScheduleDayHeader: View {
+    let title: String
+    let isToday: Bool
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(title)
+            .font(.caption2.weight(.medium))
+            .foregroundColor(isToday ? .steelBlue : .inkSecondary)
+            .multilineTextAlignment(.center)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background(isToday ? Color.steelBlue.opacity(0.06) : Color.clear)
     }
 }
 
@@ -457,11 +479,7 @@ struct MacStagingChip: View {
 // MARK: - Mac Schedule Block View
 
 struct MacScheduleBlockView: View {
-    nonisolated static let minimumHeightForTimeRange: CGFloat = 38
-    nonisolated static let minimumHeightForWrappedTitle: CGFloat = 50
-
     let block: ScheduleBlock
-    let availableHeight: CGFloat
     let onDoubleClick: () -> Void
     let onComplete: () -> Void
     let onUnschedule: () -> Void
@@ -515,14 +533,6 @@ struct MacScheduleBlockView: View {
         isLightMode ? Color.inkSecondary : Color.white.opacity(0.60)
     }
 
-    private var showsTimeRange: Bool {
-        availableHeight >= Self.minimumHeightForTimeRange
-    }
-
-    private var titleLineLimit: Int {
-        availableHeight >= Self.minimumHeightForWrappedTitle ? 2 : 1
-    }
-
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Card background
@@ -535,23 +545,13 @@ struct MacScheduleBlockView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(isHovered ? PaperTheme.emphasisLine : cardBorderColor, lineWidth: isHovered ? 1 : 0.5)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(block.title)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(titleInk)
-                    .strikethrough(block.isCompleted)
-                    .opacity(block.isCompleted ? 0.5 : 1.0)
-                    .lineLimit(titleLineLimit)
-                    .minimumScaleFactor(0.85)
-
-                if showsTimeRange {
-                    Text(timeRangeLabel)
-                        .font(.system(size: 10))
-                        .foregroundColor(secondaryInk)
-                        .opacity(block.isCompleted ? 0.5 : 1.0)
-                }
+            ViewThatFits(in: .vertical) {
+                blockLabels(showsTimeRange: true, titleLineLimit: 2)
+                blockLabels(showsTimeRange: false, titleLineLimit: 2)
+                blockLabels(showsTimeRange: false, titleLineLimit: 1)
             }
             .padding(5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             // Hover: edit badge
             if isHovered {
@@ -576,6 +576,25 @@ struct MacScheduleBlockView: View {
             Button("Unschedule") { onUnschedule() }
             Divider()
             Button("Delete", role: .destructive) { onDelete() }
+        }
+    }
+
+    private func blockLabels(showsTimeRange: Bool, titleLineLimit: Int) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(block.title)
+                .font(.caption2.weight(.medium))
+                .foregroundColor(titleInk)
+                .strikethrough(block.isCompleted)
+                .opacity(block.isCompleted ? 0.5 : 1.0)
+                .lineLimit(titleLineLimit)
+                .minimumScaleFactor(0.85)
+
+            if showsTimeRange {
+                Text(timeRangeLabel)
+                    .font(.caption2)
+                    .foregroundColor(secondaryInk)
+                    .opacity(block.isCompleted ? 0.5 : 1.0)
+            }
         }
     }
 
