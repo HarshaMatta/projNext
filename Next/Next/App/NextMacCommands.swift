@@ -4,6 +4,7 @@ import SwiftUI
 // MARK: - Next macOS Menu Bar Commands (M5)
 struct NextMacCommands: Commands {
     @ObservedObject var store: WorkspaceStore
+    @ObservedObject var appearanceController: AppearanceController
     @Binding var selectedTab: WorkspaceTab
 
     var body: some Commands {
@@ -46,6 +47,15 @@ struct NextMacCommands: Commands {
                 NotificationCenter.default.post(name: .macJumpToToday, object: nil)
             }
             .keyboardShortcut("t", modifiers: .command)
+        }
+
+        CommandMenu("Appearance") {
+            Picker("Appearance", selection: $appearanceController.mode) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Label(mode.title, systemImage: mode.symbolName)
+                        .tag(mode)
+                }
+            }
         }
 
         // ── Go Menu ────────────────────────────────────────────────────

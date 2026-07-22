@@ -31,7 +31,11 @@ struct NextApp: App {
         #if os(macOS)
         .windowResizability(.contentMinSize)
         .commands {
-            NextMacCommands(store: workspaceStore, selectedTab: $selectedTab)
+            NextMacCommands(
+                store: workspaceStore,
+                appearanceController: appearanceController,
+                selectedTab: $selectedTab
+            )
         }
         #endif
     }
