@@ -5,47 +5,40 @@ struct AIProposalCard: View {
     let confirm: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(PaperTheme.emphasisLine, lineWidth: 0.5)
-                    .frame(width: 32, height: 32)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Proposed task", systemImage: "checkmark.square")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.inkMuted)
 
-                Image(systemName: "checkmark.square")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.inkPrimary)
-            }
+                Spacer()
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(proposal.displayText)
-                    .font(.editorialSans(14, weight: .medium))
-                    .foregroundStyle(Color.inkPrimary)
-                    .lineLimit(2)
-
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(proposal.preferredProjectTitle ?? "General")
-                        .font(.organicMono(10, weight: .bold))
-                        .foregroundStyle(Color.matcha)
-
-                    Text(proposal.proposedTaskLine)
-                        .font(.organicMono(10))
-                        .foregroundStyle(Color.inkSecondary)
-                        .lineLimit(2)
+                Button(action: confirm) {
+                    Text("Approve")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.inkPrimary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.surfaceSuccess, in: Capsule())
                 }
+                .buttonStyle(.plain)
             }
 
-            Spacer(minLength: 8)
+            Text(proposal.displayText)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Color.inkPrimary)
+                .lineLimit(2)
 
-            Button(action: confirm) {
-                Text("Approve")
-                    .font(.editorialSans(12, weight: .bold))
-                    .foregroundStyle(Color.inkPrimary)
-                    .frame(minWidth: 84, minHeight: 44)
-                    .paperSurface(fill: Color.surfaceSuccess, stroke: Color.matcha)
-            }
-            .buttonStyle(.plain)
+            Text("\(proposal.preferredProjectTitle ?? "General")  ·  \(proposal.proposedTaskLine)")
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(Color.inkSecondary)
+                .lineLimit(2)
         }
-        .padding(10)
-        .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.softLine)
+        .padding(12)
+        .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: 0.5)
+        }
     }
 }

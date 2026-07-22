@@ -13,7 +13,7 @@ struct AIConversationThreadView: View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottomTrailing) {
                 ScrollView(showsIndicators: showsIndicators) {
-                    LazyVStack(spacing: 14) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(conversation.messages) { message in
                             AIChatMessageBubble(message: message, confirmProposal: confirmProposal)
                                 .id(message.id)

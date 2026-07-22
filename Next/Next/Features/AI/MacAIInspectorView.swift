@@ -25,7 +25,7 @@ struct MacAIInspectorView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             // ── Inspector Header ────────────────────────────────────────
             inspectorHeader
 
@@ -37,22 +37,19 @@ struct MacAIInspectorView: View {
             Divider()
 
             if let conversation = aiWorkspaceStore.selectedConversation {
-                AIConversationThreadView(
-                    conversation: conversation,
-                    showsIndicators: true
-                ) { proposal in
-                    aiWorkspaceStore.confirmProposal(proposal, in: conversation.id, using: workspaceStore)
-                }
-                .padding(.horizontal, 12)
+                inspectorActivity(for: conversation)
             } else {
                 emptyThreadState
             }
+
+            Spacer(minLength: 16)
 
             Divider()
 
             // ── Persistent Composer ─────────────────────────────────────
             composerSection
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.canvas)
         .onAppear {
             uiStatusLogCollapsed = isStatusLogCollapsed
@@ -94,42 +91,33 @@ struct MacAIInspectorView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .paperSurface(fill: Color.surface, stroke: PaperTheme.emphasisLine, shadow: true)
-        .padding(10)
+        .background(Color.surface)
     }
 
     // MARK: - Context Engine Log
 
     private var contextEngineLog: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(action: {
-                PaperMotion.perform(.spring(response: 0.28, dampingFraction: 0.86), reduceMotion: reduceMotion) {
-                    uiStatusLogCollapsed.toggle()
-                }
-            }) {
-                HStack(spacing: 4) {
-                    Image(systemName: uiStatusLogCollapsed ? "chevron.right" : "chevron.down")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.inkMuted)
-                    Text("CONTEXT ENGINE")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(.inkMuted)
-                    Spacer()
-                    Circle()
-                        .fill(aiWorkspaceStore.respondingConversationID != nil ? Color.green : Color.inkMuted.opacity(0.4))
-                        .frame(width: 6, height: 6)
-                }
-            }
-            .buttonStyle(.plain)
-
-            if !uiStatusLogCollapsed {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { !uiStatusLogCollapsed },
+                set: { uiStatusLogCollapsed = !$0 }
+            )
+        ) {
                 VStack(alignment: .leading, spacing: 4) {
                     contextLogRow("Vault files parsed: \(workspaceStore.projectRoutes.count)")
                     contextLogRow("Tasks loaded: \(workspaceStore.currentTasks.count)")
                     contextLogRow(aiWorkspaceStore.respondingConversationID != nil ? "Status: Responding…" : "Status: Idle")
                 }
-                .padding(8)
-                .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
+                .padding(.leading, 2)
+                .padding(.top, 4)
+        } label: {
+            HStack(spacing: 6) {
+                Text("CONTEXT ENGINE")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.inkMuted)
+                Circle()
+                    .fill(aiWorkspaceStore.respondingConversationID != nil ? PaperTheme.matcha : PaperTheme.inkFaint)
+                    .frame(width: 6, height: 6)
             }
         }
         .padding(.horizontal, 12)
@@ -159,6 +147,27 @@ struct MacAIInspectorView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 24)
         .padding(.horizontal, 16)
+    }
+
+    // MARK: - Compact Inspector Activity
+
+    private func inspectorActivity(for conversation: Conversation) -> some View {
+        ScrollView(showsIndicators: true) {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(conversation.messages.suffix(6))) { message in
+                    AIInspectorActivityRow(message: message) { proposal in
+                        aiWorkspaceStore.confirmProposal(proposal, in: conversation.id, using: workspaceStore)
+                    }
+
+                    if message.id != conversation.messages.last?.id {
+                        Divider()
+                            .padding(.leading, 12)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: - Composer
@@ -201,6 +210,44 @@ struct MacAIInspectorView: View {
     }
 }
 
+private struct AIInspectorActivityRow: View {
+    let message: ChatMessage
+    let confirmProposal: (AITaskProposal) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(message.sender == .user ? "You" : "Assistant")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.inkMuted)
+
+                Spacer()
+
+                Text(message.timestamp.formatted(date: .omitted, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+
+            if !message.text.isEmpty {
+                Text(message.text)
+                    .font(.caption)
+                    .foregroundStyle(Color.inkPrimary)
+                    .lineLimit(message.proposal == nil ? 2 : 1)
+                    .textSelection(.enabled)
+            }
+
+            if let proposal = message.proposal {
+                AIProposalCard(proposal: proposal) {
+                    confirmProposal(proposal)
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+}
+
 // MARK: - Mac AI Composer View
 
 struct MacAIComposerView: View {
@@ -211,7 +258,7 @@ struct MacAIComposerView: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
+        HStack(alignment: .bottom, spacing: 6) {
             // Multi-line TextEditor with placeholder
             ZStack(alignment: .topLeading) {
                 if text.isEmpty {
@@ -240,19 +287,32 @@ struct MacAIComposerView: View {
                         }
                     }
             }
-            .padding(6)
-            .paperSurface(
-                fill: Color.surfaceEditor,
-                stroke: isFocused ? Color.steelBlue.opacity(0.7) : PaperTheme.softLine
-            )
 
-            // Responding indicator or send hint
             if isResponding {
                 ProgressView()
                     .scaleEffect(0.6)
-                    .frame(width: 20, height: 20)
+                    .frame(width: 26, height: 26)
+            } else {
+                Button(action: onSend) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundColor(
+                            text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                ? .inkMuted
+                                : .steelBlue
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Send message")
+                .frame(width: 26, height: 26)
             }
         }
+        .padding(6)
+        .paperSurface(
+            fill: Color.surfaceEditor,
+            stroke: isFocused ? PaperTheme.steelBlue : PaperTheme.softLine
+        )
         .padding(10)
         .background(Color.surfaceOverlay)
     }

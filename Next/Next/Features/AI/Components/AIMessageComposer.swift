@@ -14,44 +14,41 @@ struct AIMessageComposer: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
+            Button {} label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.inkMuted)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Attach")
+
             TextField(placeholder, text: $localDraft, axis: .vertical)
                 .font(.editorialSans(15))
                 .foregroundStyle(Color.inkPrimary)
                 .textFieldStyle(.plain)
                 .lineLimit(1...5)
-                .frame(minHeight: 44, alignment: .topLeading)
+                .frame(minHeight: 28, alignment: .leading)
                 .focused(composerFocus)
                 .onSubmit(sendCurrentDraft)
 
-            HStack(spacing: 12) {
-                PaperIconButton(
-                    systemName: "plus",
-                    fill: Color.surfaceEditor,
-                    symbolColor: Color.inkMuted,
-                    accessibilityLabel: "Attach"
-                ) {}
-
-                Spacer()
-
-                Button(action: sendCurrentDraft) {
-                    ZStack {
-                        Circle()
-                            .fill(isSendDisabled ? Color.surfaceEditor : Color.matcha)
-                            .frame(width: AIWorkspaceLayout.headerButtonSize, height: AIWorkspaceLayout.headerButtonSize)
-
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(isSendDisabled ? Color.disabledForeground : Color.surface)
-                    }
-                    .paperControlBorder(Circle(), stroke: PaperTheme.softLine)
-                }
-                .buttonStyle(.plain)
-                .disabled(isSendDisabled)
+            Button(action: sendCurrentDraft) {
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(isSendDisabled ? Color.inkMuted : Color.accentPill)
             }
+            .buttonStyle(.plain)
+            .disabled(isSendDisabled)
+            .accessibilityLabel("Send message")
         }
-        .padding(14)
-        .paperSurface(fill: Color.surface, stroke: PaperTheme.emphasisLine)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: 0.5)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
