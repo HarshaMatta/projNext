@@ -7,16 +7,42 @@ struct AIChatMessageBubble: View {
     @State private var isHovered = false
 
     var body: some View {
+        Group {
+            if message.sender == .user {
+                messageContent
+                    .padding(.vertical, 10)
+                    .padding(.horizontal, 14)
+                    .background(Color.surfaceElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(maxWidth: 440, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            } else {
+                messageContent
+                    .padding(.vertical, 10)
+                    .padding(.leading, 14)
+                    .padding(.trailing, 16)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(Color.accentPill)
+                            .frame(width: 2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+    }
+
+    private var messageContent: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(senderLabel)
-                    .font(.caption.weight(.semibold))
+                    .font(.caption2.weight(.medium))
                     .foregroundStyle(Color.inkMuted)
 
                 Spacer()
 
                 Text(message.timestamp.formatted(date: .omitted, time: .shortened))
-                    .font(.caption2)
+                    .font(.system(size: 10))
                     .foregroundStyle(Color.inkSecondary)
 
                 if isHovered {
@@ -52,10 +78,6 @@ struct AIChatMessageBubble: View {
                 }
             }
         }
-        .padding(.vertical, 10)
-        .padding(.horizontal, 16)
-        .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
     }
 
     private var senderLabel: String {
