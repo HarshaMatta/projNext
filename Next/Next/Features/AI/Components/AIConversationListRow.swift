@@ -1,47 +1,53 @@
 import SwiftUI
 
 struct AIConversationListRow: View {
-    let conversation: Conversation
-    let isSelected: Bool
-    let selectConversation: () -> Void
+    let chat: ChatSession
     let deleteConversation: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Button(action: selectConversation) {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(conversation.title)
-                            .font(.editorialSans(15, weight: .medium))
-                            .foregroundStyle(Color.inkPrimary)
-                            .lineLimit(2)
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "message")
+                .font(.system(size: 12))
+                .foregroundStyle(Color.accentPill)
+                .padding(.top, 3)
 
-                        Text(conversation.updatedAt.relativeTimestampLabel)
-                            .font(.organicMono(10, weight: .bold))
-                            .foregroundStyle(Color.inkSecondary)
-                    }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    Text(chat.title)
+                        .font(.system(.body, design: .serif, weight: .medium))
+                        .foregroundStyle(Color.inkPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
 
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+
+                    Text(chat.relativeTimestamp)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(Color.inkSecondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 14)
-                .padding(.horizontal, 14)
-                .background(isSelected ? Color.surfaceSuccess : Color.surfaceMuted)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(PaperTheme.softLine, lineWidth: 0.5)
-                )
-            }
-            .buttonStyle(.plain)
 
-            PaperIconButton(
-                systemName: "trash",
-                fill: Color.surfaceMuted,
-                symbolColor: Color.inkMuted,
-                accessibilityLabel: "Delete conversation",
-                action: deleteConversation
-            )
+                if !chat.preview.isEmpty {
+                    Text(chat.preview)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 2)
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive, action: deleteConversation) {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+        .contextMenu {
+            Button(role: .destructive, action: deleteConversation) {
+                Label("Delete Chat", systemImage: "trash")
+            }
         }
     }
 }

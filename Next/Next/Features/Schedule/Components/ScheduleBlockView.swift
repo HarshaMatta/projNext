@@ -23,15 +23,9 @@ struct ScheduleBlockView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var pressedCotton: Color {
-        Color(red: 250/255, green: 248/255, blue: 245/255)
-    }
-
     private var charcoalWalnut: Color {
         Color(red: 44/255, green: 40/255, blue: 37/255)
     }
-    
-    private var darkPaper: Color { Color(red: 28/255, green: 28/255, blue: 30/255) }
 
     private var isLightMode: Bool {
         colorScheme != .dark
@@ -47,15 +41,15 @@ struct ScheduleBlockView: View {
 
     private var cardFillColor: Color {
         if block.isGhost { return .clear }
-        return isLightMode ? paletteTint(for: block.palette, isLight: true) : darkPaper
+        return block.isCompleted ? Color.surfaceMuted : Color.surfaceElevated
     }
 
-    private var cardTintOverlayColor: Color {
-        paletteTint(for: block.palette, isLight: false)
+    private var cardTintColor: Color {
+        PaperTheme.color(for: block.palette, isLight: isLightMode)
     }
 
     private var cardBorderColor: Color {
-        isLightMode ? charcoalWalnut.opacity(0.12) : Color.white.opacity(0.10)
+        PaperTheme.line
     }
 
     private var checkboxStrokeColor: Color {
@@ -68,25 +62,6 @@ struct ScheduleBlockView: View {
 
     private var checkmarkColor: Color {
         isLightMode ? .white : Color.warmAlabaster
-    }
-
-    private func paletteTint(for palette: ProjectPalette, isLight: Bool) -> Color {
-        switch palette {
-        case .matcha:
-            return isLight ? Color(red: 235/255, green: 243/255, blue: 235/255) : Color(red: 114/255, green: 141/255, blue: 114/255)
-        case .terracotta:
-            return isLight ? Color(red: 247/255, green: 235/255, blue: 230/255) : Color(red: 160/255, green: 120/255, blue: 104/255)
-        case .slate:
-            return isLight ? Color(red: 235/255, green: 240/255, blue: 245/255) : Color(red: 108/255, green: 124/255, blue: 140/255)
-        case .warmSand:
-            return isLight ? Color(red: 247/255, green: 242/255, blue: 235/255) : Color(red: 158/255, green: 146/255, blue: 128/255)
-        case .dustyRose:
-            return isLight ? Color(red: 247/255, green: 235/255, blue: 238/255) : Color(red: 153/255, green: 114/255, blue: 126/255)
-        case .indigoIris:
-            return isLight ? Color(red: 238/255, green: 235/255, blue: 247/255) : Color(red: 110/255, green: 108/255, blue: 150/255)
-        case .none:
-            return isLight ? pressedCotton : .white
-        }
     }
 
     private var liveDurationString: String? {
@@ -122,12 +97,17 @@ struct ScheduleBlockView: View {
         return nil
     }
 
+    private var startTimeLabel: String {
+        String(format: "%02d:%02d", block.interval.startHour, block.interval.startMinute)
+    }
+
     var body: some View {
         let isLifted = isEditing && editState == .lifted
-        let scale = isLifted ? 1.03 : 1.0
+        let isPressed = isEditing && editState == .pressing
+        let scale = isPressed ? 0.96 : (isLifted ? 1.03 : 1.0)
         let shadowRadius: CGFloat = isLifted ? 6 : 0
         let shadowY: CGFloat = isLifted ? 3 : 0
-        let paletteColor = PaperTheme.color(for: block.palette, isLight: colorScheme != .dark)
+        let paletteColor = cardTintColor
         
         let startMinute = (block.interval.startHour * 60) + block.interval.startMinute
         let durationMinutes = block.interval.durationInMinutes
@@ -138,77 +118,99 @@ struct ScheduleBlockView: View {
         let activeHeight = max(ScheduleTimelineLayoutMetrics.fifteenMinPoints, baseHeight + resizeTranslation)
         let blockYOffset = baseOffset + dragTranslation
         
-        VStack(alignment: .leading, spacing: 5) {
-            // Task name — top element
-            let isNarrow = width < colWidth
-            let lineLimit = (isNarrow && activeHeight >= 36.0) ? 2 : 1
-            Text(block.title)
-                .font(.editorialSans(14, weight: .semibold))
-                .foregroundStyle(primaryInk)
-                .strikethrough(block.isCompleted)
-                .lineLimit(lineLimit)
-                .minimumScaleFactor(0.8)
-                .truncationMode(.tail)
-            
-            // HBox row — directly below the task name, tight spacing (~4px gap)
-            HStack(spacing: 4) {
-                // Checkbox on the left
-                Button(action: onToggleCompletion) {
-                    ZStack {
-                        Circle()
-                            .stroke(checkboxStrokeColor, lineWidth: 1.5)
+        Group {
+            if activeHeight < 58 {
+                // Time is the minimum useful detail for very short cards.
+                Text(startTimeLabel)
+                    .font(.organicMono(width < 62.0 ? 9 : 10, weight: .bold))
+                    .foregroundStyle(secondaryInk)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            } else {
+                VStack(alignment: .leading, spacing: 5) {
+                    // Task name — top element
+                    let isNarrow = width < colWidth
+                    let lineLimit = (isNarrow && activeHeight >= 36.0) ? 2 : 1
+                    Text(block.title)
+                        .font(.editorialSans(14, weight: .semibold))
+                        .foregroundStyle(primaryInk)
+                        .strikethrough(block.isCompleted)
+                        .lineLimit(lineLimit)
+                        .minimumScaleFactor(0.8)
+                        .truncationMode(.tail)
+
+                    HStack(spacing: 4) {
+                        // The project tag yields before the time label as cards narrow.
+                        if width >= 62.0 {
+                            Button(action: onToggleCompletion) {
+                                ZStack {
+                                    Circle()
+                                        .stroke(checkboxStrokeColor, lineWidth: 1.5)
+                                        .frame(width: 18, height: 18)
+
+                                    if block.isCompleted {
+                                        Circle()
+                                            .fill(checkboxFillColor)
+                                            .frame(width: 11, height: 11)
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundColor(checkmarkColor)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
                             .frame(width: 18, height: 18)
-                        
-                        if block.isCompleted {
-                            Circle()
-                                .fill(checkboxFillColor)
-                                .frame(width: 11, height: 11)
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 8, weight: .bold))
-                                .foregroundColor(checkmarkColor)
+                        }
+
+                        Text(startTimeLabel)
+                            .font(.organicMono(width < 62.0 ? 9 : 10, weight: .bold))
+                            .foregroundStyle(secondaryInk)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(1)
+
+                        if width >= 104.0 {
+                            Text(groupName)
+                                .font(.editorialSans(12))
+                                .foregroundStyle(secondaryInk)
+                                .strikethrough(block.isCompleted)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
                         }
                     }
-                }
-                .buttonStyle(.plain)
-                .frame(width: 18, height: 18)
-                
-                // Group name to the right of the checkbox
-                if width >= 60.0 {
-                    Text(groupName)
-                        .font(.editorialSans(12))
-                        .foregroundStyle(secondaryInk)
-                        .strikethrough(block.isCompleted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
                 }
             }
         }
         .padding(.horizontal, width < 60.0 ? 5 : 10)
-        .padding(.vertical, 8)
+        .padding(.vertical, activeHeight < 58 ? 4 : 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(cardFillColor)
                     .padding(.bottom, 1)
-                if colorScheme == .dark && !block.isGhost {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(cardTintOverlayColor.opacity(0.14))
-                        .padding(.bottom, 1)
+
+                if !block.isGhost {
+                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                        .fill(cardTintColor)
+                        .frame(width: 3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, 2)
+                        .padding(.vertical, 4)
                 }
             }
         )
         .overlay {
             if block.isGhost {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .stroke(
                         charcoalWalnut.opacity(0.4),
                         style: StrokeStyle(lineWidth: 1.0, lineCap: .round, lineJoin: .miter, miterLimit: 10, dash: [4, 3], dashPhase: 0)
                     )
                     .padding(.bottom, 1)
             } else {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(cardBorderColor, lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(cardBorderColor, lineWidth: 0.5)
                     .padding(.bottom, 1)
             }
         }
@@ -291,8 +293,9 @@ struct ScheduleBlockView: View {
         .animation(.none, value: activeHeight)
         .animation(.none, value: blockYOffset)
         .scaleEffect(scale)
+        // Flatten the card's text, overlays, and accent stripe before its dynamic lift shadow.
+        .compositingGroup()
         .shadow(color: Color.black.opacity(isLifted ? 0.12 : 0), radius: shadowRadius, x: 0, y: shadowY)
-        .animation(PaperMotion.animation(.spring(response: 0.35, dampingFraction: 0.8), reduceMotion: reduceMotion), value: editState)
         .opacity(block.isCompleted ? 0.60 : 1.0)
         .geometryGroup()
         .contentShape(Rectangle())

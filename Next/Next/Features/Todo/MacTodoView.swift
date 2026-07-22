@@ -11,6 +11,7 @@ struct MacTodoView: View {
     var expandedProjectGroups: Set<String> = []
 
     @State private var uiExpandedProjectGroups: Set<String> = []
+    @State private var uiExpandedCompletedGroups: Set<String> = []
     @State private var quickAddDescription: String = ""
     @State private var quickAddProject: String = "General"
     @State private var hasDate: Bool = false
@@ -37,7 +38,7 @@ struct MacTodoView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("To-do List")
+                    Text("To-do")
                         .font(.literarySerif(30, weight: .semibold))
                         .foregroundStyle(Color.inkPrimary)
                     
@@ -95,6 +96,9 @@ struct MacTodoView: View {
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(workspaceStore.projectTaskGroups) { group in
+                        let openTasks = group.tasks.filter { !$0.isCompletedCheckbox && $0.effectiveStatus != .completed }
+                        let completedTasks = group.tasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }
+
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
                                 Image(systemName: "chevron.right")
@@ -108,7 +112,7 @@ struct MacTodoView: View {
                                 
                                 Spacer()
                                 
-                                Text("\(group.tasks.count) tasks")
+                                Text("\(openTasks.count) tasks")
                                     .font(.organicMono(10, weight: .medium))
                                     .foregroundStyle(Color.inkMuted)
                             }
@@ -134,70 +138,46 @@ struct MacTodoView: View {
 
                             if uiExpandedProjectGroups.contains(group.title) {
                                 LazyVStack(spacing: 0) {
-                                    ForEach(group.tasks) { task in
-                                    MacTaskRow(
-                                        task: task,
-                                        projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
-                                        availableProjectTitles: availableProjects,
-                                        workspaceStore: workspaceStore
-                                    )
-                                    .frame(minHeight: effectiveRowHeight)
-                                    .padding(.horizontal, 8)
-                                    .background(Color.surfaceMuted.opacity(0.55))
-                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                                    .contentShape(Rectangle())
-                                    .onTapGesture(count: 2) {
-                                        editingTask = task
+                                    ForEach(openTasks) { task in
+                                        taskRow(task, in: group)
                                     }
-                                    .contextMenu {
-                                        Button("Edit Task...") {
-                                            editingTask = task
-                                        }
-                                        
+
+                                    if !completedTasks.isEmpty {
                                         Divider()
-                                        
-                                        Button(task.isCompletedCheckbox ? "Mark Incomplete" : "Mark Complete") {
-                                            workspaceStore.toggleTaskCompletion(task)
+                                            .padding(.vertical, 8)
+
+                                        HStack(spacing: 7) {
+                                            Image(systemName: "chevron.right")
+                                                .rotationEffect(uiExpandedCompletedGroups.contains(group.title) ? .degrees(90) : .degrees(0))
+                                                .foregroundStyle(Color.inkMuted)
+                                                .font(.system(size: 10, weight: .bold))
+
+                                            Text("Completed")
+                                                .font(.editorialSans(13, weight: .medium))
+                                                .foregroundStyle(Color.inkSecondary)
+
+                                            Spacer()
+
+                                            Text("\(completedTasks.count)")
+                                                .font(.organicMono(10, weight: .medium))
+                                                .foregroundStyle(Color.inkMuted)
                                         }
-                                        
-                                        Menu("Move to Project") {
-                                            let otherProjects = workspaceStore.projectTitles.filter { $0 != task.projectTitle }
-                                            if otherProjects.isEmpty {
-                                                Text("No other projects")
-                                                    .foregroundColor(.secondary)
-                                            } else {
-                                                ForEach(otherProjects, id: \.self) { projectTitle in
-                                                    Button(projectTitle) {
-                                                        workspaceStore.moveTask(task, toProject: projectTitle)
-                                                    }
+                                        .contentShape(Rectangle())
+                                        .onTapGesture {
+                                            PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                                                if uiExpandedCompletedGroups.contains(group.title) {
+                                                    uiExpandedCompletedGroups.remove(group.title)
+                                                } else {
+                                                    uiExpandedCompletedGroups.insert(group.title)
                                                 }
                                             }
                                         }
-                                        
-                                        Divider()
 
-                                        Button("Ask AI about this Task") {
-                                            startChat(TodoAIHandoffPrompt.task(task))
+                                        if uiExpandedCompletedGroups.contains(group.title) {
+                                            ForEach(completedTasks) { task in
+                                                taskRow(task, in: group)
+                                            }
                                         }
-
-                                        Divider()
-                                        
-                                        Button("Delete Task", role: .destructive) {
-                                            workspaceStore.deleteTask(taskID: task.id)
-                                        }
-                                    }
-                                    .onDrag {
-                                        self.draggedTask = task
-                                        return NSItemProvider(object: task.id as NSString)
-                                    }
-                                    .onDrop(of: [.text], delegate: TaskDropDelegate(
-                                        item: task,
-                                        group: group,
-                                        draggedItem: $draggedTask,
-                                        onMove: { fromOffsets, toOffset in
-                                            self.reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
-                                        }
-                                    ))
                                     }
                                 }
                             }
@@ -249,6 +229,73 @@ struct MacTodoView: View {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
+    }
+
+    @ViewBuilder
+    private func taskRow(_ task: TaskItem, in group: ProjectTaskGroup) -> some View {
+        MacTaskRow(
+            task: task,
+            projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
+            availableProjectTitles: availableProjects,
+            workspaceStore: workspaceStore
+        )
+        .frame(minHeight: effectiveRowHeight)
+        .padding(.horizontal, 8)
+        .background(Color.surfaceMuted)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+            editingTask = task
+        }
+        .contextMenu {
+            Button("Edit Task...") {
+                editingTask = task
+            }
+
+            Divider()
+
+            Button(task.isCompletedCheckbox ? "Mark Incomplete" : "Mark Complete") {
+                workspaceStore.toggleTaskCompletion(task)
+            }
+
+            Menu("Move to Project") {
+                let otherProjects = workspaceStore.projectTitles.filter { $0 != task.projectTitle }
+                if otherProjects.isEmpty {
+                    Text("No other projects")
+                        .foregroundColor(.secondary)
+                } else {
+                    ForEach(otherProjects, id: \.self) { projectTitle in
+                        Button(projectTitle) {
+                            workspaceStore.moveTask(task, toProject: projectTitle)
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Button("Ask AI about this Task") {
+                startChat(TodoAIHandoffPrompt.task(task))
+            }
+
+            Divider()
+
+            Button("Delete Task", role: .destructive) {
+                workspaceStore.deleteTask(taskID: task.id)
+            }
+        }
+        .onDrag {
+            draggedTask = task
+            return NSItemProvider(object: task.id as NSString)
+        }
+        .onDrop(of: [.text], delegate: TaskDropDelegate(
+            item: task,
+            group: group,
+            draggedItem: $draggedTask,
+            onMove: { fromOffsets, toOffset in
+                reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
+            }
+        ))
     }
 
     func addQuickTask() {
@@ -408,12 +455,12 @@ struct MacTaskRow: View {
             Spacer()
             
             // Date pill
-            if let scheduledDate = task.scheduledDate {
+            if task.scheduledDate != nil {
                 Text(task.dateString)
                     .font(.system(size: 10, weight: .medium))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(projectColor.opacity(0.12))
+                    .background(Color.surfaceAccentSelected)
                     .foregroundColor(projectColor)
                     .clipShape(Capsule())
             }

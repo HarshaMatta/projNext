@@ -9,6 +9,7 @@ final class MarkdownTaskParserTests: XCTestCase {
         let cases: [(line: String, completed: Bool, status: TaskLifecycleStatus?, date: String?, time: String?, duration: Int?, rolledCount: Int?, isRolled: Bool)] = [
             ("- [ ] Plan day [status: active] [date: 2026-06-14] [time: 14:15] [rolled: true]", false, .active, "2026-06-14", "14:15-15:15", 60, nil, true),
             ("- [/] Draft notes [status: scheduled] [date: 2026-06-15] [time: 14:00-15:00] [rolled: 2]", false, .scheduled, "2026-06-15", "14:00-15:00", 60, 2, true),
+            ("- [ ] Close the day [status: scheduled] [date: 2026-06-15] [time: 23:45-24:00]", false, .scheduled, "2026-06-15", "23:45-24:00", 15, nil, false),
             ("- [x] Ship build [status: completed] [date: 2026-06-16] [time: 09:00] [rolled: false]", true, .completed, "2026-06-16", "09:00-10:00", 60, nil, false)
         ]
 

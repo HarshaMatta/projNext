@@ -107,7 +107,7 @@ struct ScheduleTimelineGrid: View {
                                 .font(.editorialSans(14, weight: .bold))
                                 .foregroundColor(todayBadgeTextColor)
                                 .frame(width: 24, height: 24)
-                                .background(Circle().fill(Color.accentPill))
+                                .background(Circle().fill(Color.selectionAccent))
                         } else {
                             Text(parseDateNumber(from: day.date))
                                 .font(.editorialSans(14, weight: .semibold))
@@ -150,6 +150,7 @@ struct ScheduleTimelineGrid: View {
                             let blocks = scheduledBlocksForDate(day.date)
                             let engine = TimelineLayoutEngine(visibleHours: Array(0...23), rowHeight: ScheduleTimelineLayoutMetrics.rowHeight)
                             let layouts = engine.layoutParameters(for: blocks, totalCanvasHeight: canvasHeight)
+                            let sortedBlocks = engine.sortedBlocks(blocks)
                             
                             // DayCanvasColumnSheet (ZStack, alignment: .topLeading)
                             return ZStack(alignment: .topLeading) {
@@ -165,44 +166,45 @@ struct ScheduleTimelineGrid: View {
                                 }
                                 
                                 // Foreground Task Card Layers
-                                ForEach(blocks) { block in
+                                ForEach(sortedBlocks) { block in
                                     if let layout = layouts[block.id] {
-                                        let width = colWidth * CGFloat(layout.widthFactor)
-                                        let x = colWidth * CGFloat(layout.xOffsetFactor)
                                         let groupName = taskForID(block.id)?.projectTitle ?? "General"
                                         let isTarget = block.id == activeEditBlockID
                                         
-                                        ScheduleBlockView(
-                                            block: block,
-                                            groupName: groupName,
-                                            width: width,
-                                            colWidth: colWidth,
-                                            onToggleCompletion: {
-                                                toggleCompletion(block)
-                                            },
-                                            onLongPress: {
-                                                activeEditBlockID = block.id
-                                                blockEditState = .lifted
-                                            },
-                                            isEditing: isTarget,
-                                            editState: isTarget ? blockEditState : .idle,
-                                            onDragEnded: { newStartMinute in
-                                                persistDragUpdate(block: block, newStartMinute: newStartMinute)
-                                            },
-                                            onResizeEnded: { newDurationMinutes in
-                                                persistResizeUpdate(block: block, newDurationMinutes: newDurationMinutes)
-                                            }
-                                        )
-                                        .id(block.id)
-                                        .frame(width: width)
-                                        .offset(x: x, y: layout.yOffset)
-                                        .highPriorityGesture(
-                                            TapGesture(count: 2)
-                                                .onEnded {
-                                                    selectedBlock = block
-                                                    showEditSheet = true
+                                        ScheduleGridContainer(
+                                            overlapCount: layout.activeColumnCount,
+                                            overlapIndex: layout.columnIndex,
+                                            verticalOffset: layout.yOffset
+                                        ) { width in
+                                            ScheduleBlockView(
+                                                block: block,
+                                                groupName: groupName,
+                                                width: width,
+                                                colWidth: colWidth,
+                                                onToggleCompletion: {
+                                                    toggleCompletion(block)
+                                                },
+                                                onLongPress: {
+                                                    beginEditing(blockID: block.id)
+                                                },
+                                                isEditing: isTarget,
+                                                editState: isTarget ? blockEditState : .idle,
+                                                onDragEnded: { newStartMinute in
+                                                    persistDragUpdate(block: block, newStartMinute: newStartMinute)
+                                                },
+                                                onResizeEnded: { newDurationMinutes in
+                                                    persistResizeUpdate(block: block, newDurationMinutes: newDurationMinutes)
                                                 }
-                                        )
+                                            )
+                                            .highPriorityGesture(
+                                                TapGesture(count: 2)
+                                                    .onEnded {
+                                                        selectedBlock = block
+                                                        showEditSheet = true
+                                                    }
+                                            )
+                                        }
+                                        .id(block.id)
                                         .opacity(activeEditBlockID != nil && !isTarget ? 0.40 : 1.0)
                                         .animation(PaperMotion.animation(.easeInOut(duration: 0.2), reduceMotion: reduceMotion), value: activeEditBlockID)
                                     }
@@ -284,6 +286,29 @@ struct ScheduleTimelineGrid: View {
         }
     }
 
+    private func beginEditing(blockID: String) {
+        guard !reduceMotion else {
+            activeEditBlockID = blockID
+            blockEditState = .lifted
+            return
+        }
+
+        // Finish the press feedback as soon as the target is logically reached. This avoids
+        // waiting for the spring's visual decay tail before revealing the resize controls.
+        withAnimation(
+            .spring(response: 0.16, dampingFraction: 0.7),
+            completionCriteria: .logicallyComplete
+        ) {
+            activeEditBlockID = blockID
+            blockEditState = .pressing
+        } completion: {
+            guard activeEditBlockID == blockID else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+                blockEditState = .lifted
+            }
+        }
+    }
+
     private func persistResizeUpdate(block: ScheduleBlock, newDurationMinutes: Int) {
         // BUG-07: Inline trivial string formatting on main thread — no async needed
         let startMinutes = (block.interval.startHour * 60) + block.interval.startMinute
@@ -342,10 +367,10 @@ private struct ScheduleTimelineNowIndicator: View {
                     path.move(to: CGPoint(x: 0, y: yOffset))
                     path.addLine(to: CGPoint(x: columnWidth, y: yOffset))
                 }
-                .stroke(Color.accentPill, lineWidth: 2)
+                .stroke(Color.selectionAccent, lineWidth: 2)
 
                 Circle()
-                    .fill(Color.accentPill)
+                    .fill(Color.selectionAccent)
                     .frame(width: 7, height: 7)
                     .position(x: 0, y: yOffset)
             }

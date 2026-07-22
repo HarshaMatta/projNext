@@ -5,6 +5,7 @@ import SwiftUI
 struct MacAIInspectorView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
+    let activeTab: WorkspaceTab
 
     var isStatusLogCollapsed: Bool = true
     var composerText: String = ""
@@ -17,11 +18,17 @@ struct MacAIInspectorView: View {
     init(store: WorkspaceStore) {
         self.workspaceStore = store
         self.aiWorkspaceStore = AIWorkspaceStore()
+        self.activeTab = .todo
     }
 
-    init(store: WorkspaceStore, aiWorkspaceStore: AIWorkspaceStore) {
+    init(
+        store: WorkspaceStore,
+        aiWorkspaceStore: AIWorkspaceStore,
+        activeTab: WorkspaceTab = .todo
+    ) {
         self.workspaceStore = store
         self.aiWorkspaceStore = aiWorkspaceStore
+        self.activeTab = activeTab
     }
 
     var body: some View {
@@ -139,7 +146,7 @@ struct MacAIInspectorView: View {
             Text("Start a conversation")
                 .font(.system(size: 12))
                 .foregroundColor(.inkSecondary)
-            Text("Ask about your tasks, get scheduling suggestions, or have Next draft new tasks for you.")
+            Text(emptyStateSuggestion)
                 .font(.system(size: 11))
                 .foregroundColor(.inkMuted)
                 .multilineTextAlignment(.center)
@@ -149,15 +156,24 @@ struct MacAIInspectorView: View {
         .padding(.horizontal, 16)
     }
 
+    private var emptyStateSuggestion: String {
+        switch activeTab {
+        case .todo:
+            "Ask which task to tackle next, or have Next draft a task for you."
+        case .schedule:
+            "Ask Next to find time for an open task or review today's schedule."
+        case .ai:
+            "Ask about your tasks, get scheduling suggestions, or have Next draft new tasks for you."
+        }
+    }
+
     // MARK: - Compact Inspector Activity
 
     private func inspectorActivity(for conversation: Conversation) -> some View {
         ScrollView(showsIndicators: true) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(conversation.messages.suffix(6))) { message in
-                    AIInspectorActivityRow(message: message) { proposal in
-                        aiWorkspaceStore.confirmProposal(proposal, in: conversation.id, using: workspaceStore)
-                    }
+                    AIInspectorActivityRow(message: message)
 
                     if message.id != conversation.messages.last?.id {
                         Divider()
@@ -173,7 +189,13 @@ struct MacAIInspectorView: View {
     // MARK: - Composer
 
     private var composerSection: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("ASK THE INSPECTOR")
+                .font(.organicMono(9, weight: .bold))
+                .foregroundStyle(Color.inkMuted)
+                .padding(.horizontal, 10)
+                .padding(.top, 8)
+
             MacAIComposerView(
                 text: $uiComposerText,
                 onSend: sendMessage,
@@ -194,25 +216,10 @@ struct MacAIInspectorView: View {
         }
     }
 
-    func approveProposal(proposalID: String) {
-        for conversation in aiWorkspaceStore.conversations {
-            for message in conversation.messages {
-                if let proposal = message.proposal, proposal.id.uuidString == proposalID {
-                    aiWorkspaceStore.confirmProposal(proposal, in: conversation.id, using: workspaceStore)
-                    return
-                }
-            }
-        }
-    }
-
-    func dismissProposal(proposalID: String) {
-        // No-op: dismissal is handled inline in the proposal card view
-    }
 }
 
 private struct AIInspectorActivityRow: View {
     let message: ChatMessage
-    let confirmProposal: (AITaskProposal) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -237,14 +244,45 @@ private struct AIInspectorActivityRow: View {
             }
 
             if let proposal = message.proposal {
-                AIProposalCard(proposal: proposal) {
-                    confirmProposal(proposal)
-                }
-                .padding(.top, 2)
+                AIInspectorProposalStatus(proposal: proposal)
+                    .padding(.top, 2)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+    }
+}
+
+private struct AIInspectorProposalStatus: View {
+    let proposal: AITaskProposal
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 7) {
+            Image(systemName: "eye")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.inkMuted)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Proposed task · approve in Chat")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.inkMuted)
+
+                Text(proposal.displayText)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(Color.inkPrimary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surfaceMuted, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Proposed task \(proposal.displayText). Read-only; approve in Chat.")
     }
 }
 
@@ -262,8 +300,8 @@ struct MacAIComposerView: View {
             // Multi-line TextEditor with placeholder
             ZStack(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text("Do anything…")
-                        .font(.system(size: 11))
+                    Text("Ask the Inspector")
+                        .font(.system(size: 10))
                         .foregroundColor(.inkMuted)
                         .padding(.top, 6)
                         .padding(.leading, 5)
@@ -271,8 +309,8 @@ struct MacAIComposerView: View {
                 }
 
                 TextEditor(text: $text)
-                    .font(.system(size: 11))
-                    .frame(minHeight: 32, maxHeight: 80)
+                    .font(.system(size: 10))
+                    .frame(minHeight: 28, maxHeight: 60)
                     .focused($isFocused)
                     .scrollContentBackground(.hidden)
                     .background(Color.clear)
@@ -308,13 +346,14 @@ struct MacAIComposerView: View {
                 .frame(width: 26, height: 26)
             }
         }
-        .padding(6)
+        .padding(5)
         .paperSurface(
-            fill: Color.surfaceEditor,
-            stroke: isFocused ? PaperTheme.steelBlue : PaperTheme.softLine
+            fill: Color.surfaceMuted,
+            stroke: isFocused ? PaperTheme.emphasisLine : PaperTheme.softLine
         )
-        .padding(10)
-        .background(Color.surfaceOverlay)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
+        .background(Color.linen)
     }
 }
 #endif

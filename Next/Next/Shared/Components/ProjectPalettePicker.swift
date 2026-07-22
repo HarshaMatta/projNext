@@ -29,7 +29,7 @@ struct ProjectPalettePicker: View {
 
                                 if selectedPalette == palette {
                                     Circle()
-                                        .stroke(Color.inkPrimary, lineWidth: 2)
+                                    .stroke(Color.selectionAccent, lineWidth: 2)
                                         .frame(width: 44, height: 44)
                                 }
                             }

@@ -10,10 +10,18 @@ struct NextMacCommands: Commands {
     var body: some Commands {
         // ── File Menu ──────────────────────────────────────────────────
         CommandGroup(replacing: .newItem) {
+            Button("New Event") {
+                selectedTab = .schedule
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .macRequestNewScheduleEvent, object: nil)
+                }
+            }
+            .keyboardShortcut("n", modifiers: .command)
+
             Button("New Task") {
                 NotificationCenter.default.post(name: .macFocusQuickAdd, object: nil)
             }
-            .keyboardShortcut("n", modifiers: .command)
+            .keyboardShortcut("n", modifiers: [.command, .shift])
         }
 
         CommandGroup(after: .newItem) {
@@ -47,6 +55,30 @@ struct NextMacCommands: Commands {
                 NotificationCenter.default.post(name: .macJumpToToday, object: nil)
             }
             .keyboardShortcut("t", modifiers: .command)
+
+            Divider()
+
+            Button("Show 1 Day") {
+                selectScheduleSpan(.oneDay)
+            }
+            .keyboardShortcut("1", modifiers: .command)
+
+            Button("Show 2 Days") {
+                selectScheduleSpan(.twoDay)
+            }
+            .keyboardShortcut("2", modifiers: .command)
+
+            Button("Show 3 Days") {
+                selectScheduleSpan(.threeDay)
+            }
+            .keyboardShortcut("3", modifiers: .command)
+
+            Divider()
+
+            Button("Focus Search") {
+                NotificationCenter.default.post(name: .macFocusSearch, object: nil)
+            }
+            .keyboardShortcut("f", modifiers: .command)
         }
 
         CommandMenu("Appearance") {
@@ -63,29 +95,29 @@ struct NextMacCommands: Commands {
             Button("Schedule") {
                 selectedTab = .schedule
             }
-            .keyboardShortcut("1", modifiers: .command)
+            .keyboardShortcut("1", modifiers: [.command, .shift])
 
             Button("To-do") {
                 selectedTab = .todo
             }
-            .keyboardShortcut("2", modifiers: .command)
+            .keyboardShortcut("2", modifiers: [.command, .shift])
 
             Button("AI Chat") {
                 selectedTab = .ai
             }
-            .keyboardShortcut("3", modifiers: .command)
+            .keyboardShortcut("3", modifiers: [.command, .shift])
 
             Divider()
 
             Button("Previous Day") {
                 NotificationCenter.default.post(name: .macPreviousDay, object: nil)
             }
-            .keyboardShortcut("[", modifiers: .command)
+            .keyboardShortcut(.leftArrow, modifiers: .command)
 
             Button("Next Day") {
                 NotificationCenter.default.post(name: .macNextDay, object: nil)
             }
-            .keyboardShortcut("]", modifiers: .command)
+            .keyboardShortcut(.rightArrow, modifiers: .command)
         }
 
         // ── AI Menu ────────────────────────────────────────────────────
@@ -105,17 +137,27 @@ struct NextMacCommands: Commands {
             }
         }
     }
+
+    private func selectScheduleSpan(_ span: ScheduleSpan) {
+        selectedTab = .schedule
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .macSetScheduleSpan, object: span.rawValue)
+        }
+    }
 }
 
 // MARK: - Notification Names
 
 extension Notification.Name {
     static let macFocusQuickAdd      = Notification.Name("next.mac.focusQuickAdd")
+    static let macFocusSearch        = Notification.Name("next.mac.focusSearch")
     static let macOpenVault          = Notification.Name("next.mac.openVault")
     static let macToggleInspector    = Notification.Name("next.mac.toggleInspector")
     static let macJumpToToday        = Notification.Name("next.mac.jumpToToday")
     static let macPreviousDay        = Notification.Name("next.mac.previousDay")
     static let macNextDay            = Notification.Name("next.mac.nextDay")
+    static let macSetScheduleSpan    = Notification.Name("next.mac.setScheduleSpan")
+    static let macRequestNewScheduleEvent = Notification.Name("next.mac.requestNewScheduleEvent")
     static let macNewAIConversation  = Notification.Name("next.mac.newAIConversation")
     static let macAskAboutToday      = Notification.Name("next.mac.askAboutToday")
     static let macClearContextLog    = Notification.Name("next.mac.clearContextLog")

@@ -25,9 +25,11 @@ nonisolated struct TimeIntervalBlock: Hashable, Codable, Sendable {
         let token = rawValue.normalizedWhitespace()
         let components = token.components(separatedBy: "-").map { $0.normalizedWhitespace() }
         let fallbackStart = 0
-        let start = components.first.flatMap(Self.minutesSinceMidnight) ?? fallbackStart
+        let start = components.first.flatMap { Self.minutesSinceMidnight($0) } ?? fallbackStart
 
-        let parsedEnd = components.count == 2 ? Self.minutesSinceMidnight(components[1]) : nil
+        let parsedEnd = components.count == 2
+            ? Self.minutesSinceMidnight(components[1], allowsDayBoundary: true)
+            : nil
         let end: Int
         if let parsedEnd, parsedEnd > start {
             end = parsedEnd
@@ -51,9 +53,12 @@ nonisolated struct TimeIntervalBlock: Hashable, Codable, Sendable {
         (endHour * 60) + endMinute
     }
 
-    private static func minutesSinceMidnight(_ token: String) -> Int? {
+    private static func minutesSinceMidnight(_ token: String, allowsDayBoundary: Bool = false) -> Int? {
         let pieces = token.components(separatedBy: ":")
         guard pieces.count == 2, let hour = Int(pieces[0]), let minute = Int(pieces[1]) else { return nil }
+        if allowsDayBoundary, hour == 24, minute == 0 {
+            return 24 * 60
+        }
         guard (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
         return (hour * 60) + minute
     }

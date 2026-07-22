@@ -2,8 +2,7 @@ import SwiftUI
 
 struct AIConversationListView: View {
     let conversations: [Conversation]
-    let selectedConversationID: UUID?
-    let createNewConversation: () -> Void
+    @Binding var selectedConversationID: UUID?
     let selectConversation: (UUID) -> Void
     let deleteConversation: (UUID) -> Void
     let isResponding: Bool
@@ -11,90 +10,51 @@ struct AIConversationListView: View {
     let draftResetSeed: UUID
     let isCompact: Bool
     let sendMessage: (String) -> Void
-    @State private var isShowingAllConversations = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var displayedConversations: [Conversation] {
-        if isShowingAllConversations || conversations.count <= AIWorkspaceLayout.previewConversationCount {
-            return conversations
-        }
-
-        return Array(conversations.prefix(AIWorkspaceLayout.previewConversationCount))
-    }
 
     var body: some View {
-        WorkspaceScreenShell(
-            spacing: 12,
-            horizontalPadding: 16,
-            topPadding: 16,
-            bottomPadding: AIWorkspaceLayout.defaultBottomPadding
-        ) {
+        VStack(spacing: 0) {
             HStack {
                 Text("AI Chat")
                     .font(.literarySerif(32, weight: .bold))
                     .foregroundStyle(Color.inkPrimary)
 
                 Spacer()
-
-                PaperIconButton(
-                    systemName: "square.and.pencil",
-                    accessibilityLabel: "Start a new chat",
-                    action: createNewConversation
-                )
-
-                AppearanceSettingsButton()
             }
-            .padding(.bottom, 6)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
 
-            Group {
-                if conversations.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "cloud")
-                            .font(.system(size: 44, weight: .thin))
-                            .foregroundStyle(Color.inkFaint)
-                        Text("._.")
-                            .font(.organicMono(12, weight: .bold))
-                            .foregroundStyle(Color.inkFaint)
+            if conversations.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "cloud")
+                        .font(.system(size: 44, weight: .thin))
+                        .foregroundStyle(Color.inkFaint)
+                    Text("._.")
+                        .font(.organicMono(12, weight: .bold))
+                        .foregroundStyle(Color.inkFaint)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List(selection: $selectedConversationID) {
+                    ForEach(conversations.map(ChatSession.init(conversation:))) { chat in
+                        AIConversationListRow(
+                            chat: chat,
+                            deleteConversation: { deleteConversation(chat.id) }
+                        )
+                        .tag(chat.id)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowBackground(Color.clear)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    ScrollView(showsIndicators: false) {
-                        LazyVStack(alignment: .leading, spacing: 10) {
-                            ForEach(displayedConversations) { conversation in
-                                AIConversationListRow(
-                                    conversation: conversation,
-                                    isSelected: selectedConversationID == conversation.id,
-                                    selectConversation: { selectConversation(conversation.id) },
-                                    deleteConversation: { deleteConversation(conversation.id) }
-                                )
-                            }
-
-                            if conversations.count > AIWorkspaceLayout.previewConversationCount {
-                                Button {
-                                    PaperMotion.perform(.spring(response: 0.28, dampingFraction: 0.86), reduceMotion: reduceMotion) {
-                                        isShowingAllConversations.toggle()
-                                    }
-                                } label: {
-                                    Text(
-                                        isShowingAllConversations
-                                        ? "Show recent"
-                                        : "View all (\(conversations.count))"
-                                    )
-                                    .font(.editorialSans(13, weight: .semibold))
-                                    .foregroundStyle(Color.inkSecondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 8)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .padding(.bottom, 8)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
+                }
+                .listStyle(.inset)
+                .tint(Color.selectionAccent)
+                .scrollContentBackground(.hidden)
+                .background(Color.canvas)
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: selectedConversationID) { _, conversationID in
+                    guard let conversationID else { return }
+                    selectConversation(conversationID)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .safeAreaInset(edge: .bottom, spacing: isCompact ? 12 : 0) {
             if isCompact {

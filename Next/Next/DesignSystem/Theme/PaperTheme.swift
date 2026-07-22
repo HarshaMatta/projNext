@@ -1,7 +1,11 @@
 import SwiftUI
 
 enum PaperTheme {
+    #if os(macOS)
+    static let cornerRadius: CGFloat = 10
+    #else
     static let cornerRadius: CGFloat = 14
+    #endif
     static let borderWidth: CGFloat = 0.5
     static let canvas = Color("ThemeCanvas")
     static let surface = Color("ThemeSurface")
@@ -12,7 +16,8 @@ enum PaperTheme {
     static let inkFaint = Color("ThemeInkFaint")
     static let disabledInk = Color("ThemeDisabledForeground")
     static let matcha = Color("ThemeMatcha")
-    static let forgetMeNotBlue = Color("ThemeAccentPill")
+    /// The sole accent for selected navigation and controls in both paper themes.
+    static let selectionAccent = Color("ThemeAccentPill")
     static let line = Color("ThemeLine")
     static let softLine = Color("ThemeSoftLine")
     static let emphasisLine = Color("ThemeEmphasisLine")
@@ -80,7 +85,9 @@ extension Color {
     static let inkFaint = PaperTheme.inkFaint
     static let disabledForeground = PaperTheme.disabledInk
     static let matcha = PaperTheme.matcha
-    static let accentPill = PaperTheme.forgetMeNotBlue
+    static let selectionAccent = PaperTheme.selectionAccent
+    // Kept as an alias for existing non-selection decorative uses.
+    static let accentPill = PaperTheme.selectionAccent
     static let surfaceMuted = PaperTheme.surfaceMuted
     static let surfaceElevated = PaperTheme.surfaceElevated
     static let surfaceOverlay = PaperTheme.surfaceOverlay

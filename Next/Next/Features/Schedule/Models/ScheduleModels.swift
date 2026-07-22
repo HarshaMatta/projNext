@@ -147,10 +147,10 @@ enum ScheduleTimelineLayoutMetrics {
 
 enum BlockEditState: Equatable, Sendable {
     case idle
+    case pressing
     case lifted
 }
 
 enum ScheduleCoordinateSpace: Hashable, Sendable {
     case canvas
 }
-

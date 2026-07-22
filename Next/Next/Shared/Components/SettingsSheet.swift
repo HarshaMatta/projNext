@@ -1,0 +1,104 @@
+import SwiftUI
+
+/// The single settings surface for appearance preferences and on-device AI provider credentials.
+struct SettingsSheet: View {
+    @EnvironmentObject private var appearanceController: AppearanceController
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+
+                Text("Appearance")
+                    .font(.literarySerif(21, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                VStack(spacing: 10) {
+                    ForEach(AppearanceMode.allCases) { mode in
+                        appearanceOption(mode)
+                    }
+                }
+
+                Text("AI Model & API Keys")
+                    .font(.literarySerif(21, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                AISettingsSheet(isEmbedded: true)
+            }
+            .padding(20)
+        }
+        .background(Color.canvas)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Settings")
+                    .font(.literarySerif(30, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                Text("Personalize Next and securely connect an AI provider.")
+                    .font(.editorialSans(14))
+                    .foregroundStyle(Color.inkSecondary)
+            }
+
+            Spacer(minLength: 12)
+
+            PaperIconButton(
+                systemName: "xmark",
+                fill: .surfaceEditor,
+                symbolColor: .inkMuted,
+                accessibilityLabel: "Close settings"
+            ) {
+                dismiss()
+            }
+        }
+    }
+
+    private func appearanceOption(_ mode: AppearanceMode) -> some View {
+        Button {
+            appearanceController.mode = mode
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: mode.symbolName)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+                    .frame(width: 30)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(mode.title)
+                        .font(.editorialSans(16, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
+
+                    Text(appearanceDescription(for: mode))
+                        .font(.editorialSans(13))
+                        .foregroundStyle(Color.inkSecondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: appearanceController.mode == mode ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(appearanceController.mode == mode ? Color.selectionAccent : Color.inkFaint)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .paperSurface(
+                fill: appearanceController.mode == mode ? Color.surfaceAccentSelected : Color.surfaceMuted,
+                stroke: appearanceController.mode == mode ? Color.selectionAccent : PaperTheme.emphasisLine,
+                shadow: false
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func appearanceDescription(for mode: AppearanceMode) -> String {
+        switch mode {
+        case .system: "Match the current device appearance."
+        case .light: "Keep the warm daytime paper theme."
+        case .dark: "Use the warm night paper theme everywhere."
+        }
+    }
+}

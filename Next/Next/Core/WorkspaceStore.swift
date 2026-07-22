@@ -221,7 +221,22 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         taskMutationService.createTask(
             description: description,
             projectTitle: projectTitle,
-            scheduledDate: scheduledDate
+            scheduledDate: scheduledDate,
+            scheduledTimeWindow: nil
+        )
+    }
+
+    func createScheduledTask(
+        description: String,
+        projectTitle: String?,
+        scheduledDate: String,
+        timeWindow: String
+    ) {
+        taskMutationService.createTask(
+            description: description,
+            projectTitle: projectTitle,
+            scheduledDate: scheduledDate,
+            scheduledTimeWindow: timeWindow
         )
     }
 

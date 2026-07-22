@@ -37,7 +37,12 @@ protocol TaskMutating: AnyObject {
     func deleteTask(taskID: TaskItem.ID)
     func moveTask(_ task: TaskItem, toProject projectTitle: String)
     func assignDate(_ task: TaskItem, date: String)
-    func createTask(description: String, projectTitle: String?, scheduledDate: String?)
+    func createTask(
+        description: String,
+        projectTitle: String?,
+        scheduledDate: String?,
+        scheduledTimeWindow: String?
+    )
     func appendAIContext(_ text: String, matching prompt: String)
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
     func toggleCompletion(for block: ScheduleBlock)

@@ -26,7 +26,7 @@ struct TodoView: View {
             bottomPadding: 20
         ) {
             WorkspaceHeader(
-                title: "To-do View"
+                title: "To-do"
             ) {
                 AppearanceSettingsButton()
             }
@@ -49,8 +49,8 @@ struct TodoView: View {
                         DisclosureGroup(
                             isExpanded: binding(for: group.id),
                             content: {
-                                VStack(spacing: 2) {
-                                    ForEach(group.tasks, id: \.id) { task in
+                                VStack(spacing: 0) {
+                                    ForEach(Array(group.tasks.enumerated()), id: \.element.id) { index, task in
                                         TaskRowView(
                                             task: task,
                                             projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
@@ -75,6 +75,11 @@ struct TodoView: View {
                                             }
                                         )
                                         .equatable()
+
+                                        if index < group.tasks.count - 1 {
+                                            Divider()
+                                                .padding(.leading, 44)
+                                        }
                                     }
                                 }
                                 .padding(.top, 4)

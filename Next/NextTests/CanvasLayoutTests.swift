@@ -2,6 +2,8 @@ import XCTest
 @testable import Next
 
 final class CanvasLayoutTests: XCTestCase {
+    private let calendarMetrics = CalendarMetrics(hourHeight: 60, startHour: 0, endHour: 24)
+
     func testFixedMidnightToMidnightPositions() {
         let engine = TimelineLayoutEngine(visibleHours: Array(0...23), rowHeight: 72)
         let totalCanvasHeight = ScheduleTimelineLayoutMetrics.totalCanvasHeight
@@ -44,12 +46,74 @@ final class CanvasLayoutTests: XCTestCase {
             return
         }
         
-        XCTAssertEqual(layout1.widthFactor, 0.5, accuracy: 1e-5, "Task 1 should receive a width factor of exactly 0.5")
-        XCTAssertEqual(layout2.widthFactor, 0.5, accuracy: 1e-5, "Task 2 should receive a width factor of exactly 0.5")
+        XCTAssertEqual(layout1.activeColumnCount, 2)
+        XCTAssertEqual(layout2.activeColumnCount, 2)
+        XCTAssertEqual(layout1.width(in: 300), 150, accuracy: 1e-5)
+        XCTAssertEqual(layout2.width(in: 300), 150, accuracy: 1e-5)
         
-        // Assert that one of the blocks gets offset factor 0.0 and the other gets 0.5
-        let offsets = [layout1.xOffsetFactor, layout2.xOffsetFactor].sorted()
-        XCTAssertEqual(offsets[0], 0.0, accuracy: 1e-5, "The first block should be positioned at offset factor 0.0")
-        XCTAssertEqual(offsets[1], 0.5, accuracy: 1e-5, "The second block should be positioned at offset factor 0.5")
+        let columns = [layout1.columnIndex, layout2.columnIndex].sorted()
+        XCTAssertEqual(columns, [0, 1])
+        let offsets = [layout1.xOffset(in: 300), layout2.xOffset(in: 300)].sorted()
+        XCTAssertEqual(offsets[0], 0, accuracy: 1e-5)
+        XCTAssertEqual(offsets[1], 150, accuracy: 1e-5)
+    }
+
+    func testCalendarMoveSnapsThroughCalendarMetrics() {
+        let original = TimeIntervalBlock(rawValue: "09:00-10:00")
+
+        let moved = CalendarEventAdjustment.moved(
+            original,
+            by: 28,
+            metrics: calendarMetrics,
+            snapIntervalMinutes: 15
+        )
+
+        XCTAssertEqual(moved.rawValue, "09:30-10:30")
+        XCTAssertEqual(
+            calendarMetrics.yPosition(forMinute: moved.startHour * 60 + moved.startMinute),
+            calendarMetrics.yPosition(for: 9.5),
+            accuracy: 1e-5
+        )
+    }
+
+    func testCalendarResizeHandlesSnapStartAndEndIndependently() {
+        let original = TimeIntervalBlock(rawValue: "09:00-10:00")
+
+        let resizedStart = CalendarEventAdjustment.resizedFromStart(
+            original,
+            by: 16,
+            metrics: calendarMetrics,
+            snapIntervalMinutes: 15
+        )
+        let resizedEnd = CalendarEventAdjustment.resizedFromEnd(
+            original,
+            by: -16,
+            metrics: calendarMetrics,
+            snapIntervalMinutes: 15
+        )
+
+        XCTAssertEqual(resizedStart.rawValue, "09:15-10:00")
+        XCTAssertEqual(resizedEnd.rawValue, "09:00-09:45")
+    }
+
+    func testCalendarAdjustmentsStayInsideVisibleDayAndKeepMinimumDuration() {
+        let early = TimeIntervalBlock(rawValue: "00:00-01:00")
+        let short = TimeIntervalBlock(rawValue: "12:00-12:15")
+
+        let moved = CalendarEventAdjustment.moved(
+            early,
+            by: -500,
+            metrics: calendarMetrics,
+            snapIntervalMinutes: 15
+        )
+        let resized = CalendarEventAdjustment.resizedFromEnd(
+            short,
+            by: -500,
+            metrics: calendarMetrics,
+            snapIntervalMinutes: 15
+        )
+
+        XCTAssertEqual(moved.rawValue, "00:00-01:00")
+        XCTAssertEqual(resized.rawValue, "12:00-12:15")
     }
 }

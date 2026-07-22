@@ -7,6 +7,22 @@ nonisolated struct TimelineDropResolution: Equatable, Sendable {
     let timeWindow: String
 }
 
+nonisolated struct TimelineBlockLayout: Equatable, Sendable {
+    let yOffset: CGFloat
+    let height: CGFloat
+    let columnIndex: Int
+    let activeColumnCount: Int
+
+    func width(in availableWidth: CGFloat) -> CGFloat {
+        guard activeColumnCount > 0 else { return 0 }
+        return max(availableWidth, 0) / CGFloat(activeColumnCount)
+    }
+
+    func xOffset(in availableWidth: CGFloat) -> CGFloat {
+        width(in: availableWidth) * CGFloat(columnIndex)
+    }
+}
+
 nonisolated struct TimelineLayoutEngine: Sendable {
     let visibleHours: [Int]
     let rowHeight: CGFloat
@@ -66,8 +82,8 @@ nonisolated struct TimelineLayoutEngine: Sendable {
         )
     }
 
-    func layoutParameters(for blocks: [ScheduleBlock], totalCanvasHeight: CGFloat) -> [String: (yOffset: CGFloat, height: CGFloat, widthFactor: Double, xOffsetFactor: Double)] {
-        let sorted = blocks.sorted { lhs, rhs in
+    func sortedBlocks(_ blocks: [ScheduleBlock]) -> [ScheduleBlock] {
+        blocks.sorted { lhs, rhs in
             let lhsStart = (lhs.interval.startHour * 60) + lhs.interval.startMinute
             let rhsStart = (rhs.interval.startHour * 60) + rhs.interval.startMinute
             if lhsStart != rhsStart {
@@ -78,8 +94,15 @@ nonisolated struct TimelineLayoutEngine: Sendable {
             }
             return lhs.id < rhs.id
         }
+    }
 
-        var results: [String: (yOffset: CGFloat, height: CGFloat, widthFactor: Double, xOffsetFactor: Double)] = [:]
+    func layoutParameters(
+        for blocks: [ScheduleBlock],
+        totalCanvasHeight: CGFloat
+    ) -> [String: TimelineBlockLayout] {
+        let sorted = sortedBlocks(blocks)
+
+        var results: [String: TimelineBlockLayout] = [:]
         
         var clusters: [[ScheduleBlock]] = []
         var currentCluster: [ScheduleBlock] = []
@@ -106,44 +129,38 @@ nonisolated struct TimelineLayoutEngine: Sendable {
         }
         
         for cluster in clusters {
-            var columns: [[ScheduleBlock]] = []
+            var columnEndMinutes: [Int] = []
+            var columnIndexByBlockID: [String: Int] = [:]
+
             for block in cluster {
                 let start = (block.interval.startHour * 60) + block.interval.startMinute
-                
-                var placed = false
-                for i in 0..<columns.count {
-                    let lastBlock = columns[i].last!
-                    let lastStart = (lastBlock.interval.startHour * 60) + lastBlock.interval.startMinute
-                    let lastEnd = lastStart + lastBlock.interval.durationInMinutes
-                    
-                    if start >= lastEnd {
-                        columns[i].append(block)
-                        placed = true
-                        break
-                    }
-                }
-                if !placed {
-                    columns.append([block])
+                let end = start + block.interval.durationInMinutes
+
+                if let availableColumn = columnEndMinutes.firstIndex(where: { start >= $0 }) {
+                    columnIndexByBlockID[block.id] = availableColumn
+                    columnEndMinutes[availableColumn] = end
+                } else {
+                    columnIndexByBlockID[block.id] = columnEndMinutes.count
+                    columnEndMinutes.append(end)
                 }
             }
-            
-            let numCols = columns.count
-            for colIndex in 0..<numCols {
-                for block in columns[colIndex] {
-                    let yOffset = calculateYOffset(for: block.interval, totalCanvasHeight: totalCanvasHeight)
-                    let height = calculateHeight(for: block.interval, totalCanvasHeight: totalCanvasHeight)
-                    let widthFactor = 1.0 / Double(numCols)
-                    let xOffsetFactor = Double(colIndex) / Double(numCols)
-                    
-                    results[block.id] = (yOffset, height, widthFactor, xOffsetFactor)
-                }
+
+            let activeColumnCount = columnEndMinutes.count
+            for block in cluster {
+                guard let columnIndex = columnIndexByBlockID[block.id] else { continue }
+                results[block.id] = TimelineBlockLayout(
+                    yOffset: calculateYOffset(for: block.interval, totalCanvasHeight: totalCanvasHeight),
+                    height: calculateHeight(for: block.interval, totalCanvasHeight: totalCanvasHeight),
+                    columnIndex: columnIndex,
+                    activeColumnCount: activeColumnCount
+                )
             }
         }
         
         return results
     }
 
-    private static func timeWindow(hour: Int, minute: Int, durationMinutes: Int) -> String {
+    static func timeWindow(hour: Int, minute: Int, durationMinutes: Int) -> String {
         let start = (hour * 60) + minute
         let end = min(start + durationMinutes, 24 * 60)
         return "\(timeString(totalMinutes: start))-\(timeString(totalMinutes: end))"

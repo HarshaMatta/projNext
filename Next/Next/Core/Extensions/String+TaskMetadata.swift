@@ -202,7 +202,10 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         if
             components.count == 2,
             let start = minutesSinceMidnight(for: components[0].normalizedWhitespace()),
-            let end = minutesSinceMidnight(for: components[1].normalizedWhitespace()),
+            let end = minutesSinceMidnight(
+                for: components[1].normalizedWhitespace(),
+                allowsDayBoundary: true
+            ),
             start < end
         {
             let block = TimeIntervalBlock(rawValue: token)
@@ -229,9 +232,12 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         }
     }
 
-    private func minutesSinceMidnight(for token: String) -> Int? {
+    private func minutesSinceMidnight(for token: String, allowsDayBoundary: Bool = false) -> Int? {
         let pieces = token.normalizedWhitespace().components(separatedBy: ":")
         guard pieces.count == 2, let hour = Int(pieces[0]), let minute = Int(pieces[1]) else { return nil }
+        if allowsDayBoundary, hour == 24, minute == 0 {
+            return 24 * 60
+        }
         guard (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
         return (hour * 60) + minute
     }
@@ -353,5 +359,120 @@ nonisolated extension String {
     func normalizedWhitespace() -> String {
         replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+/// Produces a task title suitable for persistence from a conversational request.
+/// The original request remains available in the conversation transcript, but is
+/// never used as the title of a task or schedule block.
+nonisolated enum TaskRequestTitleExtractor {
+    static func title(from request: String, suggestedTitle: String? = nil) -> String {
+        let normalizedRequest = request.normalizedWhitespace()
+
+        if let explicitTitle = explicitTitle(in: normalizedRequest) {
+            return finalizedTitle(explicitTitle)
+        }
+
+        if let suggestedTitle {
+            let cleanedSuggestion = suggestedTitle.displayLineWithoutMetadata
+            if !cleanedSuggestion.isEmpty,
+               cleanedSuggestion.caseInsensitiveCompare(normalizedRequest) != .orderedSame,
+               !looksLikeRequest(cleanedSuggestion)
+            {
+                return finalizedTitle(cleanedSuggestion)
+            }
+        }
+
+        let derivedTitle = removingSchedulingLanguage(from: normalizedRequest)
+        if !derivedTitle.isEmpty, !looksLikeRequest(derivedTitle) {
+            return finalizedTitle(derivedTitle)
+        }
+
+        return isSchedulingRequest(normalizedRequest) ? "Untitled event" : "Untitled task"
+    }
+
+    static func taskLine(title: String, preservingMetadataFrom sourceLine: String) -> String {
+        let metadata = MarkdownTaskParser.metadataRegex.matches(
+            in: sourceLine,
+            options: [],
+            range: sourceLine.nsRange
+        ).compactMap { match -> String? in
+            guard let range = Range(match.range, in: sourceLine) else { return nil }
+            return String(sourceLine[range]).normalizedWhitespace()
+        }
+
+        var line = "- [ ] \(finalizedTitle(title))"
+        if !metadata.isEmpty {
+            line += " " + metadata.joined(separator: " ")
+        }
+        if !metadata.contains(where: { $0.localizedCaseInsensitiveContains("[status:") }) {
+            line += " [status: active]"
+        }
+        return line.normalizedTaskLine
+    }
+
+    private static func explicitTitle(in request: String) -> String? {
+        let pattern = #"(?i)\b(?:called|named|titled)\s+[\"']?(.+?)[\"']?(?=\s*(?:\b(?:today|tomorrow|tonight|from|between|at|on)\b|[,.!?]|$))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: request, range: request.nsRange),
+              let range = Range(match.range(at: 1), in: request)
+        else {
+            return nil
+        }
+
+        let title = String(request[range])
+            .trimmingCharacters(in: CharacterSet(charactersIn: " \"'.,!?"))
+            .normalizedWhitespace()
+        return title.isEmpty ? nil : title
+    }
+
+    private static func removingSchedulingLanguage(from request: String) -> String {
+        var title = request
+        title = title.replacingOccurrences(
+            of: #"(?i)^\s*(?:(?:can|could|would)\s+you\s+|please\s+)*(?:schedule|add|create|plan|set\s+up|make)\s+"#,
+            with: "",
+            options: .regularExpression
+        )
+        title = title.replacingOccurrences(
+            of: #"(?i)^(?:an?\s+)?(?:event|task|appointment|reminder)(?:\s+(?:to|for))?\s*"#,
+            with: "",
+            options: .regularExpression
+        )
+        title = title.replacingOccurrences(
+            of: #"(?i)\s+\b(?:today|tomorrow|tonight|this\s+(?:morning|afternoon|evening)|next\s+\w+|on\s+\d{4}-\d{2}-\d{2})\b.*$"#,
+            with: "",
+            options: .regularExpression
+        )
+        title = title.replacingOccurrences(
+            of: #"(?i)\s+\b(?:from|between|at)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?(?:\s*(?:-|to|and)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?.*$"#,
+            with: "",
+            options: .regularExpression
+        )
+        title = title.replacingOccurrences(
+            of: #"(?i)\s+\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b.*$"#,
+            with: "",
+            options: .regularExpression
+        )
+        return title.trimmingCharacters(in: CharacterSet(charactersIn: " \"'.,!?"))
+            .normalizedWhitespace()
+    }
+
+    private static func looksLikeRequest(_ value: String) -> Bool {
+        value.range(
+            of: #"(?i)\b(?:can|could|would)\s+you\b|\b(?:schedule|add|create|plan|set\s+up)\b.*\b(?:tomorrow|today|from|at)\b"#,
+            options: .regularExpression
+        ) != nil
+    }
+
+    private static func isSchedulingRequest(_ value: String) -> Bool {
+        value.range(of: #"(?i)\b(?:schedule|event|appointment|calendar)\b"#, options: .regularExpression) != nil
+    }
+
+    private static func finalizedTitle(_ value: String) -> String {
+        let trimmed = value
+            .trimmingCharacters(in: CharacterSet(charactersIn: " \"'.,!?"))
+            .normalizedWhitespace()
+        guard let first = trimmed.first else { return "Untitled task" }
+        return String(first).uppercased() + String(trimmed.dropFirst().prefix(79))
     }
 }

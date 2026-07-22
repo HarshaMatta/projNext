@@ -8,7 +8,6 @@ struct AIConversationDetailView: View {
     let draftResetSeed: UUID
     let sendMessage: (String) -> Void
     let confirmProposal: (AITaskProposal) -> Void
-    let startNewConversation: () -> Void
 
     var body: some View {
         WorkspaceScreenShell(
@@ -30,21 +29,12 @@ struct AIConversationDetailView: View {
                     .font(.literarySerif(20, weight: .bold))
                     .foregroundStyle(Color.inkPrimary)
                     .lineLimit(2)
-
-                Spacer(minLength: 0)
-
-                PaperIconButton(
-                    systemName: "square.and.pencil",
-                    accessibilityLabel: "Start a new chat",
-                    action: startNewConversation
-                )
-
-                AppearanceSettingsButton()
             }
             .padding(.bottom, 6)
 
             AIConversationThreadView(
                 conversation: conversation,
+                isInputFocused: composerFocus.wrappedValue,
                 confirmProposal: confirmProposal
             )
         }

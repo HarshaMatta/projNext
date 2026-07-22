@@ -1,10 +1,139 @@
 #if os(macOS)
 import SwiftUI
 
+nonisolated struct CalendarMetrics: Equatable, Sendable {
+    let hourHeight: CGFloat
+    let startHour: Int
+    let endHour: Int
+
+    init(hourHeight: CGFloat = 52, startHour: Int = 0, endHour: Int = 24) {
+        precondition(hourHeight > 0)
+        precondition(startHour < endHour)
+        self.hourHeight = hourHeight
+        self.startHour = startHour
+        self.endHour = endHour
+    }
+
+    var visibleHours: Range<Int> {
+        startHour..<endHour
+    }
+
+    var timelineHeight: CGFloat {
+        height(from: Double(startHour), to: Double(endHour))
+    }
+
+    var columnHeight: CGFloat {
+        hourHeight + timelineHeight
+    }
+
+    func yPosition(for hour: Double) -> CGFloat {
+        let clampedHour = min(max(hour, Double(startHour)), Double(endHour))
+        return CGFloat(clampedHour - Double(startHour)) * hourHeight
+    }
+
+    func height(from start: Double, to end: Double) -> CGFloat {
+        max(yPosition(for: end) - yPosition(for: start), 0)
+    }
+
+    func yPosition(forMinute minute: Int) -> CGFloat {
+        yPosition(for: Double(minute) / 60)
+    }
+
+    func snappedMinute(
+        afterTranslating minute: Int,
+        by translation: CGFloat,
+        intervalMinutes: Int
+    ) -> Int {
+        precondition(intervalMinutes > 0)
+        let translatedY = yPosition(forMinute: minute) + translation
+        let clampedY = min(max(translatedY, 0), timelineHeight)
+        let rawHour = Double(startHour) + Double(clampedY / hourHeight)
+        let rawMinute = rawHour * 60
+        let snapped = Int((rawMinute / Double(intervalMinutes)).rounded()) * intervalMinutes
+        return min(max(snapped, startHour * 60), endHour * 60)
+    }
+}
+
+nonisolated enum CalendarEventAdjustment {
+    static func moved(
+        _ interval: TimeIntervalBlock,
+        by translation: CGFloat,
+        metrics: CalendarMetrics,
+        snapIntervalMinutes: Int
+    ) -> TimeIntervalBlock {
+        let start = totalMinutes(hour: interval.startHour, minute: interval.startMinute)
+        let duration = interval.durationInMinutes
+        let proposedStart = metrics.snappedMinute(
+            afterTranslating: start,
+            by: translation,
+            intervalMinutes: snapIntervalMinutes
+        )
+        let latestStart = metrics.endHour * 60 - duration
+        let clampedStart = min(max(proposedStart, metrics.startHour * 60), latestStart)
+        return makeInterval(start: clampedStart, end: clampedStart + duration)
+    }
+
+    static func resizedFromStart(
+        _ interval: TimeIntervalBlock,
+        by translation: CGFloat,
+        metrics: CalendarMetrics,
+        snapIntervalMinutes: Int
+    ) -> TimeIntervalBlock {
+        let start = totalMinutes(hour: interval.startHour, minute: interval.startMinute)
+        let end = totalMinutes(hour: interval.endHour, minute: interval.endMinute)
+        let proposedStart = metrics.snappedMinute(
+            afterTranslating: start,
+            by: translation,
+            intervalMinutes: snapIntervalMinutes
+        )
+        let clampedStart = min(
+            max(proposedStart, metrics.startHour * 60),
+            end - snapIntervalMinutes
+        )
+        return makeInterval(start: clampedStart, end: end)
+    }
+
+    static func resizedFromEnd(
+        _ interval: TimeIntervalBlock,
+        by translation: CGFloat,
+        metrics: CalendarMetrics,
+        snapIntervalMinutes: Int
+    ) -> TimeIntervalBlock {
+        let start = totalMinutes(hour: interval.startHour, minute: interval.startMinute)
+        let end = totalMinutes(hour: interval.endHour, minute: interval.endMinute)
+        let proposedEnd = metrics.snappedMinute(
+            afterTranslating: end,
+            by: translation,
+            intervalMinutes: snapIntervalMinutes
+        )
+        let clampedEnd = max(
+            min(proposedEnd, metrics.endHour * 60),
+            start + snapIntervalMinutes
+        )
+        return makeInterval(start: start, end: clampedEnd)
+    }
+
+    private static func totalMinutes(hour: Int, minute: Int) -> Int {
+        hour * 60 + minute
+    }
+
+    private static func makeInterval(start: Int, end: Int) -> TimeIntervalBlock {
+        TimeIntervalBlock(
+            startHour: start / 60,
+            startMinute: start % 60,
+            endHour: end / 60,
+            endMinute: end % 60
+        )
+    }
+}
+
 // MARK: - Mac Schedule View (M3)
 struct MacScheduleView: View {
+    private enum CalendarScrollTarget: Hashable {
+        case hour(Int)
+    }
+
     @ObservedObject var workspaceStore: WorkspaceStore
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let isoDateFormatter: DateFormatter = {
@@ -21,24 +150,42 @@ struct MacScheduleView: View {
         return formatter
     }()
 
-    private static let headerDateFormatter: DateFormatter = {
+    private static let currentTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM d, yyyy"
+        formatter.dateFormat = "h:mm a"
         return formatter
     }()
 
     // Layout constants from design spec (internal for test access)
     var stagingRibbonHeight: CGFloat = 88
-    var hourHeight: CGFloat = 52
+    var calendarMetrics = CalendarMetrics()
     var snapIntervalMinutes: Int = 15
     var activePopoverBlockID: String? = nil
     private let timeGutterWidth: CGFloat = 48
+    private let dateHeaderHeight: CGFloat = 36
     private var snapMinutes: Int { snapIntervalMinutes }
-    private let visibleHours: [Int] = Array(0...23)
 
     @State private var selectedSpan: ScheduleSpan = .oneDay
     @State private var centerDate: Date = Calendar.current.startOfDay(for: .now)
     @State private var editingBlock: ScheduleBlock? = nil
+    @State private var isCreatingEvent = false
+    @State private var hasAppliedInitialScroll = false
+    @State private var isNowIndicatorVisible = true
+    @State private var isStagingExpanded: Bool
+    @State private var hasUserSetStagingExpansion = false
+
+    init(workspaceStore: WorkspaceStore) {
+        self.workspaceStore = workspaceStore
+        _isStagingExpanded = State(
+            initialValue: Self.defaultStagingExpansion(
+                taskCount: workspaceStore.cachedStagingGroups.flatMap(\.tasks).count
+            )
+        )
+    }
+
+    static func defaultStagingExpansion(taskCount: Int) -> Bool {
+        taskCount > 0
+    }
 
     private var today: Date { Calendar.current.startOfDay(for: .now) }
 
@@ -54,26 +201,47 @@ struct MacScheduleView: View {
         workspaceStore.cachedStagingGroups.flatMap(\.tasks)
     }
 
-    private var totalTimelineHeight: CGFloat {
-        CGFloat(visibleHours.count) * hourHeight
+    private var stagingExpansionBinding: Binding<Bool> {
+        Binding(
+            get: { isStagingExpanded },
+            set: { isExpanded in
+                hasUserSetStagingExpansion = true
+                isStagingExpanded = isExpanded
+            }
+        )
     }
 
-    private var isLightMode: Bool {
-        colorScheme != .dark
+    private var initialScrollHour: Int {
+        let firstEventHour = workspaceStore.scheduledBlocksByDate[Self.isoDateFormatter.string(from: centerDate)]?
+            .map { block in
+                Double(block.interval.startHour) + Double(block.interval.startMinute) / 60
+            }
+            .min()
+        let targetHour = min(8, Int(floor(firstEventHour ?? 8)))
+        return min(max(targetHour, calendarMetrics.startHour), calendarMetrics.endHour - 1)
     }
 
-    private var darkPaper: Color { Color(red: 28/255, green: 28/255, blue: 30/255) }
+    private var isTodayVisible: Bool {
+        visibleDays.contains { $0.date == isoToday() }
+    }
+
+    private var currentTimeHour: Double {
+        let now = Date()
+        let calendar = Calendar.current
+        return Double(calendar.component(.hour, from: now))
+            + Double(calendar.component(.minute, from: now)) / 60
+    }
 
     private var canvasBackground: Color {
-        Color.canvas
-    }
-
-    private var headerBackground: Color {
         Color.surface
     }
 
     private var ribbonBackground: Color {
         Color.surfaceMuted
+    }
+
+    private var stagingTrayHeight: CGFloat {
+        isStagingExpanded ? stagingRibbonHeight + 52 : 52
     }
 
     private func isoToday() -> String {
@@ -82,12 +250,18 @@ struct MacScheduleView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // ── Canvas Toolbar ──────────────────────────────────────────
-            canvasToolbar
+            HStack {
+                Text("Schedule")
+                    .font(.literarySerif(34, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
 
-            // ── Staging Ribbon ──────────────────────────────────────────
-            stagingRibbon
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
 
+            ZStack(alignment: .bottom) {
             // ── Timeline Grid ───────────────────────────────────────────
             GeometryReader { geo in
                 let columnWidth = max(
@@ -95,42 +269,128 @@ struct MacScheduleView: View {
                     (geo.size.width - timeGutterWidth) / CGFloat(selectedSpan.columnCount)
                 )
 
-                ScrollView(.vertical, showsIndicators: true) {
-                    VStack(spacing: 0) {
-                        // This row owns its intrinsic height so Dynamic Type can
-                        // grow without overlapping the timeline below it.
-                        HStack(alignment: .bottom, spacing: 0) {
-                            Color.clear
-                                .frame(width: timeGutterWidth)
+                VStack(spacing: 0) {
+                    dateHeaderBar(columnWidth: columnWidth)
+                        .frame(height: dateHeaderHeight)
 
-                            ForEach(visibleDays) { day in
-                                MacScheduleDayHeader(
-                                    title: day.title,
-                                    isToday: day.date == isoToday()
-                                )
-                                .frame(width: columnWidth)
+                    ScrollViewReader { scrollProxy in
+                        ZStack(alignment: .bottomTrailing) {
+                            ScrollView(.vertical, showsIndicators: true) {
+                                ZStack(alignment: .topLeading) {
+                                    HStack(alignment: .top, spacing: 0) {
+                                        timeGutter
+
+                                        ForEach(visibleDays) { day in
+                                            dayTimeline(day: day, columnWidth: columnWidth)
+                                        }
+                                    }
+                                }
+                                .frame(width: geo.size.width, alignment: .leading)
+                                .frame(height: calendarMetrics.timelineHeight, alignment: .top)
+                                .padding(.bottom, stagingTrayHeight)
+                            }
+                            .onAppear {
+                                scrollToInitialPosition(using: scrollProxy)
+                            }
+                            .onChange(of: centerDate) { _, _ in
+                                hasAppliedInitialScroll = false
+                                scrollToInitialPosition(using: scrollProxy)
+                            }
+                            .onScrollGeometryChange(for: Bool.self) { geometry in
+                                guard isTodayVisible else { return true }
+                                let nowY = calendarMetrics.yPosition(for: currentTimeHour)
+                                return nowY >= geometry.visibleRect.minY && nowY <= geometry.visibleRect.maxY
+                            } action: { _, isVisible in
+                                isNowIndicatorVisible = isVisible
+                            }
+
+                            if hasAppliedInitialScroll && isTodayVisible && !isNowIndicatorVisible {
+                                Button {
+                                    PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+                                        scrollProxy.scrollTo(
+                                            CalendarScrollTarget.hour(Calendar.current.component(.hour, from: Date())),
+                                            anchor: .center
+                                        )
+                                    }
+                                } label: {
+                                    Label("Jump to Now", systemImage: "clock.arrow.circlepath")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .padding(12)
+                                .padding(.bottom, stagingTrayHeight)
+                                .transition(.opacity.combined(with: .move(edge: .bottom)))
                             }
                         }
-
-                        HStack(alignment: .top, spacing: 0) {
-                            timeGutter
-
-                            ForEach(visibleDays) { day in
-                                dayTimeline(day: day, columnWidth: columnWidth)
-                            }
-                        }
-                        .frame(height: totalTimelineHeight, alignment: .top)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+            }
+
+            // ── Bottom Unscheduled Tray ─────────────────────────────────
+                stagingRibbon
             }
         }
         .background(canvasBackground)
+        .toolbar {
+            ToolbarItemGroup(placement: .navigation) {
+                HStack(spacing: 2) {
+                    Button(action: { shiftDays(by: -1) }) {
+                        Image(systemName: "chevron.left")
+                    }
+                    .keyboardShortcut("[", modifiers: .command)
+                    .accessibilityLabel("Previous Day")
+
+                    Button("Today") {
+                        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                            centerDate = today
+                        }
+                    }
+                    .keyboardShortcut("t", modifiers: .command)
+
+                    Button(action: { shiftDays(by: 1) }) {
+                        Image(systemName: "chevron.right")
+                    }
+                    .keyboardShortcut("]", modifiers: .command)
+                    .accessibilityLabel("Next Day")
+                }
+                .buttonStyle(.bordered)
+
+                Picker("Day span", selection: $selectedSpan) {
+                    ForEach(ScheduleSpan.allCases) { span in
+                        Text(span.pickerLabel).tag(span)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .frame(width: 100)
+            }
+
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: createNewEvent) {
+                    Label("New Event", systemImage: "plus")
+                }
+                .keyboardShortcut("n", modifiers: .command)
+            }
+        }
         .popover(item: $editingBlock) { block in
             MacScheduleBlockEditorPopover(
                 block: block,
                 workspaceStore: workspaceStore
             )
             .frame(width: 320)
+        }
+        .sheet(isPresented: $isCreatingEvent) {
+            MacNewScheduleEventSheet(
+                defaultDate: centerDate,
+                projectTitles: workspaceStore.projectTitles
+            ) { title, projectTitle, date, timeWindow in
+                workspaceStore.createScheduledTask(
+                    description: title,
+                    projectTitle: projectTitle,
+                    scheduledDate: date,
+                    timeWindow: timeWindow
+                )
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .macJumpToToday)) { _ in
             PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
@@ -142,6 +402,18 @@ struct MacScheduleView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .macNextDay)) { _ in
             shiftDays(by: 1)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macSetScheduleSpan)) { notification in
+            guard let rawValue = notification.object as? String,
+                  let span = ScheduleSpan(rawValue: rawValue) else { return }
+            selectedSpan = span
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macRequestNewScheduleEvent)) { _ in
+            createNewEvent()
+        }
+        .onChange(of: unstagingTasks.count) { _, taskCount in
+            guard !hasUserSetStagingExpansion else { return }
+            isStagingExpanded = Self.defaultStagingExpansion(taskCount: taskCount)
         }
     }
 
@@ -155,66 +427,8 @@ struct MacScheduleView: View {
         workspaceStore.scheduleTask(task, on: today, timeWindow: toTime)
     }
 
-    // MARK: - Canvas Toolbar
-
-    private var canvasToolbar: some View {
-        HStack(spacing: 12) {
-            // Span segment control
-            Picker("Span", selection: $selectedSpan) {
-                ForEach(ScheduleSpan.allCases) { span in
-                    Text(span.pickerLabel).tag(span)
-                }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 120)
-
-            Divider().frame(height: 20)
-
-            // Day navigation
-            Button(action: { shiftDays(by: -1) }) {
-                Image(systemName: "chevron.left")
-                    .frame(width: 24, height: 24)
-                    .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut("[", modifiers: .command)
-
-            Button(action: { shiftDays(by: 1) }) {
-                Image(systemName: "chevron.right")
-                    .frame(width: 24, height: 24)
-                    .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut("]", modifiers: .command)
-
-            Button("Today") {
-                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                    centerDate = today
-                }
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut("t", modifiers: .command)
-            .foregroundColor(.steelBlue)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine)
-
-            Spacer()
-
-            // Date label
-            Text(headerDateLabel)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.inkSecondary)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .paperSurface(fill: headerBackground, stroke: PaperTheme.emphasisLine, shadow: true)
-        .padding(12)
-        .padding(.bottom, 0)
-    }
-
-    private var headerDateLabel: String {
-        Self.headerDateFormatter.string(from: centerDate)
+    private func createNewEvent() {
+        isCreatingEvent = true
     }
 
     private func shiftDays(by count: Int) {
@@ -224,39 +438,69 @@ struct MacScheduleView: View {
         }
     }
 
+    private func scrollToInitialPosition(using proxy: ScrollViewProxy) {
+        guard !hasAppliedInitialScroll else { return }
+        hasAppliedInitialScroll = true
+        let target = CalendarScrollTarget.hour(initialScrollHour)
+        DispatchQueue.main.async {
+            proxy.scrollTo(target, anchor: .top)
+        }
+    }
+
     // MARK: - Staging Ribbon
 
     private var stagingRibbon: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if unstagingTasks.isEmpty {
-                    Text("No unscheduled tasks")
-                        .font(.system(size: 11))
-                        .foregroundColor(.inkMuted)
-                        .padding(.horizontal, 16)
-                } else {
-                    ForEach(unstagingTasks) { task in
-                        MacStagingChip(task: task)
-                            .draggable(task.id) {
-                                MacStagingChip(task: task)
-                            }
+        DisclosureGroup(isExpanded: stagingExpansionBinding) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if unstagingTasks.isEmpty {
+                        Text("No unscheduled tasks")
+                            .font(.system(size: 11))
+                            .foregroundColor(.inkMuted)
+                            .padding(.horizontal, 16)
+                    } else {
+                        ForEach(unstagingTasks) { task in
+                            MacStagingChip(task: task)
+                                .draggable(task.id) {
+                                    MacStagingChip(task: task)
+                                }
+                        }
                     }
-                }
 
-                // Visual drop hint at end
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.inkMuted.opacity(0.3), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .frame(width: 90, height: 56)
-                    .overlay(
-                        Image(systemName: "plus")
-                            .font(.system(size: 12))
-                            .foregroundColor(.inkMuted.opacity(0.5))
-                    )
+                    // Visual drop hint at end
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(PaperTheme.softLine, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .frame(width: 90, height: 56)
+                        .overlay(
+                            Image(systemName: "plus")
+                                .font(.system(size: 12))
+                                .foregroundColor(.inkFaint)
+                        )
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 16)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 16)
+            .frame(height: stagingRibbonHeight)
+        } label: {
+            HStack(spacing: 8) {
+                Text("Unscheduled")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                Text("\(unstagingTasks.count)")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.inkSecondary)
+                    .padding(.horizontal, 7)
+                    .frame(minHeight: 20)
+                    .background(Color.surfaceMuted, in: Capsule())
+
+                Spacer(minLength: 0)
+            }
+            .frame(height: 40)
+            .contentShape(Rectangle())
         }
-        .frame(height: stagingRibbonHeight)
+        .padding(.horizontal, 12)
         .paperSurface(fill: ribbonBackground, stroke: PaperTheme.line, shadow: true)
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
@@ -266,7 +510,7 @@ struct MacScheduleView: View {
 
     private var timeGutter: some View {
         VStack(spacing: 0) {
-            ForEach(visibleHours, id: \.self) { hour in
+            ForEach(calendarMetrics.visibleHours, id: \.self) { hour in
                 ZStack(alignment: .topTrailing) {
                     Color.clear
                     Text(hourLabel(hour))
@@ -275,64 +519,89 @@ struct MacScheduleView: View {
                         .padding(.trailing, 6)
                         .offset(y: -7)
                 }
-                .frame(width: timeGutterWidth, height: hourHeight)
+                .frame(
+                    width: timeGutterWidth,
+                    height: calendarMetrics.height(from: Double(hour), to: Double(hour + 1))
+                )
+                .id(CalendarScrollTarget.hour(hour))
             }
         }
     }
 
+    // MARK: - Date Header
+
+    private func dateHeaderBar(columnWidth: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 0) {
+            Color.clear
+                .frame(width: timeGutterWidth)
+
+            ForEach(visibleDays) { day in
+                MacScheduleDayHeader(
+                    title: day.title,
+                    isToday: day.date == isoToday()
+                )
+                .frame(width: columnWidth, height: dateHeaderHeight)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surface)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(PaperTheme.line)
+                .frame(height: 0.5)
+        }
+    }
+
     // MARK: - Day Timeline
+
+    private func timelineGrid(width: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(calendarMetrics.visibleHours, id: \.self) { hour in
+                let hourY = calendarMetrics.yPosition(for: Double(hour))
+                let halfHourY = calendarMetrics.yPosition(for: Double(hour) + 0.5)
+
+                Rectangle()
+                    .fill(PaperTheme.line)
+                    .frame(width: width, height: 0.5)
+                    .offset(y: hourY)
+
+                Rectangle()
+                    .fill(PaperTheme.softLine)
+                    .frame(width: width, height: 0.5)
+                    .offset(y: halfHourY)
+            }
+        }
+        .frame(width: width, height: calendarMetrics.timelineHeight, alignment: .topLeading)
+        .allowsHitTesting(false)
+    }
 
     private func dayTimeline(day: ScheduleDay, columnWidth: CGFloat) -> some View {
         let isToday = day.date == isoToday()
         let blocks = workspaceStore.scheduledBlocksByDate[day.date] ?? []
 
         return ZStack(alignment: .topLeading) {
-            // Hour grid lines
-            VStack(spacing: 0) {
-                ForEach(visibleHours, id: \.self) { hour in
-                    VStack(spacing: 0) {
-                        // Full hour line
-                        Rectangle()
-                            .fill(Color.black.opacity(0.06))
-                            .frame(height: 0.5)
-                        // Half-hour dashed line at middle
-                        Spacer()
-                            .frame(height: hourHeight / 2 - 0.5)
-                        Rectangle()
-                            .fill(Color.black.opacity(0.04))
-                            .frame(height: 0.5)
-                        Spacer()
-                            .frame(height: hourHeight / 2 - 0.5)
-                    }
-                    .frame(height: hourHeight)
-                }
-            }
-
-            // Today column tint
-            if isToday {
-                Color.steelBlue.opacity(0.04)
-            }
-
-            // Current time line
-            if isToday {
-                currentTimeLine
-            }
+            timelineGrid(width: columnWidth)
 
             // Schedule blocks
-            let engine = TimelineLayoutEngine(visibleHours: Array(0...23), rowHeight: hourHeight)
-            let layouts = engine.layoutParameters(for: blocks, totalCanvasHeight: totalTimelineHeight)
+            let engine = TimelineLayoutEngine(
+                visibleHours: Array(calendarMetrics.visibleHours),
+                rowHeight: calendarMetrics.hourHeight
+            )
+            let layouts = engine.layoutParameters(for: blocks, totalCanvasHeight: calendarMetrics.timelineHeight)
+            let sortedBlocks = engine.sortedBlocks(blocks)
+            let availableWidth = max(columnWidth - 4, 0)
 
-            ForEach(blocks) { block in
+            ForEach(sortedBlocks) { block in
                 if let layout = layouts[block.id] {
-                    let width = columnWidth * CGFloat(layout.widthFactor)
-                    let x = columnWidth * CGFloat(layout.xOffsetFactor)
+                    let width = layout.width(in: availableWidth)
+                    let x = layout.xOffset(in: availableWidth)
 
-                    let startMin = block.interval.startHour * 60 + block.interval.startMinute
-                    let blockY = CGFloat(startMin) / 60.0 * hourHeight
-                    let blockH = max(CGFloat(block.interval.durationInMinutes) / 60.0 * hourHeight, hourHeight / 2)
-
-                    MacScheduleBlockView(
+                    MacInteractiveScheduleBlock(
                         block: block,
+                        metrics: calendarMetrics,
+                        snapIntervalMinutes: snapMinutes,
+                        width: width,
+                        xOffset: x + 2,
                         onDoubleClick: { editingBlock = block },
                         onComplete: { workspaceStore.toggleCompletion(for: block) },
                         onUnschedule: {
@@ -340,14 +609,20 @@ struct MacScheduleView: View {
                                 workspaceStore.updateTaskScheduledDate(task, newScheduledDate: nil)
                             }
                         },
-                        onDelete: { workspaceStore.deleteTask(taskID: block.id) }
+                        onDelete: { workspaceStore.deleteTask(taskID: block.id) },
+                        onPersistInterval: { newInterval in
+                            workspaceStore.updateTaskInterval(for: block, to: newInterval)
+                        }
                     )
-                    .frame(width: width - 4, height: blockH)
-                    .offset(x: x + 2, y: blockY)
                 }
             }
+
+            if isToday {
+                currentTimeLine
+                    .zIndex(2)
+            }
         }
-        .frame(width: columnWidth, height: totalTimelineHeight)
+        .frame(width: columnWidth, height: calendarMetrics.timelineHeight)
         .dropDestination(for: String.self) { taskIDs, location in
             guard let taskID = taskIDs.first else { return false }
             return dropStagingTask(taskID, on: day.date, at: location.y)
@@ -357,7 +632,8 @@ struct MacScheduleView: View {
     private func dropStagingTask(_ taskID: String, on date: String, at yOffset: CGFloat) -> Bool {
         guard let task = workspaceStore.task(for: taskID) else { return false }
 
-        let totalMinutes = Int(yOffset / hourHeight * 60)
+        let relativeHours = Double(yOffset / calendarMetrics.hourHeight)
+        let totalMinutes = Int((Double(calendarMetrics.startHour) + relativeHours) * 60)
         let snapped = (totalMinutes / snapMinutes) * snapMinutes
         let hour = min(23, max(0, snapped / 60))
         let minute = min(59, max(0, snapped % 60))
@@ -374,25 +650,34 @@ struct MacScheduleView: View {
     // MARK: - Current Time Line
 
     private var currentTimeLine: some View {
-        GeometryReader { _ in
-            let now = Date()
-            let cal = Calendar.current
-            let hour = cal.component(.hour, from: now)
-            let minute = cal.component(.minute, from: now)
-            let yPos = CGFloat(hour * 60 + minute) / 60.0 * hourHeight
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            GeometryReader { _ in
+                let timeHour = decimalHour(for: context.date)
+                let yPos = calendarMetrics.yPosition(for: timeHour)
 
-            ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill(Color.steelBlue)
-                    .frame(height: 1)
-                    .offset(y: yPos)
+                ZStack(alignment: .topLeading) {
+                    Rectangle()
+                        .fill(Color.steelBlue)
+                        .frame(height: 1)
+                        .offset(y: yPos)
 
-                Circle()
-                    .fill(Color.steelBlue)
-                    .frame(width: 7, height: 7)
-                    .offset(x: -3.5, y: yPos - 3)
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.steelBlue)
+                            .frame(width: 7, height: 7)
+
+                        Text(Self.currentTimeFormatter.string(from: context.date))
+                            .font(.system(size: 9, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Color.steelBlue)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 2)
+                            .background(Color.surfaceOverlay, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    }
+                    .offset(x: -3.5, y: yPos - 8)
+                }
             }
         }
+        .allowsHitTesting(false)
     }
 
     // MARK: - Helpers
@@ -402,6 +687,12 @@ struct MacScheduleView: View {
         let suffix = hour < 12 ? "AM" : "PM"
         let h = hour == 12 ? 12 : hour % 12
         return "\(h)\(suffix)"
+    }
+
+    private func decimalHour(for date: Date) -> Double {
+        let calendar = Calendar.current
+        return Double(calendar.component(.hour, from: date))
+            + Double(calendar.component(.minute, from: date)) / 60
     }
 }
 
@@ -422,7 +713,6 @@ struct MacScheduleDayHeader: View {
             .padding(.horizontal, 4)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity)
-            .background(isToday ? Color.steelBlue.opacity(0.06) : Color.clear)
     }
 }
 
@@ -437,19 +727,19 @@ struct MacStagingChip: View {
     }
 
     private var chipBackground: Color {
-        isLightMode ? Color.linen : Color(red: 34/255, green: 34/255, blue: 32/255)
+        Color.surfaceElevated
     }
 
     private var chipBorder: Color {
-        isLightMode ? Color.black.opacity(0.10) : Color.white.opacity(0.10)
+        PaperTheme.line
     }
 
     private var chipTitleInk: Color {
-        isLightMode ? Color.inkPrimary : Color.warmAlabaster
+        Color.inkPrimary
     }
 
     private var chipSecondaryInk: Color {
-        isLightMode ? Color.inkSecondary : Color.white.opacity(0.60)
+        Color.inkSecondary
     }
 
     var body: some View {
@@ -476,6 +766,143 @@ struct MacStagingChip: View {
     }
 }
 
+// MARK: - Interactive Schedule Block
+
+private struct MacInteractiveScheduleBlock: View {
+    private enum AdjustmentMode {
+        case move
+        case resizeStart
+        case resizeEnd
+    }
+
+    let block: ScheduleBlock
+    let metrics: CalendarMetrics
+    let snapIntervalMinutes: Int
+    let width: CGFloat
+    let xOffset: CGFloat
+    let onDoubleClick: () -> Void
+    let onComplete: () -> Void
+    let onUnschedule: () -> Void
+    let onDelete: () -> Void
+    let onPersistInterval: (TimeIntervalBlock) -> Void
+
+    @State private var previewInterval: TimeIntervalBlock?
+
+    private var liveInterval: TimeIntervalBlock {
+        previewInterval ?? block.interval
+    }
+
+    private var liveBlock: ScheduleBlock {
+        ScheduleBlock(
+            id: block.id,
+            title: block.title,
+            interval: liveInterval,
+            palette: block.palette,
+            isCompleted: block.isCompleted,
+            isGhost: false
+        )
+    }
+
+    var body: some View {
+        let liveStartHour = decimalHour(hour: liveInterval.startHour, minute: liveInterval.startMinute)
+        let liveEndHour = decimalHour(hour: liveInterval.endHour, minute: liveInterval.endMinute)
+        let liveY = metrics.yPosition(for: liveStartHour)
+        let liveHeight = renderedHeight(from: liveStartHour, to: liveEndHour)
+
+        MacScheduleBlockView(
+            block: liveBlock,
+            onDoubleClick: onDoubleClick,
+            onComplete: onComplete,
+            onUnschedule: onUnschedule,
+            onDelete: onDelete,
+            isAdjusting: previewInterval != nil,
+            onMoveChanged: { updatePreview(for: .move, translation: $0) },
+            onMoveEnded: { finishAdjustment(.move, translation: $0) },
+            onResizeStartChanged: { updatePreview(for: .resizeStart, translation: $0) },
+            onResizeStartEnded: { finishAdjustment(.resizeStart, translation: $0) },
+            onResizeEndChanged: { updatePreview(for: .resizeEnd, translation: $0) },
+            onResizeEndEnded: { finishAdjustment(.resizeEnd, translation: $0) }
+        )
+        .frame(width: width, height: liveHeight)
+        .background(alignment: .topLeading) {
+            if previewInterval != nil {
+                let originalStartHour = decimalHour(
+                    hour: block.interval.startHour,
+                    minute: block.interval.startMinute
+                )
+                let originalEndHour = decimalHour(
+                    hour: block.interval.endHour,
+                    minute: block.interval.endMinute
+                )
+                let originalY = metrics.yPosition(for: originalStartHour)
+                let originalHeight = renderedHeight(from: originalStartHour, to: originalEndHour)
+
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        PaperTheme.emphasisLine,
+                        style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+                    )
+                    .frame(width: width, height: originalHeight)
+                    .offset(y: originalY - liveY)
+                    .allowsHitTesting(false)
+            }
+        }
+        .offset(x: xOffset, y: liveY)
+        .zIndex(previewInterval == nil ? 1 : 3)
+    }
+
+    private func updatePreview(for mode: AdjustmentMode, translation: CGFloat) {
+        previewInterval = adjustedInterval(for: mode, translation: translation)
+    }
+
+    private func finishAdjustment(_ mode: AdjustmentMode, translation: CGFloat) {
+        let finalInterval = adjustedInterval(for: mode, translation: translation)
+        previewInterval = nil
+        guard finalInterval != block.interval else { return }
+        onPersistInterval(finalInterval)
+    }
+
+    private func adjustedInterval(for mode: AdjustmentMode, translation: CGFloat) -> TimeIntervalBlock {
+        switch mode {
+        case .move:
+            CalendarEventAdjustment.moved(
+                block.interval,
+                by: translation,
+                metrics: metrics,
+                snapIntervalMinutes: snapIntervalMinutes
+            )
+        case .resizeStart:
+            CalendarEventAdjustment.resizedFromStart(
+                block.interval,
+                by: translation,
+                metrics: metrics,
+                snapIntervalMinutes: snapIntervalMinutes
+            )
+        case .resizeEnd:
+            CalendarEventAdjustment.resizedFromEnd(
+                block.interval,
+                by: translation,
+                metrics: metrics,
+                snapIntervalMinutes: snapIntervalMinutes
+            )
+        }
+    }
+
+    private func decimalHour(hour: Int, minute: Int) -> Double {
+        Double(hour) + Double(minute) / 60
+    }
+
+    private func renderedHeight(from start: Double, to end: Double) -> CGFloat {
+        max(
+            metrics.height(from: start, to: end),
+            metrics.height(
+                from: Double(metrics.startHour),
+                to: Double(metrics.startHour) + 0.5
+            )
+        )
+    }
+}
+
 // MARK: - Mac Schedule Block View
 
 struct MacScheduleBlockView: View {
@@ -484,6 +911,13 @@ struct MacScheduleBlockView: View {
     let onComplete: () -> Void
     let onUnschedule: () -> Void
     let onDelete: () -> Void
+    var isAdjusting = false
+    var onMoveChanged: (CGFloat) -> Void = { _ in }
+    var onMoveEnded: (CGFloat) -> Void = { _ in }
+    var onResizeStartChanged: (CGFloat) -> Void = { _ in }
+    var onResizeStartEnded: (CGFloat) -> Void = { _ in }
+    var onResizeEndChanged: (CGFloat) -> Void = { _ in }
+    var onResizeEndEnded: (CGFloat) -> Void = { _ in }
 
     @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
@@ -492,56 +926,42 @@ struct MacScheduleBlockView: View {
         colorScheme != .dark
     }
 
-    private var darkPaper: Color { Color(red: 28/255, green: 28/255, blue: 30/255) }
-
-    private func paletteTint(for palette: ProjectPalette, isLight: Bool) -> Color {
-        switch palette {
-        case .matcha:
-            return isLight ? Color(red: 235/255, green: 243/255, blue: 235/255) : Color(red: 114/255, green: 141/255, blue: 114/255)
-        case .terracotta:
-            return isLight ? Color(red: 247/255, green: 235/255, blue: 230/255) : Color(red: 160/255, green: 120/255, blue: 104/255)
-        case .slate:
-            return isLight ? Color(red: 235/255, green: 240/255, blue: 245/255) : Color(red: 108/255, green: 124/255, blue: 140/255)
-        case .warmSand:
-            return isLight ? Color(red: 247/255, green: 242/255, blue: 235/255) : Color(red: 158/255, green: 146/255, blue: 128/255)
-        case .dustyRose:
-            return isLight ? Color(red: 247/255, green: 235/255, blue: 238/255) : Color(red: 153/255, green: 114/255, blue: 126/255)
-        case .indigoIris:
-            return isLight ? Color(red: 238/255, green: 235/255, blue: 247/255) : Color(red: 110/255, green: 108/255, blue: 150/255)
-        case .none:
-            return isLight ? Color(red: 250/255, green: 248/255, blue: 245/255) : Color.white.opacity(0.12)
-        }
-    }
-
     private var cardFillColor: Color {
-        isLightMode ? paletteTint(for: block.palette, isLight: true) : darkPaper
+        block.isCompleted ? Color.surfaceMuted : Color.surfaceElevated
     }
 
     private var cardTintColor: Color {
-        paletteTint(for: block.palette, isLight: false)
+        PaperTheme.color(for: block.palette, isLight: isLightMode)
     }
 
     private var cardBorderColor: Color {
-        isLightMode ? Color.black.opacity(0.10) : Color.white.opacity(0.10)
+        PaperTheme.line
     }
 
     private var titleInk: Color {
-        isLightMode ? Color.inkPrimary : Color.warmAlabaster
+        Color.inkPrimary
     }
 
     private var secondaryInk: Color {
-        isLightMode ? Color.inkSecondary : Color.white.opacity(0.60)
+        Color.inkSecondary
+    }
+
+    var displayTitle: String {
+        let trimmedTitle = block.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmedTitle.isEmpty ? "Untitled event" : trimmedTitle
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             // Card background
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(cardFillColor.opacity(block.isCompleted ? 0.5 : 1.0))
-            if !isLightMode {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(cardTintColor.opacity(0.14))
-            }
+                .fill(cardFillColor)
+                .brightness(colorScheme == .dark ? 0.03 : 0.005)
+            RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                .fill(cardTintColor)
+                .frame(width: 3)
+                .padding(.leading, 2)
+                .padding(.vertical, 4)
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .stroke(isHovered ? PaperTheme.emphasisLine : cardBorderColor, lineWidth: isHovered ? 1 : 0.5)
 
@@ -550,26 +970,53 @@ struct MacScheduleBlockView: View {
                 blockLabels(showsTimeRange: false, titleLineLimit: 2)
                 blockLabels(showsTimeRange: false, titleLineLimit: 1)
             }
-            .padding(5)
+            .padding(.vertical, 5)
+            .padding(.leading, 9)
+            .padding(.trailing, 5)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            // Hover: edit badge
-            if isHovered {
+            if isAdjusting {
+                Text(timeRangeLabel)
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.inkPrimary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 3)
+                    .background(Color.surfaceOverlay, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(4)
+                    .allowsHitTesting(false)
+            } else if isHovered {
                 Button(action: onDoubleClick) {
                     Image(systemName: "pencil")
                         .font(.system(size: 10))
                         .padding(3)
-                        .background(isLightMode ? Color.black.opacity(0.08) : Color.white.opacity(0.10))
+                        .background(Color.surfaceOverlay)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(4)
             }
+
+            if isHovered || isAdjusting {
+                VStack(spacing: 0) {
+                    resizeHandle
+                        .highPriorityGesture(resizeStartGesture)
+
+                    Spacer(minLength: 0)
+
+                    resizeHandle
+                        .highPriorityGesture(resizeEndGesture)
+                }
+                .padding(.horizontal, 8)
+                .allowsHitTesting(true)
+            }
         }
-        .shadow(color: PaperTheme.shadow.opacity(isHovered ? 1 : 0.55), radius: isHovered ? 3 : 2, x: 0, y: 1)
+        .compositingGroup()
+        .shadow(color: PaperTheme.shadow, radius: isHovered ? 3 : 2, x: 0, y: 1)
         .onHover { isHovered = $0 }
         .onTapGesture(count: 2) { onDoubleClick() }
+        .gesture(moveGesture)
         .contextMenu {
             Button("Edit") { onDoubleClick() }
             Button(block.isCompleted ? "Mark Incomplete" : "Mark Complete") { onComplete() }
@@ -580,22 +1027,76 @@ struct MacScheduleBlockView: View {
     }
 
     private func blockLabels(showsTimeRange: Bool, titleLineLimit: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(block.title)
-                .font(.caption2.weight(.medium))
-                .foregroundColor(titleInk)
-                .strikethrough(block.isCompleted)
-                .opacity(block.isCompleted ? 0.5 : 1.0)
-                .lineLimit(titleLineLimit)
-                .minimumScaleFactor(0.85)
+        HStack(alignment: .top, spacing: 5) {
+            completionButton
 
-            if showsTimeRange {
-                Text(timeRangeLabel)
-                    .font(.caption2)
-                    .foregroundColor(secondaryInk)
-                    .opacity(block.isCompleted ? 0.5 : 1.0)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(displayTitle)
+                    .font(.caption2.weight(.medium))
+                    .foregroundColor(titleInk)
+                    .strikethrough(block.isCompleted, color: Color.inkMuted)
+                    .lineLimit(titleLineLimit)
+                    .minimumScaleFactor(0.85)
+
+                if showsTimeRange {
+                    Text(timeRangeLabel)
+                        .font(.caption2)
+                        .foregroundColor(secondaryInk)
+                }
             }
+            .opacity(block.isCompleted ? 0.48 : 1)
         }
+    }
+
+    private var completionButton: some View {
+        Button(action: onComplete) {
+            ZStack {
+                Circle()
+                    .fill(block.isCompleted ? cardTintColor : Color.clear)
+                    .frame(width: 14, height: 14)
+
+                Circle()
+                    .stroke(cardTintColor, lineWidth: 1)
+                    .frame(width: 14, height: 14)
+
+                if block.isCompleted {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Color.surface)
+                }
+            }
+            .frame(width: 16, height: 16)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(block.isCompleted ? "Mark incomplete" : "Mark complete")
+    }
+
+    private var resizeHandle: some View {
+        Capsule(style: .continuous)
+            .fill(PaperTheme.emphasisLine)
+            .frame(width: 30, height: 4)
+            .frame(maxWidth: .infinity)
+            .frame(height: 10)
+            .contentShape(Rectangle())
+    }
+
+    private var moveGesture: some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { onMoveChanged($0.translation.height) }
+            .onEnded { onMoveEnded($0.translation.height) }
+    }
+
+    private var resizeStartGesture: some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { onResizeStartChanged($0.translation.height) }
+            .onEnded { onResizeStartEnded($0.translation.height) }
+    }
+
+    private var resizeEndGesture: some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { onResizeEndChanged($0.translation.height) }
+            .onEnded { onResizeEndEnded($0.translation.height) }
     }
 
     private var timeRangeLabel: String {
@@ -687,17 +1188,111 @@ struct MacScheduleBlockEditorPopover: View {
 // MARK: - Helpers
 
 private extension TaskItem {
+    @MainActor
     var palette: ProjectPalette {
         ProjectAccentCatalog.shared.palette(for: projectTitle)
     }
 }
 
-private extension TimelineLayoutEngine {
-    static func timeWindow(hour: Int, minute: Int, durationMinutes: Int) -> String {
-        let endTotalMins = hour * 60 + minute + durationMinutes
-        let endHour = min(23, endTotalMins / 60)
-        let endMin = endTotalMins % 60
-        return "\(String(format: "%02d", hour)):\(String(format: "%02d", minute))-\(String(format: "%02d", endHour)):\(String(format: "%02d", endMin))"
+private struct MacNewScheduleEventSheet: View {
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    let projectTitles: [String]
+    let onCreate: (_ title: String, _ projectTitle: String?, _ date: String, _ timeWindow: String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var selectedProject = "General"
+    @State private var date: Date
+    @State private var startTime: Date
+    @State private var endTime: Date
+
+    init(
+        defaultDate: Date,
+        projectTitles: [String],
+        onCreate: @escaping (_ title: String, _ projectTitle: String?, _ date: String, _ timeWindow: String) -> Void
+    ) {
+        self.projectTitles = Array(Set(["General"] + projectTitles)).sorted { lhs, rhs in
+            lhs == "General" || (rhs != "General" && lhs < rhs)
+        }
+        self.onCreate = onCreate
+
+        let calendar = Calendar.current
+        let start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: defaultDate) ?? defaultDate
+        _date = State(initialValue: defaultDate)
+        _startTime = State(initialValue: start)
+        _endTime = State(initialValue: calendar.date(byAdding: .hour, value: 1, to: start) ?? start)
+    }
+
+    private var normalizedTitle: String {
+        title.normalizedWhitespace()
+    }
+
+    private var isValid: Bool {
+        !normalizedTitle.isEmpty && endTime > startTime
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("New Event")
+                .font(.literarySerif(24, weight: .semibold))
+                .foregroundStyle(Color.inkPrimary)
+
+            Form {
+                TextField("Event title", text: $title)
+
+                Picker("Project", selection: $selectedProject) {
+                    ForEach(projectTitles, id: \.self) { projectTitle in
+                        Text(projectTitle).tag(projectTitle)
+                    }
+                }
+
+                DatePicker("Date", selection: $date, displayedComponents: .date)
+                DatePicker("Starts", selection: $startTime, displayedComponents: .hourAndMinute)
+                DatePicker("Ends", selection: $endTime, displayedComponents: .hourAndMinute)
+            }
+            .formStyle(.grouped)
+
+            HStack {
+                Spacer()
+
+                Button("Cancel", role: .cancel) {
+                    dismiss()
+                }
+
+                Button("Create") {
+                    let dateValue = Self.dateFormatter.string(from: date)
+                    let timeWindow = "\(Self.timeFormatter.string(from: startTime))-\(Self.timeFormatter.string(from: endTime))"
+                    onCreate(
+                        normalizedTitle,
+                        selectedProject == "General" ? nil : selectedProject,
+                        dateValue,
+                        timeWindow
+                    )
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!isValid)
+            }
+        }
+        .padding(24)
+        .frame(width: 440, height: 430)
+        .background(Color.canvas)
     }
 }
+
 #endif

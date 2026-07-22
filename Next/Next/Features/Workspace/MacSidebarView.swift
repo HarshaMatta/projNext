@@ -3,8 +3,16 @@ import SwiftUI
 
 @MainActor
 struct MacSidebarView: View {
+    private enum SidebarSelection: Hashable {
+        case tab(WorkspaceTab)
+        case project(String)
+    }
+
     @ObservedObject var workspaceStore: WorkspaceStore
     @State private var localSelectedTab: WorkspaceTab = .todo
+    @State private var sidebarSelection: SidebarSelection? = .tab(.todo)
+    @State private var searchText = ""
+    @State private var isSearchPresented = false
     var selectedTabBinding: Binding<WorkspaceTab>? = nil
 
     init(store: WorkspaceStore) {
@@ -24,87 +32,64 @@ struct MacSidebarView: View {
         )
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("VAULT NAVIGATOR")
-                    .font(.organicMono(10, weight: .bold))
-                    .foregroundStyle(Color.inkMuted)
+    private var projectTitles: [String] {
+        ["General"] + workspaceStore.projectRoutes
+            .map(\.title)
+            .filter { $0 != "General" }
+    }
 
-                HStack(spacing: 10) {
-                    Image(systemName: "folder.fill")
-                        .foregroundStyle(Color.matcha)
-                    if let rootURL = workspaceStore.currentRootFolderURL {
-                        Text(rootURL.lastPathComponent)
-                            .font(.editorialSans(13, weight: .medium))
-                            .foregroundStyle(Color.inkPrimary)
-                            .lineLimit(1)
-                    } else {
-                        Text("No Vault Linked")
-                            .font(.editorialSans(13))
-                            .foregroundStyle(Color.inkSecondary)
-                    }
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .paperSurface(fill: Color.surface, stroke: PaperTheme.line, shadow: true)
-            }
-            .padding(12)
-
-            List {
-                Section(header: Text("SHORTCUTS").font(.organicMono(10, weight: .bold)).foregroundStyle(Color.inkMuted)) {
-                    ForEach(WorkspaceTab.allCases) { tab in
-                        Button(action: {
-                            activeTabBinding.wrappedValue = tab
-                        }) {
-                            HStack {
-                                Image(systemName: tab.icon)
-                                    .frame(width: 20)
-                                Text(tab.title)
-                                Spacer()
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .font(.editorialSans(13, weight: activeTabBinding.wrappedValue == tab ? .semibold : .medium))
-                        .foregroundStyle(Color.inkPrimary)
-                        .padding(.vertical, 7)
-                        .padding(.horizontal, 10)
-                        .paperSurface(
-                            fill: activeTabBinding.wrappedValue == tab ? Color.surfaceSuccess : Color.surfaceMuted,
-                            stroke: activeTabBinding.wrappedValue == tab ? PaperTheme.emphasisLine : PaperTheme.softLine,
-                            shadow: activeTabBinding.wrappedValue == tab
-                        )
-                        .listRowBackground(Color.clear)
-                    }
-                }
-
-                Section(header: Text("ACTIVE PROJECTS").font(.organicMono(10, weight: .bold)).foregroundStyle(Color.inkMuted)) {
-                    if workspaceStore.projectRoutes.isEmpty {
-                        Text("No projects")
-                            .font(.editorialSans(12))
-                            .foregroundStyle(Color.inkMuted)
-                            .padding(.leading, 8)
-                    } else {
-                        ForEach(workspaceStore.projectRoutes, id: \.self) { route in
-                            HStack {
-                                Image(systemName: "number")
-                                    .foregroundStyle(Color.inkMuted)
-                                Text(route.title)
-                                    .font(.editorialSans(13))
-                                    .foregroundStyle(Color.inkPrimary)
-                                    .lineLimit(1)
-                            }
-                            .padding(.vertical, 2)
-                            .padding(.horizontal, 8)
-                        }
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
+    private var filteredProjectTitles: [String] {
+        guard !searchText.isEmpty else { return projectTitles }
+        return projectTitles.filter {
+            $0.localizedCaseInsensitiveContains(searchText)
         }
-        .background(Color.canvas)
+    }
+
+    var body: some View {
+        List(selection: $sidebarSelection) {
+            Section("Shortcuts") {
+                ForEach(WorkspaceTab.allCases) { tab in
+                    Label(tab.title, systemImage: tab.icon)
+                        .tag(SidebarSelection.tab(tab))
+                }
+            }
+
+            Section("Projects") {
+                if filteredProjectTitles.isEmpty {
+                    Text("No matching projects")
+                } else {
+                    ForEach(filteredProjectTitles, id: \.self) { projectTitle in
+                        Label(
+                            projectTitle,
+                            systemImage: projectTitle == "General" ? "tray.full" : "number"
+                        )
+                        .tag(SidebarSelection.project(projectTitle))
+                    }
+                }
+            }
+        }
+        .listStyle(.sidebar)
+        .tint(Color.selectionAccent)
+        .searchable(
+            text: $searchText,
+            isPresented: $isSearchPresented,
+            placement: .sidebar,
+            prompt: "Search projects"
+        )
+        .onAppear {
+            sidebarSelection = .tab(activeTabBinding.wrappedValue)
+        }
+        .onChange(of: sidebarSelection) { _, selection in
+            guard case let .tab(tab) = selection else { return }
+            activeTabBinding.wrappedValue = tab
+        }
+        .onChange(of: activeTabBinding.wrappedValue) { _, tab in
+            guard sidebarSelection != .tab(tab) else { return }
+            sidebarSelection = .tab(tab)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macFocusSearch)) { _ in
+            isSearchPresented = true
+        }
     }
 }
 #endif

@@ -3,9 +3,11 @@ import SwiftUI
 struct AIWorkspaceView: View {
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
     @ObservedObject var workspaceStore: WorkspaceStore
+    @Binding var isChatInputFocused: Bool
+    @EnvironmentObject private var appearanceController: AppearanceController
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @FocusState private var isComposerFocused: Bool
+    @FocusState private var isInputFocused: Bool
     @State private var draftResetSeed = UUID()
 
     private var isCompact: Bool {
@@ -18,14 +20,9 @@ struct AIWorkspaceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Local-first disclosure — required for App Store compliance (Guideline 2.3)
-            HStack(spacing: 6) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 11, weight: .semibold))
-                Text("Responses use local heuristics. No data leaves your device.")
-                    .font(.editorialSans(11))
-            }
-            .foregroundStyle(Color.inkSecondary)
+            Text(privacyBannerText)
+                .font(.editorialSans(11, weight: .medium))
+                .foregroundStyle(privacyBannerColor)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -41,6 +38,46 @@ struct AIWorkspaceView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color.canvas)
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button(action: startNewConversation) {
+                    Label("New Chat", systemImage: "square.and.pencil")
+                }
+
+                AppearanceSettingsButton()
+            }
+        }
+        .onChange(of: isInputFocused) { _, isFocused in
+            isChatInputFocused = isFocused
+        }
+        .onChange(of: isChatInputFocused) { _, isFocused in
+            guard isInputFocused != isFocused else { return }
+            isInputFocused = isFocused
+        }
+        .onChange(of: appearanceController.isSettingsPresented) { _, isPresented in
+            if !isPresented {
+                aiWorkspaceStore.refreshExecutionMode()
+            }
+        }
+        .onAppear {
+            aiWorkspaceStore.refreshExecutionMode()
+        }
+    }
+
+    private var privacyBannerText: String {
+        switch aiWorkspaceStore.executionMode {
+        case .local:
+            "🔒 Local Engine (No data leaves device)"
+        case let .cloud(provider):
+            "⚡ Powered by \(provider.title) (API Key Connected)"
+        }
+    }
+
+    private var privacyBannerColor: Color {
+        switch aiWorkspaceStore.executionMode {
+        case .local: Color.inkSecondary
+        case .cloud: Color.inkPrimary
+        }
     }
 
     private var regularBody: some View {
@@ -48,12 +85,11 @@ struct AIWorkspaceView: View {
             HStack(spacing: 0) {
                 AIConversationListView(
                     conversations: aiWorkspaceStore.conversations,
-                    selectedConversationID: aiWorkspaceStore.selectedConversationID,
-                    createNewConversation: startNewConversation,
+                    selectedConversationID: $aiWorkspaceStore.selectedConversationID,
                     selectConversation: openConversation(id:),
                     deleteConversation: deleteConversation(id:),
                     isResponding: aiWorkspaceStore.respondingConversationID != nil,
-                    composerFocus: $isComposerFocused,
+                    composerFocus: $isInputFocused,
                     draftResetSeed: draftResetSeed,
                     isCompact: false,
                     sendMessage: sendMessage
@@ -80,23 +116,21 @@ struct AIWorkspaceView: View {
                     conversation: conversation,
                     isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
                     backAction: closeActiveConversation,
-                    composerFocus: $isComposerFocused,
+                    composerFocus: $isInputFocused,
                     draftResetSeed: draftResetSeed,
                     sendMessage: { sendMessage($0, in: conversation.id) },
                     confirmProposal: { proposal in
                         confirmProposal(proposal, in: conversation.id)
-                    },
-                    startNewConversation: startNewConversation
+                    }
                 )
             } else {
                 AIConversationListView(
                     conversations: aiWorkspaceStore.conversations,
-                    selectedConversationID: aiWorkspaceStore.selectedConversationID,
-                    createNewConversation: startNewConversation,
+                    selectedConversationID: $aiWorkspaceStore.selectedConversationID,
                     selectConversation: openConversation(id:),
                     deleteConversation: deleteConversation(id:),
                     isResponding: aiWorkspaceStore.respondingConversationID != nil,
-                    composerFocus: $isComposerFocused,
+                    composerFocus: $isInputFocused,
                     draftResetSeed: draftResetSeed,
                     isCompact: true,
                     sendMessage: sendMessage
@@ -112,18 +146,17 @@ struct AIWorkspaceView: View {
                 conversation: conversation,
                 isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
                 backAction: nil,
-                composerFocus: $isComposerFocused,
+                composerFocus: $isInputFocused,
                 draftResetSeed: draftResetSeed,
                 sendMessage: { sendMessage($0, in: conversation.id) },
                 confirmProposal: { proposal in
                     confirmProposal(proposal, in: conversation.id)
-                },
-                startNewConversation: startNewConversation
+                }
             )
         } else {
             AIConversationEmptyStateView(
                 isResponding: aiWorkspaceStore.respondingConversationID != nil,
-                composerFocus: $isComposerFocused,
+                composerFocus: $isInputFocused,
                 draftResetSeed: draftResetSeed,
                 sendMessage: sendMessage
             )
@@ -137,31 +170,31 @@ struct AIWorkspaceView: View {
     }
 
     private func openConversation(id: UUID) {
-        isComposerFocused = false
+        isInputFocused = false
         draftResetSeed = UUID()
         aiWorkspaceStore.selectConversation(id: id)
         AIWorkspaceHaptics.selection()
     }
 
     private func deleteConversation(id: UUID) {
-        isComposerFocused = false
+        isInputFocused = false
         draftResetSeed = UUID()
         aiWorkspaceStore.deleteConversation(id: id)
     }
 
     private func startNewConversation() {
-        isComposerFocused = false
+        isInputFocused = false
         draftResetSeed = UUID()
         aiWorkspaceStore.prepareForNewConversation()
         AIWorkspaceHaptics.impact(.medium)
 
         Task { @MainActor in
-            isComposerFocused = true
+            isInputFocused = true
         }
     }
 
     private func closeActiveConversation() {
-        isComposerFocused = false
+        isInputFocused = false
         draftResetSeed = UUID()
         aiWorkspaceStore.prepareForNewConversation()
     }

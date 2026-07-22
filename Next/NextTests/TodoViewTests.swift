@@ -188,6 +188,7 @@ final class MacAppShellAndShortcutsTests: XCTestCase {
     func testPaperThemeColorTokenApplication() {
         let theme = PaperTheme.matcha
         XCTAssertNotNil(theme)
+        XCTAssertEqual(PaperTheme.cornerRadius, 10)
     }
     
     // MARK: - R5 Shortcuts & Menu Bar (Tier 1: Feature Coverage)
@@ -415,10 +416,57 @@ final class MacTodoAndScheduleTests: XCTestCase {
         let scheduleView = MacScheduleView(workspaceStore: store)
         XCTAssertNotNil(scheduleView)
     }
+
+    func testStagingDisclosureDefaultsFromItemCount() {
+        XCTAssertFalse(MacScheduleView.defaultStagingExpansion(taskCount: 0))
+        XCTAssertTrue(MacScheduleView.defaultStagingExpansion(taskCount: 1))
+        XCTAssertTrue(MacScheduleView.defaultStagingExpansion(taskCount: 12))
+    }
     
     func testTimelineGridHourHeight() {
         let scheduleView = MacScheduleView(workspaceStore: store)
-        XCTAssertEqual(scheduleView.hourHeight, 52)
+        XCTAssertEqual(scheduleView.calendarMetrics.hourHeight, 52)
+    }
+
+    func testCalendarMetricsOwnsTimelineAndColumnGeometry() {
+        let metrics = CalendarMetrics(hourHeight: 52, startHour: 0, endHour: 24)
+
+        XCTAssertEqual(metrics.yPosition(for: 8), 416)
+        XCTAssertEqual(metrics.height(from: 8, to: 9.5), 78)
+        XCTAssertEqual(metrics.timelineHeight, 1_248)
+        XCTAssertEqual(metrics.columnHeight, 1_300)
+    }
+
+    func testMacScheduleBlockAlwaysHasDisplayTitle() {
+        let titledBlock = ScheduleBlock(
+            id: "titled",
+            title: "  Design review  ",
+            interval: TimeIntervalBlock(rawValue: "15:00-16:00"),
+            palette: .matcha,
+            isCompleted: false,
+            isGhost: false
+        )
+        let untitledBlock = ScheduleBlock(
+            id: "untitled",
+            title: " \n ",
+            interval: TimeIntervalBlock(rawValue: "16:00-17:00"),
+            palette: .terracotta,
+            isCompleted: false,
+            isGhost: false
+        )
+
+        XCTAssertEqual(makeScheduleBlockView(titledBlock).displayTitle, "Design review")
+        XCTAssertEqual(makeScheduleBlockView(untitledBlock).displayTitle, "Untitled event")
+    }
+
+    private func makeScheduleBlockView(_ block: ScheduleBlock) -> MacScheduleBlockView {
+        MacScheduleBlockView(
+            block: block,
+            onDoubleClick: {},
+            onComplete: {},
+            onUnschedule: {},
+            onDelete: {}
+        )
     }
 
     @MainActor

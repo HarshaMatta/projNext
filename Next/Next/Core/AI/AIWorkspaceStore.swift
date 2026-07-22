@@ -1,11 +1,13 @@
 import Combine
 import Foundation
+import SwiftUI
 
 @MainActor
 final class AIWorkspaceStore: ObservableObject {
     @Published private(set) var conversations: [Conversation]
     @Published var selectedConversationID: UUID?
     @Published private(set) var respondingConversationID: UUID?
+    @Published private(set) var executionMode: AIRouter.ExecutionMode
 
     private let provider: AIProviding
     private let conversationStore: AIConversationStore
@@ -33,7 +35,7 @@ final class AIWorkspaceStore: ObservableObject {
             _ referencedKeywords: Set<String>
         ) -> MarkdownTaskParser.CompactedContext)? = nil
     ) {
-        self.provider = provider ?? MockAIProvider()
+        self.provider = provider ?? AIRouter()
         self.conversationStore = conversationStore ?? AIConversationStore()
         self.intentRouter = intentRouter
         self.contextBuilder = contextBuilder ?? { projectTitle, rawLines, referencedDates, referencedKeywords in
@@ -46,6 +48,7 @@ final class AIWorkspaceStore: ObservableObject {
         }
         self.conversations = self.conversationStore.loadConversations()
         self.selectedConversationID = nil
+        self.executionMode = AIRouter.executionMode()
     }
 
     func createNewConversation(initialPrompt: String) -> UUID {
@@ -131,7 +134,12 @@ final class AIWorkspaceStore: ObservableObject {
         respondingConversationID == conversationID
     }
 
+    func refreshExecutionMode() {
+        executionMode = AIRouter.executionMode()
+    }
+
     private func requestResponse(for prompt: String, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) async {
+        refreshExecutionMode()
         respondingConversationID = conversationID
 
         switch intentRouter.resolve(prompt, knownTaskTitles: workspaceRouter.aiRoutableTasks.map(\.displayDescription)) {
@@ -171,19 +179,22 @@ final class AIWorkspaceStore: ObservableObject {
             response = .commentary("I couldn't complete that request. Please try again.")
         }
 
-        switch response {
-        case let .commentary(text):
-            appendMessage(ChatMessage(sender: .assistant, text: text), to: conversationID)
-            workspaceRouter.appendAIContext(text, matching: prompt)
-        case let .proposal(proposal):
-            appendMessage(
-                ChatMessage(
-                    sender: .assistant,
-                    text: "Task proposal ready for review.",
-                    proposal: proposal
-                ),
-                to: conversationID
-            )
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+            switch response {
+            case let .commentary(text):
+                appendMessage(ChatMessage(sender: .assistant, text: text), to: conversationID)
+                workspaceRouter.appendAIContext(text, matching: prompt)
+            case let .proposal(proposal):
+                let normalizedProposal = normalizedProposal(proposal, for: prompt)
+                appendMessage(
+                    ChatMessage(
+                        sender: .assistant,
+                        text: "Task proposal ready for review.",
+                        proposal: normalizedProposal
+                    ),
+                    to: conversationID
+                )
+            }
         }
 
         if respondingConversationID == conversationID {
@@ -218,6 +229,19 @@ final class AIWorkspaceStore: ObservableObject {
         let normalized = text.normalizedWhitespace()
         guard !normalized.isEmpty else { return "New Chat" }
         return normalized.count > 40 ? "\(normalized.prefix(40))..." : normalized
+    }
+
+    private func normalizedProposal(_ proposal: AITaskProposal, for prompt: String) -> AITaskProposal {
+        let title = TaskRequestTitleExtractor.title(from: prompt, suggestedTitle: proposal.displayText)
+        return AITaskProposal(
+            id: proposal.id,
+            displayText: title,
+            proposedTaskLine: TaskRequestTitleExtractor.taskLine(
+                title: title,
+                preservingMetadataFrom: proposal.proposedTaskLine
+            ),
+            preferredProjectTitle: proposal.preferredProjectTitle
+        )
     }
 
     private func extractReferencedDates(from prompt: String) -> Set<String> {
@@ -298,11 +322,12 @@ struct MockAIProvider: AIProviding {
 
         if taskIntentTokens.contains(where: normalizedPrompt.contains) {
             let preferredProject = normalizedPrompt.contains(context.projectTitle.lowercased()) ? context.projectTitle : nil
-            let proposalLine = "- [ ] \(prompt.normalizedWhitespace()) [status: active]"
+            let title = TaskRequestTitleExtractor.title(from: prompt)
+            let proposalLine = TaskRequestTitleExtractor.taskLine(title: title, preservingMetadataFrom: "")
             return .proposal(
                 AITaskProposal(
                     id: UUID(),
-                    displayText: prompt.normalizedWhitespace(),
+                    displayText: title,
                     proposedTaskLine: proposalLine,
                     preferredProjectTitle: preferredProject
                 )

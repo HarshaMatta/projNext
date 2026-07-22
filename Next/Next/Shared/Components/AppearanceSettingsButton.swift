@@ -32,8 +32,9 @@ struct AppearanceSettingsButton: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Open appearance settings")
+        .accessibilityLabel("Open settings")
         .accessibilityValue(accessibilityValue)
+        .sensoryFeedback(.impact(weight: .light), trigger: appearanceController.isSettingsPresented)
     }
 
     private var indicatorColor: Color? {

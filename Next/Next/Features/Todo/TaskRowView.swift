@@ -46,10 +46,6 @@ struct TaskRowView: View, Equatable {
         }
     }
 
-    private var rowBorderColor: Color {
-        colorScheme == .dark ? Color.white.opacity(0.10) : PaperTheme.emphasisLine
-    }
-
     private var checkmarkInk: Color {
         colorScheme == .dark ? Color.warmAlabaster : Color.inkPrimary
     }
@@ -103,101 +99,79 @@ struct TaskRowView: View, Equatable {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: Layout.rowSpacing) {
-            // Custom circular checkbox button on left margin
-            Button(action: handleCheckboxToggle) {
-                ZStack {
-                    if isCompleted {
-                        Circle()
-                            .fill(projectColor)
-                            .frame(width: 22, height: 22)
-
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(checkmarkInk)
-                            .transition(.scale(scale: 0.75).combined(with: .opacity))
-                    }
-
-                    Circle()
-                        .stroke(projectColor, lineWidth: 1)
-                        .frame(width: 22, height: 22)
-                }
-                .frame(width: 26, height: 26)
-                .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-
-            Group {
-                if isEditing {
-                    TextField("", text: $draftDescription)
-                        .font(.editorialSans(16, weight: .medium))
-                        .foregroundStyle(primaryInk)
-                        .textFieldStyle(.plain)
-                        .focused($isEditing)
-                        .submitLabel(.done)
-                        .onSubmit(commitInlineEdit)
-                } else {
-                    Text(draftDescription)
-                        .font(.editorialSans(16, weight: .medium))
-                        .foregroundStyle(primaryInk)
-                        .strikethrough(isCompleted, color: Color.inkMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: beginEditing)
-                }
-            }
-            .opacity(isCompleted ? 0.48 : 1)
-            .animation(PaperMotion.animation(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion), value: isCompleted)
-            .layoutPriority(1)
-
-            if task.showsFormatWarning {
-                HStack(spacing: 4) {
-                    ForEach(task.warnings) { warning in
-                        Text(warning.label)
-                            .font(.organicMono(9, weight: .bold))
+        TactileTaskRow(
+            task: task,
+            projectColor: projectColor,
+            checkmarkInk: checkmarkInk,
+            title: {
+                Group {
+                    if isEditing {
+                        TextField("", text: $draftDescription)
+                            .font(.editorialSans(16, weight: .medium))
                             .foregroundStyle(primaryInk)
-                            .padding(.horizontal, Layout.warningHorizontalPadding)
-                            .padding(.vertical, Layout.warningVerticalPadding)
-                            .background(Color.surfaceAccentSelected)
-                            .clipShape(Capsule(style: .continuous))
+                            .textFieldStyle(.plain)
+                            .focused($isEditing)
+                            .submitLabel(.done)
+                            .onSubmit(commitInlineEdit)
+                    } else {
+                        Text(draftDescription)
+                            .font(.editorialSans(16, weight: .medium))
+                            .foregroundStyle(primaryInk)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .contentShape(Rectangle())
+                            .onTapGesture(perform: beginEditing)
                     }
                 }
-            }
-
-            Spacer()
-
-            HStack(spacing: 8) {
-                Text(task.dateString)
-                    .font(.system(size: 11, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(backgroundColorForDateState)
-                    .foregroundColor(textColorForDateState)
-                    .clipShape(Capsule())
-                    .saturation(datePillSaturation)
-                    .layoutPriority(1)
-                    .fixedSize(horizontal: true, vertical: false)
-
-                if let durationStr = formattedDurationString {
-                    Text(durationStr)
-                        .font(.organicMono(10, weight: .medium))
-                        .foregroundStyle(secondaryInk)
+                .opacity(isCompleted ? 0.48 : 1)
+                .animation(PaperMotion.animation(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion), value: isCompleted)
+            },
+            trailing: {
+                if task.showsFormatWarning {
+                    HStack(spacing: 4) {
+                        ForEach(task.warnings) { warning in
+                            Text(warning.label)
+                                .font(.organicMono(9, weight: .bold))
+                                .foregroundStyle(primaryInk)
+                                .padding(.horizontal, Layout.warningHorizontalPadding)
+                                .padding(.vertical, Layout.warningVerticalPadding)
+                                .background(Color.surfaceAccentSelected)
+                                .clipShape(Capsule(style: .continuous))
+                        }
+                    }
                 }
-            }
-        }
+
+                Spacer()
+
+                HStack(spacing: 8) {
+                    Text(task.dateString)
+                        .font(.system(size: 11, weight: .medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(backgroundColorForDateState)
+                        .foregroundColor(textColorForDateState)
+                        .clipShape(Capsule())
+                        .saturation(datePillSaturation)
+                        .layoutPriority(1)
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    if let durationStr = formattedDurationString {
+                        Text(durationStr)
+                            .font(.organicMono(10, weight: .medium))
+                            .foregroundStyle(secondaryInk)
+                    }
+                }
+            },
+            updateModelCompletion: toggleCompletion
+        )
         .padding(.horizontal, Layout.horizontalPadding)
         .padding(.vertical, Layout.verticalPadding)
         .frame(maxWidth: .infinity, minHeight: Layout.rowHeight, maxHeight: Layout.rowHeight)
-        .paperSurface(fill: rowFillColor, stroke: rowBorderColor, shadow: true)
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(rowBorderColor, lineWidth: 0.5)
-        )
+        .background(isCompleted ? rowFillColor : Color.clear)
         .modifier(TaskSwipeModifier(markComplete: toggleCompletion))
         .animation(PaperMotion.animation(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion), value: isCompleted)
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.5) {
             handleLongPress()
         }
@@ -605,7 +579,7 @@ private struct TaskSwipeModifier: ViewModifier {
         content
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button("Complete", action: markComplete)
-                    .tint(.matcha)
+                    .tint(Color.selectionAccent)
             }
         #else
         content

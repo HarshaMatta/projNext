@@ -6,11 +6,21 @@ nonisolated struct KeychainService: Sendable {
         case storeFailed(OSStatus)
         case retrieveFailed(OSStatus)
         case invalidData
+        case centralized(KeychainManager.KeychainError)
     }
 
     private static let service = "com.next.app.byok"
 
     static func store(apiKey: String, for provider: ExternalProvider) throws {
+        if let key = provider.centralKeychainKey {
+            switch KeychainManager.setAPIKey(apiKey, for: key) {
+            case .success:
+                return
+            case let .failure(error):
+                throw KeychainError.centralized(error)
+            }
+        }
+
         let deleteQuery = baseQuery(for: provider)
         SecItemDelete(deleteQuery as CFDictionary)
 
@@ -24,6 +34,18 @@ nonisolated struct KeychainService: Sendable {
     }
 
     static func retrieve(for provider: ExternalProvider) throws -> String {
+        if let key = provider.centralKeychainKey {
+            switch KeychainManager.apiKey(for: key) {
+            case let .success(value):
+                guard let value, !value.isEmpty else {
+                    throw KeychainError.retrieveFailed(errSecItemNotFound)
+                }
+                return value
+            case let .failure(error):
+                throw KeychainError.centralized(error)
+            }
+        }
+
         var query = baseQuery(for: provider)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -45,6 +67,10 @@ nonisolated struct KeychainService: Sendable {
 
     #if DEBUG
     static func delete(for provider: ExternalProvider) {
+        if let key = provider.centralKeychainKey {
+            _ = KeychainManager.deleteAPIKey(for: key)
+            return
+        }
         SecItemDelete(baseQuery(for: provider) as CFDictionary)
     }
     #endif
@@ -55,5 +81,20 @@ nonisolated struct KeychainService: Sendable {
             kSecAttrService as String: service,
             kSecAttrAccount as String: provider.keychainAccount
         ]
+    }
+}
+
+private extension ExternalProvider {
+    var centralKeychainKey: KeychainManager.Key? {
+        switch self {
+        case .anthropic:
+            .anthropicAPIKey
+        case .openAI:
+            .openAIAPIKey
+        #if DEBUG
+        case .testOnly:
+            nil
+        #endif
+        }
     }
 }

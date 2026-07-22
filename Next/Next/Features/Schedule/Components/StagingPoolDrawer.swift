@@ -2,24 +2,46 @@ import SwiftUI
 
 struct StagingPoolDrawer: View {
     let groups: [StagingTaskGroup]
+    @State private var selectedGroupHeader = ""
+
+    private var tasks: [TaskItem] {
+        guard !selectedGroupHeader.isEmpty else {
+            return groups.flatMap(\.tasks)
+        }
+
+        return groups.first(where: { $0.header == selectedGroupHeader })?.tasks ?? []
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ScrollView(showsIndicators: false) {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(groups) { group in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(group.header)
-                                .font(.organicMono(12, weight: .semibold))
-                                .foregroundStyle(Color.inkPrimary)
+            if groups.count > 1 {
+                HStack {
+                    Text("Show unscheduled")
+                        .font(.editorialSans(13, weight: .medium))
+                        .foregroundStyle(Color.inkSecondary)
 
-                            ForEach(group.tasks) { task in
-                                StagingTaskTile(task: task)
-                            }
+                    Spacer()
+
+                    Picker("Unscheduled day", selection: $selectedGroupHeader) {
+                        Text("All days").tag("")
+                        ForEach(groups) { group in
+                            Text(group.header).tag(group.header)
                         }
                     }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .accessibilityLabel("Unscheduled day")
+                    .accessibilityHint("Filters this list independently of the calendar's visible-day control.")
+                }
+            }
 
-                    if groups.isEmpty {
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(tasks) { task in
+                        StagingTaskTile(task: task)
+                    }
+
+                    if tasks.isEmpty {
                         Text("No schedulable tasks are available right now.")
                             .font(.editorialSans(14))
                             .foregroundStyle(Color.inkPrimary)

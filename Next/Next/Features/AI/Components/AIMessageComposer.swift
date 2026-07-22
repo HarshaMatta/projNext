@@ -15,15 +15,6 @@ struct AIMessageComposer: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Button {} label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Color.inkMuted)
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Attach")
-
             TextField(placeholder, text: $localDraft, axis: .vertical)
                 .font(.editorialSans(15))
                 .foregroundStyle(Color.inkPrimary)
@@ -48,15 +39,6 @@ struct AIMessageComposer: View {
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(PaperTheme.softLine, lineWidth: 0.5)
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-
-                Button("Done") {
-                    composerFocus.wrappedValue = false
-                }
-            }
         }
         .onChange(of: draftResetSeed) { _, _ in
             localDraft = ""

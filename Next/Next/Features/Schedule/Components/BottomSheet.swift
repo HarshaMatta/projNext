@@ -9,7 +9,7 @@ struct BottomSheet<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
-        title: String = "Staging Pool",
+        title: String = "Unscheduled",
         detent: Binding<BottomSheetDetent>,
         availableHeight: CGFloat,
         onClose: @escaping () -> Void,
@@ -33,7 +33,7 @@ struct BottomSheet<Content: View>: View {
         VStack(spacing: 0) {
             HStack(alignment: .center) {
                 Text(title)
-                    .font(.literarySerif(24, weight: .semibold))
+                    .font(.literarySerif(20, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
                 Spacer()

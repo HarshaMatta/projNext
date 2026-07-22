@@ -108,6 +108,28 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.isCompletedCheckbox, false)
     }
 
+    func testRetryingSameAIInjectionPersistsOnlyOneCleanTask() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let worker = FakeVaultWorker(tasks: [], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.linkWorkspaceFolder(at: rootURL)
+        await waitForAsyncStoreWork()
+
+        let prompt = "Can you schedule an event tomorrow from 5-6 called flying"
+        store.injectApprovedTask("- [ ] \(prompt) [status: active]", matching: prompt, preferredProjectTitle: nil)
+        store.injectApprovedTask("- [ ] \(prompt) [status: active]", matching: prompt, preferredProjectTitle: nil)
+        await waitForAsyncStoreWork()
+
+        // Retrying after the first append has completed is also a no-op.
+        store.injectApprovedTask("- [ ] \(prompt) [status: active]", matching: prompt, preferredProjectTitle: nil)
+        await waitForAsyncStoreWork()
+
+        let matchingTasks = store.currentTasks.filter { $0.displayDescription == "Flying" }
+        XCTAssertEqual(matchingTasks.count, 1)
+        XCTAssertEqual(matchingTasks.first?.rawLine, "- [ ] Flying [status: active]")
+    }
+
     func testReorderTasksOptimisticallyUpdatesAndOverwritesFile() async throws {
         let rootURL = try makeTemporaryDirectory()
         let fileURL = rootURL.appendingPathComponent("General.tasks.md")
@@ -192,7 +214,12 @@ private final class RecordingTaskMutationService: TaskMutating {
         calls.append("assign:\(date)")
     }
 
-    func createTask(description: String, projectTitle: String?, scheduledDate: String?) {
+    func createTask(
+        description: String,
+        projectTitle: String?,
+        scheduledDate: String?,
+        scheduledTimeWindow: String?
+    ) {
         calls.append("create:\(description)")
     }
 

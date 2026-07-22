@@ -89,12 +89,20 @@ struct MacAppRootView: View {
                         case .schedule:
                             MacScheduleView(workspaceStore: store)
                         case .ai:
-                            AIWorkspaceView(aiWorkspaceStore: aiWorkspaceStore, workspaceStore: store)
+                            AIWorkspaceView(
+                                aiWorkspaceStore: aiWorkspaceStore,
+                                workspaceStore: store,
+                                isChatInputFocused: .constant(false)
+                            )
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .inspector(isPresented: computedInspectorPresented) {
-                        MacAIInspectorView(store: store, aiWorkspaceStore: aiWorkspaceStore)
+                        MacAIInspectorView(
+                            store: store,
+                            aiWorkspaceStore: aiWorkspaceStore,
+                            activeTab: selectedTab
+                        )
                             .inspectorColumnWidth(
                                 min: Self.inspectorMinimumWidth,
                                 ideal: Self.inspectorIdealWidth,
@@ -151,20 +159,6 @@ struct MacAppRootView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button(action: {
-                    NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
-                }) {
-                    Label("Toggle Sidebar", systemImage: "sidebar.left")
-                }
-                .keyboardShortcut("s", modifiers: [.command, .option])
-            }
-            
-            ToolbarItem(placement: .principal) {
-                Text(selectedTab.title)
-                    .font(.headline)
-            }
-            
             ToolbarItem(placement: .primaryAction) {
                 Button(action: {
                     uiInspectorCollapsed.toggle()

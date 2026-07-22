@@ -11,6 +11,7 @@ struct WorkspaceTabContainerView: View {
     @State private var scheduleSpan: ScheduleSpan = .oneDay
     @State private var isScheduleSheetPresented = false
     @State private var scheduleSheetDetent: BottomSheetDetent = .collapsed
+    @State private var isAIInputFocused = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let scheduleDays = ScheduleDay.upcoming()
@@ -37,7 +38,11 @@ struct WorkspaceTabContainerView: View {
                     .tag(WorkspaceTab.schedule)
                     .ignoresSafeArea(.keyboard, edges: .bottom)
 
-                AIWorkspaceView(aiWorkspaceStore: aiWorkspaceStore, workspaceStore: workspaceStore)
+                AIWorkspaceView(
+                    aiWorkspaceStore: aiWorkspaceStore,
+                    workspaceStore: workspaceStore,
+                    isChatInputFocused: $isAIInputFocused
+                )
                     .tag(WorkspaceTab.ai)
             }
             #if os(iOS) || os(visionOS)
@@ -47,7 +52,7 @@ struct WorkspaceTabContainerView: View {
             if activeTab == .schedule && isScheduleSheetPresented {
                 GeometryReader { sheetGeometry in
                     BottomSheet(
-                        title: "Unscheduled Staging Pool",
+                        title: "Unscheduled",
                         detent: $scheduleSheetDetent,
                         availableHeight: sheetGeometry.size.height,
                         onClose: {
@@ -66,19 +71,23 @@ struct WorkspaceTabContainerView: View {
                     .transition(PaperMotion.transition(.move(edge: .bottom).combined(with: .opacity), reduceMotion: reduceMotion))
             }
         }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
         .coordinateSpace(name: scheduleWorkspaceCoordinateSpace)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !(activeTab == .schedule && isScheduleSheetPresented) {
+            if shouldShowDock {
                 FloatingPaperDock(activeTab: $activeTab)
                     .padding(.horizontal, 24)
                     .padding(.top, 8)
                     .padding(.bottom, 8)
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: isAIInputFocused)
         .onChange(of: activeTab) { _, newTab in
             dismissKeyboard()
+
+            if newTab != .ai {
+                isAIInputFocused = false
+            }
 
             guard newTab != .schedule else { return }
 
@@ -87,6 +96,11 @@ struct WorkspaceTabContainerView: View {
                 scheduleSheetDetent = .collapsed
             }
         }
+    }
+
+    private var shouldShowDock: Bool {
+        !(activeTab == .schedule && isScheduleSheetPresented)
+            && !(activeTab == .ai && isAIInputFocused)
     }
 
     private func dismissKeyboard() {

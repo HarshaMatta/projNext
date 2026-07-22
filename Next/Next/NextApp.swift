@@ -9,26 +9,18 @@ struct NextApp: App {
     #endif
 
     var body: some Scene {
+        #if os(macOS)
         WindowGroup {
-            #if os(macOS)
             ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
                 .environmentObject(appearanceController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
-            #else
-            ContentView(workspaceStore: workspaceStore)
-                .environmentObject(appearanceController)
-                .preferredColorScheme(appearanceController.preferredColorScheme)
                 .sheet(isPresented: $appearanceController.isSettingsPresented) {
-                    AppearanceSettingsView()
+                    SettingsSheet()
                         .environmentObject(appearanceController)
                         .preferredColorScheme(appearanceController.preferredColorScheme)
-                        .presentationDetents([.height(320)])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackground(Color.canvas)
+                        .frame(minWidth: 520, minHeight: 680)
                 }
-            #endif
         }
-        #if os(macOS)
         .windowResizability(.contentMinSize)
         .commands {
             NextMacCommands(
@@ -36,6 +28,27 @@ struct NextApp: App {
                 appearanceController: appearanceController,
                 selectedTab: $selectedTab
             )
+        }
+
+        Settings {
+            SettingsSheet()
+                .environmentObject(appearanceController)
+                .preferredColorScheme(appearanceController.preferredColorScheme)
+                .frame(width: 560, height: 760)
+        }
+        #else
+        WindowGroup {
+            ContentView(workspaceStore: workspaceStore)
+                .environmentObject(appearanceController)
+                .preferredColorScheme(appearanceController.preferredColorScheme)
+                .sheet(isPresented: $appearanceController.isSettingsPresented) {
+                    SettingsSheet()
+                        .environmentObject(appearanceController)
+                        .preferredColorScheme(appearanceController.preferredColorScheme)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                        .presentationBackground(Color.canvas)
+                }
         }
         #endif
     }

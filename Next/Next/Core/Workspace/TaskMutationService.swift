@@ -9,6 +9,7 @@ final class TaskMutationService: TaskMutating {
     private weak var state: (any WorkspaceStateApplying)?
     private let parser: any MarkdownTaskParsing
     private let worker: any VaultWorkering
+    private var pendingAIInjectionKeys: Set<String> = []
 
     init(
         state: any WorkspaceStateApplying,
@@ -301,7 +302,12 @@ final class TaskMutationService: TaskMutating {
         )
     }
 
-    func createTask(description: String, projectTitle: String?, scheduledDate: String?) {
+    func createTask(
+        description: String,
+        projectTitle: String?,
+        scheduledDate: String?,
+        scheduledTimeWindow: String?
+    ) {
         guard let state, let generalTasksURL = state.currentGeneralTasksURL else { return }
         let normalizedDescription = description.normalizedWhitespace()
         guard !normalizedDescription.isEmpty else { return }
@@ -310,6 +316,12 @@ final class TaskMutationService: TaskMutating {
         var taskLine = parser.sanitizedCheckboxLine(from: baseLine) ?? "\(baseLine) [status: active]"
         if let scheduledDate, !scheduledDate.isEmpty {
             taskLine = parser.upsertingToken(named: "date", value: scheduledDate, in: taskLine)
+        }
+        if let scheduledTimeWindow, !scheduledTimeWindow.isEmpty {
+            taskLine = parser.upsertingToken(named: "time", value: scheduledTimeWindow, in: taskLine)
+        }
+        if scheduledDate?.isEmpty == false, scheduledTimeWindow?.isEmpty == false {
+            taskLine = parser.upsertingToken(named: "status", value: "scheduled", in: taskLine)
         }
         let targetURL = taskTargetURL(for: projectTitle, state: state) ?? generalTasksURL
 
@@ -362,15 +374,48 @@ final class TaskMutationService: TaskMutating {
             targetURL = generalTasksURL
         }
 
-        let sanitizedLine = parser.sanitizedCheckboxLine(from: line) ?? line.normalizedTaskLine
+        let title = TaskRequestTitleExtractor.title(from: prompt, suggestedTitle: line.displayLineWithoutMetadata)
+        let sanitizedLine = parser.sanitizedCheckboxLine(
+            from: TaskRequestTitleExtractor.taskLine(title: title, preservingMetadataFrom: line)
+        ) ?? TaskRequestTitleExtractor.taskLine(title: title, preservingMetadataFrom: line)
+        let deduplicationKey = "\(targetURL.path.lowercased())|\(sanitizedLine.lowercased())"
+
+        guard !pendingAIInjectionKeys.contains(deduplicationKey) else { return }
+        guard !state.currentTasks.contains(where: {
+            $0.sourceFileURL == targetURL &&
+                $0.rawLine.normalizedTaskLine.caseInsensitiveCompare(sanitizedLine) == .orderedSame
+        }) else { return }
+        pendingAIInjectionKeys.insert(deduplicationKey)
 
         Task(priority: .background) { @MainActor in
             do {
                 try await worker.ensureFileExists(at: targetURL)
+                let existingContents = try await worker.readContents(of: targetURL)
+                let alreadyPersisted = existingContents
+                    .components(separatedBy: .newlines)
+                    .contains { existingLine in
+                        existingLine.normalizedTaskLine.caseInsensitiveCompare(sanitizedLine) == .orderedSame
+                    }
+
+                if alreadyPersisted {
+                    pendingAIInjectionKeys.remove(deduplicationKey)
+                    state.reloadVaultContents()
+                    return
+                }
+
                 // Pass nil so we don't race against iCloud between ensureFileExists and appendLine
                 let result = try await worker.appendLine(sanitizedLine, to: targetURL, expectedModificationDate: nil)
-                handleWriteResult(result)
+                switch result {
+                case .success:
+                    pendingAIInjectionKeys.remove(deduplicationKey)
+                    state.reloadVaultContents()
+                case .conflict:
+                    pendingAIInjectionKeys.remove(deduplicationKey)
+                    state.emitBanner("File updated via iCloud — layout refreshed")
+                    state.reloadVaultContents()
+                }
             } catch {
+                pendingAIInjectionKeys.remove(deduplicationKey)
                 state.emitBanner("Unable to inject task")
             }
         }
@@ -759,7 +804,7 @@ final class TaskMutationService: TaskMutating {
                 var lines = fileContents.components(separatedBy: .newlines)
 
                 // Verify hashes of all target lines first to prevent race conditions / stale writes
-                for (i, task) in group.tasks.enumerated() {
+                for task in group.tasks {
                     guard task.sourceLineNumber < lines.count else {
                         state.emitBanner("Reorder conflict detected — reloading...")
                         state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))

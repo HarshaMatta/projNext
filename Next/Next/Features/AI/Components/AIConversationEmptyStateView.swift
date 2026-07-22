@@ -17,10 +17,6 @@ struct AIConversationEmptyStateView: View {
                 Text("AI Chat")
                     .font(.literarySerif(32, weight: .bold))
                     .foregroundStyle(Color.inkPrimary)
-
-                Spacer()
-
-                AppearanceSettingsButton()
             }
             .padding(.bottom, 6)
 

@@ -67,6 +67,27 @@ final class AIWorkspaceStorePipelineTests: XCTestCase {
         XCTAssertTrue(provider.lastContext?.activeLines.contains { $0.contains("File taxes") } == true)
     }
 
+    func testSchedulingProposalUsesCleanTitle() async throws {
+        let router = RecordingAIWorkspaceRouter(tasks: [])
+        let store = AIWorkspaceStore(
+            provider: MockAIProvider(),
+            conversationStore: AIConversationStore(defaults: makeIsolatedDefaults())
+        )
+
+        _ = await store.startConversation(
+            initialPrompt: "Can you schedule an event tomorrow from 5-6 called flying",
+            using: router
+        )
+
+        let proposal = try XCTUnwrap(store.selectedConversation?.messages.last?.proposal)
+        XCTAssertEqual(proposal.displayText, "Flying")
+        XCTAssertEqual(proposal.proposedTaskLine, "- [ ] Flying [status: active]")
+
+        let conversationID = try XCTUnwrap(store.selectedConversation?.id)
+        store.confirmProposal(proposal, in: conversationID, using: router)
+        XCTAssertEqual(router.injectedLines, ["- [ ] Flying [status: active]"])
+    }
+
     private func makeIsolatedDefaults() -> UserDefaults {
         let suiteName = "AIWorkspaceStorePipelineTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -100,6 +121,7 @@ private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
     private(set) var completedTaskTitles: [String] = []
     private(set) var appendedAIContexts: [String] = []
     private(set) var injectedPrompts: [String] = []
+    private(set) var injectedLines: [String] = []
 
     var projectTitles: [String] {
         Array(Set(aiRoutableTasks.map(\.projectTitle))).sorted()
@@ -114,6 +136,7 @@ private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
     }
 
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?) {
+        injectedLines.append(line)
         injectedPrompts.append(prompt)
     }
 

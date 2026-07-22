@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIConversationThreadView: View {
     let conversation: Conversation
+    let isInputFocused: Bool
     var showsIndicators = false
     let confirmProposal: (AITaskProposal) -> Void
 
@@ -16,7 +17,9 @@ struct AIConversationThreadView: View {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(conversation.messages) { message in
                             AIChatMessageBubble(message: message, confirmProposal: confirmProposal)
-                                .id(message.id)
+                                // Keep all scroll targets as Strings; mixing UUID and String IDs through
+                                // AnyHashable can trigger a SwiftUI type-checker diagnostic failure.
+                                .id(message.id.uuidString)
                         }
 
                         Color.clear
@@ -24,6 +27,7 @@ struct AIConversationThreadView: View {
                             .id(AIWorkspaceLayout.bottomAnchorID)
                     }
                     .padding(.vertical, 8)
+                    .padding(.bottom, AIWorkspaceLayout.composerClearance)
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(
@@ -44,6 +48,9 @@ struct AIConversationThreadView: View {
                     } else {
                         showJumpToLatest = true
                     }
+                }
+                .onChange(of: isInputFocused) { _, _ in
+                    scrollToBottom(with: proxy, animated: true)
                 }
 
                 if showJumpToLatest {
@@ -70,7 +77,7 @@ struct AIConversationThreadView: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.trailing, 4)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, AIWorkspaceLayout.jumpButtonBottomPadding)
                 }
             }
         }
@@ -78,14 +85,14 @@ struct AIConversationThreadView: View {
     }
 
     private func scrollToBottom(with proxy: ScrollViewProxy, animated: Bool) {
-        DispatchQueue.main.async {
-            if animated {
-                PaperMotion.perform(.easeOut(duration: 0.22), reduceMotion: reduceMotion) {
-                    proxy.scrollTo(AIWorkspaceLayout.bottomAnchorID, anchor: .bottom)
-                }
-            } else {
-                proxy.scrollTo(AIWorkspaceLayout.bottomAnchorID, anchor: .bottom)
+        let latestMessageID = conversation.messages.last?.id.uuidString ?? AIWorkspaceLayout.bottomAnchorID
+
+        if animated && !reduceMotion {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                proxy.scrollTo(latestMessageID, anchor: .bottom)
             }
+        } else {
+            proxy.scrollTo(latestMessageID, anchor: .bottom)
         }
     }
 }

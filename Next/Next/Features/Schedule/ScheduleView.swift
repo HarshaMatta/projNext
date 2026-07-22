@@ -20,7 +20,6 @@ struct ScheduleView: View {
     var body: some View {
         GeometryReader { geometry in
             let availableHeight = max(geometry.size.height, 0)
-            let availableWidth = max(geometry.size.width - (horizontalEdgeBuffer * 2), 0)
             let bottomSheetPadding = isSheetPresented ? sheetDetent.height(for: availableHeight) : 0
             let collapsedGridMinimumHeight = max(
                 availableHeight - topPadding - BottomSheetDetent.superExpandedHeight(for: availableHeight) - 24,
@@ -41,7 +40,7 @@ struct ScheduleView: View {
                     Spacer()
 
                     PaperIconButton(
-                        systemName: isSheetPresented ? "minus" : "plus",
+                        systemName: "tray.full",
                         fill: .surfaceMuted,
                         symbolColor: .inkPrimary,
                         accessibilityLabel: isSheetPresented ? "Collapse staging pool" : "Open staging pool"
@@ -109,7 +108,7 @@ private struct ScheduleSpanPicker: View {
                     ZStack {
                         if selection == span {
                             Circle()
-                                .fill(Color.accentPill)
+                                .fill(Color.selectionAccent)
                                 .frame(width: 22, height: 22)
                                 .transition(.scale.combined(with: .opacity))
                         }

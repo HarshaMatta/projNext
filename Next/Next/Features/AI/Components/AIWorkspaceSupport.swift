@@ -7,12 +7,29 @@ import AppKit
 
 enum AIWorkspaceLayout {
     static let defaultBottomPadding: CGFloat = 10
-    static let previewConversationCount = 3
     static let minimumSidebarWidth: CGFloat = 280
     static let maximumSidebarWidth: CGFloat = 420
     static let headerButtonSize: CGFloat = 44
     static let bottomAnchorID = "ai-conversation-bottom-anchor"
+    /// Clears the safe-area composer so the final proposal card remains fully scrollable.
+    static let composerClearance: CGFloat = 96
+    /// Keeps the floating jump control visually separated from the composer container.
+    static let jumpButtonBottomPadding: CGFloat = 16
     static let verificationCommand = "xcodebuild -project Next.xcodeproj -scheme Next -destination 'generic/platform=iOS' -derivedDataPath /private/tmp/next-derived CODE_SIGNING_ALLOWED=NO build"
+}
+
+nonisolated struct ChatSession: Identifiable {
+    let id: UUID
+    let title: String
+    let preview: String
+    let relativeTimestamp: String
+
+    init(conversation: Conversation) {
+        id = conversation.id
+        title = conversation.title
+        preview = conversation.messages.last?.text ?? ""
+        relativeTimestamp = conversation.updatedAt.relativeTimestampLabel
+    }
 }
 
 #if canImport(UIKit)
@@ -68,7 +85,7 @@ enum AIWorkspacePasteboard {
 }
 
 extension Date {
-    var relativeTimestampLabel: String {
+    nonisolated var relativeTimestampLabel: String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         return formatter.localizedString(for: self, relativeTo: .now)
