@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// User-facing configuration for on-device Keychain-backed provider credentials.
+/// User-facing selection between Apple Intelligence and Keychain-backed provider credentials.
 struct AISettingsSheet: View {
     /// Allows the unified Settings sheet to reuse this Keychain-backed section without nesting scroll views.
     var isEmbedded = false
@@ -12,6 +12,8 @@ struct AISettingsSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AIServiceFactory.selectedProviderDefaultsKey) private var selectedProviderRaw = AIProvider.anthropic.rawValue
+    @AppStorage(AIServiceFactory.sourcePreferenceDefaultsKey) private var sourcePreferenceRaw =
+        AISourcePreference.appleIntelligence.rawValue
 
     @State private var keyDrafts: [AIProvider: String] = [:]
     @State private var revealedProviders = Set<AIProvider>()
@@ -25,6 +27,10 @@ struct AISettingsSheet: View {
             get: { AIProvider(rawValue: selectedProviderRaw) ?? .anthropic },
             set: { selectedProviderRaw = $0.rawValue }
         )
+    }
+
+    private var sourcePreference: AISourcePreference {
+        AISourcePreference(rawValue: sourcePreferenceRaw) ?? .appleIntelligence
     }
 
     var body: some View {
@@ -42,7 +48,7 @@ struct AISettingsSheet: View {
             }
         }
         .background(Color.canvas)
-        .onAppear(perform: loadStoredKeys)
+        .onAppear(perform: prepareSettings)
         .onDisappear(perform: saveAllKeys)
         .alert("Couldn’t validate key", isPresented: Binding(
             get: { failureMessage != nil },
@@ -59,12 +65,18 @@ struct AISettingsSheet: View {
 
     private var providerSettingsContent: some View {
         VStack(alignment: .leading, spacing: 12) {
-            activeProviderSection
+            sourcePreferenceSection
 
-            VStack(spacing: 10) {
-                ForEach(AIProvider.allCases) { provider in
-                    providerCard(provider)
+            if sourcePreference == .ownKey {
+                activeProviderSection
+
+                VStack(spacing: 10) {
+                    ForEach(AIProvider.allCases) { provider in
+                        providerCard(provider)
+                    }
                 }
+            } else {
+                appleIntelligenceSection
             }
         }
     }
@@ -72,11 +84,11 @@ struct AISettingsSheet: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("AI Providers")
+                Text("AI Source")
                     .font(.literarySerif(30, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
-                Text("Keys are stored only in your system Keychain.")
+                Text("Choose Apple Intelligence or securely connect your own provider key.")
                     .font(.editorialSans(14))
                     .foregroundStyle(Color.inkSecondary)
             }
@@ -92,6 +104,109 @@ struct AISettingsSheet: View {
                 dismiss()
             }
         }
+    }
+
+    private var sourcePreferenceSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("How should Next run AI?")
+                .font(.editorialSans(14, weight: .semibold))
+                .foregroundStyle(Color.inkPrimary)
+
+            sourcePreferenceOption(
+                .appleIntelligence,
+                title: "Apple Intelligence (Free)",
+                description: "Process requests on device when Apple Intelligence is available.",
+                symbolName: "apple.intelligence"
+            )
+            sourcePreferenceOption(
+                .ownKey,
+                title: "My API Key",
+                description: "Send requests directly to Anthropic, OpenAI, or Google Gemini.",
+                symbolName: "key.fill"
+            )
+        }
+    }
+
+    private func sourcePreferenceOption(
+        _ preference: AISourcePreference,
+        title: String,
+        description: String,
+        symbolName: String
+    ) -> some View {
+        let isSelected = sourcePreference == preference
+        return Button {
+            sourcePreferenceRaw = preference.rawValue
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbolName)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.selectionAccent)
+                    .frame(width: 30)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.editorialSans(16, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
+
+                    Text(description)
+                        .font(.editorialSans(13))
+                        .foregroundStyle(Color.inkSecondary)
+                        .multilineTextAlignment(.leading)
+                }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color.selectionAccent : Color.inkFaint)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .paperSurface(
+                fill: isSelected ? Color.surfaceAccentSelected : Color.surfaceMuted,
+                stroke: isSelected ? Color.selectionAccent : PaperTheme.emphasisLine,
+                shadow: false
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var appleIntelligenceSection: some View {
+        let isEligible = AITierRouter.checkAppleIntelligenceEligibility()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "apple.intelligence")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.selectionAccent)
+                    .frame(width: 28, height: 28)
+                    .background(Color.surfaceAccentSelected, in: Circle())
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Apple Intelligence")
+                        .font(.editorialSans(16, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
+
+                    Text(isEligible ? "Ready for on-device requests." : "Not available on this device yet.")
+                        .font(.editorialSans(13))
+                        .foregroundStyle(Color.inkSecondary)
+                }
+
+                Spacer(minLength: 0)
+
+                Text(isEligible ? "Available" : "Unavailable")
+                    .font(.organicMono(10, weight: .bold))
+                    .foregroundStyle(isEligible ? Color.inkPrimary : Color.inkSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(
+                        isEligible ? Color.surfaceSuccess : Color.surfaceMuted,
+                        in: Capsule(style: .continuous)
+                    )
+            }
+        }
+        .padding(14)
+        .paperSurface(fill: Color.surface, stroke: PaperTheme.emphasisLine, shadow: false)
     }
 
     private var activeProviderSection: some View {
@@ -232,25 +347,37 @@ struct AISettingsSheet: View {
 
     private func loadStoredKeys() {
         for provider in AIProvider.allCases {
-            switch KeychainManager.apiKey(for: provider.keychainKey) {
-            case let .success(value):
-                keyDrafts[provider] = value ?? ""
-                connectionStates[provider] = value?.isEmpty == false ? .connected : .keyRequired
-            case .failure:
+            do {
+                let value = try KeychainService.retrieve(for: provider)
+                keyDrafts[provider] = value
+                connectionStates[provider] = value.isEmpty ? .keyRequired : .connected
+            } catch {
                 keyDrafts[provider] = ""
                 connectionStates[provider] = .keyRequired
             }
         }
     }
 
+    private func prepareSettings() {
+        if AIServiceFactory.sourcePreference() == nil {
+            sourcePreferenceRaw = AISourcePreference.appleIntelligence.rawValue
+        }
+        loadStoredKeys()
+    }
+
     @discardableResult
     private func saveKey(for provider: AIProvider) -> Bool {
-        switch KeychainManager.setAPIKey(keyValue(for: provider), for: provider.keychainKey) {
-        case .success:
+        do {
+            let value = keyValue(for: provider)
+            if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                KeychainService.delete(for: provider)
+            } else {
+                try KeychainService.store(apiKey: value, for: provider)
+            }
             connectionStates[provider] = keyValue(for: provider).isEmpty ? .keyRequired : .connected
             feedbackToken = UUID()
             return true
-        case let .failure(error):
+        } catch {
             connectionStates[provider] = .keyRequired
             failureMessage = error.localizedDescription
             return false
@@ -258,13 +385,9 @@ struct AISettingsSheet: View {
     }
 
     private func removeKey(for provider: AIProvider) {
-        switch KeychainManager.deleteAPIKey(for: provider.keychainKey) {
-        case .success:
-            keyDrafts[provider] = ""
-            connectionStates[provider] = .keyRequired
-        case let .failure(error):
-            failureMessage = error.localizedDescription
-        }
+        KeychainService.delete(for: provider)
+        keyDrafts[provider] = ""
+        connectionStates[provider] = .keyRequired
     }
 
     private func saveAllKeys() {
@@ -274,10 +397,15 @@ struct AISettingsSheet: View {
     }
 
     private func persistKey(for provider: AIProvider) {
-        switch KeychainManager.setAPIKey(keyValue(for: provider), for: provider.keychainKey) {
-        case .success:
+        do {
+            let value = keyValue(for: provider)
+            if value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                KeychainService.delete(for: provider)
+            } else {
+                try KeychainService.store(apiKey: value, for: provider)
+            }
             connectionStates[provider] = keyValue(for: provider).isEmpty ? .keyRequired : .connected
-        case .failure:
+        } catch {
             connectionStates[provider] = .keyRequired
         }
     }
@@ -294,8 +422,16 @@ struct AISettingsSheet: View {
             defer { testingProviders.remove(provider) }
 
             do {
-                let client = try AIServiceFactory.client(for: provider)
-                _ = try await client.generateResponse(prompt: "Reply with OK.")
+                let client = HybridAIProvider(provider: provider)
+                _ = try await client.generateResponse(
+                    for: [ChatMessage(sender: .user, text: "Reply with OK.")],
+                    context: MarkdownTaskParser.CompactedContext(
+                        projectTitle: "Connection Test",
+                        activeLines: [],
+                        flaggedLines: [],
+                        droppedArchiveCount: 0
+                    )
+                )
                 connectionStates[provider] = .connected
                 feedbackToken = UUID()
             } catch {

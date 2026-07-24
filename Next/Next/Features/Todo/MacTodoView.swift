@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct MacTodoView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     let startChat: (String) -> Void
+    let walkthroughController: WalkthroughController?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var denseRowHeight: CGFloat = 30
@@ -21,9 +22,14 @@ struct MacTodoView: View {
     @State private var colorEditingGroup: ProjectTaskGroup? = nil
     @FocusState private var isQuickAddFocused: Bool
 
-    init(store: WorkspaceStore, startChat: @escaping (String) -> Void = { _ in }) {
+    init(
+        store: WorkspaceStore,
+        startChat: @escaping (String) -> Void = { _ in },
+        walkthroughController: WalkthroughController? = nil
+    ) {
         self.workspaceStore = store
         self.startChat = startChat
+        self.walkthroughController = walkthroughController
     }
 
     var availableProjects: [String] {
@@ -306,6 +312,7 @@ struct MacTodoView: View {
         let projectParam = quickAddProject == "General" ? nil : quickAddProject
         
         workspaceStore.createTask(description: trimmedDesc, projectTitle: projectParam, scheduledDate: dateParam)
+        walkthroughController?.complete(.capture)
         quickAddDescription = ""
         hasDate = false
     }
@@ -314,6 +321,7 @@ struct MacTodoView: View {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         workspaceStore.createTask(description: trimmed, projectTitle: "General", scheduledDate: nil)
+        walkthroughController?.complete(.capture)
     }
 
     func reorderTasks(fromOffsets: IndexSet, toOffset: Int) {

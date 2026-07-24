@@ -6,6 +6,7 @@ struct AIConversationListView: View {
     let selectConversation: (UUID) -> Void
     let deleteConversation: (UUID) -> Void
     let isResponding: Bool
+    let isAvailable: Bool
     let composerFocus: FocusState<Bool>.Binding
     let draftResetSeed: UUID
     let isCompact: Bool
@@ -49,7 +50,7 @@ struct AIConversationListView: View {
                 .tint(Color.selectionAccent)
                 .scrollContentBackground(.hidden)
                 .background(Color.canvas)
-                .scrollDismissesKeyboard(.interactively)
+                .nextInteractiveKeyboardDismissal()
                 .onChange(of: selectedConversationID) { _, conversationID in
                     guard let conversationID else { return }
                     selectConversation(conversationID)
@@ -60,6 +61,7 @@ struct AIConversationListView: View {
             if isCompact {
                 AIMessageComposer(
                     isResponding: isResponding,
+                    isAvailable: isAvailable,
                     placeholder: "Do anything",
                     composerFocus: composerFocus,
                     draftResetSeed: draftResetSeed,

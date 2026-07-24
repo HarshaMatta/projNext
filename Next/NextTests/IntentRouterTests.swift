@@ -52,4 +52,39 @@ final class IntentRouterTests: XCTestCase {
             .none
         )
     }
+
+    func testResponseIntentRoutesExplicitTaskRequestsToExtraction() {
+        let prompts = [
+            "Buy milk",
+            "Add buy milk to my tasks",
+            "Can you schedule the dentist tomorrow?",
+            "Remind me to file taxes"
+        ]
+
+        for prompt in prompts {
+            XCTAssertEqual(
+                router.responseIntent(for: prompt),
+                .taskExtraction,
+                "Expected task extraction for: \(prompt)"
+            )
+        }
+    }
+
+    func testResponseIntentRoutesConversationWithoutTaskCuesToCommentary() {
+        let prompts = [
+            "",
+            "Hello",
+            "Why is this task overdue?",
+            "Should I prioritize File taxes?",
+            "Explain my schedule"
+        ]
+
+        for prompt in prompts {
+            XCTAssertEqual(
+                router.responseIntent(for: prompt),
+                .conversation,
+                "Expected conversation for: \(prompt)"
+            )
+        }
+    }
 }

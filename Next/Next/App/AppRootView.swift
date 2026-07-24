@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct AppRootView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
+    @ObservedObject var walkthroughController: WalkthroughController
     @StateObject private var aiWorkspaceStore = AIWorkspaceStore()
     @State private var isImportingVault = false
 
@@ -13,7 +14,8 @@ struct AppRootView: View {
             if workspaceStore.isInitialized {
                 WorkspaceTabContainerView(
                     workspaceStore: workspaceStore,
-                    aiWorkspaceStore: aiWorkspaceStore
+                    aiWorkspaceStore: aiWorkspaceStore,
+                    walkthroughController: walkthroughController
                 )
             } else {
                 OnboardingView {
@@ -38,6 +40,14 @@ struct AppRootView: View {
         }
         .task {
             workspaceStore.restoreBookmarkedVaultIfAvailable()
+        }
+        .onChange(of: workspaceStore.isInitialized) { _, isInitialized in
+            guard isInitialized else { return }
+            walkthroughController.presentWhenWorkspaceIsReady()
+        }
+        .onAppear {
+            guard workspaceStore.isInitialized else { return }
+            walkthroughController.presentWhenWorkspaceIsReady()
         }
     }
 }

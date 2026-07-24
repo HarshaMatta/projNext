@@ -29,7 +29,7 @@ struct AIConversationThreadView: View {
                     .padding(.vertical, 8)
                     .padding(.bottom, AIWorkspaceLayout.composerClearance)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .nextInteractiveKeyboardDismissal()
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 4)
                         .onChanged { _ in

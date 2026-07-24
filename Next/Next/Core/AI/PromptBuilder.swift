@@ -4,6 +4,7 @@ nonisolated enum PromptBuilder {
     enum Destination {
         case anthropic
         case openAI
+        case gemini
         case subscriptionProxy
     }
 
@@ -13,12 +14,35 @@ nonisolated enum PromptBuilder {
     You are Next's local-first task planning assistant. Reply with concise, actionable guidance. Preserve user intent, avoid inventing task details, and treat provided markdown context as the source of truth for task state.
     """
 
+    static func contextText(from context: MarkdownTaskParser.CompactedContext) -> String {
+        """
+        Project: \(context.projectTitle)
+        Flagged tasks:
+        \(context.flaggedLines.joined(separator: "\n"))
+        Active tasks:
+        \(context.activeLines.joined(separator: "\n"))
+        Dropped active tasks: \(context.droppedCount)
+        Dropped archived tasks: \(context.droppedArchiveCount)
+        """
+    }
+
+    static func recentConversationText(
+        from messages: [ChatMessage],
+        limit: Int = 10
+    ) -> String {
+        messages.suffix(limit).map { message in
+            let role = message.sender == .assistant ? "Assistant" : "User"
+            return "\(role): \(message.text)"
+        }
+        .joined(separator: "\n")
+    }
+
     static func encode(
         destination: Destination,
         messages: [ChatMessage],
         context: MarkdownTaskParser.CompactedContext
     ) throws -> Data {
-        let contextText = dynamicContextText(from: context)
+        let contextText = contextText(from: context)
         let tailMessages = messages.suffix(10).map(EncodedChatMessage.init(message:))
 
         switch destination {
@@ -42,6 +66,20 @@ nonisolated enum PromptBuilder {
                     messages: [OpenAIMessage(role: "system", content: staticSystemPrompt)]
                         + [OpenAIMessage(role: "user", content: contextText)]
                         + tailMessages.map { OpenAIMessage(role: $0.openAIRole, content: $0.content) }
+                )
+            )
+        case .gemini:
+            return try JSONEncoder().encode(
+                GeminiRequest(
+                    systemInstruction: GeminiContent(parts: [GeminiPart(text: staticSystemPrompt)]),
+                    contents: [
+                        GeminiContent(role: "user", parts: [GeminiPart(text: contextText)])
+                    ] + tailMessages.map {
+                        GeminiContent(
+                            role: $0.geminiRole,
+                            parts: [GeminiPart(text: $0.content)]
+                        )
+                    }
                 )
             )
         case .subscriptionProxy:
@@ -69,16 +107,6 @@ nonisolated enum PromptBuilder {
         }
     }
 
-    private static func dynamicContextText(from context: MarkdownTaskParser.CompactedContext) -> String {
-        """
-        Project: \(context.projectTitle)
-        Flagged tasks:
-        \(context.flaggedLines.joined(separator: "\n"))
-        Active tasks:
-        \(context.activeLines.joined(separator: "\n"))
-        Dropped archived tasks: \(context.droppedArchiveCount)
-        """
-    }
 }
 
 nonisolated private struct EncodedChatMessage: Encodable {
@@ -97,10 +125,14 @@ nonisolated private struct EncodedChatMessage: Encodable {
     nonisolated var openAIRole: String {
         role
     }
+
+    nonisolated var geminiRole: String {
+        role == SenderType.assistant.rawValue ? "model" : "user"
+    }
 }
 
 nonisolated private struct AnthropicRequest: Encodable {
-    let model = "claude-3-5-sonnet-latest"
+    let model = "claude-sonnet-5"
     let maxTokens = 1_024
     let system: [AnthropicSystemBlock]
     let messages: [AnthropicMessage]
@@ -142,6 +174,25 @@ nonisolated private struct OpenAIRequest: Encodable {
 nonisolated private struct OpenAIMessage: Encodable {
     let role: String
     let content: String
+}
+
+nonisolated private struct GeminiRequest: Encodable {
+    let systemInstruction: GeminiContent
+    let contents: [GeminiContent]
+}
+
+nonisolated private struct GeminiContent: Encodable {
+    var role: String?
+    let parts: [GeminiPart]
+
+    init(role: String? = nil, parts: [GeminiPart]) {
+        self.role = role
+        self.parts = parts
+    }
+}
+
+nonisolated private struct GeminiPart: Encodable {
+    let text: String
 }
 
 nonisolated private struct SubscriptionProxyRequest: Encodable {

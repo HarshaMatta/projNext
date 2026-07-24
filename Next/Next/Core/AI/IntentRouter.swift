@@ -5,6 +5,11 @@ enum LocalIntent: Equatable, Sendable {
     case none
 }
 
+enum AIResponseIntent: Equatable, Sendable {
+    case taskExtraction
+    case conversation
+}
+
 nonisolated struct IntentRouter: Sendable {
     func resolve(_ input: String, knownTaskTitles: [String]) -> LocalIntent {
         let trimmedInput = input.normalizedWhitespace()
@@ -19,6 +24,29 @@ nonisolated struct IntentRouter: Sendable {
         guard matchingTitles.count == 1 else { return .none }
 
         return .markComplete(taskTitle: candidateTitle)
+    }
+
+    func responseIntent(for input: String) -> AIResponseIntent {
+        let trimmedInput = input.normalizedWhitespace()
+        guard !trimmedInput.isEmpty else { return .conversation }
+
+        let lowercasedInput = trimmedInput.lowercased()
+        if containsDefinitiveConversationalLanguage(lowercasedInput) {
+            return .conversation
+        }
+        if containsTaskLanguage(lowercasedInput) {
+            return .taskExtraction
+        }
+        if trimmedInput.hasSuffix("?")
+            || containsJudgmentLanguage(trimmedInput)
+            || containsConversationalLanguage(lowercasedInput)
+        {
+            return .conversation
+        }
+
+        // Default to task extraction so terse inbox-style requests such as
+        // "Buy milk" continue to produce proposals.
+        return .taskExtraction
     }
 
     private func completionCandidateTitle(from input: String) -> String? {
@@ -53,5 +81,66 @@ nonisolated struct IntentRouter: Sendable {
         ]
 
         return blockedTerms.contains { lowercasedInput.contains($0) }
+    }
+
+    private func containsTaskLanguage(_ input: String) -> Bool {
+        let taskTerms = [
+            "add",
+            "create",
+            "plan",
+            "remind",
+            "reschedule",
+            "schedule"
+        ]
+        return containsWholeWord(from: taskTerms, in: input)
+    }
+
+    private func containsDefinitiveConversationalLanguage(_ input: String) -> Bool {
+        let conversationalPrefixes = [
+            "hello",
+            "hey",
+            "hi",
+            "thanks",
+            "thank you",
+            "explain ",
+            "tell me ",
+            "what ",
+            "when ",
+            "where ",
+            "which ",
+            "who ",
+            "whose ",
+            "why ",
+            "how "
+        ]
+        return matchesAnyPrefix(conversationalPrefixes, in: input)
+    }
+
+    private func containsConversationalLanguage(_ input: String) -> Bool {
+        let conversationalPrefixes = [
+            "can ",
+            "could ",
+            "would ",
+            "should ",
+            "is ",
+            "are ",
+            "do ",
+            "does "
+        ]
+        return matchesAnyPrefix(conversationalPrefixes, in: input)
+    }
+
+    private func matchesAnyPrefix(_ prefixes: [String], in input: String) -> Bool {
+        prefixes.contains {
+            input == $0.trimmingCharacters(in: .whitespaces) || input.hasPrefix($0)
+        }
+    }
+
+    private func containsWholeWord(from terms: [String], in input: String) -> Bool {
+        let words = Set(
+            input.components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .filter { !$0.isEmpty }
+        )
+        return terms.contains(where: words.contains)
     }
 }

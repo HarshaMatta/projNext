@@ -3,6 +3,7 @@ import SwiftUI
 struct AIConversationDetailView: View {
     let conversation: Conversation
     let isResponding: Bool
+    let isAvailable: Bool
     let backAction: (() -> Void)?
     let composerFocus: FocusState<Bool>.Binding
     let draftResetSeed: UUID
@@ -41,6 +42,7 @@ struct AIConversationDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 12) {
             AIMessageComposer(
                 isResponding: isResponding,
+                isAvailable: isAvailable,
                 placeholder: "Ask for follow-up changes",
                 composerFocus: composerFocus,
                 draftResetSeed: draftResetSeed,

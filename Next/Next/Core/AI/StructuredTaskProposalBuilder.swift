@@ -1,0 +1,117 @@
+import Foundation
+
+nonisolated struct StructuredTaskPayload: Decodable, Sendable {
+    let title: String
+    let date: String?
+    let time: String?
+    let project: String?
+    let status: String?
+}
+
+nonisolated enum StructuredTaskProposalBuilder {
+    static func proposal(
+        from payload: StructuredTaskPayload,
+        originalPrompt: String
+    ) -> AIProviderResponse {
+        let title = TaskRequestTitleExtractor.title(
+            from: originalPrompt,
+            suggestedTitle: payload.title
+        )
+        let date = validDate(payload.date)
+        let time = validTime(payload.time)
+        let status = date != nil && time != nil ? "scheduled" : "active"
+        let normalizedProject = payload.project?.normalizedWhitespace()
+        let project = normalizedProject?.isEmpty == false ? normalizedProject : "General"
+
+        var taskLine = "- [ ] \(title) [status: \(status)]"
+        if let date { taskLine += " [date: \(date)]" }
+        if let time { taskLine += " [time: \(time)]" }
+
+        return .proposal(
+            AITaskProposal(
+                id: UUID(),
+                displayText: title,
+                proposedTaskLine: taskLine,
+                preferredProjectTitle: project
+            )
+        )
+    }
+
+    private static func validDate(_ value: String?) -> String? {
+        guard
+            let value,
+            value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
+        else {
+            return nil
+        }
+
+        let pieces = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard
+            pieces.count == 3,
+            let year = Int(pieces[0]),
+            let month = Int(pieces[1]),
+            let day = Int(pieces[2])
+        else {
+            return nil
+        }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let components = DateComponents(
+            calendar: calendar,
+            timeZone: calendar.timeZone,
+            year: year,
+            month: month,
+            day: day
+        )
+        guard let date = calendar.date(from: components) else { return nil }
+        let verified = calendar.dateComponents([.year, .month, .day], from: date)
+        guard verified.year == year, verified.month == month, verified.day == day else {
+            return nil
+        }
+        return value
+    }
+
+    private static func validTime(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let components = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard
+            components.count == 2,
+            let start = minutesSinceMidnight(String(components[0]), allowsDayBoundary: false),
+            let parsedEnd = minutesSinceMidnight(String(components[1]), allowsDayBoundary: true)
+        else {
+            return nil
+        }
+
+        if parsedEnd > start {
+            return "\(timeString(start))-\(timeString(parsedEnd))"
+        }
+
+        guard parsedEnd == start, start + 60 <= 24 * 60 else { return nil }
+        return "\(timeString(start))-\(timeString(start + 60))"
+    }
+
+    private static func minutesSinceMidnight(
+        _ value: String,
+        allowsDayBoundary: Bool
+    ) -> Int? {
+        let pieces = value.normalizedWhitespace()
+            .split(separator: ":", omittingEmptySubsequences: false)
+        guard
+            pieces.count == 2,
+            let hour = Int(pieces[0]),
+            let minute = Int(pieces[1])
+        else {
+            return nil
+        }
+        if allowsDayBoundary, hour == 24, minute == 0 {
+            return 24 * 60
+        }
+        guard (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
+        return (hour * 60) + minute
+    }
+
+    private static func timeString(_ totalMinutes: Int) -> String {
+        String(format: "%02d:%02d", totalMinutes / 60, totalMinutes % 60)
+    }
+}

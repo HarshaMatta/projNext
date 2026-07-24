@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIConversationEmptyStateView: View {
     let isResponding: Bool
+    let isAvailable: Bool
     let composerFocus: FocusState<Bool>.Binding
     let draftResetSeed: UUID
     let sendMessage: (String) -> Void
@@ -42,6 +43,7 @@ struct AIConversationEmptyStateView: View {
         .safeAreaInset(edge: .bottom, spacing: 12) {
             AIMessageComposer(
                 isResponding: isResponding,
+                isAvailable: isAvailable,
                 placeholder: "Do anything",
                 composerFocus: composerFocus,
                 draftResetSeed: draftResetSeed,

@@ -1,26 +1,52 @@
 import Foundation
 
 nonisolated final class HybridAIProvider: AIProviding {
-    enum ProviderError: Error, Equatable {
+    enum ProviderError: Error, Equatable, LocalizedError {
         case invalidResponse
         case unacceptableStatusCode(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidResponse:
+                "The provider returned an unreadable response."
+            case let .unacceptableStatusCode(statusCode):
+                "The provider rejected the request (HTTP \(statusCode))."
+            }
+        }
     }
 
     private let config: AIServiceConfiguration
     private let session: URLSession
     private let budgetTracker: TokenBudgetTracker
     private let subscriptionProxyEndpoint: URL
+    private let apiKeyLoader: @Sendable (AIProvider) throws -> String
 
     init(
         config: AIServiceConfiguration,
         subscriptionProxyEndpoint: URL = URL(string: "https://example.invalid/next/ai/proxy")!,
         session: URLSession = .shared,
-        budgetTracker: TokenBudgetTracker = .shared
+        budgetTracker: TokenBudgetTracker = .shared,
+        apiKeyLoader: @escaping @Sendable (AIProvider) throws -> String = {
+            try KeychainService.retrieve(for: $0)
+        }
     ) {
         self.config = config
         self.subscriptionProxyEndpoint = subscriptionProxyEndpoint
         self.session = session
         self.budgetTracker = budgetTracker
+        self.apiKeyLoader = apiKeyLoader
+    }
+
+    convenience init(
+        provider: AIProvider,
+        session: URLSession = .shared,
+        budgetTracker: TokenBudgetTracker = .shared
+    ) {
+        self.init(
+            config: .byok(provider: provider, apiKey: ""),
+            session: session,
+            budgetTracker: budgetTracker
+        )
     }
 
     func generateResponse(
@@ -51,17 +77,28 @@ nonisolated final class HybridAIProvider: AIProviding {
         let destination = promptDestination
         let body = try PromptBuilder.encode(destination: destination, messages: messages, context: context)
         var request = URLRequest(url: endpoint)
+        request.timeoutInterval = 30
         request.httpMethod = "POST"
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         switch config {
         case let .byok(provider, _):
-            let apiKey = try KeychainService.retrieve(for: provider)
-            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-            if provider == .anthropic {
+            let apiKey = try apiKeyLoader(provider)
+            switch provider {
+            case .anthropic:
+                request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
                 request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            case .openAI:
+                request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            case .gemini:
+                request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+            #if DEBUG
+            case .testOnly:
+                request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+            #endif
             }
+        // DORMANT: subscription-proxy path — no backend exists yet, not reachable from the default flow as of 2026-07-24.
         case let .subscriptionProxy(sessionToken):
             request.setValue(sessionToken, forHTTPHeaderField: "X-Next-App-Token")
         }
@@ -86,6 +123,8 @@ nonisolated final class HybridAIProvider: AIProviding {
                 return .anthropic
             case .openAI:
                 return .openAI
+            case .gemini:
+                return .gemini
             #if DEBUG
             case .testOnly:
                 return .openAI
@@ -114,6 +153,8 @@ nonisolated final class HybridAIProvider: AIProviding {
                 )
             case .openAI:
                 return try decodeOpenAIResponse(data)
+            case .gemini:
+                return try decodeGeminiResponse(data)
             #if DEBUG
             case .testOnly:
                 return try decodeOpenAIResponse(data)
@@ -135,6 +176,26 @@ nonisolated final class HybridAIProvider: AIProviding {
             usage: TokenUsage(
                 inputTokens: response.usage.promptTokens,
                 outputTokens: response.usage.completionTokens
+            )
+        )
+    }
+
+    private func decodeGeminiResponse(_ data: Data) throws -> DecodedProviderResponse {
+        let response = try JSONDecoder().decode(GeminiProviderResponse.self, from: data)
+        guard
+            let text = response.candidates
+                .lazy
+                .flatMap(\.content.parts)
+                .map(\.text)
+                .first(where: { !$0.isEmpty })
+        else {
+            throw ProviderError.invalidResponse
+        }
+        return DecodedProviderResponse(
+            response: .commentary(text),
+            usage: TokenUsage(
+                inputTokens: response.usageMetadata?.promptTokenCount ?? 0,
+                outputTokens: response.usageMetadata?.candidatesTokenCount ?? 0
             )
         )
     }
@@ -184,6 +245,28 @@ nonisolated private struct OpenAIProviderResponse: Decodable {
             case promptTokens = "prompt_tokens"
             case completionTokens = "completion_tokens"
         }
+    }
+}
+
+nonisolated private struct GeminiProviderResponse: Decodable {
+    let candidates: [Candidate]
+    let usageMetadata: UsageMetadata?
+
+    struct Candidate: Decodable {
+        let content: Content
+    }
+
+    struct Content: Decodable {
+        let parts: [Part]
+    }
+
+    struct Part: Decodable {
+        let text: String
+    }
+
+    struct UsageMetadata: Decodable {
+        let promptTokenCount: Int
+        let candidatesTokenCount: Int
     }
 }
 

@@ -24,7 +24,7 @@ public struct NonReactiveState<Value>: DynamicProperty {
     }
 }
 
-#if canImport(UIKit)
+#if os(iOS)
 /// A gesture recognizer that filters movements based on axis-specific velocity constraints.
 public final class AxisLockedPanGestureRecognizer: UIPanGestureRecognizer {
     public enum AxisLock {

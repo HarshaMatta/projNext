@@ -7,9 +7,11 @@ final class AIWorkspaceStore: ObservableObject {
     @Published private(set) var conversations: [Conversation]
     @Published var selectedConversationID: UUID?
     @Published private(set) var respondingConversationID: UUID?
-    @Published private(set) var executionMode: AIRouter.ExecutionMode
+    @Published private(set) var executionMode: AITierRouter.ExecutionMode
 
     private let provider: AIProviding
+    private let executionModeResolver: () -> AITierRouter.ExecutionMode
+    private let enforcesExecutionModeAvailability: Bool
     private let conversationStore: AIConversationStore
     private let intentRouter: IntentRouter
     private let contextBuilder: (
@@ -24,10 +26,15 @@ final class AIWorkspaceStore: ObservableObject {
         return conversations.first { $0.id == selectedConversationID }
     }
 
+    var isAIAvailable: Bool {
+        !enforcesExecutionModeAvailability || executionMode != .unavailable
+    }
+
     init(
         provider: AIProviding? = nil,
         conversationStore: AIConversationStore? = nil,
         intentRouter: IntentRouter = IntentRouter(),
+        executionModeResolver: @escaping () -> AITierRouter.ExecutionMode = AITierRouter.executionMode,
         contextBuilder: ((
             _ projectTitle: String,
             _ rawLines: [String],
@@ -35,7 +42,9 @@ final class AIWorkspaceStore: ObservableObject {
             _ referencedKeywords: Set<String>
         ) -> MarkdownTaskParser.CompactedContext)? = nil
     ) {
-        self.provider = provider ?? AIRouter()
+        self.provider = provider ?? AITierRouter(executionModeResolver: executionModeResolver)
+        self.executionModeResolver = executionModeResolver
+        self.enforcesExecutionModeAvailability = provider == nil
         self.conversationStore = conversationStore ?? AIConversationStore()
         self.intentRouter = intentRouter
         self.contextBuilder = contextBuilder ?? { projectTitle, rawLines, referencedDates, referencedKeywords in
@@ -48,7 +57,7 @@ final class AIWorkspaceStore: ObservableObject {
         }
         self.conversations = self.conversationStore.loadConversations()
         self.selectedConversationID = nil
-        self.executionMode = AIRouter.executionMode()
+        self.executionMode = executionModeResolver()
     }
 
     func createNewConversation(initialPrompt: String) -> UUID {
@@ -88,6 +97,7 @@ final class AIWorkspaceStore: ObservableObject {
     func startConversation(initialPrompt: String, using workspaceRouter: any AIWorkspaceRouting) async -> UUID? {
         let prompt = initialPrompt.normalizedWhitespace()
         guard !prompt.isEmpty else { return nil }
+        guard canSubmitAIRequest() else { return nil }
 
         let conversationID = createNewConversation(initialPrompt: prompt)
         await requestResponse(for: prompt, in: conversationID, using: workspaceRouter)
@@ -97,6 +107,7 @@ final class AIWorkspaceStore: ObservableObject {
     func sendMessage(_ prompt: String, using workspaceRouter: any AIWorkspaceRouting) async {
         let normalizedPrompt = prompt.normalizedWhitespace()
         guard !normalizedPrompt.isEmpty else { return }
+        guard canSubmitAIRequest() else { return }
 
         guard let selectedConversationID else {
             _ = await startConversation(initialPrompt: normalizedPrompt, using: workspaceRouter)
@@ -109,6 +120,7 @@ final class AIWorkspaceStore: ObservableObject {
     func sendMessage(_ prompt: String, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) async {
         let normalizedPrompt = prompt.normalizedWhitespace()
         guard !normalizedPrompt.isEmpty else { return }
+        guard canSubmitAIRequest() else { return }
 
         appendMessage(ChatMessage(sender: .user, text: normalizedPrompt), to: conversationID)
         await requestResponse(for: normalizedPrompt, in: conversationID, using: workspaceRouter)
@@ -135,7 +147,12 @@ final class AIWorkspaceStore: ObservableObject {
     }
 
     func refreshExecutionMode() {
-        executionMode = AIRouter.executionMode()
+        executionMode = executionModeResolver()
+    }
+
+    private func canSubmitAIRequest() -> Bool {
+        refreshExecutionMode()
+        return isAIAvailable
     }
 
     private func requestResponse(for prompt: String, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) async {

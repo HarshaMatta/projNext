@@ -6,6 +6,7 @@ struct ScheduleView: View {
     @Binding var isSheetPresented: Bool
     @Binding var sheetDetent: BottomSheetDetent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var walkthroughController: WalkthroughController
 
     private let horizontalEdgeBuffer: CGFloat = 6
     private let topPadding: CGFloat = 10
@@ -78,6 +79,7 @@ struct ScheduleView: View {
 
     private func executeTimelineDrop(for task: TaskItem, destinationDate: String, destinationTimeWindow: String) {
         workspaceStore.scheduleTask(task, on: destinationDate, timeWindow: destinationTimeWindow)
+        walkthroughController.complete(.schedule)
     }
 
     private func toggleSheetDetent() {

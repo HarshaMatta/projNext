@@ -274,7 +274,7 @@ struct TaskRowView: View, Equatable {
     }
 
     private func handleCheckboxToggle() {
-        #if canImport(UIKit)
+        #if os(iOS)
         UISelectionFeedbackGenerator().selectionChanged()
         #endif
 
@@ -289,7 +289,7 @@ struct TaskRowView: View, Equatable {
     }
 
     private func handleLongPress() {
-        #if canImport(UIKit)
+        #if os(iOS)
         let generator = UIImpactFeedbackGenerator(style: .medium)
         generator.prepare()
         generator.impactOccurred()

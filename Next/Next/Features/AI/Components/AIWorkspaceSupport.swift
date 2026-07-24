@@ -32,7 +32,7 @@ nonisolated struct ChatSession: Identifiable {
     }
 }
 
-#if canImport(UIKit)
+#if os(iOS)
 enum AIWorkspaceHaptics {
     static func selection() {
         UISelectionFeedbackGenerator().selectionChanged()
@@ -74,12 +74,23 @@ typealias UINotificationFeedbackGenerator = DummyNotificationGenerator
 
 enum AIWorkspacePasteboard {
     static func copy(_ text: String) {
-        #if canImport(UIKit)
+        #if os(iOS)
         UIPasteboard.general.string = text
         #elseif canImport(AppKit)
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func nextInteractiveKeyboardDismissal() -> some View {
+        #if os(visionOS)
+        self
+        #else
+        scrollDismissesKeyboard(.interactively)
         #endif
     }
 }

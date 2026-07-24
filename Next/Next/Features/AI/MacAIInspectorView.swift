@@ -13,6 +13,7 @@ struct MacAIInspectorView: View {
     @State private var uiStatusLogCollapsed: Bool = true
     @State private var uiComposerText: String = ""
     @FocusState private var composerFocused: Bool
+    @EnvironmentObject private var appearanceController: AppearanceController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(store: WorkspaceStore) {
@@ -61,6 +62,12 @@ struct MacAIInspectorView: View {
         .onAppear {
             uiStatusLogCollapsed = isStatusLogCollapsed
             uiComposerText = composerText
+            aiWorkspaceStore.refreshExecutionMode()
+        }
+        .onChange(of: appearanceController.isSettingsPresented) { _, isPresented in
+            if !isPresented {
+                aiWorkspaceStore.refreshExecutionMode()
+            }
         }
     }
 
@@ -199,7 +206,8 @@ struct MacAIInspectorView: View {
             MacAIComposerView(
                 text: $uiComposerText,
                 onSend: sendMessage,
-                isResponding: aiWorkspaceStore.respondingConversationID != nil
+                isResponding: aiWorkspaceStore.respondingConversationID != nil,
+                isAvailable: aiWorkspaceStore.isAIAvailable
             )
         }
         .background(Color.linen)
@@ -209,7 +217,7 @@ struct MacAIInspectorView: View {
 
     func sendMessage() {
         let text = uiComposerText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard aiWorkspaceStore.isAIAvailable, !text.isEmpty else { return }
         uiComposerText = ""
         Task {
             await aiWorkspaceStore.sendMessage(text, using: workspaceStore)
@@ -292,6 +300,7 @@ struct MacAIComposerView: View {
     @Binding var text: String
     let onSend: () -> Void
     let isResponding: Bool
+    let isAvailable: Bool
 
     @FocusState private var isFocused: Bool
 
@@ -300,7 +309,7 @@ struct MacAIComposerView: View {
             // Multi-line TextEditor with placeholder
             ZStack(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text("Ask the Inspector")
+                    Text(isAvailable ? "Ask the Inspector" : "Choose an AI source in Settings")
                         .font(.system(size: 10))
                         .foregroundColor(.inkMuted)
                         .padding(.top, 6)
@@ -314,7 +323,9 @@ struct MacAIComposerView: View {
                     .focused($isFocused)
                     .scrollContentBackground(.hidden)
                     .background(Color.clear)
+                    .disabled(!isAvailable)
                     .onKeyPress(.return, phases: .down) { keyPress in
+                        guard isAvailable else { return .handled }
                         if keyPress.modifiers.contains(.shift) {
                             // Shift+Enter: insert newline (default behavior)
                             return .ignored
@@ -336,12 +347,13 @@ struct MacAIComposerView: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundColor(
                             text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                || !isAvailable
                                 ? .inkMuted
                                 : .steelBlue
                         )
                 }
                 .buttonStyle(.plain)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !isAvailable)
                 .accessibilityLabel("Send message")
                 .frame(width: 26, height: 26)
             }

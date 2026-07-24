@@ -3,6 +3,31 @@ import XCTest
 
 @MainActor
 final class AIWorkspaceStorePipelineTests: XCTestCase {
+    func testIneligibleAppleIntelligenceRejectsMessageBeforeCreatingConversation() async {
+        let defaults = makeIsolatedDefaults()
+        AIServiceFactory.setSourcePreference(.appleIntelligence, defaults: defaults)
+        let router = RecordingAIWorkspaceRouter(tasks: [])
+        let store = AIWorkspaceStore(
+            conversationStore: AIConversationStore(defaults: defaults),
+            executionModeResolver: {
+                AITierRouter.executionMode(
+                    defaults: defaults,
+                    apiKeyLoader: { _ in nil },
+                    appleIntelligenceEligibility: { false }
+                )
+            }
+        )
+
+        let conversationID = await store.startConversation(
+            initialPrompt: "Schedule a task tomorrow",
+            using: router
+        )
+
+        XCTAssertNil(conversationID)
+        XCTAssertTrue(store.conversations.isEmpty)
+        XCTAssertNil(store.selectedConversationID)
+    }
+
     func testExactCompletionIntentMutatesLocallyAndSkipsProviderAndContextBuilder() async throws {
         let task = try makeTask(
             rawLine: "- [ ] File taxes [status: active]",

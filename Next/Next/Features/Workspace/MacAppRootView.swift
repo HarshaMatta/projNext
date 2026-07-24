@@ -12,6 +12,7 @@ struct MacAppRootView: View {
     nonisolated static let inspectorMaximumWidth: CGFloat = 480
 
     @ObservedObject var store: WorkspaceStore
+    @ObservedObject var walkthroughController: WalkthroughController
     @StateObject private var aiWorkspaceStore = AIWorkspaceStore()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
@@ -29,6 +30,7 @@ struct MacAppRootView: View {
 
     init() {
         self.store = WorkspaceStore()
+        self.walkthroughController = WalkthroughController()
         self._selectedTab = .constant(.todo)
         self.isSidebarCollapsed = false
         self.isInspectorCollapsed = false
@@ -38,8 +40,13 @@ struct MacAppRootView: View {
         self.uiActivePane = 1
     }
 
-    init(store: WorkspaceStore, selectedTab: Binding<WorkspaceTab> = .constant(.todo)) {
+    init(
+        store: WorkspaceStore,
+        selectedTab: Binding<WorkspaceTab> = .constant(.todo),
+        walkthroughController: WalkthroughController? = nil
+    ) {
         self.store = store
+        self.walkthroughController = walkthroughController ?? WalkthroughController()
         self._selectedTab = selectedTab
         self.isSidebarCollapsed = false
         self.isInspectorCollapsed = false
@@ -85,9 +92,16 @@ struct MacAppRootView: View {
                     VStack(spacing: 0) {
                         switch selectedTab {
                         case .todo:
-                            MacTodoView(store: store, startChat: startChatFromTodo(_:))
+                            MacTodoView(
+                                store: store,
+                                startChat: startChatFromTodo(_:),
+                                walkthroughController: walkthroughController
+                            )
                         case .schedule:
-                            MacScheduleView(workspaceStore: store)
+                            MacScheduleView(
+                                workspaceStore: store,
+                                walkthroughController: walkthroughController
+                            )
                         case .ai:
                             AIWorkspaceView(
                                 aiWorkspaceStore: aiWorkspaceStore,
@@ -136,10 +150,34 @@ struct MacAppRootView: View {
         .task {
             store.restoreBookmarkedVaultIfAvailable()
         }
+        .onChange(of: store.isInitialized) { _, isInitialized in
+            guard isInitialized else { return }
+            walkthroughController.presentWhenWorkspaceIsReady()
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if let step = walkthroughController.activeStep {
+                WalkthroughCoachmark(
+                    step: step,
+                    advance: walkthroughController.advance,
+                    dismiss: walkthroughController.skip
+                )
+                .padding(24)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .sheet(isPresented: welcomePresentation) {
+            WalkthroughWelcomeSheet(
+                begin: walkthroughController.begin,
+                skip: walkthroughController.skip
+            )
+        }
         .onAppear {
             uiSidebarCollapsed = isSidebarCollapsed
             uiInspectorCollapsed = isInspectorCollapsed
             uiActivePane = activePane
+            if store.isInitialized {
+                walkthroughController.presentWhenWorkspaceIsReady()
+            }
         }
         // ── Menu bar / keyboard shortcut notifications ─────────────
         .onReceive(NotificationCenter.default.publisher(for: .macToggleInspector)) { _ in
@@ -157,6 +195,10 @@ struct MacAppRootView: View {
             Task {
                 await aiWorkspaceStore.sendMessage("What tasks do I have scheduled today?", using: store)
             }
+        }
+        .onChange(of: walkthroughController.activeStep) { _, step in
+            guard let step else { return }
+            selectedTab = step.tab
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -176,6 +218,17 @@ struct MacAppRootView: View {
             _ = await aiWorkspaceStore.startConversation(initialPrompt: prompt, using: store)
             uiInspectorCollapsed = false
         }
+    }
+
+    private var welcomePresentation: Binding<Bool> {
+        Binding(
+            get: { walkthroughController.isWelcomePresented },
+            set: { isPresented in
+                if !isPresented && walkthroughController.isWelcomePresented {
+                    walkthroughController.skip()
+                }
+            }
+        )
     }
 }
 #endif

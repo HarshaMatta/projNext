@@ -134,6 +134,7 @@ struct MacScheduleView: View {
     }
 
     @ObservedObject var workspaceStore: WorkspaceStore
+    let walkthroughController: WalkthroughController?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let isoDateFormatter: DateFormatter = {
@@ -174,8 +175,9 @@ struct MacScheduleView: View {
     @State private var isStagingExpanded: Bool
     @State private var hasUserSetStagingExpansion = false
 
-    init(workspaceStore: WorkspaceStore) {
+    init(workspaceStore: WorkspaceStore, walkthroughController: WalkthroughController? = nil) {
         self.workspaceStore = workspaceStore
+        self.walkthroughController = walkthroughController
         _isStagingExpanded = State(
             initialValue: Self.defaultStagingExpansion(
                 taskCount: workspaceStore.cachedStagingGroups.flatMap(\.tasks).count
@@ -425,6 +427,7 @@ struct MacScheduleView: View {
             Self.isoDateFormatter.string(from: Calendar.current.startOfDay(for: .now))
         }()
         workspaceStore.scheduleTask(task, on: today, timeWindow: toTime)
+        walkthroughController?.complete(.schedule)
     }
 
     private func createNewEvent() {
@@ -644,6 +647,7 @@ struct MacScheduleView: View {
         )
 
         workspaceStore.scheduleTask(task, on: date, timeWindow: timeWindow)
+        walkthroughController?.complete(.schedule)
         return true
     }
 

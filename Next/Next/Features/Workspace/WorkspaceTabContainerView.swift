@@ -7,6 +7,7 @@ import UIKit
 struct WorkspaceTabContainerView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
+    @ObservedObject var walkthroughController: WalkthroughController
     @State private var activeTab: WorkspaceTab = .todo
     @State private var scheduleSpan: ScheduleSpan = .oneDay
     @State private var isScheduleSheetPresented = false
@@ -82,6 +83,27 @@ struct WorkspaceTabContainerView: View {
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: isAIInputFocused)
+        .overlay(alignment: .bottom) {
+            if let step = walkthroughController.activeStep {
+                WalkthroughCoachmark(
+                    step: step,
+                    advance: walkthroughController.advance,
+                    dismiss: walkthroughController.skip
+                )
+                .padding(.horizontal, 20)
+                .padding(.bottom, 78)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .sheet(isPresented: welcomePresentation) {
+            WalkthroughWelcomeSheet(
+                begin: walkthroughController.begin,
+                skip: walkthroughController.skip
+            )
+            .presentationDetents([.height(420)])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(Color.canvas)
+        }
         .onChange(of: activeTab) { _, newTab in
             dismissKeyboard()
 
@@ -96,6 +118,21 @@ struct WorkspaceTabContainerView: View {
                 scheduleSheetDetent = .collapsed
             }
         }
+        .onChange(of: walkthroughController.activeStep) { _, step in
+            guard let step else { return }
+            activeTab = step.tab
+        }
+    }
+
+    private var welcomePresentation: Binding<Bool> {
+        Binding(
+            get: { walkthroughController.isWelcomePresented },
+            set: { isPresented in
+                if !isPresented && walkthroughController.isWelcomePresented {
+                    walkthroughController.skip()
+                }
+            }
+        )
     }
 
     private var shouldShowDock: Bool {

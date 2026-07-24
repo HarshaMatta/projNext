@@ -24,6 +24,21 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let activeLines: [String]
         let flaggedLines: [String]
         let droppedArchiveCount: Int
+        let droppedCount: Int
+
+        init(
+            projectTitle: String,
+            activeLines: [String],
+            flaggedLines: [String],
+            droppedArchiveCount: Int,
+            droppedCount: Int = 0
+        ) {
+            self.projectTitle = projectTitle
+            self.activeLines = activeLines
+            self.flaggedLines = flaggedLines
+            self.droppedArchiveCount = droppedArchiveCount
+            self.droppedCount = droppedCount
+        }
     }
 
     func parseTaskLine(
@@ -123,7 +138,7 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     ) -> CompactedContext {
         let now = Date()
         let fileURL = URL(fileURLWithPath: "/Next/\(projectTitle).tasks.md")
-        var activeLines: [String] = []
+        var activeCandidates: [(line: String, isFlaggedEligible: Bool)] = []
         var flaggedLines: [String] = []
         var droppedArchiveCount = 0
 
@@ -152,18 +167,40 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
                 continue
             }
 
-            activeLines.append(denseLine)
+            let isFlaggedEligible = explicitlyReferenced || isDueTodayOrEarlier(task, now: now)
+            activeCandidates.append((denseLine, isFlaggedEligible))
 
-            if explicitlyReferenced || isDueTodayOrEarlier(task, now: now) {
+            if isFlaggedEligible {
                 flaggedLines.append(denseLine)
             }
         }
+
+        let maximumActiveLineCount = 100
+        let activeLines: [String]
+        if activeCandidates.count > maximumActiveLineCount {
+            let prioritizedIndices = activeCandidates.indices.filter {
+                activeCandidates[$0].isFlaggedEligible
+            }
+            let ordinaryIndices = activeCandidates.indices.filter {
+                !activeCandidates[$0].isFlaggedEligible
+            }
+            let retainedIndices = Set(
+                (prioritizedIndices + ordinaryIndices).prefix(maximumActiveLineCount)
+            )
+            activeLines = activeCandidates.indices.compactMap { index in
+                retainedIndices.contains(index) ? activeCandidates[index].line : nil
+            }
+        } else {
+            activeLines = activeCandidates.map(\.line)
+        }
+        let droppedCount = activeCandidates.count - activeLines.count
 
         return CompactedContext(
             projectTitle: projectTitle,
             activeLines: activeLines,
             flaggedLines: flaggedLines,
-            droppedArchiveCount: droppedArchiveCount
+            droppedArchiveCount: droppedArchiveCount,
+            droppedCount: droppedCount
         )
     }
 

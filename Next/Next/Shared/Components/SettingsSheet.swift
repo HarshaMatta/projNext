@@ -3,6 +3,7 @@ import SwiftUI
 /// The single settings surface for appearance preferences and on-device AI provider credentials.
 struct SettingsSheet: View {
     @EnvironmentObject private var appearanceController: AppearanceController
+    @EnvironmentObject private var walkthroughController: WalkthroughController
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -25,6 +26,21 @@ struct SettingsSheet: View {
                     .foregroundStyle(Color.inkPrimary)
 
                 AISettingsSheet(isEmbedded: true)
+
+                Text("Walkthrough")
+                    .font(.literarySerif(21, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                Button(action: walkthroughController.replay) {
+                    Label("Replay getting started tour", systemImage: "arrow.counterclockwise")
+                        .font(.editorialSans(15, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 14)
+                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: false)
+                }
+                .buttonStyle(.plain)
             }
             .padding(20)
         }

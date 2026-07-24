@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
+    @EnvironmentObject private var walkthroughController: WalkthroughController
     #if os(macOS)
     @Binding var selectedTab: WorkspaceTab
     #endif
@@ -28,9 +29,13 @@ struct ContentView: View {
     var body: some View {
         Group {
             #if os(macOS)
-            MacAppRootView(store: workspaceStore, selectedTab: $selectedTab)
+            MacAppRootView(
+                store: workspaceStore,
+                selectedTab: $selectedTab,
+                walkthroughController: walkthroughController
+            )
             #else
-            AppRootView(workspaceStore: workspaceStore)
+            AppRootView(workspaceStore: workspaceStore, walkthroughController: walkthroughController)
             #endif
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -50,9 +55,11 @@ struct ContentView_Previews: PreviewProvider {
         #if os(macOS)
         ContentView(workspaceStore: WorkspaceStore(), selectedTab: $tab)
             .environmentObject(AppearanceController())
+            .environmentObject(WalkthroughController())
         #else
         ContentView(workspaceStore: WorkspaceStore())
             .environmentObject(AppearanceController())
+            .environmentObject(WalkthroughController())
         #endif
     }
 }

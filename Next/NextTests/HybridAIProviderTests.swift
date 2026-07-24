@@ -36,7 +36,7 @@ final class HybridAIProviderTests: XCTestCase {
     }
 
     func testBYOKUsesAuthorizationHeaderFromKeychain() async throws {
-        let providerAccount = ExternalProvider.testOnly(account: UUID().uuidString)
+        let providerAccount = AIProvider.testOnly(account: UUID().uuidString)
         defer { KeychainService.delete(for: providerAccount) }
         try KeychainService.store(apiKey: "keychain-key", for: providerAccount)
 
@@ -56,6 +56,94 @@ final class HybridAIProviderTests: XCTestCase {
             for: [ChatMessage(sender: .user, text: "hello")],
             context: makeContext()
         )
+    }
+
+    func testAnthropicBYOKUsesProviderHeadersAndRequestShape() async throws {
+        let session = makeMockSession { request in
+            XCTAssertEqual(request.url, AIProvider.anthropic.endpoint)
+            XCTAssertEqual(request.timeoutInterval, 30)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "x-api-key"), "anthropic-key")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-version"), "2023-06-01")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+
+            let body = try XCTUnwrap(request.httpBodyString)
+            XCTAssertTrue(body.contains(#""model":"claude-sonnet-5""#))
+            XCTAssertTrue(body.contains(#""max_tokens":1024"#))
+            XCTAssertTrue(body.contains("NEXT_AI_SYSTEM_PROMPT_V1"))
+            return .anthropicCommentary()
+        }
+
+        let provider = HybridAIProvider(
+            config: .byok(provider: .anthropic, apiKey: "ignored-inline-key"),
+            session: session,
+            budgetTracker: TokenBudgetTracker(),
+            apiKeyLoader: { _ in "anthropic-key" }
+        )
+
+        let response = try await provider.generateResponse(
+            for: [ChatMessage(sender: .user, text: "hello")],
+            context: makeContext()
+        )
+        guard case let .commentary(text) = response else {
+            return XCTFail("Expected Anthropic commentary response")
+        }
+        XCTAssertEqual(text, "anthropic-ok")
+    }
+
+    func testGeminiBYOKUsesProviderHeadersRequestShapeAndDecoder() async throws {
+        let session = makeMockSession { request in
+            XCTAssertEqual(request.url, AIProvider.gemini.endpoint)
+            XCTAssertEqual(request.timeoutInterval, 30)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "x-goog-api-key"), "gemini-key")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+
+            let body = try XCTUnwrap(request.httpBodyString)
+            XCTAssertTrue(body.contains(#""systemInstruction""#))
+            XCTAssertTrue(body.contains(#""contents""#))
+            XCTAssertTrue(body.contains("NEXT_AI_SYSTEM_PROMPT_V1"))
+            return .geminiCommentary()
+        }
+
+        let provider = HybridAIProvider(
+            config: .byok(provider: .gemini, apiKey: "ignored-inline-key"),
+            session: session,
+            budgetTracker: TokenBudgetTracker(),
+            apiKeyLoader: { _ in "gemini-key" }
+        )
+
+        let response = try await provider.generateResponse(
+            for: [ChatMessage(sender: .user, text: "hello")],
+            context: makeContext()
+        )
+        guard case let .commentary(text) = response else {
+            return XCTFail("Expected Gemini commentary response")
+        }
+        XCTAssertEqual(text, "gemini-ok")
+    }
+
+    func testBYOKRejectsNonSuccessHTTPStatus() async throws {
+        let session = makeMockSession { _ in
+            MockResponse(statusCode: 401, data: Data())
+        }
+        let provider = HybridAIProvider(
+            config: .byok(provider: .openAI, apiKey: "ignored-inline-key"),
+            session: session,
+            budgetTracker: TokenBudgetTracker(),
+            apiKeyLoader: { _ in "openai-key" }
+        )
+
+        do {
+            _ = try await provider.generateResponse(
+                for: [ChatMessage(sender: .user, text: "hello")],
+                context: makeContext()
+            )
+            XCTFail("Expected an HTTP status error")
+        } catch {
+            XCTAssertEqual(
+                error as? HybridAIProvider.ProviderError,
+                .unacceptableStatusCode(401)
+            )
+        }
     }
 
     func testSubscriptionProxyUsesSessionTokenWithoutAuthorizationHeader() async throws {
@@ -188,6 +276,34 @@ private struct MockResponse {
             data: Data(
                 """
                 {"choices":[{"message":{"content":"ok"}}],"usage":{"prompt_tokens":3,"completion_tokens":4}}
+                """.utf8
+            )
+        )
+    }
+
+    static func anthropicCommentary() -> MockResponse {
+        MockResponse(
+            statusCode: 200,
+            data: Data(
+                """
+                {
+                  "content":[{"text":"anthropic-ok"}],
+                  "usage":{"input_tokens":3,"output_tokens":4}
+                }
+                """.utf8
+            )
+        )
+    }
+
+    static func geminiCommentary() -> MockResponse {
+        MockResponse(
+            statusCode: 200,
+            data: Data(
+                """
+                {
+                  "candidates":[{"content":{"parts":[{"text":"gemini-ok"}]}}],
+                  "usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":4}
+                }
                 """.utf8
             )
         )

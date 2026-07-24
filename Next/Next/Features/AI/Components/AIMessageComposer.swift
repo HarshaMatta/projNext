@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIMessageComposer: View {
     let isResponding: Bool
+    let isAvailable: Bool
     let placeholder: String
     let composerFocus: FocusState<Bool>.Binding
     let draftResetSeed: UUID
@@ -10,12 +11,12 @@ struct AIMessageComposer: View {
     @State private var localDraft = ""
 
     private var isSendDisabled: Bool {
-        localDraft.normalizedWhitespace().isEmpty || isResponding
+        localDraft.normalizedWhitespace().isEmpty || isResponding || !isAvailable
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            TextField(placeholder, text: $localDraft, axis: .vertical)
+            TextField(isAvailable ? placeholder : "Choose an AI source in Settings", text: $localDraft, axis: .vertical)
                 .font(.editorialSans(15))
                 .foregroundStyle(Color.inkPrimary)
                 .textFieldStyle(.plain)
@@ -23,6 +24,7 @@ struct AIMessageComposer: View {
                 .frame(minHeight: 28, alignment: .leading)
                 .focused(composerFocus)
                 .onSubmit(sendCurrentDraft)
+                .disabled(!isAvailable)
 
             Button(action: sendCurrentDraft) {
                 Image(systemName: "arrow.up.circle.fill")
@@ -47,7 +49,7 @@ struct AIMessageComposer: View {
 
     private func sendCurrentDraft() {
         let trimmedDraft = localDraft.normalizedWhitespace()
-        guard !trimmedDraft.isEmpty else { return }
+        guard isAvailable, !trimmedDraft.isEmpty else { return }
 
         sendMessage(trimmedDraft)
         localDraft = ""

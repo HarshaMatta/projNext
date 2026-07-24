@@ -6,6 +6,7 @@ import UIKit
 struct TodoView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var walkthroughController: WalkthroughController
     @ObservedObject var workspaceStore: WorkspaceStore
     let startChat: (String) -> Void
     @State private var expandedGroupIDs: Set<String> = []
@@ -56,7 +57,7 @@ struct TodoView: View {
                                             projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
                                             availableProjectTitles: workspaceStore.projectTitles,
                                             toggleCompletion: {
-                                                #if canImport(UIKit)
+                                                #if os(iOS)
                                                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                                                 #endif
                                                 workspaceStore.toggleTaskCompletion(task)
@@ -103,7 +104,7 @@ struct TodoView: View {
                                 }
                                 .contentShape(Rectangle())
                                 .onLongPressGesture(minimumDuration: 0.5) {
-                                    #if canImport(UIKit)
+                                    #if os(iOS)
                                     let generator = UIImpactFeedbackGenerator(style: .medium)
                                     generator.prepare()
                                     generator.impactOccurred()
@@ -137,7 +138,7 @@ struct TodoView: View {
                     }
                 }
             }
-            .scrollDismissesKeyboard(.interactively)
+            .nextInteractiveKeyboardDismissal()
         }
         .onAppear {
             if expandedGroupIDs.isEmpty {
@@ -201,6 +202,8 @@ struct TodoView: View {
             projectTitle: resolvedProjectTitle,
             scheduledDate: includesScheduledDate ? isoDateString(for: draftScheduledDate) : nil
         )
+
+        walkthroughController.complete(.capture)
 
         draftTask = ""
         newProjectTitle = ""
@@ -439,7 +442,7 @@ private struct ProjectColorEditorSheet: View {
                 selectedPalette: palette
             ) { newPalette in
                 workspaceStore.updateProjectColor(for: group.title, to: newPalette)
-                #if canImport(UIKit)
+                #if os(iOS)
                 UISelectionFeedbackGenerator().selectionChanged()
                 #endif
                 dismiss()

@@ -5,6 +5,7 @@ struct AIWorkspaceView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @Binding var isChatInputFocused: Bool
     @EnvironmentObject private var appearanceController: AppearanceController
+    @EnvironmentObject private var walkthroughController: WalkthroughController
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isInputFocused: Bool
@@ -20,13 +21,7 @@ struct AIWorkspaceView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(privacyBannerText)
-                .font(.editorialSans(11, weight: .medium))
-                .foregroundStyle(privacyBannerColor)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surfaceMuted)
+            privacyBanner
 
             Group {
                 if isCompact {
@@ -43,6 +38,7 @@ struct AIWorkspaceView: View {
                 Button(action: startNewConversation) {
                     Label("New Chat", systemImage: "square.and.pencil")
                 }
+                .disabled(!aiWorkspaceStore.isAIAvailable)
 
                 AppearanceSettingsButton()
             }
@@ -64,19 +60,45 @@ struct AIWorkspaceView: View {
         }
     }
 
+    @ViewBuilder
+    private var privacyBanner: some View {
+        if aiWorkspaceStore.executionMode == .unavailable {
+            Button(action: appearanceController.presentSettings) {
+                privacyBannerLabel
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Settings to choose an AI source.")
+        } else {
+            privacyBannerLabel
+        }
+    }
+
+    private var privacyBannerLabel: some View {
+        Text(privacyBannerText)
+            .font(.editorialSans(11, weight: .medium))
+            .foregroundStyle(privacyBannerColor)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surfaceMuted)
+    }
+
     private var privacyBannerText: String {
         switch aiWorkspaceStore.executionMode {
-        case .local:
-            "🔒 Local Engine (No data leaves device)"
+        case .appleIntelligence(.onDevice):
+            "🔒 Apple Intelligence (On Device)"
         case let .cloud(provider):
             "⚡ Powered by \(provider.title) (API Key Connected)"
+        case .unavailable:
+            "Add an API key or enable Apple Intelligence to use AI features"
         }
     }
 
     private var privacyBannerColor: Color {
         switch aiWorkspaceStore.executionMode {
-        case .local: Color.inkSecondary
+        case .appleIntelligence(.onDevice): Color.inkSecondary
         case .cloud: Color.inkPrimary
+        case .unavailable: Color.selectionAccent
         }
     }
 
@@ -89,6 +111,7 @@ struct AIWorkspaceView: View {
                     selectConversation: openConversation(id:),
                     deleteConversation: deleteConversation(id:),
                     isResponding: aiWorkspaceStore.respondingConversationID != nil,
+                    isAvailable: aiWorkspaceStore.isAIAvailable,
                     composerFocus: $isInputFocused,
                     draftResetSeed: draftResetSeed,
                     isCompact: false,
@@ -115,6 +138,7 @@ struct AIWorkspaceView: View {
                 AIConversationDetailView(
                     conversation: conversation,
                     isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
+                    isAvailable: aiWorkspaceStore.isAIAvailable,
                     backAction: closeActiveConversation,
                     composerFocus: $isInputFocused,
                     draftResetSeed: draftResetSeed,
@@ -130,6 +154,7 @@ struct AIWorkspaceView: View {
                     selectConversation: openConversation(id:),
                     deleteConversation: deleteConversation(id:),
                     isResponding: aiWorkspaceStore.respondingConversationID != nil,
+                    isAvailable: aiWorkspaceStore.isAIAvailable,
                     composerFocus: $isInputFocused,
                     draftResetSeed: draftResetSeed,
                     isCompact: true,
@@ -145,6 +170,7 @@ struct AIWorkspaceView: View {
             AIConversationDetailView(
                 conversation: conversation,
                 isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
+                isAvailable: aiWorkspaceStore.isAIAvailable,
                 backAction: nil,
                 composerFocus: $isInputFocused,
                 draftResetSeed: draftResetSeed,
@@ -156,6 +182,7 @@ struct AIWorkspaceView: View {
         } else {
             AIConversationEmptyStateView(
                 isResponding: aiWorkspaceStore.respondingConversationID != nil,
+                isAvailable: aiWorkspaceStore.isAIAvailable,
                 composerFocus: $isInputFocused,
                 draftResetSeed: draftResetSeed,
                 sendMessage: sendMessage
@@ -215,5 +242,6 @@ struct AIWorkspaceView: View {
         AIWorkspaceHaptics.impact(.medium)
         aiWorkspaceStore.confirmProposal(proposal, in: conversationID, using: workspaceStore)
         AIWorkspaceHaptics.notification(.success)
+        walkthroughController.complete(.ai)
     }
 }
