@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIConversationThreadView: View {
     let conversation: Conversation
+    @ObservedObject var workspaceStore: WorkspaceStore
     let isInputFocused: Bool
     var showsIndicators = false
     let confirmProposal: (AITaskProposal) -> Void
@@ -16,7 +17,7 @@ struct AIConversationThreadView: View {
                 ScrollView(showsIndicators: showsIndicators) {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(conversation.messages) { message in
-                            AIChatMessageBubble(message: message, confirmProposal: confirmProposal)
+                            AIChatMessageBubble(message: message, workspaceStore: workspaceStore, confirmProposal: confirmProposal)
                                 // Keep all scroll targets as Strings; mixing UUID and String IDs through
                                 // AnyHashable can trigger a SwiftUI type-checker diagnostic failure.
                                 .id(message.id.uuidString)

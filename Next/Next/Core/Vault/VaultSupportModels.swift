@@ -1,5 +1,10 @@
 import Foundation
 
+nonisolated struct TaskLedgerBatchAppend: Sendable {
+    let fileURL: URL
+    let lines: [String]
+}
+
 nonisolated struct TimeIntervalBlock: Hashable, Codable, Sendable {
     let startHour: Int
     let startMinute: Int
@@ -129,6 +134,8 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
 
 nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
     let id: String
+    /// Persisted task identity. Legacy lines receive one during sanitize-on-load.
+    let stableID: String?
     let rawLine: String
     let displayDescription: String
     let projectTitle: String
@@ -238,11 +245,64 @@ nonisolated enum SenderType: String, Codable, Sendable {
     case system
 }
 
-nonisolated struct AITaskProposal: Identifiable, Codable, Hashable, Sendable {
+nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let displayText: String
     let proposedTaskLine: String
     let preferredProjectTitle: String?
+    let isSelected: Bool
+
+    var targetProject: String {
+        let normalizedProject = preferredProjectTitle?.normalizedWhitespace() ?? ""
+        return normalizedProject.isEmpty ? "General" : normalizedProject
+    }
+
+    init(
+        id: UUID = UUID(),
+        displayText: String,
+        proposedTaskLine: String,
+        preferredProjectTitle: String?,
+        isSelected: Bool = true
+    ) {
+        self.id = id
+        self.displayText = displayText
+        self.proposedTaskLine = proposedTaskLine
+        self.preferredProjectTitle = preferredProjectTitle
+        self.isSelected = isSelected
+    }
+}
+
+nonisolated struct AITaskProposal: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let items: [AITaskProposalItem]
+
+    init(id: UUID = UUID(), items: [AITaskProposalItem]) {
+        self.id = id
+        self.items = items
+    }
+
+    init(
+        id: UUID = UUID(),
+        displayText: String,
+        proposedTaskLine: String,
+        preferredProjectTitle: String?
+    ) {
+        self.init(
+            id: id,
+            items: [
+                AITaskProposalItem(
+                    id: id,
+                    displayText: displayText,
+                    proposedTaskLine: proposedTaskLine,
+                    preferredProjectTitle: preferredProjectTitle
+                )
+            ]
+        )
+    }
+
+    var displayText: String { items.first?.displayText ?? "Task" }
+    var proposedTaskLine: String { items.first?.proposedTaskLine ?? "- [ ] Task [status: active]" }
+    var preferredProjectTitle: String? { items.first?.preferredProjectTitle }
 }
 
 nonisolated struct ChatMessage: Identifiable, Codable, Hashable, Sendable {

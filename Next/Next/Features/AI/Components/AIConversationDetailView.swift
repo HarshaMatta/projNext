@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIConversationDetailView: View {
     let conversation: Conversation
+    @ObservedObject var workspaceStore: WorkspaceStore
     let isResponding: Bool
     let isAvailable: Bool
     let backAction: (() -> Void)?
@@ -35,6 +36,7 @@ struct AIConversationDetailView: View {
 
             AIConversationThreadView(
                 conversation: conversation,
+                workspaceStore: workspaceStore,
                 isInputFocused: composerFocus.wrappedValue,
                 confirmProposal: confirmProposal
             )

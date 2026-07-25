@@ -166,6 +166,8 @@ final class FailureTargetedFakeVaultWorker: VaultWorkering {
     
     func ensureVaultStructure(at rootURL: URL) async throws {}
     func ensureFileExists(at fileURL: URL) async throws {}
+    func createProjectFiles(named name: String) async throws {}
+    func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws {}
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette {
         return .none
     }

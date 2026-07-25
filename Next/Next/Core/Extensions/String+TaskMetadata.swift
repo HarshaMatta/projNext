@@ -80,10 +80,12 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let scheduledDate = warnings.isEmpty ? parsedDate.value : nil
         let scheduledTimeWindow = warnings.isEmpty ? parsedTime.value : nil
         let scheduledTimeBlock = warnings.isEmpty ? parsedTime.block : nil
-        let stableID = "\(fileURL.path)#\(lineNumber)"
+        let persistedStableID = stableID(from: rawLine)
+        let taskID = persistedStableID ?? "\(fileURL.path)#\(lineNumber)"
 
         return TaskItem(
-            id: stableID,
+            id: taskID,
+            stableID: persistedStableID,
             rawLine: rawLine,
             displayDescription: rawLine.displayLineWithoutMetadata,
             projectTitle: projectTitle,
@@ -105,9 +107,18 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     }
 
     func sanitizedCheckboxLine(from rawLine: String) -> String? {
+        sanitizedTaskLine(from: rawLine, stableID: stableID(from: rawLine) ?? UUID().uuidString)
+    }
+
+    func sanitizedTaskLine(from rawLine: String, stableID: String) -> String? {
         guard match(in: rawLine, regex: checkboxRegex) != nil else { return nil }
-        guard parseStatus(from: rawLine) == nil else { return nil }
-        return upsertingToken(named: "status", value: "active", in: rawLine).normalizedWhitespace()
+        let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
+        let lineWithStatus = parseStatus(from: lineWithoutBlockID) == nil
+            ? upsertingToken(named: "status", value: "active", in: lineWithoutBlockID)
+            : lineWithoutBlockID.normalizedWhitespace()
+        let withoutIDs = Self.removingStableIDMarkers(in: lineWithStatus).normalizedWhitespace()
+        let sanitized = "\(withoutIDs) <!-- id: \(stableID) -->".normalizedWhitespace()
+        return appendingTrailingBlockID(blockID, to: sanitized)
     }
 
     func generalTransferLine(from rawLine: String) -> String? {
@@ -116,18 +127,22 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     }
 
     func removingToken(named tokenName: String, in rawLine: String) -> String {
+        let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
         let regex = try! NSRegularExpression(pattern: #"\s*\[\#(tokenName):\s*[^\]]+\]"#)
-        return Self.replacing(regex: regex, in: rawLine, with: "").normalizedWhitespace()
+        return appendingTrailingBlockID(blockID, to: Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedWhitespace())
     }
 
     func upsertingToken(named tokenName: String, value: String, in rawLine: String) -> String {
+        let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
         let token = "[\(tokenName): \(value)]"
         let regex = try! NSRegularExpression(pattern: #"\[\#(tokenName):\s*[^\]]+\]"#)
-        if regex.firstMatch(in: rawLine, range: rawLine.nsRange) != nil {
-            return Self.replacing(regex: regex, in: rawLine, with: token).normalizedWhitespace()
+        let updated: String
+        if regex.firstMatch(in: lineWithoutBlockID, range: lineWithoutBlockID.nsRange) != nil {
+            updated = Self.replacing(regex: regex, in: lineWithoutBlockID, with: token).normalizedWhitespace()
+        } else {
+            updated = "\(lineWithoutBlockID.normalizedWhitespace()) \(token)".normalizedWhitespace()
         }
-
-        return "\(rawLine.normalizedWhitespace()) \(token)".normalizedWhitespace()
+        return appendingTrailingBlockID(blockID, to: updated)
     }
 
     func compactedContext(
@@ -207,6 +222,37 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     private func parseStatus(from rawLine: String) -> TaskLifecycleStatus? {
         guard let match = match(in: rawLine, regex: statusRegex) else { return nil }
         return TaskLifecycleStatus(rawValue: value(for: match, in: rawLine, at: 1).lowercased())
+    }
+
+    func stableID(from rawLine: String) -> String? {
+        guard let candidate = Self.stableIDCandidate(in: rawLine) else { return nil }
+        return UUID(uuidString: candidate)?.uuidString.lowercased()
+    }
+
+    private func removingTrailingBlockID(from rawLine: String) -> (String, String?) {
+        let normalizedLine = rawLine.normalizedWhitespace()
+        guard
+            let separatorIndex = normalizedLine.lastIndex(of: " "),
+            separatorIndex < normalizedLine.index(before: normalizedLine.endIndex)
+        else {
+            return (normalizedLine, nil)
+        }
+
+        let blockID = String(normalizedLine[normalizedLine.index(after: separatorIndex)...])
+        let identifier = blockID.dropFirst()
+        guard
+            blockID.first == "^",
+            !identifier.isEmpty,
+            identifier.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" })
+        else {
+            return (normalizedLine, nil)
+        }
+        return (String(normalizedLine[..<separatorIndex]).normalizedWhitespace(), blockID)
+    }
+
+    private func appendingTrailingBlockID(_ blockID: String?, to rawLine: String) -> String {
+        guard let blockID else { return rawLine.normalizedWhitespace() }
+        return "\(rawLine.normalizedWhitespace()) \(blockID)"
     }
 
     private func parseDate(from rawLine: String) -> (token: String?, value: String?) {
@@ -364,13 +410,58 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     static func replacing(regex: NSRegularExpression, in source: String, with replacement: String) -> String {
         regex.stringByReplacingMatches(in: source, range: source.nsRange, withTemplate: replacement)
     }
+
+    static func stableIDCandidate(in source: String) -> String? {
+        stableIDMarker(in: source)?.candidate
+    }
+
+    private static func stableIDMarker(
+        in source: String
+    ) -> (range: Range<String.Index>, candidate: String)? {
+        var searchStart = source.startIndex
+        while
+            let openingRange = source.range(
+                of: "<!--",
+                options: [.caseInsensitive],
+                range: searchStart..<source.endIndex
+            ),
+            let closingRange = source.range(
+                of: "-->",
+                range: openingRange.upperBound..<source.endIndex
+            )
+        {
+            let content = source[openingRange.upperBound..<closingRange.lowerBound]
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let separatorIndex = content.firstIndex(of: ":") {
+                let key = content[..<separatorIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+                if key.caseInsensitiveCompare("id") == .orderedSame {
+                    let candidate = content[content.index(after: separatorIndex)...]
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    return (
+                        openingRange.lowerBound..<closingRange.upperBound,
+                        candidate
+                    )
+                }
+            }
+            searchStart = closingRange.upperBound
+        }
+        return nil
+    }
+
+    static func removingStableIDMarkers(in source: String) -> String {
+        var result = source
+        while let marker = stableIDMarker(in: result) {
+            result.removeSubrange(marker.range)
+        }
+        return result
+    }
 }
 
 nonisolated extension String {
     var displayLineWithoutMetadata: String {
         let withoutMetadata = MarkdownTaskParser.replacing(
             regex: MarkdownTaskParser.displayMetadataRegex,
-            in: self,
+            in: MarkdownTaskParser.removingStableIDMarkers(in: self),
             with: ""
         )
         return withoutMetadata
@@ -382,6 +473,10 @@ nonisolated extension String {
 
     var normalizedTaskLine: String {
         normalizedWhitespace()
+    }
+
+    var taskLineWithoutStableID: String {
+        MarkdownTaskParser.removingStableIDMarkers(in: self).normalizedTaskLine
     }
 
     var sha256Digest: String {

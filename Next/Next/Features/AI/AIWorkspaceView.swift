@@ -137,6 +137,7 @@ struct AIWorkspaceView: View {
             if let conversation = selectedConversation {
                 AIConversationDetailView(
                     conversation: conversation,
+                    workspaceStore: workspaceStore,
                     isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
                     isAvailable: aiWorkspaceStore.isAIAvailable,
                     backAction: closeActiveConversation,
@@ -169,6 +170,7 @@ struct AIWorkspaceView: View {
         if let conversation = selectedConversation {
             AIConversationDetailView(
                 conversation: conversation,
+                workspaceStore: workspaceStore,
                 isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
                 isAvailable: aiWorkspaceStore.isAIAvailable,
                 backAction: nil,
@@ -240,7 +242,9 @@ struct AIWorkspaceView: View {
 
     private func confirmProposal(_ proposal: AITaskProposal, in conversationID: UUID) {
         AIWorkspaceHaptics.impact(.medium)
-        aiWorkspaceStore.confirmProposal(proposal, in: conversationID, using: workspaceStore)
+        Task {
+            await aiWorkspaceStore.confirmProposal(proposal, in: conversationID, using: workspaceStore)
+        }
         AIWorkspaceHaptics.notification(.success)
         walkthroughController.complete(.ai)
     }

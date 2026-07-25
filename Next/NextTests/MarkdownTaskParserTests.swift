@@ -143,6 +143,40 @@ final class MarkdownTaskParserTests: XCTestCase {
         }
     }
 
+    func testSanitizationAddsStableIDAndPreservesTrailingObsidianBlockID() throws {
+        let line = "- [ ] Review vault migration ^obsidian-block"
+        let sanitized = try XCTUnwrap(parser.sanitizedCheckboxLine(from: line))
+
+        XCTAssertTrue(sanitized.contains("[status: active] <!-- id: "))
+        XCTAssertNotNil(parser.stableID(from: sanitized))
+        XCTAssertTrue(sanitized.hasSuffix("^obsidian-block"))
+        XCTAssertFalse(sanitized.displayLineWithoutMetadata.contains("<!-- id:"))
+    }
+
+    func testSanitizationPreservesExistingStableIDAndBlockID() throws {
+        let stableID = "B1F59D13-1728-488D-B3E2-EA64CF3ACCA9"
+        let line = "- [ ] Edit title [status: active] <!-- id: \(stableID) --> ^block-1"
+        let sanitized = try XCTUnwrap(parser.sanitizedCheckboxLine(from: line))
+
+        XCTAssertEqual(parser.stableID(from: sanitized), stableID.lowercased())
+        XCTAssertTrue(sanitized.hasSuffix("^block-1"))
+        XCTAssertEqual(sanitized.displayLineWithoutMetadata, "Edit title ^block-1")
+    }
+
+    func testStableIDSurvivesReorderOnlyParsing() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let first = "- [ ] First [status: active] <!-- id: 7F81989C-29D9-4E0C-BBBA-40BB7E33D922 -->"
+        let second = "- [ ] Second [status: active] <!-- id: 9A832407-D3D5-4AA0-8675-6FC695288EA9 -->"
+
+        let originalFirst = try XCTUnwrap(parser.parseTaskLine(rawLine: first, fileURL: fileURL, lineNumber: 0, fileModificationDate: nil, projectTitle: "General", isGeneralTask: true))
+        let reorderedFirst = try XCTUnwrap(parser.parseTaskLine(rawLine: first, fileURL: fileURL, lineNumber: 1, fileModificationDate: nil, projectTitle: "General", isGeneralTask: true))
+        let reorderedSecond = try XCTUnwrap(parser.parseTaskLine(rawLine: second, fileURL: fileURL, lineNumber: 0, fileModificationDate: nil, projectTitle: "General", isGeneralTask: true))
+
+        XCTAssertEqual(originalFirst.id, reorderedFirst.id)
+        XCTAssertEqual(reorderedFirst.id, reorderedFirst.stableID)
+        XCTAssertNotEqual(reorderedFirst.id, reorderedSecond.id)
+    }
+
     func testCompactedContextRetainsExplicitlyReferencedArchivedTask() {
         let oldDate = dateString(daysFromToday: -31)
         let lines = [

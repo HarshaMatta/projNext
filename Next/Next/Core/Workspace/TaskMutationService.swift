@@ -2,6 +2,26 @@ import Combine
 import Foundation
 import SwiftUI
 
+nonisolated enum TaskInjectionError: Error, Equatable, LocalizedError, Sendable {
+    case workspaceUnavailable
+    case missingTarget(String)
+    case invalidTaskLine(String)
+    case emptyBatch
+
+    var errorDescription: String? {
+        switch self {
+        case .workspaceUnavailable:
+            "The workspace is unavailable."
+        case .missingTarget(let project):
+            "No task ledger could be resolved for \(project)."
+        case .invalidTaskLine:
+            "A selected proposal did not contain a valid Markdown task."
+        case .emptyBatch:
+            "No valid selected tasks were available to inject."
+        }
+    }
+}
+
 @MainActor
 final class TaskMutationService: TaskMutating {
     static var shared: TaskMutationService!
@@ -228,7 +248,8 @@ final class TaskMutationService: TaskMutating {
         guard let resolvedURL = taskTargetURL(for: normalizedProject, state: state) else { return }
 
         let updatedTask = TaskItem(
-            id: "\(resolvedURL.path)#new",
+            id: task.stableID ?? "\(resolvedURL.path)#new",
+            stableID: task.stableID,
             rawLine: task.rawLine,
             displayDescription: task.displayDescription,
             projectTitle: normalizedProject,
@@ -378,12 +399,13 @@ final class TaskMutationService: TaskMutating {
         let sanitizedLine = parser.sanitizedCheckboxLine(
             from: TaskRequestTitleExtractor.taskLine(title: title, preservingMetadataFrom: line)
         ) ?? TaskRequestTitleExtractor.taskLine(title: title, preservingMetadataFrom: line)
-        let deduplicationKey = "\(targetURL.path.lowercased())|\(sanitizedLine.lowercased())"
+        let deduplicatedLine = sanitizedLine.taskLineWithoutStableID
+        let deduplicationKey = "\(targetURL.path.lowercased())|\(deduplicatedLine.lowercased())"
 
         guard !pendingAIInjectionKeys.contains(deduplicationKey) else { return }
         guard !state.currentTasks.contains(where: {
             $0.sourceFileURL == targetURL &&
-                $0.rawLine.normalizedTaskLine.caseInsensitiveCompare(sanitizedLine) == .orderedSame
+                $0.rawLine.taskLineWithoutStableID.caseInsensitiveCompare(deduplicatedLine) == .orderedSame
         }) else { return }
         pendingAIInjectionKeys.insert(deduplicationKey)
 
@@ -394,7 +416,7 @@ final class TaskMutationService: TaskMutating {
                 let alreadyPersisted = existingContents
                     .components(separatedBy: .newlines)
                     .contains { existingLine in
-                        existingLine.normalizedTaskLine.caseInsensitiveCompare(sanitizedLine) == .orderedSame
+                        existingLine.taskLineWithoutStableID.caseInsensitiveCompare(deduplicatedLine) == .orderedSame
                     }
 
                 if alreadyPersisted {
@@ -421,6 +443,40 @@ final class TaskMutationService: TaskMutating {
         }
     }
 
+    func injectTasks(_ linesByProject: [String: [String]]) async throws {
+        guard let state else {
+            throw TaskInjectionError.workspaceUnavailable
+        }
+
+        var appends: [TaskLedgerBatchAppend] = []
+        for project in linesByProject.keys.sorted(by: {
+            $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
+        }) {
+            guard let targetURL = taskTargetURL(for: project, state: state) else {
+                throw TaskInjectionError.missingTarget(project)
+            }
+            guard let lines = linesByProject[project] else { continue }
+
+            var sanitizedLines: [String] = []
+            for line in lines {
+                guard let sanitizedLine = parser.sanitizedCheckboxLine(from: line) else {
+                    throw TaskInjectionError.invalidTaskLine(line)
+                }
+                sanitizedLines.append(sanitizedLine)
+            }
+            if !sanitizedLines.isEmpty {
+                appends.append(TaskLedgerBatchAppend(fileURL: targetURL, lines: sanitizedLines))
+            }
+        }
+
+        guard !appends.isEmpty else {
+            throw TaskInjectionError.emptyBatch
+        }
+
+        try await worker.appendTaskLinesAtomically(appends)
+        state.reloadVaultContents()
+    }
+
     private func applyOptimisticLineMutation(
         for task: TaskItem,
         updatedLine: String,
@@ -440,6 +496,7 @@ final class TaskMutationService: TaskMutating {
         let normalizedLine = updatedLine.normalizedTaskLine
         let updatedTask = TaskItem(
             id: existingTask.id,
+            stableID: existingTask.stableID,
             rawLine: normalizedLine,
             displayDescription: normalizedLine.displayLineWithoutMetadata,
             projectTitle: existingTask.projectTitle,
@@ -772,6 +829,7 @@ final class TaskMutationService: TaskMutating {
 
             let updatedTask = TaskItem(
                 id: movedTask.id,
+                stableID: movedTask.stableID,
                 rawLine: movedTask.rawLine,
                 displayDescription: movedTask.displayDescription,
                 projectTitle: movedTask.projectTitle,

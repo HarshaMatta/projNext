@@ -1,28 +1,32 @@
 import Foundation
 import FoundationModels
 
+@Generable(description: "A batch of normalized task proposals extracted from the user's request.")
+nonisolated struct AppleGeneratedTaskBatch {
+    @Guide(description: "The normalized tasks extracted from the user's request.")
+    var tasks: [AppleGeneratedTask]
+}
+
 @Generable(description: "A normalized task proposal extracted from the user's request.")
 nonisolated struct AppleGeneratedTask {
     @Guide(description: "A short, clean action title without markdown or scheduling metadata.")
     var title: String
 
+    @Guide(description: "The requested workspace project name, or nil when no project was specified.")
+    var project: String?
+
     @Guide(description: "The resolved calendar date in YYYY-MM-DD format, or nil when no date was requested.")
     var date: String?
 
     @Guide(description: "The 24-hour time range in HH:mm-HH:mm format, or nil when no time was requested.")
-    var time: String?
-
-    @Guide(description: "The requested workspace project name, or General when no project was specified.")
-    var project: String?
-
-    @Guide(description: "scheduled only when both date and time are present; otherwise active.")
-    var status: String?
+    var timeWindow: String?
 }
 
 nonisolated final class AppleIntelligenceProvider: AIProviding {
     enum ProviderError: Error, Equatable, LocalizedError, Sendable {
         case unavailable
         case missingUserMessage
+        case emptyTaskBatch
 
         var errorDescription: String? {
             switch self {
@@ -30,6 +34,8 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
                 "Apple Intelligence is not currently available on this device."
             case .missingUserMessage:
                 "No user message was provided."
+            case .emptyTaskBatch:
+                "No task was generated from the request."
             }
         }
     }
@@ -78,19 +84,12 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
         case .taskExtraction:
             let response = try await session.respond(
                 to: taskExtractionPrompt(userPrompt: userPrompt, basePrompt: prompt),
-                generating: AppleGeneratedTask.self
+                generating: AppleGeneratedTaskBatch.self
             )
-            let generated = response.content
-            return StructuredTaskProposalBuilder.proposal(
-                from: StructuredTaskPayload(
-                    title: generated.title,
-                    date: generated.date,
-                    time: generated.time,
-                    project: generated.project,
-                    status: generated.status
-                ),
-                originalPrompt: userPrompt
-            )
+            guard !response.content.tasks.isEmpty else {
+                throw ProviderError.emptyTaskBatch
+            }
+            return StructuredTaskProposalBuilder.proposal(from: response.content, originalPrompt: userPrompt)
         case .conversation:
             let response = try await session.respond(to: prompt)
             return .commentary(response.content)
@@ -117,11 +116,10 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
         """
         \(basePrompt)
 
-        Extract one task from the latest user request.
+        Extract the tasks from the latest user request.
         Resolve relative dates against \(Self.todayString).
         Use 24-hour time only when the user specifies a time.
-        Use status scheduled only when both date and time are present; otherwise use active.
-        Default the project to General.
+        Leave the project nil when no project was specified.
         Do not invent missing scheduling details.
 
         Latest user request:

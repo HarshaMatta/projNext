@@ -82,6 +82,7 @@ actor FakeVaultWorker: VaultWorkering {
         case success
         case conflict
         case throwError
+        case unavailable(URL)
     }
 
     private let parser = MarkdownTaskParser()
@@ -90,6 +91,10 @@ actor FakeVaultWorker: VaultWorkering {
     private let generalTasksURL: URL
     private var mode: Mode
     private(set) var mutations: [ConflictSafeLineMutation] = []
+    private(set) var createdProjectNames: [String] = []
+    private(set) var overwriteCallCount = 0
+    private(set) var batchAppendCallCount = 0
+    private(set) var batchAppends: [[TaskLedgerBatchAppend]] = []
     
     private let flushCounter = FlushCounter()
     nonisolated var flushCalledCount: Int {
@@ -108,7 +113,10 @@ actor FakeVaultWorker: VaultWorkering {
     }
 
     func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL) {
-        (tasks, routes, generalTasksURL)
+        if case .unavailable(let url) = mode {
+            throw VaultFileAvailabilityError.unavailable(url)
+        }
+        return (tasks, routes, generalTasksURL)
     }
 
     func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult {
@@ -132,6 +140,8 @@ actor FakeVaultWorker: VaultWorkering {
             return .conflict
         case .throwError:
             throw CocoaError(.fileWriteOutOfSpace)
+        case .unavailable:
+            throw VaultFileAvailabilityError.unavailable(mutation.fileURL)
         }
     }
 
@@ -160,7 +170,8 @@ actor FakeVaultWorker: VaultWorkering {
         for task in tasks {
             if task.sourceFileURL == deletion.fileURL && task.sourceLineNumber > deletion.lineNumber {
                 let shiftedTask = TaskItem(
-                    id: "\(task.sourceFileURL.path)#\(task.sourceLineNumber - 1)",
+                    id: task.stableID ?? "\(task.sourceFileURL.path)#\(task.sourceLineNumber - 1)",
+                    stableID: task.stableID,
                     rawLine: task.rawLine,
                     displayDescription: task.displayDescription,
                     projectTitle: task.projectTitle,
@@ -210,7 +221,34 @@ actor FakeVaultWorker: VaultWorkering {
         }
     }
 
+    func createProjectFiles(named name: String) async throws {
+        createdProjectNames.append(name)
+    }
+
+    func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws {
+        batchAppendCallCount += 1
+        batchAppends.append(appends)
+        if case .throwError = mode {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+
+        for append in appends {
+            let directoryURL = append.fileURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+            let existingContents = FileManager.default.fileExists(atPath: append.fileURL.path)
+                ? try String(contentsOf: append.fileURL, encoding: .utf8)
+                : ""
+            let separator = existingContents.isEmpty || existingContents.hasSuffix("\n") ? "" : "\n"
+            let updatedContents = existingContents + separator + append.lines.joined(separator: "\n") + "\n"
+            try updatedContents.write(to: append.fileURL, atomically: true, encoding: .utf8)
+        }
+    }
+
     func overwriteFile(at fileURL: URL, with contents: String) async throws {
+        overwriteCallCount += 1
+        if case .throwError = mode {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
         try contents.write(to: fileURL, atomically: true, encoding: .utf8)
         
         let lines = contents.components(separatedBy: .newlines)

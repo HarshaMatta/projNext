@@ -1,0 +1,305 @@
+import XCTest
+@testable import Next
+
+final class BackgroundVaultWorkerTests: XCTestCase {
+    func testReadContentsRequestsICloudDownloadAndThenReadsFile() async throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        try "- [ ] Downloaded task".write(to: fileURL, atomically: true, encoding: .utf8)
+        let ubiquitousManager = SequencedUbiquitousItemManager(statuses: [.notDownloaded, .current])
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: ubiquitousManager)
+
+        let contents = try await worker.readContents(of: fileURL)
+        XCTAssertEqual(contents, "- [ ] Downloaded task")
+        XCTAssertEqual(ubiquitousManager.startDownloadCallCount, 1)
+    }
+
+    func testReadContentsThrowsSpecificErrorWhenICloudFileIsUnavailable() async throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        try "- [ ] Task".write(to: fileURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(
+            rootURL: directory,
+            ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.unavailable])
+        )
+
+        do {
+            _ = try await worker.readContents(of: fileURL)
+            XCTFail("Expected unavailable iCloud error")
+        } catch let error as VaultFileAvailabilityError {
+            guard case .unavailable(let unavailableURL) = error else {
+                return XCTFail("Expected unavailable error, got \(error)")
+            }
+            XCTAssertEqual(unavailableURL, fileURL)
+        }
+    }
+
+    func testReadContentsTimesOutWhenICloudDownloadDoesNotFinish() async throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        try "- [ ] Task".write(to: fileURL, atomically: true, encoding: .utf8)
+        let worker = BackgroundVaultWorker(
+            bookmarkResolver: StaticBookmarkResolver(result: .success(directory)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: PassthroughFileCoordinator(),
+            ubiquitousItemManager: SequencedUbiquitousItemManager(statuses: [.downloading]),
+            ubiquitousDownloadTimeout: 0
+        )
+
+        do {
+            _ = try await worker.readContents(of: fileURL)
+            XCTFail("Expected iCloud timeout")
+        } catch let error as VaultFileAvailabilityError {
+            guard case .downloadTimedOut(let timedOutURL) = error else {
+                return XCTFail("Expected timeout error, got \(error)")
+            }
+            XCTAssertEqual(timedOutURL, fileURL)
+        }
+    }
+
+    func testCreateProjectFilesCreatesNoteFrontmatterAndTaskLedger() async throws {
+        let directory = try makeTemporaryDirectory()
+        let worker = makeWorker(
+            rootURL: directory,
+            ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous])
+        )
+
+        try await worker.createProjectFiles(named: "Garden")
+
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        let noteURL = projectsURL.appendingPathComponent("Garden.md")
+        let tasksURL = projectsURL.appendingPathComponent("Garden.tasks.md")
+        XCTAssertEqual(try String(contentsOf: noteURL, encoding: .utf8), "---\ncolor: matcha\n---\n")
+        XCTAssertEqual(try String(contentsOf: tasksURL, encoding: .utf8), "")
+    }
+
+    func testCreateProjectFilesPreservesExistingFiles() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let noteURL = projectsURL.appendingPathComponent("Garden.md")
+        let tasksURL = projectsURL.appendingPathComponent("Garden.tasks.md")
+        try "existing note".write(to: noteURL, atomically: true, encoding: .utf8)
+        try "- [ ] Existing task".write(to: tasksURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(
+            rootURL: directory,
+            ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous])
+        )
+
+        try await worker.createProjectFiles(named: "Garden")
+
+        XCTAssertEqual(try String(contentsOf: noteURL, encoding: .utf8), "existing note")
+        XCTAssertEqual(try String(contentsOf: tasksURL, encoding: .utf8), "- [ ] Existing task")
+    }
+
+    func testCreateProjectFilesUsesOneRootCoordinatedWrite() async throws {
+        let directory = try makeTemporaryDirectory()
+        let coordinator = TrackingFileCoordinator()
+        let worker = BackgroundVaultWorker(
+            bookmarkResolver: StaticBookmarkResolver(result: .success(directory)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: coordinator,
+            ubiquitousItemManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous])
+        )
+
+        try await worker.createProjectFiles(named: "Garden")
+
+        XCTAssertEqual(coordinator.writeURLs, [directory])
+    }
+
+    func testAtomicTaskAppendRollsBackEarlierLedgersAfterMidBatchFailure() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let alphaURL = projectsURL.appendingPathComponent("Alpha.tasks.md")
+        let betaURL = projectsURL.appendingPathComponent("Beta.tasks.md")
+        let generalURL = directory.appendingPathComponent("General.tasks.md")
+        let originals = [
+            alphaURL: "- [ ] Existing alpha [status: active]\n",
+            betaURL: "- [ ] Existing beta [status: active]\n",
+            generalURL: "- [ ] Existing general [status: active]\n"
+        ]
+        for (url, contents) in originals {
+            try contents.write(to: url, atomically: true, encoding: .utf8)
+        }
+
+        let fileManager = FailingNthWriteFileManager(failOnWriteNumber: 2)
+        let coordinator = TrackingFileCoordinator()
+        let worker = BackgroundVaultWorker(
+            fileManager: fileManager,
+            bookmarkResolver: StaticBookmarkResolver(result: .success(directory)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: coordinator,
+            ubiquitousItemManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous])
+        )
+
+        do {
+            try await worker.appendTaskLinesAtomically(
+                [
+                    TaskLedgerBatchAppend(
+                        fileURL: alphaURL,
+                        lines: ["- [ ] New alpha [status: active]"]
+                    ),
+                    TaskLedgerBatchAppend(
+                        fileURL: betaURL,
+                        lines: ["- [ ] New beta [status: active]"]
+                    ),
+                    TaskLedgerBatchAppend(
+                        fileURL: generalURL,
+                        lines: ["- [ ] New general [status: active]"]
+                    )
+                ]
+            )
+            XCTFail("Expected the second ledger write to fail")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteOutOfSpace)
+        }
+
+        XCTAssertEqual(coordinator.writeURLs, [directory])
+        for (url, originalContents) in originals {
+            XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), originalContents)
+        }
+    }
+
+    func testLoadSanitizesMissingAndDuplicateStableIDs() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let generalURL = directory.appendingPathComponent("General.tasks.md")
+        let repeatedID = "DD4F0E71-9D05-4E9D-BBBE-39683D53FCF2"
+        try [
+            "- [ ] Legacy task ^legacy",
+            "- [ ] First copied [status: active] <!-- id: \(repeatedID) -->",
+            "- [ ] Second copied [status: active] <!-- id: \(repeatedID) -->"
+        ].joined(separator: "\n").write(to: generalURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+
+        let result = try await worker.loadSnapshotAndParse(rootURL: directory)
+        let ids = try result.tasks.map { try XCTUnwrap($0.stableID) }
+
+        XCTAssertEqual(Set(ids).count, 3)
+        let contents = try String(contentsOf: generalURL, encoding: .utf8)
+        XCTAssertTrue(contents.contains("<!-- id:"))
+        XCTAssertTrue(contents.contains("<!-- id:"))
+        XCTAssertTrue(contents.contains("^legacy"))
+        XCTAssertTrue(contents.split(separator: "\n")[0].hasSuffix("^legacy"))
+    }
+
+    @MainActor
+    func testWorkspaceStoreSurfacesUnavailableICloudFile() async throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let worker = FakeVaultWorker(
+            tasks: [],
+            generalTasksURL: fileURL,
+            mode: .unavailable(fileURL)
+        )
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: directory)
+
+        store.reloadVaultContents()
+        await waitForAsyncStoreWork()
+
+        XCTAssertEqual(store.vaultAvailabilityState, .unavailable(fileName: "General.tasks.md"))
+        XCTAssertEqual(store.bannerMessage, "Vault file is unavailable from iCloud: General.tasks.md")
+    }
+
+    private func makeWorker(rootURL: URL, ubiquitousManager: any UbiquitousItemManaging) -> BackgroundVaultWorker {
+        BackgroundVaultWorker(
+            bookmarkResolver: StaticBookmarkResolver(result: .success(rootURL)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: PassthroughFileCoordinator(),
+            ubiquitousItemManager: ubiquitousManager
+        )
+    }
+}
+
+private final class SequencedUbiquitousItemManager: UbiquitousItemManaging, @unchecked Sendable {
+    private let lock = NSLock()
+    private var statuses: [UbiquitousItemStatus]
+    private(set) var startDownloadCallCount = 0
+
+    init(statuses: [UbiquitousItemStatus]) {
+        self.statuses = statuses
+    }
+
+    func status(for url: URL) throws -> UbiquitousItemStatus {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !statuses.isEmpty else { return .current }
+        if statuses.count == 1 { return statuses[0] }
+        return statuses.removeFirst()
+    }
+
+    func startDownloading(at url: URL) throws {
+        lock.lock()
+        startDownloadCallCount += 1
+        lock.unlock()
+    }
+}
+
+private final class TrackingFileCoordinator: FileCoordinating {
+    private(set) var writeURLs: [URL] = []
+
+    func coordinateRead<T>(at url: URL, block: (URL) throws -> T) throws -> T {
+        try block(url)
+    }
+
+    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T {
+        writeURLs.append(url)
+        return try block(url)
+    }
+}
+
+private final class FailingNthWriteFileManager: FileManaging {
+    private let underlying = FileManager.default
+    private let failOnWriteNumber: Int
+    private var writeCount = 0
+
+    init(failOnWriteNumber: Int) {
+        self.failOnWriteNumber = failOnWriteNumber
+    }
+
+    func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+        try underlying.attributesOfItem(atPath: path)
+    }
+
+    func contentsOfDirectory(
+        at url: URL,
+        includingPropertiesForKeys keys: [URLResourceKey]?,
+        options mask: FileManager.DirectoryEnumerationOptions
+    ) throws -> [URL] {
+        try underlying.contentsOfDirectory(
+            at: url,
+            includingPropertiesForKeys: keys,
+            options: mask
+        )
+    }
+
+    func fileExists(atPath path: String) -> Bool {
+        underlying.fileExists(atPath: path)
+    }
+
+    func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool) throws {
+        try underlying.createDirectory(
+            at: url,
+            withIntermediateDirectories: createIntermediates
+        )
+    }
+
+    func stringContents(of url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+
+    func writeString(_ string: String, to url: URL, atomically useAuxiliaryFile: Bool) throws {
+        writeCount += 1
+        if writeCount == failOnWriteNumber {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        try string.write(to: url, atomically: useAuxiliaryFile, encoding: .utf8)
+    }
+
+    func removeItem(at url: URL) throws {
+        try underlying.removeItem(at: url)
+    }
+}

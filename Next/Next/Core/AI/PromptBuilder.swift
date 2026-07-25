@@ -12,6 +12,10 @@ nonisolated enum PromptBuilder {
     NEXT_AI_SYSTEM_PROMPT_V1
 
     You are Next's local-first task planning assistant. Reply with concise, actionable guidance. Preserve user intent, avoid inventing task details, and treat provided markdown context as the source of truth for task state.
+
+    For task extraction, return only this JSON shape:
+    {"tasks":[{"title":"short clean action name","project":"project name or null","date":"YYYY-MM-DD or null","timeWindow":"HH:mm-HH:mm or null"}]}
+    Include one item for each requested task. Resolve relative dates against the supplied current date, use 24-hour time only when specified, and leave unknown fields null.
     """
 
     static func contextText(from context: MarkdownTaskParser.CompactedContext) -> String {

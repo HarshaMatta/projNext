@@ -1,5 +1,14 @@
 import Foundation
 
+nonisolated struct TaskLedgerBatchRollbackError: LocalizedError {
+    let writeError: Error
+    let rollbackError: Error
+
+    var errorDescription: String? {
+        "Task injection failed and rollback was incomplete: \(rollbackError.localizedDescription)"
+    }
+}
+
 actor BackgroundVaultWorker: VaultWorkering {
     private let fileManager: any FileManaging
     private let parser: any MarkdownTaskParsing
@@ -10,6 +19,8 @@ actor BackgroundVaultWorker: VaultWorkering {
     private let fileCoordinator: any FileCoordinating
     private let dateProvider: any DateProviding
     private let calendarProvider: any CalendarProviding
+    private let ubiquitousItemManager: any UbiquitousItemManaging
+    private let ubiquitousDownloadTimeout: TimeInterval
 
     init(
         parser: any MarkdownTaskParsing = MarkdownTaskParser(),
@@ -19,7 +30,9 @@ actor BackgroundVaultWorker: VaultWorkering {
         securityScopeManager: any SecurityScopeManaging = SystemSecurityScopeManager(),
         fileCoordinator: any FileCoordinating = SystemFileCoordinator(),
         dateProvider: any DateProviding = SystemDateProvider(),
-        calendarProvider: any CalendarProviding = SystemCalendarProvider()
+        calendarProvider: any CalendarProviding = SystemCalendarProvider(),
+        ubiquitousItemManager: any UbiquitousItemManaging = SystemUbiquitousItemManager(),
+        ubiquitousDownloadTimeout: TimeInterval = 30
     ) {
         self.parser = parser
         self.writer = writer
@@ -29,6 +42,8 @@ actor BackgroundVaultWorker: VaultWorkering {
         self.fileCoordinator = fileCoordinator
         self.dateProvider = dateProvider
         self.calendarProvider = calendarProvider
+        self.ubiquitousItemManager = ubiquitousItemManager
+        self.ubiquitousDownloadTimeout = ubiquitousDownloadTimeout
         self.coordinationQueue = DispatchQueue(
             label: "com.architecture.vault.coordination",
             qos: .userInitiated
@@ -36,7 +51,9 @@ actor BackgroundVaultWorker: VaultWorkering {
     }
 
     private func executeCoordinatedRead<T: Sendable>(for url: URL, block: @escaping (URL) throws -> T) async throws -> T {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+        let ubiquitousItemManager = self.ubiquitousItemManager
+        let ubiquitousDownloadTimeout = self.ubiquitousDownloadTimeout
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
             coordinationQueue.async {
                 do {
                     let rootURL = try self.bookmarkResolver.resolvedVaultURL()
@@ -48,6 +65,11 @@ actor BackgroundVaultWorker: VaultWorkering {
                         self.securityScopeManager.stopAccessing(rootURL)
                     }
 
+                    try Self.ensureUbiquitousItemIsAvailable(
+                        at: url,
+                        manager: ubiquitousItemManager,
+                        timeout: ubiquitousDownloadTimeout
+                    )
                     let value = try self.fileCoordinator.coordinateRead(at: url, block: block)
                     continuation.resume(returning: value)
                 } catch {
@@ -55,6 +77,47 @@ actor BackgroundVaultWorker: VaultWorkering {
                 }
             }
         }
+    }
+
+    private nonisolated static func ensureUbiquitousItemIsAvailable(
+        at url: URL,
+        manager: any UbiquitousItemManaging,
+        timeout: TimeInterval
+    ) throws {
+        switch try manager.status(for: url) {
+        case .notUbiquitous, .current:
+            return
+        case .unavailable:
+            throw VaultFileAvailabilityError.unavailable(url)
+        case .notDownloaded:
+            do {
+                try manager.startDownloading(at: url)
+            } catch {
+                throw VaultFileAvailabilityError.unavailable(url)
+            }
+        case .downloading:
+            break
+        }
+
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            switch try manager.status(for: url) {
+            case .notUbiquitous, .current:
+                return
+            case .unavailable:
+                throw VaultFileAvailabilityError.unavailable(url)
+            case .notDownloaded:
+                do {
+                    try manager.startDownloading(at: url)
+                } catch {
+                    throw VaultFileAvailabilityError.unavailable(url)
+                }
+            case .downloading:
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        throw VaultFileAvailabilityError.downloadTimedOut(url)
     }
 
     private func executeCoordinatedWrite<T: Sendable>(for url: URL, block: @escaping (URL) throws -> T) async throws -> T {
@@ -158,6 +221,141 @@ actor BackgroundVaultWorker: VaultWorkering {
         }
     }
 
+    func createProjectFiles(named name: String) async throws {
+        let rootURL = try bookmarkResolver.resolvedVaultURL()
+        let fileManager = self.fileManager
+        let frontmatter = "---\ncolor: matcha\n---\n"
+
+        try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
+            let projectsURL = coordinatedRootURL.appendingPathComponent("01_Projects", isDirectory: true)
+            let noteURL = projectsURL.appendingPathComponent("\(name).md")
+            let tasksURL = projectsURL.appendingPathComponent("\(name).tasks.md")
+
+            if !fileManager.fileExists(atPath: projectsURL.path) {
+                try fileManager.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+            }
+            if !fileManager.fileExists(atPath: noteURL.path) {
+                try fileManager.writeString(frontmatter, to: noteURL, atomically: true)
+            }
+            if !fileManager.fileExists(atPath: tasksURL.path) {
+                try fileManager.writeString("", to: tasksURL, atomically: true)
+            }
+        }
+    }
+
+    func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws {
+        guard !appends.isEmpty else { return }
+
+        let rootURL = try bookmarkResolver.resolvedVaultURL()
+        let fileManager = self.fileManager
+
+        try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
+            let standardizedRootURL = coordinatedRootURL.standardizedFileURL
+            let rootPathPrefix = standardizedRootURL.path.hasSuffix("/")
+                ? standardizedRootURL.path
+                : standardizedRootURL.path + "/"
+            var linesByURL: [URL: [String]] = [:]
+
+            for append in appends {
+                let targetURL = append.fileURL.standardizedFileURL
+                guard targetURL.path.hasPrefix(rootPathPrefix) else {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                linesByURL[targetURL, default: []].append(contentsOf: append.lines)
+            }
+
+            struct StagedWrite {
+                let fileURL: URL
+                let existed: Bool
+                let originalContents: String
+                let updatedContents: String
+            }
+
+            var stagedWrites: [StagedWrite] = []
+            for fileURL in linesByURL.keys.sorted(by: { $0.path < $1.path }) {
+                let directoryURL = fileURL.deletingLastPathComponent()
+                if !fileManager.fileExists(atPath: directoryURL.path) {
+                    try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+                }
+
+                let existed = fileManager.fileExists(atPath: fileURL.path)
+                let originalContents = existed ? try fileManager.stringContents(of: fileURL) : ""
+                var knownLines = Set(
+                    originalContents
+                        .components(separatedBy: .newlines)
+                        .map { $0.taskLineWithoutStableID.lowercased() }
+                )
+                var newLines: [String] = []
+                for line in linesByURL[fileURL] ?? [] {
+                    let key = line.taskLineWithoutStableID.lowercased()
+                    if knownLines.insert(key).inserted {
+                        newLines.append(line)
+                    }
+                }
+                guard !newLines.isEmpty else { continue }
+
+                let separator = originalContents.isEmpty || originalContents.hasSuffix("\n") ? "" : "\n"
+                let updatedContents = originalContents + separator + newLines.joined(separator: "\n") + "\n"
+                stagedWrites.append(
+                    StagedWrite(
+                        fileURL: fileURL,
+                        existed: existed,
+                        originalContents: originalContents,
+                        updatedContents: updatedContents
+                    )
+                )
+            }
+
+            var committedWrites: [StagedWrite] = []
+            do {
+                for stagedWrite in stagedWrites {
+                    committedWrites.append(stagedWrite)
+                    try fileManager.writeString(
+                        stagedWrite.updatedContents,
+                        to: stagedWrite.fileURL,
+                        atomically: true
+                    )
+                    let verifiedContents = try fileManager.stringContents(of: stagedWrite.fileURL)
+                    guard verifiedContents == stagedWrite.updatedContents else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                }
+            } catch {
+                let writeError = error
+                var firstRollbackError: Error?
+                for committedWrite in committedWrites.reversed() {
+                    do {
+                        if committedWrite.existed {
+                            try fileManager.writeString(
+                                committedWrite.originalContents,
+                                to: committedWrite.fileURL,
+                                atomically: true
+                            )
+                            let restoredContents = try fileManager.stringContents(of: committedWrite.fileURL)
+                            guard restoredContents == committedWrite.originalContents else {
+                                throw CocoaError(.fileWriteUnknown)
+                            }
+                        } else if fileManager.fileExists(atPath: committedWrite.fileURL.path) {
+                            try fileManager.removeItem(at: committedWrite.fileURL)
+                        }
+                    } catch {
+                        if firstRollbackError == nil {
+                            firstRollbackError = error
+                        }
+                    }
+                }
+
+                if let firstRollbackError {
+                    throw TaskLedgerBatchRollbackError(
+                        writeError: writeError,
+                        rollbackError: firstRollbackError
+                    )
+                }
+                throw writeError
+            }
+        }
+    }
+
     private nonisolated func innerEnsureFileExists(at fileURL: URL, fileManager: any FileManaging) throws {
         let directoryURL = fileURL.deletingLastPathComponent()
         if !fileManager.fileExists(atPath: directoryURL.path) {
@@ -245,13 +443,36 @@ actor BackgroundVaultWorker: VaultWorkering {
 
             var tasks: [TaskItem] = []
             var pendingReplacements: [ConflictSafeLineMutation] = []
+            var usedStableIDs = Set<String>()
 
             for (index, rawLine) in lines.enumerated() {
-                if
-                    applyingSanitization,
-                    let sanitizedLine = parser.sanitizedCheckboxLine(from: rawLine),
-                    sanitizedLine != rawLine.normalizedTaskLine
-                {
+                let parsedTask = parser.parseTaskLine(
+                    rawLine: rawLine,
+                    fileURL: fileURL,
+                    lineNumber: index,
+                    fileModificationDate: modificationDate,
+                    projectTitle: projectTitle,
+                    isGeneralTask: isGeneralTask
+                )
+                let existingStableID = parser.stableID(from: rawLine)
+                let sanitizationID: String
+                if let existingStableID, !usedStableIDs.contains(existingStableID) {
+                    sanitizationID = existingStableID
+                } else {
+                    var generatedID = UUID().uuidString
+                    while usedStableIDs.contains(generatedID) {
+                        generatedID = UUID().uuidString
+                    }
+                    sanitizationID = generatedID
+                }
+                if parsedTask != nil {
+                    usedStableIDs.insert(sanitizationID)
+                }
+
+                if applyingSanitization,
+                   parsedTask != nil,
+                   let sanitizedLine = parser.sanitizedTaskLine(from: rawLine, stableID: sanitizationID),
+                   sanitizedLine != rawLine.normalizedTaskLine {
                     pendingReplacements.append(
                         ConflictSafeLineMutation(
                             fileURL: fileURL,
@@ -263,14 +484,7 @@ actor BackgroundVaultWorker: VaultWorkering {
                     )
                 }
 
-                if let task = parser.parseTaskLine(
-                    rawLine: rawLine,
-                    fileURL: fileURL,
-                    lineNumber: index,
-                    fileModificationDate: modificationDate,
-                    projectTitle: projectTitle,
-                    isGeneralTask: isGeneralTask
-                ) {
+                if let task = parsedTask {
                     tasks.append(task)
                 }
             }

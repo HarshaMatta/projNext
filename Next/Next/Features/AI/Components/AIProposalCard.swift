@@ -1,44 +1,153 @@
 import SwiftUI
 
-struct AIProposalCard: View {
+struct AIProposalCardView: View {
     let proposal: AITaskProposal
-    let confirm: () -> Void
+    @ObservedObject var workspaceStore: WorkspaceStore
+    let confirm: (AITaskProposal) -> Void
+
+    @State private var selectedItemIDs: Set<AITaskProposalItem.ID>
+    @State private var isDiscarded = false
+
+    init(
+        proposal: AITaskProposal,
+        workspaceStore: WorkspaceStore,
+        confirm: @escaping (AITaskProposal) -> Void
+    ) {
+        self.proposal = proposal
+        self.workspaceStore = workspaceStore
+        self.confirm = confirm
+        _selectedItemIDs = State(initialValue: Set(proposal.items.filter(\.isSelected).map(\.id)))
+    }
+
+    private var selectedCount: Int { selectedItemIDs.count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        if !isDiscarded {
+            VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Proposed task", systemImage: "checkmark.square")
-                    .font(.caption.weight(.semibold))
+                Label("Proposed tasks", systemImage: "checkmark.square")
+                    .font(.organicMono(11, weight: .semibold))
                     .foregroundStyle(Color.inkMuted)
 
                 Spacer()
 
-                Button(action: confirm) {
-                    Text("Approve")
-                        .font(.caption.weight(.semibold))
+                Button {
+                    confirm(selectedProposal)
+                } label: {
+                    Text("Approve Selected (\(selectedCount))")
+                        .font(.editorialSans(12, weight: .semibold))
                         .foregroundStyle(Color.inkPrimary)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(Color.surfaceSuccess, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .disabled(selectedCount == 0)
+                .opacity(selectedCount == 0 ? 0.45 : 1)
+
+                Button("Discard") {
+                    isDiscarded = true
+                }
+                .font(.editorialSans(12, weight: .medium))
+                .foregroundStyle(Color.inkSecondary)
+                .buttonStyle(.plain)
             }
 
-            Text(proposal.displayText)
-                .font(.body.weight(.medium))
-                .foregroundStyle(Color.inkPrimary)
-                .lineLimit(2)
+            VStack(spacing: 0) {
+                ForEach(proposal.items) { item in
+                    proposalRow(item)
+                    if item.id != proposal.items.last?.id {
+                        Divider().overlay(PaperTheme.softLine)
+                    }
+                }
+            }
+            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine, shadow: false)
+            }
+            .padding(12)
+            .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(PaperTheme.softLine, lineWidth: 0.5)
+            }
+        }
+    }
 
-            Text("\(proposal.preferredProjectTitle ?? "General")  ·  \(proposal.proposedTaskLine)")
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(Color.inkSecondary)
-                .lineLimit(2)
+    private func proposalRow(_ item: AITaskProposalItem) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Toggle("", isOn: selectionBinding(for: item.id))
+                .labelsHidden()
+                .toggleStyle(.checkbox)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.displayText)
+                    .font(.editorialSans(14, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                HStack(spacing: 6) {
+                    Text(item.targetProject)
+                        .font(.organicMono(10, weight: .medium))
+                        .foregroundStyle(Color.inkSecondary)
+
+                    if isNewProject(item.targetProject) {
+                        Text("✨ New Project")
+                            .font(.organicMono(10, weight: .semibold))
+                            .foregroundStyle(Color.inkPrimary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceSuccess, in: Capsule())
+                    }
+
+                    if let date = date(from: item.proposedTaskLine) {
+                        Text(date)
+                            .font(.organicMono(10, weight: .medium))
+                            .foregroundStyle(Color.inkSecondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceAccentSelected, in: Capsule())
+                    }
+                }
+            }
+            Spacer(minLength: 0)
         }
-        .padding(12)
-        .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(PaperTheme.softLine, lineWidth: 0.5)
+        .padding(10)
+    }
+
+    private var selectedProposal: AITaskProposal {
+        AITaskProposal(
+            id: proposal.id,
+            items: proposal.items.map {
+                AITaskProposalItem(
+                    id: $0.id,
+                    displayText: $0.displayText,
+                    proposedTaskLine: $0.proposedTaskLine,
+                    preferredProjectTitle: $0.preferredProjectTitle,
+                    isSelected: selectedItemIDs.contains($0.id)
+                )
+            }
+        )
+    }
+
+    private func selectionBinding(for itemID: AITaskProposalItem.ID) -> Binding<Bool> {
+        Binding(
+            get: { selectedItemIDs.contains(itemID) },
+            set: { isSelected in
+                if isSelected { selectedItemIDs.insert(itemID) }
+                else { selectedItemIDs.remove(itemID) }
+            }
+        )
+    }
+
+    private func isNewProject(_ project: String) -> Bool {
+        project != "General" && !workspaceStore.projects.contains {
+            $0.title.caseInsensitiveCompare(project) == .orderedSame
         }
+    }
+
+    private func date(from taskLine: String) -> String? {
+        guard let match = taskLine.range(of: #"\[date:\s*([^\]]+)\]"#, options: .regularExpression) else { return nil }
+        return String(taskLine[match])
+            .replacingOccurrences(of: "[date:", with: "")
+            .replacingOccurrences(of: "]", with: "")
+            .normalizedWhitespace()
     }
 }

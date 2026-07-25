@@ -48,6 +48,48 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(bookmarkStorage.calls, ["restore", "link:/tmp/Vault"])
     }
 
+    func testEnsureProjectExistsReturnsExistingCaseInsensitiveRouteWithoutWriting() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let worker = FakeVaultWorker(
+            tasks: [],
+            routes: [ProjectVaultRoute(title: "Garden", noteURL: nil, tasksURL: nil)],
+            generalTasksURL: rootURL.appendingPathComponent("General.tasks.md")
+        )
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyVaultSnapshot(
+            tasks: [],
+            routes: [ProjectVaultRoute(title: "Garden", noteURL: nil, tasksURL: nil)],
+            generalTasksURL: rootURL.appendingPathComponent("General.tasks.md")
+        )
+
+        let resolvedName = try await store.ensureProjectExists(named: "garden")
+        let createdNames = await worker.createdProjectNames
+
+        XCTAssertEqual(resolvedName, "Garden")
+        XCTAssertEqual(createdNames, [])
+    }
+
+    func testEnsureProjectExistsCreatesOnlyMissingProjectWithoutReloading() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let worker = FakeVaultWorker(
+            tasks: [],
+            generalTasksURL: rootURL.appendingPathComponent("General.tasks.md")
+        )
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyVaultSnapshot(
+            tasks: [],
+            routes: [],
+            generalTasksURL: rootURL.appendingPathComponent("General.tasks.md")
+        )
+
+        let resolvedName = try await store.ensureProjectExists(named: "  Garden  ")
+        let createdNames = await worker.createdProjectNames
+
+        XCTAssertEqual(resolvedName, "Garden")
+        XCTAssertEqual(createdNames, ["Garden"])
+        XCTAssertTrue(store.projectRoutes.isEmpty)
+    }
+
     func testOptimisticToggleUpdatesImmediatelyThenPersists() async throws {
         let fixture = try makeStoreFixture(mode: .success)
         fixture.store.linkWorkspaceFolder(at: fixture.rootURL)
@@ -127,7 +169,7 @@ final class WorkspaceStoreTests: XCTestCase {
 
         let matchingTasks = store.currentTasks.filter { $0.displayDescription == "Flying" }
         XCTAssertEqual(matchingTasks.count, 1)
-        XCTAssertEqual(matchingTasks.first?.rawLine, "- [ ] Flying [status: active]")
+        XCTAssertEqual(matchingTasks.first?.rawLine.taskLineWithoutStableID, "- [ ] Flying [status: active]")
     }
 
     func testReorderTasksOptimisticallyUpdatesAndOverwritesFile() async throws {
@@ -229,6 +271,10 @@ private final class RecordingTaskMutationService: TaskMutating {
 
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?) {
         calls.append("inject:\(prompt)")
+    }
+
+    func injectTasks(_ linesByProject: [String: [String]]) async throws {
+        calls.append("injectTasks:\(linesByProject.count)")
     }
 
     func toggleCompletion(for block: ScheduleBlock) {

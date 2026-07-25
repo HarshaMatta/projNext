@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AIChatMessageBubble: View {
     let message: ChatMessage
+    @ObservedObject var workspaceStore: WorkspaceStore
     let confirmProposal: (AITaskProposal) -> Void
 
     @State private var isHovered = false
@@ -73,8 +74,8 @@ struct AIChatMessageBubble: View {
             }
 
             if let proposal = message.proposal {
-                AIProposalCard(proposal: proposal) {
-                    confirmProposal(proposal)
+                AIProposalCardView(proposal: proposal, workspaceStore: workspaceStore) { selectedProposal in
+                    confirmProposal(selectedProposal)
                 }
             }
         }

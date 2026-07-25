@@ -143,15 +143,14 @@ nonisolated struct AITierRouter: AIProviding {
     ) -> String {
         return """
         You are a task scheduling parser. Today is \(Self.dateFormatter.string(from: .now)).
-        Return ONLY one JSON object with exactly these fields:
-        {"title":"short clean action name","date":"YYYY-MM-DD or null","time":"HH:mm-HH:mm or null","project":"project name or General","status":"scheduled or active"}
+        Return ONLY JSON matching the task-extraction shape in the system instructions.
 
         Rules:
         - title must be a short clean action name, never a copy of the user's sentence.
         - resolve relative dates against today's date.
         - use 24-hour time only when the user specifies a time.
-        - status is "scheduled" only when both date and time are present; otherwise "active".
-        - project defaults to "General".
+        - include one item for each requested task.
+        - leave project null when no project was specified.
 
         Workspace context:
         \(context.flaggedLines.joined(separator: "\n"))

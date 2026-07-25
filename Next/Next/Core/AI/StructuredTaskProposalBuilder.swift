@@ -1,11 +1,14 @@
 import Foundation
 
 nonisolated struct StructuredTaskPayload: Decodable, Sendable {
+    let tasks: [StructuredTaskItem]
+}
+
+nonisolated struct StructuredTaskItem: Decodable, Sendable {
     let title: String
-    let date: String?
-    let time: String?
     let project: String?
-    let status: String?
+    let date: String?
+    let timeWindow: String?
 }
 
 nonisolated enum StructuredTaskProposalBuilder {
@@ -13,12 +16,49 @@ nonisolated enum StructuredTaskProposalBuilder {
         from payload: StructuredTaskPayload,
         originalPrompt: String
     ) -> AIProviderResponse {
+        proposal(from: payload.tasks, originalPrompt: originalPrompt)
+    }
+
+    static func proposal(
+        from batch: AppleGeneratedTaskBatch,
+        originalPrompt: String
+    ) -> AIProviderResponse {
+        proposal(
+            from: batch.tasks.map {
+                StructuredTaskItem(
+                    title: $0.title,
+                    project: $0.project,
+                    date: $0.date,
+                    timeWindow: $0.timeWindow
+                )
+            },
+            originalPrompt: originalPrompt
+        )
+    }
+
+    private static func proposal(
+        from taskItems: [StructuredTaskItem],
+        originalPrompt: String
+    ) -> AIProviderResponse {
+        .proposal(
+            AITaskProposal(
+                items: taskItems.map {
+                    proposalItem(from: $0, originalPrompt: originalPrompt)
+                }
+            )
+        )
+    }
+
+    private static func proposalItem(
+        from payload: StructuredTaskItem,
+        originalPrompt: String
+    ) -> AITaskProposalItem {
         let title = TaskRequestTitleExtractor.title(
             from: originalPrompt,
             suggestedTitle: payload.title
         )
         let date = validDate(payload.date)
-        let time = validTime(payload.time)
+        let time = validTime(payload.timeWindow)
         let status = date != nil && time != nil ? "scheduled" : "active"
         let normalizedProject = payload.project?.normalizedWhitespace()
         let project = normalizedProject?.isEmpty == false ? normalizedProject : "General"
@@ -27,13 +67,11 @@ nonisolated enum StructuredTaskProposalBuilder {
         if let date { taskLine += " [date: \(date)]" }
         if let time { taskLine += " [time: \(time)]" }
 
-        return .proposal(
-            AITaskProposal(
-                id: UUID(),
-                displayText: title,
-                proposedTaskLine: taskLine,
-                preferredProjectTitle: project
-            )
+        return AITaskProposalItem(
+            id: UUID(),
+            displayText: title,
+            proposedTaskLine: taskLine,
+            preferredProjectTitle: project
         )
     }
 

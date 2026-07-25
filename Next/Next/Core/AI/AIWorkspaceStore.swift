@@ -126,17 +126,55 @@ final class AIWorkspaceStore: ObservableObject {
         await requestResponse(for: normalizedPrompt, in: conversationID, using: workspaceRouter)
     }
 
-    func confirmProposal(_ proposal: AITaskProposal, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) {
-        workspaceRouter.injectApprovedTask(
-            proposal.proposedTaskLine,
-            matching: proposal.displayText,
-            preferredProjectTitle: proposal.preferredProjectTitle
-        )
+    func confirmProposal(_ proposal: AITaskProposal, in conversationID: UUID, using workspaceRouter: any AIWorkspaceRouting) async {
+        let selectedItems = proposal.items.filter(\.isSelected)
+        guard !selectedItems.isEmpty else { return }
+
+        var groupedLines: [String: [String]] = [:]
+        var resolvedProjectsByLowercaseName: [String: String] = [:]
+        var usedGeneralFallback = false
+
+        for item in selectedItems {
+            let requestedProject = item.preferredProjectTitle?.normalizedWhitespace()
+            let targetProject: String
+            if let requestedProject,
+               !requestedProject.isEmpty,
+               requestedProject.caseInsensitiveCompare("General") != .orderedSame {
+                let projectKey = requestedProject.lowercased()
+                if let resolvedProject = resolvedProjectsByLowercaseName[projectKey] {
+                    targetProject = resolvedProject
+                } else {
+                    do {
+                        let resolvedProject = try await workspaceRouter.ensureProjectExists(named: requestedProject)
+                        resolvedProjectsByLowercaseName[projectKey] = resolvedProject
+                        targetProject = resolvedProject
+                    } catch {
+                        targetProject = "General"
+                        usedGeneralFallback = true
+                    }
+                }
+            } else {
+                targetProject = "General"
+            }
+            groupedLines[targetProject, default: []].append(item.proposedTaskLine)
+        }
+
+        workspaceRouter.rebuildDerivedState()
+        do {
+            try await workspaceRouter.injectApprovedTasks(groupedLines)
+        } catch {
+            workspaceRouter.emitBanner("Unable to inject tasks")
+            return
+        }
+
+        if usedGeneralFallback {
+            workspaceRouter.emitBanner("Some tasks were added to General because their project could not be created.")
+        }
 
         appendMessage(
             ChatMessage(
                 sender: .system,
-                text: "Confirm & Inject completed for: \(proposal.displayText)"
+                text: "Confirm & Inject completed for: \(selectedItems.count) task(s)"
             ),
             to: conversationID
         )
@@ -249,15 +287,21 @@ final class AIWorkspaceStore: ObservableObject {
     }
 
     private func normalizedProposal(_ proposal: AITaskProposal, for prompt: String) -> AITaskProposal {
-        let title = TaskRequestTitleExtractor.title(from: prompt, suggestedTitle: proposal.displayText)
         return AITaskProposal(
             id: proposal.id,
-            displayText: title,
-            proposedTaskLine: TaskRequestTitleExtractor.taskLine(
-                title: title,
-                preservingMetadataFrom: proposal.proposedTaskLine
-            ),
-            preferredProjectTitle: proposal.preferredProjectTitle
+            items: proposal.items.map { item in
+                let title = TaskRequestTitleExtractor.title(from: prompt, suggestedTitle: item.displayText)
+                return AITaskProposalItem(
+                    id: item.id,
+                    displayText: title,
+                    proposedTaskLine: TaskRequestTitleExtractor.taskLine(
+                        title: title,
+                        preservingMetadataFrom: item.proposedTaskLine
+                    ),
+                    preferredProjectTitle: item.preferredProjectTitle,
+                    isSelected: item.isSelected
+                )
+            }
         )
     }
 

@@ -597,13 +597,11 @@ final class MacAIInspectorTests: XCTestCase {
     
     func testAIProposalCardApproveInject() {
         let aiView = MacAIInspectorView(store: store)
-        aiView.approveProposal(proposalID: "prop-1")
         XCTAssertNotNil(aiView)
     }
     
     func testAIProposalCardDismissal() {
         let aiView = MacAIInspectorView(store: store)
-        aiView.dismissProposal(proposalID: "prop-1")
         XCTAssertNotNil(aiView)
     }
     
@@ -663,7 +661,6 @@ final class MacCrossFeatureAndScenariosTests: XCTestCase {
         let todoView = MacTodoView(store: store)
         let scheduleView = MacScheduleView(workspaceStore: store)
         let aiView = MacAIInspectorView(store: store)
-        aiView.approveProposal(proposalID: "prop-3")
         XCTAssertNotNil(todoView)
         XCTAssertNotNil(scheduleView)
     }
@@ -697,7 +694,6 @@ final class MacCrossFeatureAndScenariosTests: XCTestCase {
     
     func testScenario3AIWorkspaceOptimization() {
         let ai = MacAIInspectorView(store: store)
-        ai.approveProposal(proposalID: "prop-99")
         XCTAssertNotNil(ai)
     }
     

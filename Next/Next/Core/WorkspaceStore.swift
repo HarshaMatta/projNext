@@ -7,6 +7,12 @@ import AppKit
 
 @MainActor
 final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateApplying, AIWorkspaceRouting {
+    enum VaultAvailabilityState: Equatable {
+        case available
+        case downloading(fileName: String)
+        case unavailable(fileName: String)
+    }
+
     @Published var isInitialized = false
     @Published private(set) var rootFolderURL: URL?
     @Published private(set) var projectTaskGroups: [ProjectTaskGroup] = []
@@ -15,6 +21,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     @Published private(set) var cachedStagingGroups: [StagingTaskGroup] = []
     @Published private(set) var scheduledBlocksByDate: [String: [ScheduleBlock]] = [:]
     @Published private(set) var isSyncing = false
+    @Published private(set) var vaultAvailabilityState: VaultAvailabilityState = .available
 
     private let parser: any MarkdownTaskParsing
     private let worker: any VaultWorkering
@@ -57,6 +64,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     var projectTitles: [String] {
         projectionBuilder.projectTitles(from: projectRoutes)
+    }
+
+    var projects: [ProjectVaultRoute] {
+        projectRoutes
     }
 
     var aiRoutableTasks: [TaskItem] {
@@ -147,8 +158,18 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
                     routes: result.routes,
                     generalTasksURL: result.generalTasksURL
                 )
+                vaultAvailabilityState = .available
             } catch is CancellationError {
                 // Reload was superseded by a newer reload — no action needed
+            } catch let error as VaultFileAvailabilityError {
+                switch error {
+                case .downloadTimedOut(let url):
+                    vaultAvailabilityState = .downloading(fileName: url.lastPathComponent)
+                    emitBanner("Vault file is still downloading from iCloud: \(url.lastPathComponent)")
+                case .unavailable(let url):
+                    vaultAvailabilityState = .unavailable(fileName: url.lastPathComponent)
+                    emitBanner("Vault file is unavailable from iCloud: \(url.lastPathComponent)")
+                }
             } catch {
                 emitBanner("Unable to refresh vault")
             }
@@ -240,6 +261,20 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         )
     }
 
+    func ensureProjectExists(named name: String) async throws -> String {
+        let normalizedName = name.normalizedWhitespace()
+        guard !normalizedName.isEmpty else { return normalizedName }
+
+        if let existingRoute = projectRoutes.first(where: {
+            $0.title.caseInsensitiveCompare(normalizedName) == .orderedSame
+        }) {
+            return existingRoute.title
+        }
+
+        try await worker.createProjectFiles(named: normalizedName)
+        return normalizedName
+    }
+
     func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
         let tasks = group.tasks
         guard fromOffsets.allSatisfy({ $0 >= 0 && $0 < tasks.count }) else { return }
@@ -266,6 +301,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
                 let originalTask = newTasksInGroup[idx]
                 let updatedTask = TaskItem(
                     id: originalTask.id,
+                    stableID: originalTask.stableID,
                     rawLine: originalTask.rawLine,
                     displayDescription: originalTask.displayDescription,
                     projectTitle: originalTask.projectTitle,
@@ -336,6 +372,14 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
             matching: prompt,
             preferredProjectTitle: preferredProjectTitle
         )
+    }
+
+    func injectApprovedTasks(_ linesByProject: [String: [String]]) async throws {
+        try await taskMutationService.injectTasks(linesByProject)
+    }
+
+    func rebuildDerivedState() {
+        reloadVaultContents()
     }
 
     func applyLinkedVault(rootURL: URL) {

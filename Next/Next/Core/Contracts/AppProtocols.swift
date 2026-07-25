@@ -45,6 +45,7 @@ protocol TaskMutating: AnyObject {
     )
     func appendAIContext(_ text: String, matching prompt: String)
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
+    func injectTasks(_ linesByProject: [String: [String]]) async throws
     func toggleCompletion(for block: ScheduleBlock)
     func updateTaskInterval(for block: ScheduleBlock, to newInterval: TimeIntervalBlock)
     func updateProjectColor(for projectTitle: String, to newPalette: ProjectPalette)
@@ -66,6 +67,10 @@ protocol AIWorkspaceRouting: AnyObject {
     var aiRoutableTasks: [TaskItem] { get }
     func appendAIContext(_ text: String, matching prompt: String)
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
+    func injectApprovedTasks(_ linesByProject: [String: [String]]) async throws
+    func ensureProjectExists(named name: String) async throws -> String
+    func rebuildDerivedState()
+    func emitBanner(_ message: String)
     func completeTask(_ task: TaskItem)
 }
 
@@ -80,9 +85,64 @@ nonisolated protocol MarkdownTaskParsing: Sendable {
     ) -> TaskItem?
 
     func sanitizedCheckboxLine(from rawLine: String) -> String?
+    func sanitizedTaskLine(from rawLine: String, stableID: String) -> String?
+    func stableID(from rawLine: String) -> String?
     func generalTransferLine(from rawLine: String) -> String?
     func removingToken(named tokenName: String, in rawLine: String) -> String
     func upsertingToken(named tokenName: String, value: String, in rawLine: String) -> String
+}
+
+nonisolated enum VaultFileAvailabilityError: Error, LocalizedError, Sendable {
+    case downloadTimedOut(URL)
+    case unavailable(URL)
+
+    var errorDescription: String? {
+        switch self {
+        case .downloadTimedOut(let url):
+            return "\(url.lastPathComponent) is still downloading from iCloud."
+        case .unavailable(let url):
+            return "\(url.lastPathComponent) is unavailable in iCloud."
+        }
+    }
+}
+
+nonisolated enum UbiquitousItemStatus: Sendable {
+    case notUbiquitous
+    case current
+    case notDownloaded
+    case downloading
+    case unavailable
+}
+
+nonisolated protocol UbiquitousItemManaging: Sendable {
+    func status(for url: URL) throws -> UbiquitousItemStatus
+    func startDownloading(at url: URL) throws
+}
+
+nonisolated struct SystemUbiquitousItemManager: UbiquitousItemManaging {
+    func status(for url: URL) throws -> UbiquitousItemStatus {
+        let values = try url.resourceValues(forKeys: [
+            .isUbiquitousItemKey,
+            .ubiquitousItemDownloadingStatusKey
+        ])
+        guard values.isUbiquitousItem == true else { return .notUbiquitous }
+
+        switch values.ubiquitousItemDownloadingStatus {
+        case URLUbiquitousItemDownloadingStatus.current,
+             URLUbiquitousItemDownloadingStatus.downloaded:
+            return .current
+        case URLUbiquitousItemDownloadingStatus.notDownloaded:
+            return .notDownloaded
+        case nil:
+            return .unavailable
+        default:
+            return .downloading
+        }
+    }
+
+    func startDownloading(at url: URL) throws {
+        try FileManager.default.startDownloadingUbiquitousItem(at: url)
+    }
 }
 
 nonisolated protocol AIProviding {
@@ -119,6 +179,7 @@ nonisolated protocol FileManaging: AnyObject {
     func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool) throws
     func stringContents(of url: URL) throws -> String
     func writeString(_ string: String, to url: URL, atomically useAuxiliaryFile: Bool) throws
+    func removeItem(at url: URL) throws
 }
 
 nonisolated extension FileManager: FileManaging {
@@ -233,6 +294,8 @@ nonisolated protocol VaultWorkering: AnyObject {
     func readContents(of fileURL: URL) async throws -> String
     func ensureVaultStructure(at rootURL: URL) async throws
     func ensureFileExists(at fileURL: URL) async throws
+    func createProjectFiles(named name: String) async throws
+    func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette
     func overwriteFile(at fileURL: URL, with contents: String) async throws
     func flush()
