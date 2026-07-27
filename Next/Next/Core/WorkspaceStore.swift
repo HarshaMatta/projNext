@@ -287,6 +287,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         return normalizedName
     }
 
+    func defaultStagingVisibleDates() -> [String] {
+        projectionBuilder.defaultStagingVisibleDates()
+    }
+
     func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
         let tasks = group.tasks
         guard fromOffsets.allSatisfy({ $0 >= 0 && $0 < tasks.count }) else { return }

@@ -7,6 +7,7 @@ enum LocalIntent: Equatable, Sendable {
 
 enum AIResponseIntent: Equatable, Sendable {
     case taskExtraction
+    case batchSchedule
     case conversation
 }
 
@@ -31,6 +32,9 @@ nonisolated struct IntentRouter: Sendable {
         guard !trimmedInput.isEmpty else { return .conversation }
 
         let lowercasedInput = trimmedInput.lowercased()
+        if isBatchScheduleIntent(lowercasedInput) {
+            return .batchSchedule
+        }
         if containsDefinitiveConversationalLanguage(lowercasedInput) {
             return .conversation
         }
@@ -142,5 +146,17 @@ nonisolated struct IntentRouter: Sendable {
                 .filter { !$0.isEmpty }
         )
         return terms.contains(where: words.contains)
+    }
+
+    private func isBatchScheduleIntent(_ input: String) -> Bool {
+        let phrases = [
+            "plan my week",
+            "batch schedule",
+            "auto schedule",
+            "organize my week",
+            "schedule my backlog",
+            "schedule week"
+        ]
+        return phrases.contains { input.contains($0) }
     }
 }

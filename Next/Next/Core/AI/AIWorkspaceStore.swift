@@ -212,6 +212,41 @@ final class AIWorkspaceStore: ObservableObject {
             break
         }
 
+        if intentRouter.responseIntent(for: prompt) == .batchSchedule {
+            let targetDates = workspaceRouter.defaultStagingVisibleDates()
+            let existingSchedule = workspaceRouter.scheduledBlocksByDate
+            let stagingTasks = (workspaceRouter as? WorkspaceStore)?.stagingBacklogTasks ?? []
+            let proposals = SchedulingConstraintSolver.proposeWeekPlan(
+                stagingTasks: stagingTasks,
+                targetDates: targetDates,
+                existingSchedule: existingSchedule
+            )
+
+            if proposals.isEmpty {
+                appendMessage(ChatMessage(sender: .assistant, text: "I checked your workspace, but couldn't find any unassigned staging tasks that fit into free schedule slots for this week."), to: conversationID)
+            } else {
+                let proposalItems = proposals.map { req in
+                    AITaskProposalItem(
+                        id: UUID(),
+                        displayText: req.task.displayDescription,
+                        proposedTaskLine: req.updatedLine,
+                        preferredProjectTitle: req.task.projectTitle,
+                        isSelected: true
+                    )
+                }
+                let proposal = AITaskProposal(
+                    id: UUID(),
+                    items: proposalItems
+                )
+                appendMessage(ChatMessage(sender: .assistant, text: "Here is your proposed week schedule based on priority and duration estimates:", proposal: proposal), to: conversationID)
+            }
+
+            if respondingConversationID == conversationID {
+                respondingConversationID = nil
+            }
+            return
+        }
+
         let referencedDates = extractReferencedDates(from: prompt)
         let referencedKeywords = extractReferencedKeywords(
             from: prompt,

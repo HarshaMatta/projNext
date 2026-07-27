@@ -81,7 +81,7 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
         let prompt = modelPrompt(messages: messages, context: context)
 
         switch intentRouter.responseIntent(for: userPrompt) {
-        case .taskExtraction:
+        case .taskExtraction, .batchSchedule:
             let response = try await session.respond(
                 to: taskExtractionPrompt(userPrompt: userPrompt, basePrompt: prompt),
                 generating: AppleGeneratedTaskBatch.self

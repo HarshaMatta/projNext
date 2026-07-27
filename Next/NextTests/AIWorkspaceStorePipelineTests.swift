@@ -257,6 +257,12 @@ private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
         Array(Set(aiRoutableTasks.map(\.projectTitle))).sorted()
     }
 
+    var scheduledBlocksByDate: [String: [ScheduleBlock]] = [:]
+
+    func defaultStagingVisibleDates() -> [String] {
+        ["2026-08-01", "2026-08-02", "2026-08-03"]
+    }
+
     init(tasks: [TaskItem]) {
         aiRoutableTasks = tasks
     }

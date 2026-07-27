@@ -111,6 +111,8 @@ protocol BookmarkStoring: AnyObject {
 protocol AIWorkspaceRouting: AnyObject {
     var projectTitles: [String] { get }
     var aiRoutableTasks: [TaskItem] { get }
+    var scheduledBlocksByDate: [String: [ScheduleBlock]] { get }
+    func defaultStagingVisibleDates() -> [String]
     func appendAIContext(_ text: String, matching prompt: String)
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
     func injectApprovedTasks(_ linesByProject: [String: [String]]) async throws

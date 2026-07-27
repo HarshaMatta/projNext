@@ -87,4 +87,21 @@ final class IntentRouterTests: XCTestCase {
             )
         }
     }
+
+    func testResponseIntentRoutesWeekPlanningToBatchSchedule() {
+        let prompts = [
+            "Plan my week",
+            "Batch schedule my tasks",
+            "Auto schedule my backlog",
+            "Organize my week"
+        ]
+
+        for prompt in prompts {
+            XCTAssertEqual(
+                router.responseIntent(for: prompt),
+                .batchSchedule,
+                "Expected batchSchedule intent for: \(prompt)"
+            )
+        }
+    }
 }
