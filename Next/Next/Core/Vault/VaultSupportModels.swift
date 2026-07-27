@@ -178,6 +178,7 @@ nonisolated enum RecurrenceFrequency: String, Codable, Sendable, CaseIterable {
     case daily
     case weekly
     case monthly
+    case yearly
 
     init?(tokenValue: String) {
         self.init(rawValue: tokenValue.normalizedWhitespace().lowercased())

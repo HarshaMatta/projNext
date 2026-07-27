@@ -178,6 +178,7 @@ struct MacScheduleView: View {
     @State private var isAvailabilitySettingsPresented = false
     @State private var externalCalendarBlocks: [String: [ScheduleBlock]] = [:]
     @ObservedObject private var calendarService = SystemCalendarService.shared
+    @EnvironmentObject private var handoffController: HandoffController
 
     init(workspaceStore: WorkspaceStore, walkthroughController: WalkthroughController? = nil) {
         self.workspaceStore = workspaceStore
@@ -440,9 +441,19 @@ struct MacScheduleView: View {
                     existingSchedule: scheduleIncludingCalendarBusyTime,
                     availability: workspaceStore.availabilityModel,
                     onApply: { requests in
-                        workspaceStore.applyBatch(requests)
-                        workspaceStore.emitBanner("Applying \(requests.count) planned placement(s)")
-                        weekPlanProposal = nil
+                        do {
+                            let result = try await workspaceStore.applyBatchAndWait(requests)
+                            guard result == .success else {
+                                workspaceStore.emitBanner("Week plan changed outside Next — nothing was written")
+                                return false
+                            }
+                            workspaceStore.emitBanner("Applied \(requests.count) planned placement(s)")
+                            weekPlanProposal = nil
+                            return true
+                        } catch {
+                            workspaceStore.emitBanner("Unable to apply week plan — nothing was written")
+                            return false
+                        }
                     },
                     onReplan: {
                         weekPlanProposal = nil
@@ -469,6 +480,20 @@ struct MacScheduleView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .macRequestNewScheduleEvent)) { _ in
             createNewEvent()
+        }
+        .onChange(of: workspaceStore.isWeekPlanPreviewRequested) { _, requested in
+            guard requested, workspaceStore.consumeWeekPlanPreviewRequest() else { return }
+            selectedSpan = .week
+            autoPlanWeek()
+        }
+        .onAppear {
+            NotificationCenter.default.post(name: .nextHandoffScheduleViewed, object: Self.isoDateFormatter.string(from: centerDate))
+            guard workspaceStore.consumeWeekPlanPreviewRequest() else { return }
+            selectedSpan = .week
+            autoPlanWeek()
+        }
+        .onChange(of: centerDate) { _, date in
+            NotificationCenter.default.post(name: .nextHandoffScheduleViewed, object: Self.isoDateFormatter.string(from: date))
         }
         .task(id: visibleDays.map(\.date)) {
             await refreshCalendarOverlay()

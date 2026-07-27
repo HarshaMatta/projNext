@@ -802,49 +802,17 @@ final class TaskMutationService: TaskMutating {
                     contents = try await worker.readContents(of: noteURL)
                 }
 
-                let updatedContents: String
-                if fileExists {
-                    var lines = contents.components(separatedBy: .newlines)
-                    let firstDashIndex = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == "---" }
-                    let secondDashIndex = firstDashIndex.flatMap { firstIdx in
-                        lines[(firstIdx + 1)...].firstIndex { $0.trimmingCharacters(in: .whitespaces) == "---" }
-                    }
-
-                    if let firstIdx = firstDashIndex, let secondIdx = secondDashIndex {
-                        let colorLineIndex = lines[(firstIdx + 1)..<secondIdx].firstIndex { line in
-                            line.trimmingCharacters(in: .whitespaces).hasPrefix("color:")
-                        }
-                        if let colorIdx = colorLineIndex {
-                            lines[colorIdx] = "color: \"\(newPalette.rawValue)\""
-                        } else {
-                            let titleLineIndex = lines[(firstIdx + 1)..<secondIdx].firstIndex { line in
-                                line.trimmingCharacters(in: .whitespaces).hasPrefix("title:")
-                            }
-                            if let titleIdx = titleLineIndex {
-                                lines.insert("color: \"\(newPalette.rawValue)\"", at: titleIdx + 1)
-                            } else {
-                                lines.insert("color: \"\(newPalette.rawValue)\"", at: firstIdx + 1)
-                            }
-                        }
-                        updatedContents = lines.joined(separator: lineSeparator(in: contents))
-                    } else {
-                        let header = """
-                        ---
-                        title: "\(projectTitle)"
-                        color: "\(newPalette.rawValue)"
-                        ---
-                        
-                        """
-                        updatedContents = header + contents
-                    }
-                } else {
-                    updatedContents = """
-                    ---
-                    title: "\(projectTitle)"
-                    color: "\(newPalette.rawValue)"
-                    ---
-                    """
-                }
+                // Keep unrecognised YAML and the original line-ending convention
+                // byte-for-byte where possible. This is the only frontmatter
+                // mutation path and the coordinated writer performs the conflict
+                // check immediately before the write.
+                let updatedContents = ProjectFrontmatterParser().mutating(
+                    contents: contents,
+                    updates: [
+                        "title": "\"\(projectTitle)\"",
+                        "color": "\"\(newPalette.rawValue)\""
+                    ]
+                )
 
                 if case .conflict = try await worker.overwriteFile(
                     at: noteURL,
@@ -1104,6 +1072,8 @@ final class TaskMutationService: TaskMutating {
             nextDate = calendar.date(byAdding: .day, value: 7, to: baseDate)
         case .monthly:
             nextDate = calendar.date(byAdding: .month, value: 1, to: baseDate)
+        case .yearly:
+            nextDate = calendar.date(byAdding: .year, value: 1, to: baseDate)
         }
 
         guard let nextDate = nextDate else { return }

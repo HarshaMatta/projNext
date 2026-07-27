@@ -20,6 +20,9 @@ struct MacTodoView: View {
     @State private var draggedTask: TaskItem? = nil
     @State private var editingTask: TaskItem? = nil
     @State private var colorEditingGroup: ProjectTaskGroup? = nil
+    @State private var isExportingTasks = false
+    @State private var exportDocument = TaskExportDocument(markdownContent: "")
+    @State private var previewURL: URL?
     @FocusState private var isQuickAddFocused: Bool
 
     init(
@@ -167,7 +170,7 @@ struct MacTodoView: View {
 
                                                 Spacer()
 
-                                                Text("\(completedTasks.count)")
+                                                Text(String(completedTasks.count))
                                                     .font(.organicMono(10, weight: .medium))
                                                     .foregroundStyle(Color.inkMuted)
                                             }
@@ -216,6 +219,47 @@ struct MacTodoView: View {
             }
         }
         .background(Color.canvas)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Button("Export Tasks") {
+                        exportDocument = TaskExportDocument(
+                            markdownContent: TaskExportBuilder.markdown(
+                                from: workspaceStore.allTasks,
+                                projectTitle: "Next"
+                            )
+                        )
+                        isExportingTasks = true
+                    }
+                    Button("Quick Look Export") {
+                        do {
+                            previewURL = try TaskExportBuilder.temporaryMarkdownFile(
+                                from: workspaceStore.allTasks,
+                                projectTitle: "Next"
+                            )
+                        } catch {
+                            workspaceStore.emitBanner("Unable to preview task export")
+                        }
+                    }
+                } label: {
+                    Label("Export Tasks", systemImage: "square.and.arrow.up")
+                }
+            }
+        }
+        .fileExporter(
+            isPresented: $isExportingTasks,
+            document: exportDocument,
+            contentType: .plainText,
+            defaultFilename: "Next Tasks"
+        ) { result in
+            if case .failure = result {
+                workspaceStore.emitBanner("Unable to export tasks")
+            }
+        }
+        .sheet(item: $previewURL) { url in
+            MacQuickLookPreview(url: url)
+                .frame(minWidth: 640, minHeight: 480)
+        }
         .popover(item: $editingTask) { task in
             MacTaskEditorPopover(
                 task: task,

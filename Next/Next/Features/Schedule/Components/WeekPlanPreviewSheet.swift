@@ -9,7 +9,7 @@ struct WeekPlanPreviewSheet: View {
     let weekDates: [String]
     let existingSchedule: [String: [ScheduleBlock]]
     let availability: AvailabilityModel
-    let onApply: ([BatchTaskMutationRequest]) -> Void
+    let onApply: ([BatchTaskMutationRequest]) async -> Bool
     let onReplan: () -> Void
 
     init(
@@ -17,7 +17,7 @@ struct WeekPlanPreviewSheet: View {
         weekDates: [String],
         existingSchedule: [String: [ScheduleBlock]],
         availability: AvailabilityModel,
-        onApply: @escaping ([BatchTaskMutationRequest]) -> Void,
+        onApply: @escaping ([BatchTaskMutationRequest]) async -> Bool,
         onReplan: @escaping () -> Void
     ) {
         _proposal = State(initialValue: proposal)
@@ -72,8 +72,12 @@ struct WeekPlanPreviewSheet: View {
                 }
                 Spacer()
                 Button("Apply \(proposal.selectedCount) Placement\(proposal.selectedCount == 1 ? "" : "s")") {
-                    onApply(proposal.selectedRequests)
-                    dismiss()
+                    let requests = proposal.selectedRequests
+                    Task {
+                        if await onApply(requests) {
+                            dismiss()
+                        }
+                    }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(proposal.selectedCount == 0 || !validationIssues.isEmpty)

@@ -5,6 +5,7 @@ struct NextApp: App {
     @StateObject private var appearanceController = AppearanceController()
     @StateObject private var workspaceStore = WorkspaceStore()
     @StateObject private var walkthroughController = WalkthroughController()
+    @StateObject private var handoffController = HandoffController()
     #if os(macOS)
     @State private var selectedTab: WorkspaceTab = .todo
     #endif
@@ -28,6 +29,15 @@ struct NextApp: App {
                         .preferredColorScheme(appearanceController.preferredColorScheme)
                         .frame(minWidth: 520, minHeight: 680)
                 }
+                .environmentObject(handoffController)
+                .userActivity(HandoffController.viewTaskActivityType) { _ in }
+                .userActivity(HandoffController.viewScheduleActivityType) { _ in }
+                .onContinueUserActivity(HandoffController.viewTaskActivityType) { activity in
+                    handoffController.continueActivity(activity)
+                }
+                .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
+                    handoffController.continueActivity(activity)
+                }
         }
         .windowResizability(.contentMinSize)
         .commands {
@@ -45,6 +55,11 @@ struct NextApp: App {
                 .preferredColorScheme(appearanceController.preferredColorScheme)
                 .frame(width: 560, height: 760)
         }
+
+        MenuBarExtra("Next", systemImage: "checkmark.circle") {
+            MenuBarExtraContentView(workspaceStore: workspaceStore)
+        }
+        .menuBarExtraStyle(.window)
         #else
         WindowGroup {
             ContentView(workspaceStore: workspaceStore)
@@ -59,6 +74,15 @@ struct NextApp: App {
                         .presentationDetents([.medium, .large])
                         .presentationDragIndicator(.visible)
                         .presentationBackground(Color.canvas)
+                }
+                .environmentObject(handoffController)
+                .userActivity(HandoffController.viewTaskActivityType) { _ in }
+                .userActivity(HandoffController.viewScheduleActivityType) { _ in }
+                .onContinueUserActivity(HandoffController.viewTaskActivityType) { activity in
+                    handoffController.continueActivity(activity)
+                }
+                .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
+                    handoffController.continueActivity(activity)
                 }
         }
         #endif

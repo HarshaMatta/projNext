@@ -9,5 +9,8 @@ struct nextWidgetBundle: WidgetBundle {
             TaskCompletionControlWidget()
             QuickAddControlWidget()
         }
+        #if canImport(ActivityKit) && os(iOS)
+        NextLiveActivity()
+        #endif
     }
 }

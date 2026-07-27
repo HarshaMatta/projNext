@@ -7,6 +7,8 @@ struct ScheduleView: View {
     @Binding var sheetDetent: BottomSheetDetent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var walkthroughController: WalkthroughController
+    @EnvironmentObject private var handoffController: HandoffController
+    @State private var weekPlanProposal: WeekPlanProposal?
 
     private let horizontalEdgeBuffer: CGFloat = 6
     private let topPadding: CGFloat = 10
@@ -75,11 +77,63 @@ struct ScheduleView: View {
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .sheet(isPresented: Binding(
+            get: { weekPlanProposal != nil },
+            set: { if !$0 { weekPlanProposal = nil } }
+        )) {
+            if let proposal = weekPlanProposal {
+                WeekPlanPreviewSheet(
+                    proposal: proposal,
+                    weekDates: days.map(\.date),
+                    existingSchedule: workspaceStore.scheduledBlocksByDate,
+                    availability: workspaceStore.availabilityModel,
+                    onApply: { requests in
+                        do {
+                            guard try await workspaceStore.applyBatchAndWait(requests) == .success else {
+                                workspaceStore.emitBanner("Week plan changed outside Next — nothing was written")
+                                return false
+                            }
+                            workspaceStore.emitBanner("Applied \(requests.count) planned placement(s)")
+                            return true
+                        } catch {
+                            workspaceStore.emitBanner("Unable to apply week plan — nothing was written")
+                            return false
+                        }
+                    },
+                    onReplan: { presentWeekPlan() }
+                )
+            }
+        }
+        .onChange(of: workspaceStore.isWeekPlanPreviewRequested) { _, requested in
+            guard requested, workspaceStore.consumeWeekPlanPreviewRequest() else { return }
+            scheduleSpan = .week
+            presentWeekPlan()
+        }
+        .onAppear {
+            NotificationCenter.default.post(name: .nextHandoffScheduleViewed, object: visibleDays.first?.date)
+            guard workspaceStore.consumeWeekPlanPreviewRequest() else { return }
+            scheduleSpan = .week
+            presentWeekPlan()
+        }
     }
 
     private func executeTimelineDrop(for task: TaskItem, destinationDate: String, destinationTimeWindow: String) {
         workspaceStore.scheduleTask(task, on: destinationDate, timeWindow: destinationTimeWindow)
         walkthroughController.complete(.schedule)
+    }
+
+    private func presentWeekPlan() {
+        let requests = SchedulingConstraintSolver.proposeWeekPlan(
+            stagingTasks: workspaceStore.stagingBacklogTasks,
+            targetDates: days.map(\.date),
+            existingSchedule: workspaceStore.scheduledBlocksByDate,
+            availability: workspaceStore.availabilityModel
+        )
+        guard !requests.isEmpty else {
+            workspaceStore.emitBanner("No unassigned staging tasks fit into current free slots")
+            return
+        }
+        weekPlanProposal = WeekPlanProposal(requests: requests)
     }
 
     private func toggleSheetDetent() {

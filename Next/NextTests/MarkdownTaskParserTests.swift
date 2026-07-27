@@ -34,6 +34,18 @@ final class MarkdownTaskParserTests: XCTestCase {
         }
     }
 
+    func testParsesYearlyRecurrence() throws {
+        let task = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: "- [ ] Renew subscription [repeat: yearly] [date: 2026-02-28]",
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"),
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+        XCTAssertEqual(task.recurrence, .yearly)
+    }
+
     func testMalformedMetadataFlagsWarningsAndStripsTimeTokensFromDisplayText() throws {
         let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
         let cases: [(line: String, warning: TaskFormatWarning)] = [

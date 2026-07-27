@@ -1,4 +1,5 @@
 import XCTest
+import UniformTypeIdentifiers
 @testable import Next
 
 final class FoundationsTests: XCTestCase {
@@ -44,6 +45,20 @@ final class FoundationsTests: XCTestCase {
         XCTAssertEqual(parser.palette(from: contents), .terracotta)
     }
 
+    func testFrontmatterMutationPreservesUnknownKeysAndCRLF() {
+        let original = "---\r\ntitle: Alpha\r\nowner: Ada\r\ncolor: slate\r\n---\r\n\r\nBody\r\n"
+        let result = ProjectFrontmatterParser().mutating(
+            contents: original,
+            updates: ["color": "\"terracotta\"", "icon": "rocket"]
+        )
+
+        XCTAssertTrue(result.contains("owner: Ada\r\n"))
+        XCTAssertTrue(result.contains("color: \"terracotta\"\r\n"))
+        XCTAssertTrue(result.contains("icon: rocket\r\n"))
+        XCTAssertTrue(result.hasSuffix("\r\n\r\nBody\r\n"))
+        XCTAssertFalse(result.replacingOccurrences(of: "\r\n", with: "").contains("\n"))
+    }
+
     func testPaperAccessibilityPolicyUsesSolidBackingForReducedTransparency() {
         let policy = PaperAccessibilityPolicy(
             reduceTransparency: true,
@@ -53,6 +68,12 @@ final class FoundationsTests: XCTestCase {
 
         XCTAssertTrue(policy.usesSolidBacking)
         XCTAssertEqual(policy.borderWidth(base: 0.5), 0.9)
+    }
+
+    func testTaskExportBuilderProducesMarkdown() {
+        let markdown = TaskExportBuilder.markdown(from: [], projectTitle: "Next")
+        XCTAssertTrue(markdown.hasPrefix("# Next — Task Export"))
+        XCTAssertTrue(TaskExportDocument.readableContentTypes.contains(.plainText))
     }
 
     func testPaperAccessibilityPolicyStrengthensBorders() {

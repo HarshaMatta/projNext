@@ -29,5 +29,14 @@ struct NextAppShortcuts: AppShortcutsProvider {
             shortTitle: "Today's Schedule",
             systemImageName: "calendar"
         )
+        AppShortcut(
+            intent: BatchScheduleTasksIntent(),
+            phrases: [
+                "Plan my week in \(.applicationName)",
+                "Batch schedule in \(.applicationName)"
+            ],
+            shortTitle: "Plan My Week",
+            systemImageName: "calendar.badge.clock"
+        )
     }
 }

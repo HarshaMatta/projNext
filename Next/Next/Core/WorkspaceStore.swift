@@ -24,6 +24,9 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     @Published private(set) var isSyncing = false
     @Published private(set) var vaultAvailabilityState: VaultAvailabilityState = .available
     @Published private(set) var availabilityModel: AvailabilityModel = .default
+    /// A durable-in-process presentation request. The App Intent sets this via
+    /// notification and the Schedule surface consumes it after navigation.
+    @Published private(set) var isWeekPlanPreviewRequested = false
 
     private let parser: any MarkdownTaskParsing
     private let worker: any VaultWorkering
@@ -33,6 +36,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     private let filePresenterManager: any VaultFilePresentationManaging
     private var transactionStack = OptimisticTaskTransactionStack()
     private var mutationServiceOverride: (any TaskMutating)?
+    private let liveActivityController = CurrentTaskLiveActivityController()
 
     private var tasksByID: [TaskItem.ID: TaskItem] = [:]
     private var stagingTasksByDateIndex: [String: [TaskItem]] = [:]
@@ -100,6 +104,13 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         self.mutationServiceOverride = taskMutationService
         // Force evaluation of lazy defaultMutationService to populate TaskMutationService.shared safely on launch
         _ = defaultMutationService
+        
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleBatchScheduleRequested),
+            name: .nextBatchScheduleRequested,
+            object: nil
+        )
         
         #if os(macOS)
         NotificationCenter.default.addObserver(
@@ -561,6 +572,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         stagingTasksByDateIndex = projection.stagingTasksByDateIndex
         stagingBacklogTasks = projection.stagingBacklogTasks
         cachedStagingGroups = projection.cachedStagingGroups
+        liveActivityController.synchronize(tasks: projection.tasksByID.map(\.value))
     }
 
     func flush() {
@@ -576,6 +588,16 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         if !requests.isEmpty {
             applyBatch(requests)
         }
+    }
+
+    func consumeWeekPlanPreviewRequest() -> Bool {
+        guard isWeekPlanPreviewRequested else { return false }
+        isWeekPlanPreviewRequested = false
+        return true
+    }
+
+    @objc private func handleBatchScheduleRequested() {
+        isWeekPlanPreviewRequested = true
     }
 
     #if os(macOS)

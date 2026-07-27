@@ -213,4 +213,18 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(postedProject, "Work")
         NotificationCenter.default.removeObserver(token)
     }
+
+    func testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite() async throws {
+        let expectation = expectation(description: "week-plan request")
+        let token = NotificationCenter.default.addObserver(
+            forName: .nextBatchScheduleRequested,
+            object: nil,
+            queue: .main
+        ) { _ in expectation.fulfill() }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        let result = try await BatchScheduleTasksIntent().perform()
+        await fulfillment(of: [expectation], timeout: 2)
+        XCTAssertTrue(String(describing: result).localizedCaseInsensitiveContains("Nothing has been scheduled"))
+    }
 }

@@ -80,11 +80,16 @@
 				Core/AI/StructuredTaskProposalBuilder.swift,
 				Core/AI/TokenBudgetTracker.swift,
 				Core/Appearance/AppearanceController.swift,
+				Core/Intents/BatchScheduleTasksIntent.swift,
 				Core/Intents/CreateTaskIntent.swift,
 				Core/Intents/GetTasksForTodayIntent.swift,
 				Core/Intents/NextAppShortcuts.swift,
+				Core/Intents/NextFocusFilterIntent.swift,
 				Core/SampleData.swift,
+				Core/Vault/LocalNotificationService.swift,
 				Core/Workspace/BookmarkStorageService.swift,
+				Core/Workspace/HandoffController.swift,
+				Core/Workspace/CurrentTaskLiveActivityController.swift,
 				Core/Workspace/OptimisticTaskTransactionStack.swift,
 				Core/Workspace/ProjectAccentCatalog.swift,
 				Core/Workspace/TaskMutationService.swift,
@@ -109,7 +114,6 @@
 				Features/Onboarding/OnboardingView.swift,
 				Features/Onboarding/WalkthroughController.swift,
 				Features/Onboarding/WalkthroughViews.swift,
-				Features/Review/ReviewModeView.swift,
 				Features/Schedule/Components/BottomSheet.swift,
 				Features/Schedule/Components/EditScheduleItemView.swift,
 				Features/Schedule/Components/PhysicsStagingCard.swift,
@@ -121,16 +125,18 @@
 				Features/Schedule/Models/ScheduleModels.swift,
 				Features/Schedule/Models/TimelineLayoutEngine.swift,
 				Features/Schedule/ScheduleView.swift,
-				Features/Todo/MacTodoView.swift,
 				Features/Todo/Components/BulkActionBarView.swift,
+				Features/Todo/MacTodoView.swift,
 				Features/Todo/QuickAddCaptureSheetView.swift,
 				Features/Todo/TactileTaskRow.swift,
+				Features/Todo/TaskDocumentExporter.swift,
 				Features/Todo/TaskRowView.swift,
 				Features/Todo/TodoView.swift,
 				Features/Workspace/Components/FloatingPaperDock.swift,
 				Features/Workspace/Components/GlitchFreeDock.swift,
 				Features/Workspace/MacAppRootView.swift,
 				Features/Workspace/MacSidebarView.swift,
+				Features/Workspace/MenuBarExtraContentView.swift,
 				Features/Workspace/Models/WorkspaceTab.swift,
 				Features/Workspace/WorkspaceTabContainerView.swift,
 				NextApp.swift,
@@ -538,6 +544,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSUserActivityTypes = (
+					"com.matta.Next.viewTask",
+					"com.matta.Next.viewSchedule",
+				);
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -585,6 +595,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSUserActivityTypes = (
+					"com.matta.Next.viewTask",
+					"com.matta.Next.viewSchedule",
+				);
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;

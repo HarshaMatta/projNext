@@ -122,6 +122,15 @@ struct WorkspaceTabContainerView: View {
             guard let step else { return }
             activeTab = step.tab
         }
+        .onChange(of: workspaceStore.isWeekPlanPreviewRequested) { _, requested in
+            if requested { activeTab = .schedule }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nextHandoffTaskRequested)) { _ in
+            activeTab = .todo
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nextHandoffScheduleRequested)) { _ in
+            activeTab = .schedule
+        }
     }
 
     private var welcomePresentation: Binding<Bool> {

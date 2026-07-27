@@ -193,6 +193,16 @@ struct TaskRowView: View, Equatable {
                             .background(Color.surfaceMuted, in: Capsule())
                     }
 
+                    ForEach(task.links, id: \.absoluteString) { link in
+                        Text("🔗 \(link.lastPathComponent.isEmpty ? link.host ?? "link" : link.lastPathComponent)")
+                            .font(.organicMono(9, weight: .semibold))
+                            .foregroundStyle(secondaryInk)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceAccentSelected, in: Capsule())
+                            .lineLimit(1)
+                    }
+
                     if let durationStr = formattedDurationString {
                         Text(durationStr)
                             .font(.organicMono(10, weight: .medium))
@@ -315,6 +325,7 @@ struct TaskRowView: View, Equatable {
     }
 
     private func beginEditing() {
+        NotificationCenter.default.post(name: .nextHandoffTaskViewed, object: task)
         draftDescription = task.displayDescription
         isEditing = true
     }
