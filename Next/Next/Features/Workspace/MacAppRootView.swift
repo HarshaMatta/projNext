@@ -79,6 +79,7 @@ struct MacAppRootView: View {
     }
 
     @State private var isReviewModePresented = false
+    @State private var isContextLogPresented = false
 
     var welcomePresentation: Binding<Bool> {
         Binding(
@@ -187,6 +188,9 @@ struct MacAppRootView: View {
         .sheet(isPresented: $isReviewModePresented) {
             ReviewModeView(workspaceStore: store)
         }
+        .sheet(isPresented: $isContextLogPresented) {
+            ContextEngineLogSheet(workspaceStore: store)
+        }
         .onAppear {
             uiSidebarCollapsed = isSidebarCollapsed
             uiInspectorCollapsed = isInspectorCollapsed
@@ -204,6 +208,9 @@ struct MacAppRootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .macStartReviewMode)) { _ in
             isReviewModePresented = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macClearContextLog)) { _ in
+            isContextLogPresented = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .macNewAIConversation)) { _ in
             aiWorkspaceStore.prepareForNewConversation()

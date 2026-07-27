@@ -250,3 +250,69 @@ struct AIWorkspaceView: View {
         walkthroughController.complete(.ai)
     }
 }
+
+// MARK: - Pass 9: AI Context Engine Log Viewer
+
+struct ContextEngineLogSheet: View {
+    @ObservedObject var workspaceStore: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    private var tasksCount: Int { workspaceStore.allTasks.count }
+    private var projectsCount: Int { workspaceStore.projectTitles.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Text("AI Context Engine Inspector")
+                    .font(.editorialSans(18, weight: .bold))
+                    .foregroundStyle(Color.inkPrimary)
+                Spacer()
+                Button("Close") { dismiss() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .padding(.bottom, 8)
+
+            Divider().overlay(PaperTheme.softLine)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Local Vault Context Summary")
+                    .font(.editorialSans(14, weight: .bold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                HStack(spacing: 12) {
+                    badge("Tasks Indexed: \(tasksCount)")
+                    badge("Projects: \(projectsCount)")
+                    badge("Mode: Local Heuristics (On-Device)")
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("System Heuristic Directive")
+                    .font(.editorialSans(14, weight: .bold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                Text("Responses use local heuristics & Apple Intelligence. No task or vault data leaves your device.")
+                    .font(.organicMono(11, weight: .medium))
+                    .foregroundStyle(Color.inkSecondary)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 6))
+            }
+
+            Spacer()
+        }
+        .padding(20)
+        .frame(minWidth: 480, minHeight: 360)
+        .background(Color.canvas)
+    }
+
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.organicMono(10, weight: .bold))
+            .foregroundStyle(Color.inkPrimary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.surfaceAccentSelected, in: Capsule())
+    }
+}
