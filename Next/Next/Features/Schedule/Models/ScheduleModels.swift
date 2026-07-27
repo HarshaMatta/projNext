@@ -108,6 +108,7 @@ enum ScheduleSpan: String, CaseIterable, Identifiable, Sendable {
     case oneDay
     case twoDay
     case threeDay
+    case week
 
     var id: String { rawValue }
 
@@ -116,6 +117,7 @@ enum ScheduleSpan: String, CaseIterable, Identifiable, Sendable {
         case .oneDay: "1-Day"
         case .twoDay: "2-Day"
         case .threeDay: "3-Day"
+        case .week: "Week"
         }
     }
 
@@ -124,6 +126,7 @@ enum ScheduleSpan: String, CaseIterable, Identifiable, Sendable {
         case .oneDay: "1"
         case .twoDay: "2"
         case .threeDay: "3"
+        case .week: "7"
         }
     }
 
@@ -132,6 +135,7 @@ enum ScheduleSpan: String, CaseIterable, Identifiable, Sendable {
         case .oneDay: 1
         case .twoDay: 2
         case .threeDay: 3
+        case .week: 7
         }
     }
 }
@@ -145,11 +149,14 @@ enum ScheduleTimelineLayoutMetrics {
     static let dayHeaderHeight: CGFloat = 42
 
     static func dayColumnWidth(screenWidth: CGFloat, columnCount: Int) -> CGFloat {
+        guard screenWidth.isFinite, screenWidth > 0 else { return 80 }
         let outerPadding = panelPadding * 2
         let totalSpacesWidth = CGFloat(columnCount) * columnSpacing
         let totalNonColumnWidth = outerPadding + timeGutterWidth + totalSpacesWidth
         let availableWidthForColumns = screenWidth - totalNonColumnWidth
-        return max(availableWidthForColumns / CGFloat(max(columnCount, 1)), 0)
+        let computedWidth = availableWidthForColumns / CGFloat(max(columnCount, 1))
+        guard computedWidth.isFinite else { return 80 }
+        return max(computedWidth, 50)
     }
 }
 

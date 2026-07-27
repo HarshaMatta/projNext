@@ -269,6 +269,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         )
     }
 
+    func applyBatch(_ requests: [BatchTaskMutationRequest]) {
+        taskMutationService.applyBatch(requests)
+    }
+
     func ensureProjectExists(named name: String) async throws -> String {
         let normalizedName = name.normalizedWhitespace()
         guard !normalizedName.isEmpty else { return normalizedName }

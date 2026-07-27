@@ -384,6 +384,10 @@ private final class RecordingTaskMutationService: TaskMutating {
     func removeTaskTiming(for block: ScheduleBlock) {
         calls.append("removeTiming:\(block.id)")
     }
+
+    func applyBatch(_ requests: [BatchTaskMutationRequest]) {
+        calls.append("applyBatch:\(requests.count)")
+    }
 }
 
 @MainActor

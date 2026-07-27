@@ -117,7 +117,7 @@ nonisolated enum TaskLifecycleStatus: String, Codable, Sendable {
 }
 
 /// The persisted task priority. `P1` is the highest priority.
-nonisolated enum TaskPriority: String, Codable, Sendable, CaseIterable {
+nonisolated enum TaskPriority: String, Codable, Sendable, CaseIterable, Comparable {
     case p1 = "P1"
     case p2 = "P2"
     case p3 = "P3"
@@ -125,6 +125,19 @@ nonisolated enum TaskPriority: String, Codable, Sendable, CaseIterable {
 
     init?(tokenValue: String) {
         self.init(rawValue: tokenValue.normalizedWhitespace().uppercased())
+    }
+
+    var rank: Int {
+        switch self {
+        case .p1: 1
+        case .p2: 2
+        case .p3: 3
+        case .p4: 4
+        }
+    }
+
+    public static func < (lhs: TaskPriority, rhs: TaskPriority) -> Bool {
+        lhs.rank < rhs.rank
     }
 }
 

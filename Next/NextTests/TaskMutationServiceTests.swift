@@ -100,4 +100,49 @@ final class TaskMutationServiceTests: XCTestCase {
         XCTAssertEqual(batchAppendCallCount, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: launchTasksURL.path))
     }
+
+    func testApplyBatchUpdatesMultipleTasksAtomically() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task1 = try makeTask(rawLine: "- [ ] Task 1 [status: active]", fileURL: generalTasksURL, lineNumber: 1)
+        let task2 = try makeTask(rawLine: "- [ ] Task 2 [status: active]", fileURL: generalTasksURL, lineNumber: 2)
+        let worker = FakeVaultWorker(tasks: [task1, task2], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task1, task2], routes: [], generalTasksURL: generalTasksURL)
+        let service = TaskMutationService(state: store, worker: worker)
+
+        let req1 = BatchTaskMutationRequest(
+            task: task1,
+            updatedLine: "- [ ] Task 1 [status: scheduled] [date: 2026-08-01] [time: 09:00-10:00]",
+            isCompletedCheckbox: false,
+            explicitStatus: .scheduled,
+            effectiveStatus: .scheduled,
+            scheduledDate: "2026-08-01",
+            scheduledTimeWindow: "09:00-10:00",
+            scheduledTimeBlock: TimeIntervalBlock(rawValue: "09:00-10:00"),
+            rolledCount: nil,
+            isRolled: false
+        )
+        let req2 = BatchTaskMutationRequest(
+            task: task2,
+            updatedLine: "- [ ] Task 2 [status: scheduled] [date: 2026-08-01] [time: 10:00-11:00]",
+            isCompletedCheckbox: false,
+            explicitStatus: .scheduled,
+            effectiveStatus: .scheduled,
+            scheduledDate: "2026-08-01",
+            scheduledTimeWindow: "10:00-11:00",
+            scheduledTimeBlock: TimeIntervalBlock(rawValue: "10:00-11:00"),
+            rolledCount: nil,
+            isRolled: false
+        )
+
+        service.applyBatch([req1, req2])
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        let mutations = await worker.mutations
+        XCTAssertEqual(mutations.count, 2)
+        XCTAssertEqual(store.task(for: task1.id)?.scheduledDate, "2026-08-01")
+        XCTAssertEqual(store.task(for: task2.id)?.scheduledDate, "2026-08-01")
+    }
 }

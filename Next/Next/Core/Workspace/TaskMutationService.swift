@@ -582,6 +582,81 @@ final class TaskMutationService: TaskMutating {
         persistMutation(mutation, failureMessage: "Unable to update task line")
     }
 
+    func applyBatch(_ requests: [BatchTaskMutationRequest]) {
+        guard let state, !requests.isEmpty else { return }
+
+        let taskIDs = requests.map(\.task.id)
+        state.pushTransaction(for: taskIDs)
+
+        var updatedTasks = state.currentTasks
+        var mutationsToPersist: [ConflictSafeLineMutation] = []
+
+        for req in requests {
+            guard let existingTask = state.task(for: req.task.id) else { continue }
+            let normalizedLine = req.updatedLine.normalizedTaskLine
+            let updatedTask = TaskItem(
+                id: existingTask.id,
+                stableID: existingTask.stableID,
+                rawLine: normalizedLine,
+                displayDescription: normalizedLine.displayLineWithoutMetadata,
+                projectTitle: existingTask.projectTitle,
+                sourceFileURL: existingTask.sourceFileURL,
+                sourceLineNumber: existingTask.sourceLineNumber,
+                sourceLineHash: existingTask.sourceLineHash,
+                sourceFileModificationDate: existingTask.sourceFileModificationDate,
+                isCompletedCheckbox: req.isCompletedCheckbox,
+                explicitStatus: req.explicitStatus,
+                effectiveStatus: req.effectiveStatus,
+                scheduledDate: req.scheduledDate,
+                scheduledTimeWindow: req.scheduledTimeWindow,
+                scheduledTimeBlock: req.scheduledTimeBlock,
+                rolledCount: req.rolledCount,
+                isRolled: req.isRolled,
+                priority: req.priority ?? existingTask.priority,
+                estimate: req.estimate ?? existingTask.estimate,
+                warnings: [],
+                isGeneralTask: existingTask.isGeneralTask
+            )
+
+            if let taskIndex = updatedTasks.firstIndex(where: { $0.id == existingTask.id }) {
+                updatedTasks[taskIndex] = updatedTask
+            }
+
+            mutationsToPersist.append(
+                ConflictSafeLineMutation(
+                    fileURL: existingTask.sourceFileURL,
+                    lineNumber: existingTask.sourceLineNumber,
+                    expectedLineHash: existingTask.sourceLineHash,
+                    expectedModificationDate: existingTask.sourceFileModificationDate,
+                    updatedLine: normalizedLine
+                )
+            )
+        }
+
+        state.applyOptimisticTasks(updatedTasks)
+
+        let worker = self.worker
+        Task(priority: .background) { @MainActor in
+            do {
+                for mutation in mutationsToPersist {
+                    let result = try await worker.writeMutation(mutation: mutation)
+                    if result == .conflict {
+                        state.emitBanner("Batch update conflict detected — rolling back batch")
+                        state.revertLatestTransaction(dueTo: NSError(domain: "BatchMutation", code: 1))
+                        state.reloadVaultContents()
+                        return
+                    }
+                }
+                state.pruneTransactionStack()
+                state.reloadVaultContents()
+            } catch {
+                state.emitBanner("Unable to apply batch updates")
+                state.revertLatestTransaction(dueTo: error)
+                state.reloadVaultContents()
+            }
+        }
+    }
+
     private func persistMutation(_ mutation: ConflictSafeLineMutation, failureMessage: String) {
         Task(priority: .background) { @MainActor in
             do {

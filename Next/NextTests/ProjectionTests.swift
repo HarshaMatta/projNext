@@ -57,4 +57,23 @@ final class ProjectionTests: XCTestCase {
         XCTAssertTrue(projection.stagingBacklogTasks.isEmpty)
         XCTAssertTrue(projection.stagingTasksByDateIndex.isEmpty)
     }
+
+    func testTasksSortedByPriority() throws {
+        let rootURL = try makeTemporaryDirectory()
+        let tasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let builder = WorkspaceProjectionBuilder()
+        let p3Task = try makeTask(
+            rawLine: "- [ ] Low priority task [status: active] [priority: P3]",
+            fileURL: tasksURL,
+            lineNumber: 1
+        )
+        let p1Task = try makeTask(
+            rawLine: "- [ ] High priority task [status: active] [priority: P1]",
+            fileURL: tasksURL,
+            lineNumber: 2
+        )
+
+        let projection = builder.build(from: [p3Task, p1Task])
+        XCTAssertEqual(projection.stagingBacklogTasks.map(\.id), [p1Task.id, p3Task.id])
+    }
 }

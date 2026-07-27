@@ -132,6 +132,12 @@ struct WorkspaceProjectionBuilder: Sendable {
             return lhsRank < rhsRank
         }
 
+        let lhsPriorityRank = lhs.priority?.rank ?? Int.max
+        let rhsPriorityRank = rhs.priority?.rank ?? Int.max
+        if lhsPriorityRank != rhsPriorityRank {
+            return lhsPriorityRank < rhsPriorityRank
+        }
+
         if lhsRank == 1 || lhsRank == 2 {
             if lhs.scheduledDate != rhs.scheduledDate {
                 return (lhs.scheduledDate ?? "") < (rhs.scheduledDate ?? "")

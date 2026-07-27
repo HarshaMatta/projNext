@@ -73,6 +73,11 @@ struct NextMacCommands: Commands {
             }
             .keyboardShortcut("3", modifiers: .command)
 
+            Button("Show Week (7 Days)") {
+                selectScheduleSpan(.week)
+            }
+            .keyboardShortcut("4", modifiers: .command)
+
             Divider()
 
             Button("Focus Search") {

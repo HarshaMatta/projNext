@@ -54,6 +54,50 @@ protocol TaskMutating: AnyObject {
     func updateTaskProperties(for block: ScheduleBlock, newDescription: String, newDate: String?, newInterval: TimeIntervalBlock?)
     func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int)
     func removeTaskTiming(for block: ScheduleBlock)
+    func applyBatch(_ requests: [BatchTaskMutationRequest])
+}
+
+nonisolated struct BatchTaskMutationRequest: Sendable {
+    let task: TaskItem
+    let updatedLine: String
+    let isCompletedCheckbox: Bool
+    let explicitStatus: TaskLifecycleStatus?
+    let effectiveStatus: TaskLifecycleStatus
+    let scheduledDate: String?
+    let scheduledTimeWindow: String?
+    let scheduledTimeBlock: TimeIntervalBlock?
+    let rolledCount: Int?
+    let isRolled: Bool
+    let priority: TaskPriority?
+    let estimate: TimeInterval?
+
+    init(
+        task: TaskItem,
+        updatedLine: String,
+        isCompletedCheckbox: Bool,
+        explicitStatus: TaskLifecycleStatus?,
+        effectiveStatus: TaskLifecycleStatus,
+        scheduledDate: String?,
+        scheduledTimeWindow: String?,
+        scheduledTimeBlock: TimeIntervalBlock?,
+        rolledCount: Int?,
+        isRolled: Bool,
+        priority: TaskPriority? = nil,
+        estimate: TimeInterval? = nil
+    ) {
+        self.task = task
+        self.updatedLine = updatedLine
+        self.isCompletedCheckbox = isCompletedCheckbox
+        self.explicitStatus = explicitStatus
+        self.effectiveStatus = effectiveStatus
+        self.scheduledDate = scheduledDate
+        self.scheduledTimeWindow = scheduledTimeWindow
+        self.scheduledTimeBlock = scheduledTimeBlock
+        self.rolledCount = rolledCount
+        self.isRolled = isRolled
+        self.priority = priority ?? task.priority
+        self.estimate = estimate ?? task.estimate
+    }
 }
 
 @MainActor
