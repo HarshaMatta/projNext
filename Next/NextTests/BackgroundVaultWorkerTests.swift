@@ -185,6 +185,36 @@ final class BackgroundVaultWorkerTests: XCTestCase {
         XCTAssertTrue(contents.split(separator: "\n")[0].hasSuffix("^legacy"))
     }
 
+    func testAppOwnedCoordinatedWriteExcludesItsLedgerPresenterButExternalCoordinatorDoesNot() async throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        try "- [ ] Existing task [status: active]".write(to: fileURL, atomically: true, encoding: .utf8)
+        let presenter = DeletionRecordingFilePresenter(url: fileURL)
+        VaultFilePresenterRegistry.shared.register(presenter, for: fileURL)
+        NSFileCoordinator.addFilePresenter(presenter)
+        defer {
+            NSFileCoordinator.removeFilePresenter(presenter)
+            VaultFilePresenterRegistry.shared.unregister(presenter, for: fileURL)
+        }
+
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+        let result = try await worker.appendLine("- [ ] App-owned write [status: active]", to: fileURL, expectedModificationDate: nil)
+        XCTAssertEqual(result, .success)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertEqual(presenter.deletionCount, 0)
+
+        let externalDeletion = expectation(description: "external coordinator notifies presenter")
+        presenter.onDeletion = { externalDeletion.fulfill() }
+        let externalCoordinator = NSFileCoordinator()
+        var coordinationError: NSError?
+        externalCoordinator.coordinate(writingItemAt: fileURL, options: .forReplacing, error: &coordinationError) { coordinatedURL in
+            try? "- [ ] External write [status: active]".write(to: coordinatedURL, atomically: true, encoding: .utf8)
+        }
+        XCTAssertNil(coordinationError)
+        await fulfillment(of: [externalDeletion], timeout: 2)
+        XCTAssertEqual(presenter.deletionCount, 1)
+    }
+
     @MainActor
     func testWorkspaceStoreSurfacesUnavailableICloudFile() async throws {
         let directory = try makeTemporaryDirectory()
@@ -211,6 +241,37 @@ final class BackgroundVaultWorkerTests: XCTestCase {
             fileCoordinator: PassthroughFileCoordinator(),
             ubiquitousItemManager: ubiquitousManager
         )
+    }
+}
+
+private final class DeletionRecordingFilePresenter: NSObject, NSFilePresenter {
+    private let itemURL: URL
+    let presentedItemOperationQueue = OperationQueue()
+    private let lock = NSLock()
+    private var _deletionCount = 0
+    var onDeletion: (() -> Void)?
+
+    init(url: URL) {
+        itemURL = url
+        super.init()
+        presentedItemOperationQueue.maxConcurrentOperationCount = 1
+    }
+
+    var presentedItemURL: URL? { itemURL }
+
+    var deletionCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return _deletionCount
+    }
+
+    func accommodatePresentedItemDeletion(completionHandler: @escaping (Error?) -> Void) {
+        lock.lock()
+        _deletionCount += 1
+        let callback = onDeletion
+        lock.unlock()
+        callback?()
+        completionHandler(nil)
     }
 }
 

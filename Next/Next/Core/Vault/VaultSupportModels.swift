@@ -116,10 +116,24 @@ nonisolated enum TaskLifecycleStatus: String, Codable, Sendable {
     case completed
 }
 
+/// The persisted task priority. `P1` is the highest priority.
+nonisolated enum TaskPriority: String, Codable, Sendable, CaseIterable {
+    case p1 = "P1"
+    case p2 = "P2"
+    case p3 = "P3"
+    case p4 = "P4"
+
+    init?(tokenValue: String) {
+        self.init(rawValue: tokenValue.normalizedWhitespace().uppercased())
+    }
+}
+
 nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
     case invalidDate
     case invalidTime
     case invalidRolled
+    case invalidPriority
+    case invalidEstimate
 
     var id: String { rawValue }
 
@@ -128,6 +142,8 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
         case .invalidDate: "Date"
         case .invalidTime: "Time"
         case .invalidRolled: "Rolled"
+        case .invalidPriority: "Priority"
+        case .invalidEstimate: "Estimate"
         }
     }
 }
@@ -151,6 +167,9 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
     let scheduledTimeBlock: TimeIntervalBlock?
     let rolledCount: Int?
     let isRolled: Bool
+    let priority: TaskPriority?
+    /// Estimated effort in seconds, persisted in Markdown as an `estimate` token.
+    let estimate: TimeInterval?
     let warnings: [TaskFormatWarning]
     let isGeneralTask: Bool
 
@@ -168,6 +187,16 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
 
     var hasFormatAlert: Bool {
         !warnings.isEmpty
+    }
+}
+
+nonisolated extension TaskItem {
+    func replacingID(with id: String) -> TaskItem {
+        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask)
+    }
+
+    func replacingSourceFileURL(with sourceFileURL: URL) -> TaskItem {
+        TaskItem(id: stableID ?? "\(sourceFileURL.path)#\(sourceLineNumber)", stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask)
     }
 }
 

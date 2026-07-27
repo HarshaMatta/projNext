@@ -90,6 +90,60 @@ nonisolated struct MarkdownFileSystemEngine: Sendable {
         return .success(updatedData)
     }
 
+    /// Fallback for when the stored line number has shifted (e.g. due to concurrent
+    /// iCloud sync inserting/removing lines above the target). Scans every line for
+    /// the expected SHA-256 hash. If exactly one line matches, deletes it. Returns
+    /// `.conflict` if zero or more than one line matches (ambiguous duplicate).
+    func deletingLineByHash(
+        in fileData: Data,
+        expectedLineHash: String
+    ) throws -> MarkdownFileSystemMutationResult {
+        var cursor = 0
+        var lineStart = 0
+        var matchFullRange: Range<Int>? = nil
+
+        while cursor <= fileData.count {
+            let isEnd = cursor == fileData.count
+            let byte: UInt8 = isEnd ? 0x0A : fileData[cursor]
+
+            if byte == 0x0A || byte == 0x0D || isEnd {
+                let contentEnd = cursor
+                var lineEnd = cursor
+                if !isEnd {
+                    lineEnd = cursor + 1
+                    if byte == 0x0D, lineEnd < fileData.count, fileData[lineEnd] == 0x0A {
+                        lineEnd += 1
+                    }
+                }
+                let lineData = fileData.subdata(in: lineStart..<contentEnd)
+                if let rawLine = String(data: lineData, encoding: .utf8),
+                   rawLine.sha256Digest == expectedLineHash {
+                    if matchFullRange != nil {
+                        // Ambiguous: two lines share the same hash — cannot safely identify target
+                        return .conflict
+                    }
+                    matchFullRange = lineStart..<lineEnd
+                }
+
+                if !isEnd {
+                    cursor = lineEnd
+                    lineStart = cursor
+                } else {
+                    break
+                }
+            } else {
+                cursor += 1
+            }
+        }
+
+        guard let fullRange = matchFullRange else { return .conflict }
+        var updatedData = Data()
+        updatedData.reserveCapacity(fileData.count - fullRange.count)
+        updatedData.append(fileData.prefix(fullRange.lowerBound))
+        updatedData.append(fileData.suffix(from: fullRange.upperBound))
+        return .success(updatedData)
+    }
+
     func appendingLine(_ line: String, to existingContents: String) -> String {
         let separator = existingContents.isEmpty || existingContents.hasSuffix("\n") ? "" : "\n"
         return existingContents + separator + line.normalizedTaskLine + "\n"

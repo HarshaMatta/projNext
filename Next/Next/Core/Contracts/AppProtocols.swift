@@ -34,6 +34,8 @@ protocol TaskMutating: AnyObject {
     func toggleTaskCompletion(_ task: TaskItem)
     func updateTaskDescription(_ task: TaskItem, newDescription: String)
     func updateTaskScheduledDate(_ task: TaskItem, newScheduledDate: String?)
+    func setPriority(_ task: TaskItem, priority: TaskPriority?)
+    func setEstimate(_ task: TaskItem, estimate: TimeInterval?)
     func deleteTask(taskID: TaskItem.ID)
     func moveTask(_ task: TaskItem, toProject projectTitle: String)
     func assignDate(_ task: TaskItem, date: String)
@@ -262,7 +264,12 @@ nonisolated final class SystemFileCoordinator: FileCoordinating {
     }
 
     func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T {
-        let coordinator = NSFileCoordinator()
+        let coordinator: NSFileCoordinator
+        if let presenter = VaultFilePresenterRegistry.shared.presenter(for: url) {
+            coordinator = NSFileCoordinator(filePresenter: presenter)
+        } else {
+            coordinator = NSFileCoordinator()
+        }
         var coordinationError: NSError?
         var result: Result<T, Error>?
 
@@ -285,7 +292,7 @@ nonisolated final class SystemFileCoordinator: FileCoordinating {
     }
 }
 
-nonisolated protocol VaultWorkering: AnyObject {
+protocol VaultWorkering: AnyObject {
     func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
     func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult
     func appendLine(_ line: String, to fileURL: URL, expectedModificationDate: Date?) async throws -> ConflictSafeWriteResult
@@ -299,6 +306,17 @@ nonisolated protocol VaultWorkering: AnyObject {
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette
     func overwriteFile(at fileURL: URL, with contents: String) async throws
     func flush()
+}
+
+protocol VaultFilePresentationManaging: AnyObject {
+    func present(ledgerURLs: Set<URL>, eventHandler: @escaping (VaultFilePresentationEvent) -> Void)
+    func stopPresenting()
+}
+
+nonisolated enum VaultFilePresentationEvent: Sendable {
+    case changed(URL)
+    case moved(from: URL, to: URL)
+    case deleted(URL)
 }
 
 nonisolated protocol ConflictSafeWriting: Sendable {

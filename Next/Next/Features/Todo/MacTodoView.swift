@@ -230,11 +230,7 @@ struct MacTodoView: View {
     }
 
     private func isoDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        MacTodoFormatters.isoDate.string(from: date)
     }
 
     @ViewBuilder
@@ -589,19 +585,23 @@ struct MacTaskEditorPopover: View {
     }
 
     private func isoDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        MacTodoFormatters.isoDate.string(from: date)
     }
 
     private func dateFromString(_ string: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: string)
+        MacTodoFormatters.isoDate.date(from: string)
     }
+}
+/// Cached DateFormatter singletons for MacTodoView and MacTaskEditorPopover.
+/// DateFormatter allocation costs ~170µs per call, causing jank at 60/120 Hz if
+/// initialised inside view bodies or non-static functions.
+private enum MacTodoFormatters {
+    static let isoDate: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 }
 #endif

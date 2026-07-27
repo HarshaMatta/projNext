@@ -114,7 +114,7 @@ final class MacAppShellAndShortcutsTests: XCTestCase {
         let generalTasksURL = tempDir.appendingPathComponent("General.tasks.md")
         try "".write(to: generalTasksURL, atomically: true, encoding: .utf8)
         worker = FakeVaultWorker(tasks: [], generalTasksURL: generalTasksURL)
-        store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: NoopVaultFilePresenterManager())
         store.applyLinkedVault(rootURL: tempDir)
     }
     
@@ -288,7 +288,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
         let fileURL = tempDir.appendingPathComponent("General.tasks.md")
         let task = try makeTask(rawLine: "- [ ] Active Task", fileURL: fileURL)
         let worker = FakeVaultWorker(tasks: [task], generalTasksURL: fileURL)
-        let store = WorkspaceStore(worker: worker)
+        let store = WorkspaceStore(worker: worker, filePresenterManager: NoopVaultFilePresenterManager())
         store.linkWorkspaceFolder(at: tempDir)
         await waitForAsyncStoreWork()
         
@@ -302,7 +302,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
         let fileURL = tempDir.appendingPathComponent("General.tasks.md")
         let task = try makeTask(rawLine: "- [ ] Target Task", fileURL: fileURL)
         let worker = FakeVaultWorker(tasks: [task], generalTasksURL: fileURL)
-        let store = WorkspaceStore(worker: worker)
+        let store = WorkspaceStore(worker: worker, filePresenterManager: NoopVaultFilePresenterManager())
         store.linkWorkspaceFolder(at: tempDir)
         await waitForAsyncStoreWork()
         
@@ -324,7 +324,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
         let fileURL = tempDir.appendingPathComponent("General.tasks.md")
         let task = try makeTask(rawLine: "- [ ] Task A", fileURL: fileURL)
         let worker = FakeVaultWorker(tasks: [task], generalTasksURL: fileURL)
-        let store = WorkspaceStore(worker: worker)
+        let store = WorkspaceStore(worker: worker, filePresenterManager: NoopVaultFilePresenterManager())
         store.linkWorkspaceFolder(at: tempDir)
         await waitForAsyncStoreWork()
         

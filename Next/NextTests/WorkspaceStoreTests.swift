@@ -154,7 +154,7 @@ final class WorkspaceStoreTests: XCTestCase {
         let rootURL = try makeTemporaryDirectory()
         let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
         let worker = FakeVaultWorker(tasks: [], generalTasksURL: generalTasksURL)
-        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: RecordingVaultFilePresenterManager())
         store.linkWorkspaceFolder(at: rootURL)
         await waitForAsyncStoreWork()
 
@@ -210,13 +210,89 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(updatedContent, "- [ ] Task 2 [status: active]\n- [ ] Task 1 [status: active]")
     }
 
+    func testExternalEditReparsesOnlyChangedLedgerAndPreservesStableTaskIdentity() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let firstID = "0E0A3F31-5609-42D1-8349-834079E1B6E3"
+        let secondID = "A3880EA4-7DF5-4A70-9B99-9EF3B87A8B4C"
+        let first = try makeTask(rawLine: "- [ ] First [status: active] <!-- id: \(firstID) -->", fileURL: fileURL, lineNumber: 0)
+        let second = try makeTask(rawLine: "- [ ] Selected [status: active] <!-- id: \(secondID) -->", fileURL: fileURL, lineNumber: 1)
+        try "\(first.rawLine)\n\(second.rawLine)".write(to: fileURL, atomically: true, encoding: .utf8)
+        let presenter = RecordingVaultFilePresenterManager()
+        let store = WorkspaceStore(worker: FakeVaultWorker(tasks: [first, second], generalTasksURL: fileURL), rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: presenter)
+        store.linkWorkspaceFolder(at: rootURL)
+        await waitForAsyncStoreWork()
+
+        try "- [ ] New line above [status: active] <!-- id: 658B541B-8785-4E80-9D08-289E54DCDEBA -->\n\(first.rawLine)\n\(second.rawLine)".write(to: fileURL, atomically: true, encoding: .utf8)
+        presenter.send(.changed(fileURL))
+        await waitForAsyncStoreWork()
+
+        XCTAssertEqual(store.task(for: second.id)?.id, second.id)
+        XCTAssertEqual(store.task(for: second.id)?.sourceLineNumber, 2)
+        XCTAssertEqual(store.currentTasks.count, 3)
+    }
+
+    func testExternalRenameUpdatesLedgerMapping() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let oldURL = rootURL.appendingPathComponent("General.tasks.md")
+        let newURL = rootURL.appendingPathComponent("Renamed.tasks.md")
+        let task = try makeTask(rawLine: "- [ ] Renamed [status: active] <!-- id: 6919B60C-1FB4-4A69-9649-0D9636CC9D92 -->", fileURL: oldURL)
+        try task.rawLine.write(to: newURL, atomically: true, encoding: .utf8)
+        let presenter = RecordingVaultFilePresenterManager()
+        let store = WorkspaceStore(worker: FakeVaultWorker(tasks: [task], generalTasksURL: oldURL), rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: presenter)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: oldURL)
+
+        presenter.send(.moved(from: oldURL, to: newURL))
+        await waitForAsyncStoreWork()
+
+        XCTAssertEqual(store.currentGeneralTasksURL, newURL)
+        XCTAssertEqual(store.task(for: task.id)?.sourceFileURL, newURL)
+        XCTAssertTrue(presenter.presentedURLs.contains(newURL))
+    }
+
+    func testExternalDeletionRemovesLedgerTasksAndMarksVaultUnavailable() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task = try makeTask(rawLine: "- [ ] Deleted [status: active] <!-- id: 69D46302-D700-4F74-B466-826C7D06B2BC -->", fileURL: fileURL)
+        let presenter = RecordingVaultFilePresenterManager()
+        let store = WorkspaceStore(worker: FakeVaultWorker(tasks: [task], generalTasksURL: fileURL), rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: presenter)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: fileURL)
+
+        presenter.send(.deleted(fileURL))
+        await waitForAsyncStoreWork()
+
+        XCTAssertTrue(store.currentTasks.isEmpty)
+        XCTAssertNil(store.currentGeneralTasksURL)
+        XCTAssertEqual(store.vaultAvailabilityState, .deletedExternally(fileName: "General.tasks.md"))
+        XCTAssertFalse(presenter.presentedURLs.contains(fileURL))
+    }
+
     private func makeStoreFixture(mode: FakeVaultWorker.Mode) throws -> (rootURL: URL, task: TaskItem, store: WorkspaceStore) {
         let rootURL = try makeTemporaryDirectory()
         let fileURL = rootURL.appendingPathComponent("General.tasks.md")
         let task = try makeTask(rawLine: "- [ ] Test task [status: active]", fileURL: fileURL)
         let worker = FakeVaultWorker(tasks: [task], generalTasksURL: fileURL, mode: mode)
-        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: RecordingVaultFilePresenterManager())
         return (rootURL, task, store)
+    }
+}
+
+private final class RecordingVaultFilePresenterManager: VaultFilePresentationManaging {
+    private(set) var presentedURLs: Set<URL> = []
+    private var eventHandler: ((VaultFilePresentationEvent) -> Void)?
+
+    func present(ledgerURLs: Set<URL>, eventHandler: @escaping (VaultFilePresentationEvent) -> Void) {
+        presentedURLs = ledgerURLs.map(\.standardizedFileURL).reduce(into: Set<URL>()) { $0.insert($1) }
+        self.eventHandler = eventHandler
+    }
+
+    func stopPresenting() {
+        presentedURLs.removeAll()
+        eventHandler = nil
+    }
+
+    func send(_ event: VaultFilePresentationEvent) {
+        eventHandler?(event)
     }
 }
 
@@ -242,6 +318,14 @@ private final class RecordingTaskMutationService: TaskMutating {
 
     func updateTaskScheduledDate(_ task: TaskItem, newScheduledDate: String?) {
         calls.append("date:\(newScheduledDate ?? "nil")")
+    }
+
+    func setPriority(_ task: TaskItem, priority: TaskPriority?) {
+        calls.append("priority:\(priority?.rawValue ?? "nil")")
+    }
+
+    func setEstimate(_ task: TaskItem, estimate: TimeInterval?) {
+        calls.append("estimate:\(estimate.map { String($0) } ?? "nil")")
     }
 
     func deleteTask(taskID: TaskItem.ID) {

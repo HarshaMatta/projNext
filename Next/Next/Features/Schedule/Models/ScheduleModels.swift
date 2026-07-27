@@ -7,22 +7,30 @@ struct ScheduleDay: Identifiable, Sendable {
     let title: String
     let date: String
 
+    // Cached formatters — upcoming() is called on every schedule render pass;
+    // allocating two DateFormatters per call at ~170µs each adds up quickly.
+    private static let isoFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private static let titleFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.dateFormat = "EEEE MMM d"
+        return f
+    }()
+
     static func upcoming(count: Int = 3, calendar: Calendar = .current) -> [ScheduleDay] {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.dateFormat = "yyyy-MM-dd"
-
-        let titleFormatter = DateFormatter()
-        titleFormatter.calendar = calendar
-        titleFormatter.dateFormat = "EEEE MMM d"
-
         let today = calendar.startOfDay(for: .now)
 
         return (0..<count).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
             return ScheduleDay(
                 title: titleFormatter.string(from: date),
-                date: formatter.string(from: date)
+                date: isoFormatter.string(from: date)
             )
         }
     }

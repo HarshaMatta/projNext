@@ -64,6 +64,59 @@ final class MarkdownTaskParserTests: XCTestCase {
         }
     }
 
+    func testParsesPriorityAndEstimateMetadata() throws {
+        let line = "- [ ] Prepare launch [priority: P1] [estimate: 2h15m] [status: active]"
+        let task = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: line,
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"),
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+
+        XCTAssertEqual(task.priority, .p1)
+        XCTAssertEqual(task.estimate, 8_100)
+        XCTAssertEqual(task.displayDescription, "Prepare launch")
+        XCTAssertFalse(task.hasFormatAlert)
+    }
+
+    func testInvalidPriorityAndEstimateWarnWithoutPreventingTaskParsing() throws {
+        let line = "- [ ] Keep the rest [priority: urgent] [estimate: 2h75m] [status: active]"
+        let task = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: line,
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"),
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+
+        XCTAssertNil(task.priority)
+        XCTAssertNil(task.estimate)
+        XCTAssertTrue(task.warnings.contains(.invalidPriority))
+        XCTAssertTrue(task.warnings.contains(.invalidEstimate))
+        XCTAssertEqual(task.rawLine, line)
+        XCTAssertEqual(task.displayDescription, "Keep the rest")
+    }
+
+    func testPriorityAndEstimateTokensPreserveStableIDThenTrailingBlockID() {
+        let stableID = "B1F59D13-1728-488D-B3E2-EA64CF3ACCA9"
+        let line = "- [ ] Review plan [status: active] <!-- id: \(stableID) --> ^obsidian-block"
+        let withPriority = parser.upsertingToken(named: "priority", value: "P2", in: line)
+        let withEstimate = parser.upsertingToken(named: "estimate", value: "30m", in: withPriority)
+        let clearedPriority = parser.removingToken(named: "priority", in: withEstimate)
+
+        XCTAssertEqual(
+            withEstimate,
+            "- [ ] Review plan [status: active] [priority: P2] [estimate: 30m] <!-- id: \(stableID) --> ^obsidian-block"
+        )
+        XCTAssertEqual(
+            clearedPriority,
+            "- [ ] Review plan [status: active] [estimate: 30m] <!-- id: \(stableID) --> ^obsidian-block"
+        )
+    }
+
     func testMetadataLikeTimeTextIsStrippedFromDisplayText() throws {
         let line = "- [ ] Review notes on [time: morning schedules] layout errors [status: active]"
         let task = try XCTUnwrap(parser.parseTaskLine(

@@ -104,18 +104,25 @@ struct WorkspaceProjectionBuilder: Sendable {
 
     func defaultStagingVisibleDates() -> [String] {
         let calendar = calendarProvider.calendar
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
         let today = calendar.startOfDay(for: dateProvider.now)
 
         return (0..<3).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
-            return formatter.string(from: date)
+            return Self.isoDateFormatter.string(from: date)
         }
     }
+
+    // Cached ISO-date formatter for staging date generation.
+    // DateFormatter allocation costs ~170µs; this method is called on every
+    // workspace snapshot rebuild so allocation savings compound quickly.
+    private static let isoDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar.current
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = Calendar.current.timeZone
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
 
     private func taskSortComparator(lhs: TaskItem, rhs: TaskItem) -> Bool {
         let lhsRank = taskSortRank(for: lhs)

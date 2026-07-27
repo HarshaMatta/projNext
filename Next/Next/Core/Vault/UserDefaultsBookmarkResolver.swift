@@ -6,7 +6,10 @@ nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
     private let lock = NSLock()
     private var _cachedURL: URL?
 
-    init(defaults: UserDefaults = .standard, storageKey: String = "Next.vaultBookmarkData") {
+    init(
+        defaults: UserDefaults = UserDefaults(suiteName: "group.com.yourdomain.Next") ?? .standard,
+        storageKey: String = "Next.vaultBookmarkData"
+    ) {
         self.defaults = defaults
         self.storageKey = storageKey
     }

@@ -100,18 +100,6 @@ final class MockWorkspaceState: WorkspaceStateApplying {
 
 // Custom Metadata Extensions
 extension TaskItem {
-    var priority: String? {
-        let pattern = #"\[priority:\s*([^\]]*)\]"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
-        let range = NSRange(rawLine.startIndex..<rawLine.endIndex, in: rawLine)
-        if let match = regex.firstMatch(in: rawLine, options: [], range: range),
-           let subRange = Range(match.range(at: 1), in: rawLine) {
-            let val = String(rawLine[subRange]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            return val.isEmpty ? nil : val
-        }
-        return nil
-    }
-    
     var effort: String? {
         let pattern = #"\[effort:\s*([^\]]*)\]"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
@@ -621,11 +609,11 @@ final class E2EUpgradesTests: XCTestCase {
     
     func testPriorityMarkerParsing() throws {
         let task = try makeTask(
-            rawLine: "- [ ] High priority task [priority: high]",
+            rawLine: "- [ ] High priority task [priority: P1]",
             fileURL: tempDir.appendingPathComponent("General.tasks.md")
         )
         
-        XCTAssertEqual(task.priority, "high")
+        XCTAssertEqual(task.priority, .p1)
     }
     
     func testEffortEstimationParsing() throws {
@@ -730,11 +718,11 @@ final class E2EUpgradesTests: XCTestCase {
     
     func testMetadataParsingCaseInsensitivity() throws {
         let task = try makeTask(
-            rawLine: "- [ ] Focus [PRIORITY: HIGH] [EFFORT: 30M] [TAG: DEEPWORK]",
+            rawLine: "- [ ] Focus [PRIORITY: P1] [EFFORT: 30M] [TAG: DEEPWORK]",
             fileURL: tempDir.appendingPathComponent("General.tasks.md")
         )
         
-        XCTAssertEqual(task.priority, "high")
+        XCTAssertEqual(task.priority, .p1)
         XCTAssertEqual(task.effort, "30M")
         XCTAssertEqual(task.tags, ["deepwork"])
     }
@@ -922,10 +910,10 @@ final class E2EUpgradesTests: XCTestCase {
         XCTAssertEqual(engine.dayCount, 7)
         
         let task = try makeTask(
-            rawLine: "- [ ] High priority task [priority: high]",
+            rawLine: "- [ ] High priority task [priority: P1]",
             fileURL: tempDir.appendingPathComponent("General.tasks.md")
         )
-        XCTAssertEqual(task.priority, "high")
+        XCTAssertEqual(task.priority, .p1)
         
         let offset = engine.calculateYOffset(forHour: 14.5, hourHeight: 60)
         XCTAssertEqual(offset, 14.5 * 60)

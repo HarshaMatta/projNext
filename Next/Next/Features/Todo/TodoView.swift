@@ -180,11 +180,12 @@ struct TodoView: View {
     }
 
     private func isoDateString(forOffset offset: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.dateFormat = "yyyy-MM-dd"
         let date = Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now
-        return formatter.string(from: date)
+        return TodoViewFormatters.isoDate.string(from: date)
+    }
+
+    private func isoDateString(for date: Date) -> String {
+        TodoViewFormatters.isoDate.string(from: date)
     }
 
     private func createTask() {
@@ -214,13 +215,6 @@ struct TodoView: View {
         PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
             isComposerExpanded = false
         }
-    }
-
-    private func isoDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
     }
 }
 
@@ -406,10 +400,7 @@ private struct QuickAddTaskCard: View {
     }
 
     private func shortDateLabel(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.dateFormat = "EEE, MMM d"
-        return formatter.string(from: date)
+        TodoViewFormatters.displayDate.string(from: date)
     }
 }
 
@@ -453,4 +444,24 @@ private struct ProjectColorEditorSheet: View {
         .padding(24)
         .background(Color.canvas.ignoresSafeArea())
     }
+}
+
+/// Cached DateFormatter singletons for TodoView and QuickAddTaskCard.
+/// DateFormatter allocation costs ~170µs per call; these are called during
+/// task creation and date label rendering.
+private enum TodoViewFormatters {
+    static let isoDate: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    static let displayDate: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.dateFormat = "EEE, MMM d"
+        return f
+    }()
 }

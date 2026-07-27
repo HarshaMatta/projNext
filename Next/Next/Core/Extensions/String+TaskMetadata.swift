@@ -7,15 +7,19 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     private let dateRegex = Self.dateRegex
     private let timeRegex = Self.timeRegex
     private let rolledRegex = Self.rolledRegex
+    private let priorityRegex = Self.priorityRegex
+    private let estimateRegex = Self.estimateRegex
 
     static let checkboxRegex = try! NSRegularExpression(pattern: #"^\s*-\s\[( |/|x|X)\]\s*(.*)$"#)
     static let statusRegex = try! NSRegularExpression(pattern: #"\[status:\s*(active|scheduled|completed)\s*\]"#, options: [.caseInsensitive])
     static let dateRegex = try! NSRegularExpression(pattern: #"\[date:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let timeRegex = try! NSRegularExpression(pattern: #"\[time:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let rolledRegex = try! NSRegularExpression(pattern: #"\[rolled:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let priorityRegex = try! NSRegularExpression(pattern: #"\[priority:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let estimateRegex = try! NSRegularExpression(pattern: #"\[estimate:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let metadataRegex = try! NSRegularExpression(pattern: #"\s*\[[A-Za-z]+:\s*[^\]]+\]"#)
     static let displayMetadataRegex = try! NSRegularExpression(
-        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false))\]"#,
+        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*)\]"#,
         options: [.caseInsensitive]
     )
 
@@ -56,6 +60,8 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let parsedDate = parseDate(from: rawLine)
         let parsedTime = parseTime(from: rawLine)
         let parsedRolled = parseRolled(from: rawLine)
+        let parsedPriority = parsePriority(from: rawLine)
+        let parsedEstimate = parseEstimate(from: rawLine)
 
         var warnings: [TaskFormatWarning] = []
         if parsedDate.token != nil, parsedDate.value == nil {
@@ -66,6 +72,12 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         }
         if parsedRolled.token != nil, parsedRolled.count == nil, parsedRolled.isRolled == nil {
             warnings.append(.invalidRolled)
+        }
+        if parsedPriority.token != nil, parsedPriority.value == nil {
+            warnings.append(.invalidPriority)
+        }
+        if parsedEstimate.token != nil, parsedEstimate.value == nil {
+            warnings.append(.invalidEstimate)
         }
 
         let effectiveStatus: TaskLifecycleStatus
@@ -101,6 +113,8 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
             scheduledTimeBlock: scheduledTimeBlock,
             rolledCount: parsedRolled.count,
             isRolled: parsedRolled.isRolled ?? (parsedRolled.count != nil),
+            priority: parsedPriority.value,
+            estimate: parsedEstimate.value,
             warnings: warnings,
             isGeneralTask: isGeneralTask
         )
@@ -136,12 +150,8 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
         let token = "[\(tokenName): \(value)]"
         let regex = try! NSRegularExpression(pattern: #"\[\#(tokenName):\s*[^\]]+\]"#)
-        let updated: String
-        if regex.firstMatch(in: lineWithoutBlockID, range: lineWithoutBlockID.nsRange) != nil {
-            updated = Self.replacing(regex: regex, in: lineWithoutBlockID, with: token).normalizedWhitespace()
-        } else {
-            updated = "\(lineWithoutBlockID.normalizedWhitespace()) \(token)".normalizedWhitespace()
-        }
+        let lineWithoutExistingToken = Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedWhitespace()
+        let updated = insertingTokenBeforeStableID(token, in: lineWithoutExistingToken)
         return appendingTrailingBlockID(blockID, to: updated)
     }
 
@@ -258,18 +268,12 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     private func parseDate(from rawLine: String) -> (token: String?, value: String?) {
         guard let match = match(in: rawLine, regex: dateRegex) else { return (nil, nil) }
         let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace()
-        
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.isLenient = false
-        
+
         guard token.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else {
             return (token, nil)
         }
 
-        return formatter.date(from: token) == nil ? (token, nil) : (token, token)
+        return Self.isoDateFormatter.date(from: token) == nil ? (token, nil) : (token, token)
     }
 
     private func parseTime(from rawLine: String) -> (token: String?, value: String?, block: TimeIntervalBlock?) {
@@ -313,6 +317,35 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         default:
             return (token, nil, nil)
         }
+    }
+
+    private func parsePriority(from rawLine: String) -> (token: String?, value: TaskPriority?) {
+        guard let match = match(in: rawLine, regex: priorityRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace()
+        return (token, TaskPriority(tokenValue: token))
+    }
+
+    private func parseEstimate(from rawLine: String) -> (token: String?, value: TimeInterval?) {
+        guard let match = match(in: rawLine, regex: estimateRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace().lowercased()
+        guard let match = token.wholeMatch(of: /(?:(\d+)h)?(?:(\d+)m)?/) else { return (token, nil) }
+        let hours = match.1.flatMap { Int($0) } ?? 0
+        let minutes = match.2.flatMap { Int($0) } ?? 0
+        guard (hours > 0 || minutes > 0), minutes < 60 else { return (token, nil) }
+        return (token, TimeInterval((hours * 60 + minutes) * 60))
+    }
+
+    private func insertingTokenBeforeStableID(_ token: String, in line: String) -> String {
+        guard let marker = Self.stableIDMarker(in: line) else {
+            return "\(line.normalizedWhitespace()) \(token)".normalizedWhitespace()
+        }
+        let prefix = String(line[..<marker.range.lowerBound]).normalizedWhitespace()
+        let stableID = String(line[marker.range]).normalizedWhitespace()
+        let suffix = String(line[marker.range.upperBound...]).normalizedWhitespace()
+        return [prefix, token, stableID, suffix]
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+            .normalizedWhitespace()
     }
 
     private func minutesSinceMidnight(for token: String, allowsDayBoundary: Bool = false) -> Int? {
@@ -380,17 +413,24 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         }
     }
 
+    // Cached ISO-date formatter used by parseDate() and contextDateFormatter.
+    // Allocated once — DateFormatter init costs ~170µs and parseDate is called
+    // for every line in every vault file during snapshot loads.
+    private static let isoDateFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        f.isLenient = false
+        return f
+    }()
+
     private var contextCalendar: Calendar {
         Calendar(identifier: .gregorian)
     }
 
     private var contextDateFormatter: DateFormatter {
-        let formatter = DateFormatter()
-        formatter.calendar = contextCalendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        formatter.isLenient = false
-        return formatter
+        Self.isoDateFormatter
     }
 
     private func match(in source: String, regex: NSRegularExpression) -> NSTextCheckingResult? {

@@ -47,6 +47,11 @@ final class PassthroughFileCoordinator: FileCoordinating {
     }
 }
 
+final class NoopVaultFilePresenterManager: VaultFilePresentationManaging {
+    func present(ledgerURLs: Set<URL>, eventHandler: @escaping (VaultFilePresentationEvent) -> Void) {}
+    func stopPresenting() {}
+}
+
 @MainActor
 final class SpyRolloverScheduler: RolloverScheduling {
     private(set) var scheduledHandler: (@MainActor () -> Void)?
@@ -187,6 +192,8 @@ actor FakeVaultWorker: VaultWorkering {
                     scheduledTimeBlock: task.scheduledTimeBlock,
                     rolledCount: task.rolledCount,
                     isRolled: task.isRolled,
+                    priority: task.priority,
+                    estimate: task.estimate,
                     warnings: task.warnings,
                     isGeneralTask: task.isGeneralTask
                 )

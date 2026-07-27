@@ -13,7 +13,10 @@ final class BookmarkStorageService: BookmarkStoring {
     var alertPresenter: ((NSAlert) -> NSApplication.ModalResponse)?
     #endif
 
-    init(defaults: UserDefaults = .standard, storageKey: String = "Next.vaultBookmarkData") {
+    init(
+        defaults: UserDefaults = UserDefaults(suiteName: "group.com.yourdomain.Next") ?? .standard,
+        storageKey: String = "Next.vaultBookmarkData"
+    ) {
         self.defaults = defaults
         self.storageKey = storageKey
     }

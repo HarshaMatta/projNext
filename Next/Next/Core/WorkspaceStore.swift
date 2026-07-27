@@ -11,6 +11,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         case available
         case downloading(fileName: String)
         case unavailable(fileName: String)
+        case deletedExternally(fileName: String)
     }
 
     @Published var isInitialized = false
@@ -28,6 +29,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     private let rolloverScheduler: any RolloverScheduling
     private let bookmarkStorage: any BookmarkStoring
     private let projectionBuilder: WorkspaceProjectionBuilder
+    private let filePresenterManager: any VaultFilePresentationManaging
     private var transactionStack = OptimisticTaskTransactionStack()
     private var mutationServiceOverride: (any TaskMutating)?
 
@@ -81,6 +83,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         rolloverScheduler: (any RolloverScheduling)? = nil,
         bookmarkStorage: (any BookmarkStoring)? = nil,
         projectionBuilder: WorkspaceProjectionBuilder = WorkspaceProjectionBuilder(),
+        filePresenterManager: (any VaultFilePresentationManaging)? = nil,
         taskMutationService: (any TaskMutating)? = nil
     ) {
         self.parser = parser ?? MarkdownTaskParser()
@@ -88,6 +91,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         self.rolloverScheduler = rolloverScheduler ?? MidnightRolloverScheduler()
         self.bookmarkStorage = bookmarkStorage ?? BookmarkStorageService()
         self.projectionBuilder = projectionBuilder
+        self.filePresenterManager = filePresenterManager ?? VaultFilePresenterManager()
         self.mutationServiceOverride = taskMutationService
         // Force evaluation of lazy defaultMutationService to populate TaskMutationService.shared safely on launch
         _ = defaultMutationService
@@ -106,6 +110,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
             object: nil
         )
         #endif
+    }
+
+    deinit {
+        filePresenterManager.stopPresenting()
     }
 
     func restoreBookmarkedVaultIfAvailable() {
@@ -317,6 +325,8 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
                     scheduledTimeBlock: originalTask.scheduledTimeBlock,
                     rolledCount: originalTask.rolledCount,
                     isRolled: originalTask.isRolled,
+                    priority: originalTask.priority,
+                    estimate: originalTask.estimate,
                     warnings: originalTask.warnings,
                     isGeneralTask: originalTask.isGeneralTask
                 )
@@ -383,10 +393,14 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     }
 
     func applyLinkedVault(rootURL: URL) {
+        if rootFolderURL != rootURL {
+            filePresenterManager.stopPresenting()
+        }
         rootFolderURL = rootURL
     }
 
     func clearLinkedVault() {
+        filePresenterManager.stopPresenting()
         rootFolderURL = nil
         generalTasksURL = nil
         projectRoutes = []
@@ -399,10 +413,98 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         projectRoutes = routes
         applyProjection(projectionBuilder.build(from: tasks))
         isInitialized = true
+        presentLoadedLedgers()
     }
 
     func applyOptimisticTasks(_ tasks: [TaskItem]) {
         applyProjection(projectionBuilder.build(from: tasks))
+    }
+
+    func handleVaultFilePresentationEvent(_ event: VaultFilePresentationEvent) {
+        switch event {
+        case .changed(let url): refreshExternallyChangedLedger(at: url)
+        case .moved(let oldURL, let newURL): applyExternalLedgerMove(from: oldURL, to: newURL)
+        case .deleted(let url): applyExternalLedgerDeletion(at: url)
+        }
+    }
+
+    private func presentLoadedLedgers() {
+        var urls = Set(projectRoutes.compactMap(\.tasksURL))
+        if let generalTasksURL { urls.insert(generalTasksURL) }
+        filePresenterManager.present(ledgerURLs: urls) { [weak self] event in
+            Task { @MainActor in self?.handleVaultFilePresentationEvent(event) }
+        }
+    }
+
+    private func refreshExternallyChangedLedger(at url: URL) {
+        guard let descriptor = ledgerDescriptor(for: url) else { return }
+        Task(priority: .background) { @MainActor in
+            do {
+                let contents = try await self.worker.readContents(of: descriptor.url)
+                let modificationDate = try await self.worker.fileModificationDate(for: descriptor.url)
+                guard self.ledgerDescriptor(for: descriptor.url) != nil else { return }
+                let parsedTasks = contents.components(separatedBy: .newlines).enumerated().compactMap { index, line in
+                    self.parser.parseTaskLine(rawLine: line, fileURL: descriptor.url, lineNumber: index, fileModificationDate: modificationDate, projectTitle: descriptor.projectTitle, isGeneralTask: descriptor.isGeneralTask)
+                }
+                self.applyExternalLedgerTasks(parsedTasks, replacing: descriptor.url)
+                self.vaultAvailabilityState = .available
+            } catch {
+                self.emitBanner("Unable to refresh externally changed file: \(descriptor.url.lastPathComponent)")
+            }
+        }
+    }
+
+    private func applyExternalLedgerTasks(_ parsedTasks: [TaskItem], replacing fileURL: URL) {
+        let existingTasks = currentTasks
+        let existingIDs = Dictionary(uniqueKeysWithValues: existingTasks.map { (externalIdentity(for: $0), $0.id) })
+        let reconciledTasks = parsedTasks.map { task in
+            guard let existingID = existingIDs[externalIdentity(for: task)], existingID != task.id else { return task }
+            return task.replacingID(with: existingID)
+        }
+        applyOptimisticTasks(existingTasks.filter { $0.sourceFileURL.standardizedFileURL != fileURL.standardizedFileURL } + reconciledTasks)
+    }
+
+    private func applyExternalLedgerMove(from oldURL: URL, to newURL: URL) {
+        guard let descriptor = ledgerDescriptor(for: oldURL) else { return }
+        let oldURL = oldURL.standardizedFileURL
+        let newURL = newURL.standardizedFileURL
+        applyOptimisticTasks(currentTasks.map { $0.sourceFileURL.standardizedFileURL == oldURL ? $0.replacingSourceFileURL(with: newURL) : $0 })
+        if descriptor.isGeneralTask {
+            generalTasksURL = newURL
+        } else {
+            projectRoutes = projectRoutes.map { route in
+                route.tasksURL?.standardizedFileURL == oldURL ? ProjectVaultRoute(title: route.title, noteURL: route.noteURL, tasksURL: newURL) : route
+            }
+        }
+        presentLoadedLedgers()
+        refreshExternallyChangedLedger(at: newURL)
+    }
+
+    private func applyExternalLedgerDeletion(at url: URL) {
+        guard let descriptor = ledgerDescriptor(for: url) else { return }
+        let standardizedURL = url.standardizedFileURL
+        applyOptimisticTasks(currentTasks.filter { $0.sourceFileURL.standardizedFileURL != standardizedURL })
+        if descriptor.isGeneralTask {
+            generalTasksURL = nil
+        } else {
+            projectRoutes = projectRoutes.map { route in
+                route.tasksURL?.standardizedFileURL == standardizedURL ? ProjectVaultRoute(title: route.title, noteURL: route.noteURL, tasksURL: nil) : route
+            }
+        }
+        presentLoadedLedgers()
+        vaultAvailabilityState = .deletedExternally(fileName: standardizedURL.lastPathComponent)
+        emitBanner("Vault file was deleted outside Next: \(standardizedURL.lastPathComponent)")
+    }
+
+    private func ledgerDescriptor(for url: URL) -> (url: URL, projectTitle: String, isGeneralTask: Bool)? {
+        let standardizedURL = url.standardizedFileURL
+        if generalTasksURL?.standardizedFileURL == standardizedURL { return (standardizedURL, "General", true) }
+        guard let route = projectRoutes.first(where: { $0.tasksURL?.standardizedFileURL == standardizedURL }) else { return nil }
+        return (standardizedURL, route.title, false)
+    }
+
+    private func externalIdentity(for task: TaskItem) -> String {
+        task.stableID ?? "\(task.sourceFileURL.standardizedFileURL.path)#\(task.sourceLineNumber)"
     }
 
     func pushTransaction(for taskIDs: [TaskItem.ID]) {

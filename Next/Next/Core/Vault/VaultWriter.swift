@@ -70,6 +70,17 @@ nonisolated final class VaultWriter: ConflictSafeWriting, @unchecked Sendable {
             expectedLineHash: deletion.expectedLineHash
         ) {
         case .conflict:
+            // Line number may have shifted (e.g. iCloud sync inserted/removed a preceding
+            // line). Fall back to a full hash scan — mirrors the same strategy used in
+            // replaceLine above.
+            let fallbackResult = try engine.deletingLineByHash(
+                in: fileData,
+                expectedLineHash: deletion.expectedLineHash
+            )
+            if case .success(let updatedData) = fallbackResult {
+                try updatedData.write(to: deletion.fileURL, options: .atomic)
+                return .success
+            }
             return .conflict
         case .success(let updatedData):
             try updatedData.write(to: deletion.fileURL, options: .atomic)

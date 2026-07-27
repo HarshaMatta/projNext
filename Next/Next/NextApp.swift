@@ -10,6 +10,7 @@ struct NextApp: App {
     #endif
 
     init() {
+        AppGroupBookmarkMigration.migrateIfNeeded()
         KeychainCredentialMigration.migrateIfNeeded()
     }
 

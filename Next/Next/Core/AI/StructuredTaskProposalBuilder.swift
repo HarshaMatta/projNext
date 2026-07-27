@@ -93,11 +93,12 @@ nonisolated enum StructuredTaskProposalBuilder {
             return nil
         }
 
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        // Use the user's local calendar — vault time strings are naive local strings,
+        // not UTC-anchored. Forcing GMT here caused off-by-one day errors for users
+        // outside UTC, especially across DST boundaries.
+        let calendar = Calendar.current
         let components = DateComponents(
             calendar: calendar,
-            timeZone: calendar.timeZone,
             year: year,
             month: month,
             day: day

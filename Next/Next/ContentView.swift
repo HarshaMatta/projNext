@@ -26,6 +26,8 @@ struct ContentView: View {
     }
     #endif
 
+    @State private var isQuickAddPresented = false
+
     var body: some View {
         Group {
             #if os(macOS)
@@ -37,6 +39,12 @@ struct ContentView: View {
             #else
             AppRootView(workspaceStore: workspaceStore, walkthroughController: walkthroughController)
             #endif
+        }
+        .sheet(isPresented: $isQuickAddPresented) {
+            QuickAddCaptureSheetView(workspaceStore: workspaceStore)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .quickAddTaskTriggered)) { _ in
+            isQuickAddPresented = true
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .background || newPhase == .inactive {

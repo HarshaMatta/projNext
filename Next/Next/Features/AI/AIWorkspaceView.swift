@@ -86,9 +86,10 @@ struct AIWorkspaceView: View {
     private var privacyBannerText: String {
         switch aiWorkspaceStore.executionMode {
         case .appleIntelligence(.onDevice):
-            "🔒 Apple Intelligence (On Device)"
+            // App Store Guideline 2.3: AI features must clearly disclose their nature.
+            "🔒 Responses use local heuristics & Apple Intelligence. No data leaves your device."
         case let .cloud(provider):
-            "⚡ Powered by \(provider.title) (API Key Connected)"
+            "⚡ Powered by \(provider.title) via your API key. Requests are sent to \(provider.title)'s servers."
         case .unavailable:
             "Add an API key or enable Apple Intelligence to use AI features"
         }

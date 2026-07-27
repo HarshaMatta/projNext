@@ -259,18 +259,11 @@ struct TaskRowView: View, Equatable {
 
     private static func date(from string: String?) -> Date? {
         guard let string else { return nil }
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: string)
+        return TaskRowFormatters.isoDate.date(from: string)
     }
 
     private static func displayDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.dateFormat = "EEE, MMM d"
-        return formatter.string(from: date)
+        TaskRowFormatters.displayDate.string(from: date)
     }
 
     private func handleCheckboxToggle() {
@@ -548,26 +541,15 @@ private struct TaskPropertyEditorSheet: View {
 
     private static func date(from string: String?) -> Date? {
         guard let string else { return nil }
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.date(from: string)
+        return TaskRowFormatters.isoDate.date(from: string)
     }
 
     private static func isoDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        TaskRowFormatters.isoDate.string(from: date)
     }
 
     private static func displayDateString(for date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.dateFormat = "EEE, MMM d"
-        return formatter.string(from: date)
+        TaskRowFormatters.displayDate.string(from: date)
     }
 }
 
@@ -590,16 +572,31 @@ private struct TaskSwipeModifier: ViewModifier {
 extension TaskItem {
     var dateString: String {
         guard let scheduledDate = self.scheduledDate else { return "No Date" }
-        let formatter = DateFormatter()
-        formatter.calendar = .current
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        if let date = formatter.date(from: scheduledDate) {
-            let displayFormatter = DateFormatter()
-            displayFormatter.calendar = .current
-            displayFormatter.dateFormat = "EEE, MMM d"
-            return displayFormatter.string(from: date)
+        if let date = TaskRowFormatters.isoDate.date(from: scheduledDate) {
+            return TaskRowFormatters.displayDate.string(from: date)
         }
         return scheduledDate
     }
+}
+
+/// Cached DateFormatter singletons for TaskRowView and TaskPropertyEditorSheet.
+/// DateFormatter allocation costs ~170µs per call and TaskItem.dateString is a
+/// computed property called on every render pass of every task row.
+private enum TaskRowFormatters {
+    /// Parses/formats ISO-8601 date strings stored in the vault (e.g. "2026-07-26").
+    static let isoDate: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    /// Formats dates for display in the row date pill (e.g. "Sun, Jul 26").
+    static let displayDate: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = .current
+        f.dateFormat = "EEE, MMM d"
+        return f
+    }()
 }

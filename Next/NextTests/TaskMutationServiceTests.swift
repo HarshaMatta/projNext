@@ -3,6 +3,37 @@ import XCTest
 
 @MainActor
 final class TaskMutationServiceTests: XCTestCase {
+    func testPriorityAndEstimateMutationsPersistCanonicalTokens() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "- [ ] Prepare launch [status: active]",
+            fileURL: generalTasksURL
+        )
+        let worker = FakeVaultWorker(tasks: [task], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: generalTasksURL)
+        let service = TaskMutationService(state: store, worker: worker)
+
+        service.setPriority(task, priority: .p2)
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        let priorityMutations = await worker.mutations
+        let priorityMutation = try XCTUnwrap(priorityMutations.last)
+        XCTAssertTrue(priorityMutation.updatedLine.contains("[priority: P2]"))
+        XCTAssertEqual(store.task(for: task.id)?.priority, .p2)
+
+        let priorityTask = try XCTUnwrap(store.task(for: task.id))
+        service.setEstimate(priorityTask, estimate: 8_100)
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        let estimateMutations = await worker.mutations
+        let estimateMutation = try XCTUnwrap(estimateMutations.last)
+        XCTAssertTrue(estimateMutation.updatedLine.contains("[estimate: 2h15m]"))
+        XCTAssertEqual(store.task(for: task.id)?.estimate, 8_100)
+    }
+
     func testMultiProjectBatchUsesOneWorkerTransaction() async throws {
         let rootURL = try makeTemporaryDirectory()
         let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")

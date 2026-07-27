@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import SwiftUI
+import WidgetKit
 
 nonisolated enum TaskInjectionError: Error, Equatable, LocalizedError, Sendable {
     case workspaceUnavailable
@@ -115,6 +116,48 @@ final class TaskMutationService: TaskMutating {
             scheduledTimeBlock: newInterval,
             rolledCount: task.rolledCount,
             isRolled: task.isRolled
+        )
+    }
+
+    func setPriority(_ task: TaskItem, priority: TaskPriority?) {
+        let updatedLine = priority.map {
+            parser.upsertingToken(named: "priority", value: $0.rawValue, in: task.rawLine)
+        } ?? parser.removingToken(named: "priority", in: task.rawLine)
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: task.explicitStatus,
+            effectiveStatus: task.effectiveStatus,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: task.scheduledTimeWindow,
+            scheduledTimeBlock: task.scheduledTimeBlock,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled,
+            priority: .some(priority)
+        )
+    }
+
+    func setEstimate(_ task: TaskItem, estimate: TimeInterval?) {
+        let updatedLine: String
+        if let estimate {
+            guard let token = estimateToken(for: estimate) else { return }
+            updatedLine = parser.upsertingToken(named: "estimate", value: token, in: task.rawLine)
+        } else {
+            updatedLine = parser.removingToken(named: "estimate", in: task.rawLine)
+        }
+        applyOptimisticLineMutation(
+            for: task,
+            updatedLine: updatedLine,
+            isCompletedCheckbox: task.isCompletedCheckbox,
+            explicitStatus: task.explicitStatus,
+            effectiveStatus: task.effectiveStatus,
+            scheduledDate: task.scheduledDate,
+            scheduledTimeWindow: task.scheduledTimeWindow,
+            scheduledTimeBlock: task.scheduledTimeBlock,
+            rolledCount: task.rolledCount,
+            isRolled: task.isRolled,
+            estimate: .some(estimate)
         )
     }
 
@@ -265,6 +308,8 @@ final class TaskMutationService: TaskMutating {
             scheduledTimeBlock: task.scheduledTimeBlock,
             rolledCount: task.rolledCount,
             isRolled: task.isRolled,
+            priority: task.priority,
+            estimate: task.estimate,
             warnings: [],
             isGeneralTask: normalizedProject == "General"
         )
@@ -475,6 +520,7 @@ final class TaskMutationService: TaskMutating {
 
         try await worker.appendTaskLinesAtomically(appends)
         state.reloadVaultContents()
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func applyOptimisticLineMutation(
@@ -487,7 +533,9 @@ final class TaskMutationService: TaskMutating {
         scheduledTimeWindow: String?,
         scheduledTimeBlock: TimeIntervalBlock?,
         rolledCount: Int?,
-        isRolled: Bool
+        isRolled: Bool,
+        priority: TaskPriority?? = nil,
+        estimate: TimeInterval?? = nil
     ) {
         guard let state, let existingTask = state.task(for: task.id) else { return }
 
@@ -512,6 +560,8 @@ final class TaskMutationService: TaskMutating {
             scheduledTimeBlock: scheduledTimeBlock,
             rolledCount: rolledCount,
             isRolled: isRolled,
+            priority: priority ?? existingTask.priority,
+            estimate: estimate ?? existingTask.estimate,
             warnings: [],
             isGeneralTask: existingTask.isGeneralTask
         )
@@ -545,6 +595,18 @@ final class TaskMutationService: TaskMutating {
         }
     }
 
+    private func estimateToken(for estimate: TimeInterval) -> String? {
+        guard estimate.isFinite, estimate > 0 else { return nil }
+        let wholeSeconds = Int(estimate.rounded())
+        guard TimeInterval(wholeSeconds) == estimate, wholeSeconds.isMultiple(of: 60) else { return nil }
+        let totalMinutes = wholeSeconds / 60
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours > 0, minutes > 0 { return "\(hours)h\(minutes)m" }
+        if hours > 0 { return "\(hours)h" }
+        return "\(minutes)m"
+    }
+
     private func persistDeletion(_ deletion: ConflictSafeLineDeletion, failureMessage: String) {
         Task(priority: .background) { @MainActor in
             do {
@@ -564,6 +626,7 @@ final class TaskMutationService: TaskMutating {
         case .success:
             state.pruneTransactionStack()
             state.reloadVaultContents()
+            WidgetCenter.shared.reloadAllTimelines()
         case .conflict:
             state.emitBanner("File updated via iCloud — layout refreshed")
             state.revertLatestTransaction(dueTo: NSError(domain: "WorkspaceStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Conflict detected"]))
@@ -675,7 +738,7 @@ final class TaskMutationService: TaskMutating {
                                 lines.insert("color: \"\(newPalette.rawValue)\"", at: firstIdx + 1)
                             }
                         }
-                        updatedContents = lines.joined(separator: "\n")
+                        updatedContents = lines.joined(separator: lineSeparator(in: contents))
                     } else {
                         let header = """
                         ---
@@ -845,6 +908,8 @@ final class TaskMutationService: TaskMutating {
                 scheduledTimeBlock: movedTask.scheduledTimeBlock,
                 rolledCount: movedTask.rolledCount,
                 isRolled: movedTask.isRolled,
+                priority: movedTask.priority,
+                estimate: movedTask.estimate,
                 warnings: movedTask.warnings,
                 isGeneralTask: movedTask.isGeneralTask
             )
@@ -890,6 +955,7 @@ final class TaskMutationService: TaskMutating {
 
                 state.pruneTransactionStack()
                 state.reloadVaultContents()
+                WidgetCenter.shared.reloadAllTimelines()
             } catch {
                 state.emitBanner("Unable to save task order")
                 state.revertLatestTransaction(dueTo: error)
@@ -905,5 +971,11 @@ final class TaskMutationService: TaskMutating {
             with: completed ? "- [x]" : "- [ ]",
             options: .regularExpression
         )
+    }
+
+    /// Detects whether the file uses CRLF or LF line endings so that
+    /// string-manipulated writes don't silently convert the line ending style.
+    private func lineSeparator(in contents: String) -> String {
+        contents.contains("\r\n") ? "\r\n" : "\n"
     }
 }
