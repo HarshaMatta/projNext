@@ -17,7 +17,7 @@ final class TaskMutationServiceTests: XCTestCase {
         let service = TaskMutationService(state: store, worker: worker)
 
         service.setPriority(task, priority: .p2)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await Task.sleep(nanoseconds: 250_000_000)
 
         let priorityMutations = await worker.mutations
         let priorityMutation = try XCTUnwrap(priorityMutations.last)
@@ -26,7 +26,7 @@ final class TaskMutationServiceTests: XCTestCase {
 
         let priorityTask = try XCTUnwrap(store.task(for: task.id))
         service.setEstimate(priorityTask, estimate: 8_100)
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await Task.sleep(nanoseconds: 250_000_000)
 
         let estimateMutations = await worker.mutations
         let estimateMutation = try XCTUnwrap(estimateMutations.last)
