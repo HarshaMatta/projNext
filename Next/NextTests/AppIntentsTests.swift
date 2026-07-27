@@ -192,4 +192,25 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertTrue(titles.contains("Unscheduled active task"))
         XCTAssertFalse(titles.contains("Tomorrow task"))
     }
+
+    func testFocusFilterIntentAndNotificationScheduling() async throws {
+        let intent = NextFocusFilterIntent()
+        intent.targetProject = "Work"
+
+        var postedProject: String?
+        let expectation = expectation(description: "Focus filter notification")
+        let token = NotificationCenter.default.addObserver(
+            forName: .nextFocusFilterDidChange,
+            object: nil,
+            queue: .main
+        ) { note in
+            postedProject = note.object as? String
+            expectation.fulfill()
+        }
+
+        _ = try await intent.perform()
+        await fulfillment(of: [expectation], timeout: 2.0)
+        XCTAssertEqual(postedProject, "Work")
+        NotificationCenter.default.removeObserver(token)
+    }
 }

@@ -471,3 +471,89 @@ protocol RolloverScheduling: AnyObject {
     func schedule(_ handler: @escaping @MainActor () -> Void)
     func invalidate()
 }
+
+// MARK: - Pass 8: Local Notifications & Focus Mode Filter Intent
+
+import UserNotifications
+import AppIntents
+
+final class LocalNotificationService: @unchecked Sendable {
+    static let shared = LocalNotificationService()
+
+    func requestAuthorization() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+    }
+
+    func scheduleNotification(for task: TaskItem) {
+        guard !task.isCompletedCheckbox, task.effectiveStatus != .completed else {
+            removeNotification(for: task.id)
+            return
+        }
+        guard let dateStr = task.scheduledDate else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = task.displayDescription
+        content.body = "Scheduled for today in project '\(task.projectTitle)'"
+        content.sound = .default
+
+        let components = dateStr.components(separatedBy: "-")
+        guard components.count == 3,
+              let year = Int(components[0]),
+              let month = Int(components[1]),
+              let day = Int(components[2]) else { return }
+
+        var dateComponents = DateComponents()
+        dateComponents.year = year
+        dateComponents.month = month
+        dateComponents.day = day
+        dateComponents.hour = 9
+
+        if let timeWindow = task.scheduledTimeWindow {
+            let parts = timeWindow.components(separatedBy: "-")
+            if let startTime = parts.first {
+                let timeParts = startTime.components(separatedBy: ":")
+                if timeParts.count == 2, let h = Int(timeParts[0]), let m = Int(timeParts[1]) {
+                    dateComponents.hour = h
+                    dateComponents.minute = m
+                }
+            }
+        }
+
+        let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: false)
+        let request = UNNotificationRequest(identifier: task.id, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    func removeNotification(for taskID: String) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [taskID])
+    }
+}
+
+struct NextFocusFilterIntent: SetFocusFilterIntent, Sendable {
+    static var title: LocalizedStringResource = "Set Active Focus Project"
+    static var description = IntentDescription("Filters visible Next tasks to a specific project when a Focus mode is enabled.")
+
+    @Parameter(title: "Project Title")
+    var targetProject: String?
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(
+            title: "Focus Filter: \(targetProject ?? "All Projects")",
+            subtitle: "Filters Next task views"
+        )
+    }
+
+    func perform() async throws -> some IntentResult {
+        await MainActor.run {
+            NotificationCenter.default.post(
+                name: .nextFocusFilterDidChange,
+                object: targetProject
+            )
+        }
+        return .result()
+    }
+}
+
+extension Notification.Name {
+    static let nextFocusFilterDidChange = Notification.Name("next.focusFilterDidChange")
+}
