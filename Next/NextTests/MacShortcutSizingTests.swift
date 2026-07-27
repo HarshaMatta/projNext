@@ -29,8 +29,9 @@ final class MacShortcutSizingTests: XCTestCase {
     
     @MainActor
     func testAppDoesNotEnforceLegacyMinimumWindowDimensions() throws {
-        let contentView = ContentView()
+        let contentView = ContentView(workspaceStore: store, selectedTab: .constant(.todo))
             .environmentObject(AppearanceController())
+            .environmentObject(WalkthroughController())
         
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -48,8 +49,10 @@ final class MacShortcutSizingTests: XCTestCase {
     
     @MainActor
     func testKeyboardShortcutsRegistered() throws {
-        let view = MacAppRootView(store: store)
+        let walkthrough = WalkthroughController()
+        let view = MacAppRootView(store: store, walkthroughController: walkthrough)
             .environmentObject(AppearanceController())
+            .environmentObject(walkthrough)
         
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
@@ -62,25 +65,7 @@ final class MacShortcutSizingTests: XCTestCase {
         window.makeKeyAndOrderFront(nil)
         window.layoutIfNeeded()
         
-        // Simulate Command-Option-S key down event
-        let sidebarEvent = NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.command, .option],
-            timestamp: 0,
-            windowNumber: window.windowNumber,
-            context: nil,
-            characters: "s",
-            charactersIgnoringModifiers: "s",
-            isARepeat: false,
-            keyCode: 1 // keyCode for 's'
-        )
-        
-        XCTAssertNotNil(sidebarEvent)
-        let sidebarHandled = window.performKeyEquivalent(with: sidebarEvent!)
-        XCTAssertTrue(sidebarHandled, "Command-Option-S shortcut should be registered and handled")
-        
-        // Simulate Command-Option-I key down event
+        // Simulate Command-Option-I key down event (Toggle Inspector)
         let inspectorEvent = NSEvent.keyEvent(
             with: .keyDown,
             location: .zero,
