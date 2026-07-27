@@ -18,6 +18,9 @@ nonisolated enum SchedulingConstraintSolver {
 
         // Sort tasks: Priority P1 > P2 > P3 > P4 > none, then larger estimates first ("big rocks" principle)
         let sortedTasks = eligibleTasks.sorted { lhs, rhs in
+            let lhsDeadline = lhs.deadline ?? "9999-12-31"
+            let rhsDeadline = rhs.deadline ?? "9999-12-31"
+            if lhsDeadline != rhsDeadline { return lhsDeadline < rhsDeadline }
             let lhsPriority = lhs.priority?.rank ?? Int.max
             let rhsPriority = rhs.priority?.rank ?? Int.max
             if lhsPriority != rhsPriority {
@@ -48,6 +51,7 @@ nonisolated enum SchedulingConstraintSolver {
             var scheduled = false
             for date in targetDates {
                 guard !scheduled else { break }
+                guard isActiveDate(date, availability: availability) else { continue }
 
                 let currentBlocks = mutableSchedule[date] ?? []
                 let freeWindows = availability.freeTimeWindows(existingBlocks: currentBlocks)
@@ -105,5 +109,24 @@ nonisolated enum SchedulingConstraintSolver {
         }
 
         return proposals
+    }
+
+    private static func isActiveDate(_ value: String, availability: AvailabilityModel) -> Bool {
+        let components = value.split(separator: "-").compactMap { Int($0) }
+        guard components.count == 3 else { return false }
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) ?? .current
+        guard let date = calendar.date(from: DateComponents(
+            calendar: calendar,
+            timeZone: calendar.timeZone,
+            year: components[0],
+            month: components[1],
+            day: components[2],
+            hour: 12
+        )) else {
+            return false
+        }
+        return availability.activeWeekdayIndexes.contains(calendar.component(.weekday, from: date))
     }
 }

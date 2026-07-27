@@ -78,6 +78,19 @@ struct MacAppRootView: View {
         )
     }
 
+    @State private var isReviewModePresented = false
+
+    var welcomePresentation: Binding<Bool> {
+        Binding(
+            get: { walkthroughController.isWelcomePresented },
+            set: { isPresented in
+                if !isPresented && walkthroughController.isWelcomePresented {
+                    walkthroughController.skip()
+                }
+            }
+        )
+    }
+
     var body: some View {
         ZStack {
             if store.isInitialized {
@@ -171,6 +184,9 @@ struct MacAppRootView: View {
                 skip: walkthroughController.skip
             )
         }
+        .sheet(isPresented: $isReviewModePresented) {
+            ReviewModeView(workspaceStore: store)
+        }
         .onAppear {
             uiSidebarCollapsed = isSidebarCollapsed
             uiInspectorCollapsed = isInspectorCollapsed
@@ -185,6 +201,9 @@ struct MacAppRootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .macOpenVault)) { _ in
             isImportingVault = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .macStartReviewMode)) { _ in
+            isReviewModePresented = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .macNewAIConversation)) { _ in
             aiWorkspaceStore.prepareForNewConversation()
@@ -203,6 +222,14 @@ struct MacAppRootView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(action: {
+                    isReviewModePresented = true
+                }) {
+                    Label("Review", systemImage: "calendar.badge.checkmark")
+                }
+                .keyboardShortcut("r", modifiers: .command)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: {
                     uiInspectorCollapsed.toggle()
                 }) {
                     Label("Toggle Inspector", systemImage: "sidebar.right")
@@ -218,17 +245,6 @@ struct MacAppRootView: View {
             _ = await aiWorkspaceStore.startConversation(initialPrompt: prompt, using: store)
             uiInspectorCollapsed = false
         }
-    }
-
-    private var welcomePresentation: Binding<Bool> {
-        Binding(
-            get: { walkthroughController.isWelcomePresented },
-            set: { isPresented in
-                if !isPresented && walkthroughController.isWelcomePresented {
-                    walkthroughController.skip()
-                }
-            }
-        )
     }
 }
 #endif

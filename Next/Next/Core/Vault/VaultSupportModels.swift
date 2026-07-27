@@ -147,6 +147,10 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
     case invalidRolled
     case invalidPriority
     case invalidEstimate
+    case invalidDeadline
+    case invalidTimeZone
+    case invalidRecurrenceAnchor
+    case invalidCompletedAt
 
     var id: String { rawValue }
 
@@ -157,8 +161,17 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
         case .invalidRolled: "Rolled"
         case .invalidPriority: "Priority"
         case .invalidEstimate: "Estimate"
+        case .invalidDeadline: "Deadline"
+        case .invalidTimeZone: "Timezone"
+        case .invalidRecurrenceAnchor: "Repeat anchor"
+        case .invalidCompletedAt: "Completed at"
         }
     }
+}
+
+nonisolated enum RecurrenceAnchor: String, Codable, Sendable, CaseIterable {
+    case scheduled
+    case completion
 }
 
 nonisolated enum RecurrenceFrequency: String, Codable, Sendable, CaseIterable {
@@ -198,8 +211,13 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
     let parentID: String?
     let subtaskIDs: [String]
     let recurrence: RecurrenceFrequency?
-    let tags: [String]
+    private let storedTags: [String]
+    var tags: [String] { resolvedTags() }
     let links: [URL]
+    let deadline: String?
+    let timeZoneIdentifier: String?
+    let recurrenceAnchor: RecurrenceAnchor
+    let completedAt: Date?
 
     init(
         id: String,
@@ -227,7 +245,11 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
         subtaskIDs: [String] = [],
         recurrence: RecurrenceFrequency? = nil,
         tags: [String] = [],
-        links: [URL] = []
+        links: [URL] = [],
+        deadline: String? = nil,
+        timeZoneIdentifier: String? = nil,
+        recurrenceAnchor: RecurrenceAnchor = .scheduled,
+        completedAt: Date? = nil
     ) {
         self.id = id
         self.stableID = stableID
@@ -248,17 +270,26 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
         self.isRolled = isRolled
         self.priority = priority
         self.estimate = estimate
+        self.deadline = deadline
+        self.timeZoneIdentifier = timeZoneIdentifier
         self.warnings = warnings
         self.isGeneralTask = isGeneralTask
         self.parentID = parentID
         self.subtaskIDs = subtaskIDs
         self.recurrence = recurrence
-        self.tags = tags
+        self.recurrenceAnchor = recurrenceAnchor
+        self.completedAt = completedAt
+        self.storedTags = tags
         self.links = links
     }
 
     var hasScheduledTime: Bool {
         scheduledDate != nil && scheduledTimeWindow != nil
+    }
+
+    @inline(never)
+    func resolvedTags() -> [String] {
+        storedTags
     }
 
     var scheduledHour: Int? {
@@ -275,12 +306,50 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
 }
 
 nonisolated extension TaskItem {
+    func replacingHierarchy(parentID: String?, subtaskIDs: [String]) -> TaskItem {
+        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
+    }
+
     func replacingID(with id: String) -> TaskItem {
-        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask)
+        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
     }
 
     func replacingSourceFileURL(with sourceFileURL: URL) -> TaskItem {
-        TaskItem(id: stableID ?? "\(sourceFileURL.path)#\(sourceLineNumber)", stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask)
+        TaskItem(id: stableID ?? "\(sourceFileURL.path)#\(sourceLineNumber)", stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
+    }
+}
+
+/// Derives hierarchy solely from Markdown indentation. A task belongs to the
+/// closest preceding task in the same ledger with a smaller indentation level.
+/// No hierarchy is persisted separately, so external editors remain canonical.
+nonisolated enum TaskHierarchyBuilder {
+    static func link(_ tasks: [TaskItem]) -> [TaskItem] {
+        var parentByID: [String: String] = [:]
+        var childrenByID: [String: [String]] = [:]
+
+        let tasksByFile = Dictionary(grouping: tasks, by: { $0.sourceFileURL.standardizedFileURL })
+        for fileTasks in tasksByFile.values {
+            var stack: [(indentation: Int, id: String)] = []
+            for task in fileTasks.sorted(by: { $0.sourceLineNumber < $1.sourceLineNumber }) {
+                let indentation = task.rawLine.prefix { $0 == " " || $0 == "\t" }
+                    .reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }
+                while let last = stack.last, last.indentation >= indentation {
+                    stack.removeLast()
+                }
+                if let parent = stack.last {
+                    parentByID[task.id] = parent.id
+                    childrenByID[parent.id, default: []].append(task.id)
+                }
+                stack.append((indentation, task.id))
+            }
+        }
+
+        return tasks.map {
+            $0.replacingHierarchy(
+                parentID: parentByID[$0.id],
+                subtaskIDs: childrenByID[$0.id] ?? []
+            )
+        }
     }
 }
 
@@ -358,12 +427,19 @@ nonisolated enum SenderType: String, Codable, Sendable {
     case system
 }
 
+nonisolated enum AITaskProposalOperation: String, Codable, Hashable, Sendable {
+    case create
+    case scheduleExisting
+}
+
 nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let displayText: String
     let proposedTaskLine: String
     let preferredProjectTitle: String?
     let isSelected: Bool
+    let operation: AITaskProposalOperation
+    let sourceStableID: String?
 
     var targetProject: String {
         let normalizedProject = preferredProjectTitle?.normalizedWhitespace() ?? ""
@@ -375,13 +451,38 @@ nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable
         displayText: String,
         proposedTaskLine: String,
         preferredProjectTitle: String?,
-        isSelected: Bool = true
+        isSelected: Bool = true,
+        operation: AITaskProposalOperation = .create,
+        sourceStableID: String? = nil
     ) {
         self.id = id
         self.displayText = displayText
         self.proposedTaskLine = proposedTaskLine
         self.preferredProjectTitle = preferredProjectTitle
         self.isSelected = isSelected
+        self.operation = operation
+        self.sourceStableID = sourceStableID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case displayText
+        case proposedTaskLine
+        case preferredProjectTitle
+        case isSelected
+        case operation
+        case sourceStableID
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        displayText = try container.decode(String.self, forKey: .displayText)
+        proposedTaskLine = try container.decode(String.self, forKey: .proposedTaskLine)
+        preferredProjectTitle = try container.decodeIfPresent(String.self, forKey: .preferredProjectTitle)
+        isSelected = try container.decodeIfPresent(Bool.self, forKey: .isSelected) ?? true
+        operation = try container.decodeIfPresent(AITaskProposalOperation.self, forKey: .operation) ?? .create
+        sourceStableID = try container.decodeIfPresent(String.self, forKey: .sourceStableID)
     }
 }
 

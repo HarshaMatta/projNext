@@ -51,6 +51,11 @@ struct NextMacCommands: Commands {
 
             Divider()
 
+            Button("Start Review Mode") {
+                NotificationCenter.default.post(name: .macStartReviewMode, object: nil)
+            }
+            .keyboardShortcut("r", modifiers: .command)
+
             Button("Jump to Today") {
                 NotificationCenter.default.post(name: .macJumpToToday, object: nil)
             }
@@ -166,5 +171,6 @@ extension Notification.Name {
     static let macNewAIConversation  = Notification.Name("next.mac.newAIConversation")
     static let macAskAboutToday      = Notification.Name("next.mac.askAboutToday")
     static let macClearContextLog    = Notification.Name("next.mac.clearContextLog")
+    static let macStartReviewMode    = Notification.Name("next.mac.startReviewMode")
 }
 #endif

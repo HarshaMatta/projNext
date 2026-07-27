@@ -46,4 +46,22 @@ final class AvailabilityModelTests: XCTestCase {
         XCTAssertEqual(windows[2].start, 13 * 60)
         XCTAssertEqual(windows[2].end, 17 * 60)
     }
+
+    func testVaultSettingsRoundTripAndProtectedBuffer() throws {
+        let root = try makeTemporaryDirectory()
+        let model = AvailabilityModel(
+            workStartHour: 8, workStartMinute: 30, workEndHour: 18,
+            lunchStartHour: 12, lunchDurationMinutes: 45,
+            activeWeekdayIndexes: [2, 3, 4, 5, 6], bufferMinutes: 15,
+            protectedWindows: [.init(startMinutes: 15 * 60, endMinutes: 16 * 60)],
+            defaultTimeZoneIdentifier: "America/New_York"
+        )
+        let url = root.appendingPathComponent(VaultAvailabilitySettingsStore.relativePath)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try VaultAvailabilitySettingsStore.encoded(model).write(to: url, atomically: true, encoding: .utf8)
+
+        let loaded = try VaultAvailabilitySettingsStore.load(from: root)
+        XCTAssertEqual(loaded, model)
+        XCTAssertFalse(loaded.freeTimeWindows(existingBlocks: []).contains { $0.start < 15 * 60 && $0.end > 16 * 60 })
+    }
 }

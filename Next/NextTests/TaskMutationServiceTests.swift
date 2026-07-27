@@ -146,6 +146,58 @@ final class TaskMutationServiceTests: XCTestCase {
         XCTAssertEqual(store.task(for: task2.id)?.scheduledDate, "2026-08-01")
     }
 
+    func testMoveTaskMovesEntireSubtreeThroughOneTransaction() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalURL = rootURL.appendingPathComponent("General.tasks.md")
+        let projectsURL = rootURL.appendingPathComponent("01_Projects", isDirectory: true)
+        let launchURL = projectsURL.appendingPathComponent("Launch.tasks.md")
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+
+        let parentID = "11111111-1111-1111-1111-111111111111"
+        let childID = "22222222-2222-2222-2222-222222222222"
+        let stayID = "33333333-3333-3333-3333-333333333333"
+        let parentLine = "- [ ] Parent [status: active] <!-- id: \(parentID) -->"
+        let childLine = "  - [ ] Child [status: active] <!-- id: \(childID) -->"
+        let stayLine = "- [ ] Stay [status: active] <!-- id: \(stayID) -->"
+        try [parentLine, childLine, stayLine]
+            .joined(separator: "\n")
+            .appending("\n")
+            .write(to: generalURL, atomically: true, encoding: .utf8)
+        try "- [ ] Existing [status: active] <!-- id: 44444444-4444-4444-4444-444444444444 -->\n"
+            .write(to: launchURL, atomically: true, encoding: .utf8)
+
+        let parsedTasks = try TaskHierarchyBuilder.link([
+            makeTask(rawLine: parentLine, fileURL: generalURL, lineNumber: 0),
+            makeTask(rawLine: childLine, fileURL: generalURL, lineNumber: 1),
+            makeTask(rawLine: stayLine, fileURL: generalURL, lineNumber: 2)
+        ])
+        let parent = try XCTUnwrap(parsedTasks.first { $0.stableID == parentID })
+        XCTAssertEqual(parent.subtaskIDs, [childID])
+
+        let route = ProjectVaultRoute(title: "Launch", noteURL: nil, tasksURL: launchURL)
+        let worker = BackgroundVaultWorker(
+            bookmarkResolver: StaticBookmarkResolver(result: .success(rootURL)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: PassthroughFileCoordinator()
+        )
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: parsedTasks, routes: [route], generalTasksURL: generalURL)
+        let service = TaskMutationService(state: store, worker: worker)
+
+        service.moveTask(parent, toProject: "Launch")
+        await waitForAsyncStoreWork()
+
+        let sourceContents = try String(contentsOf: generalURL, encoding: .utf8)
+        let destinationContents = try String(contentsOf: launchURL, encoding: .utf8)
+        XCTAssertFalse(sourceContents.contains(parentID))
+        XCTAssertFalse(sourceContents.contains(childID))
+        XCTAssertTrue(sourceContents.contains(stayID))
+        XCTAssertEqual(destinationContents.components(separatedBy: parentID).count - 1, 1)
+        XCTAssertEqual(destinationContents.components(separatedBy: childID).count - 1, 1)
+        XCTAssertTrue(destinationContents.contains("\n  - [ ] Child"))
+    }
+
     func testCompletingDailyTaskSpawnsNextInstanceForTomorrow() async throws {
         let tempDir = try makeTemporaryDirectory()
         let generalTasksURL = tempDir.appendingPathComponent("General.tasks.md")
@@ -161,13 +213,87 @@ final class TaskMutationServiceTests: XCTestCase {
         let service = TaskMutationService(state: store, worker: worker)
 
         service.completeTask(task)
-        try await Task.sleep(nanoseconds: 200_000_000)
+        await waitForAsyncStoreWork()
 
         let appends = await worker.batchAppends
         XCTAssertEqual(appends.count, 1)
-        let newLines = appends[0].map(\.lines).flatMap { $0 }
+        let firstAppend = try XCTUnwrap(appends.first)
+        let newLines = firstAppend.map(\.lines).flatMap { $0 }
         XCTAssertTrue(newLines.contains { line in
             line.contains("Daily workout") && line.contains("[date: 2026-08-02]") && line.contains("[repeat: daily]")
         })
+        let mutations = await worker.mutations
+        XCTAssertEqual(mutations.count, 1)
+        let firstMutation = try XCTUnwrap(mutations.first)
+        XCTAssertTrue(firstMutation.updatedLine.contains("[completed-at:"))
+        XCTAssertTrue(firstMutation.updatedLine.contains("- [x]"))
+        XCTAssertTrue(try XCTUnwrap(newLines.first).contains("<!-- id:"))
+    }
+
+    func testReorderingParentMovesItsEntireSubtreeInOneTransaction() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let parser = MarkdownTaskParser()
+        let lines = [
+            "- [ ] Parent <!-- id: parent -->",
+            "  - [ ] Child <!-- id: child -->",
+            "    - [ ] Grandchild <!-- id: grandchild -->",
+            "- [ ] Sibling <!-- id: sibling -->"
+        ]
+        let parsed = try lines.enumerated().map { index, line in
+            try XCTUnwrap(parser.parseTaskLine(
+                rawLine: line, fileURL: fileURL, lineNumber: index,
+                fileModificationDate: Date(timeIntervalSince1970: 1),
+                projectTitle: "General", isGeneralTask: true
+            ))
+        }
+        let tasks = TaskHierarchyBuilder.link(parsed)
+        let worker = FakeVaultWorker(tasks: tasks, generalTasksURL: fileURL)
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: tasks, routes: [], generalTasksURL: fileURL)
+        let service = TaskMutationService(state: store, worker: worker)
+        let group = try XCTUnwrap(store.projectTaskGroups.first)
+
+        service.reorderTasks(in: group, fromOffsets: IndexSet(integer: 0), toOffset: group.tasks.count)
+        try await Task.sleep(nanoseconds: 250_000_000)
+
+        let mutations = await worker.mutations.sorted { $0.lineNumber < $1.lineNumber }
+        XCTAssertEqual(mutations.count, 4)
+        XCTAssertTrue(mutations[0].updatedLine.contains("Sibling"))
+        XCTAssertTrue(mutations[1].updatedLine.hasPrefix("- [ ] Parent"))
+        XCTAssertTrue(mutations[2].updatedLine.hasPrefix("  - [ ] Child"))
+        XCTAssertTrue(mutations[3].updatedLine.hasPrefix("    - [ ] Grandchild"))
+    }
+
+    func testRecurringSpawnPreservesMetadataButCreatesNewIdentity() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "- [ ] Weekly review #work [status: scheduled] [date: 2026-08-03] [time: 09:00-10:00] [priority: P1] [estimate: 2h] [deadline: 2026-08-10] [timezone: America/New_York] [repeat: weekly] [repeat-anchor: scheduled] <!-- id: original --> ^review",
+            fileURL: fileURL,
+            lineNumber: 0
+        )
+        let worker = FakeVaultWorker(tasks: [task], generalTasksURL: fileURL)
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: fileURL)
+        let service = TaskMutationService(state: store, worker: worker)
+
+        service.completeTask(task)
+        try await Task.sleep(nanoseconds: 250_000_000)
+
+        let batchAppends = await worker.batchAppends
+        let spawned = try XCTUnwrap(batchAppends.first?.first?.lines.first)
+        XCTAssertTrue(spawned.contains("[date: 2026-08-10]"))
+        XCTAssertTrue(spawned.contains("[priority: P1]"))
+        XCTAssertTrue(spawned.contains("[estimate: 2h]"))
+        XCTAssertTrue(spawned.contains("[deadline: 2026-08-10]"))
+        XCTAssertTrue(spawned.contains("[timezone: America/New_York]"))
+        XCTAssertTrue(spawned.contains("[repeat-anchor: scheduled]"))
+        XCTAssertTrue(spawned.contains("#work"))
+        XCTAssertFalse(spawned.contains("id: original"))
+        XCTAssertFalse(spawned.contains("^review"))
+        XCTAssertFalse(spawned.contains("completed-at"))
     }
 }

@@ -130,6 +130,38 @@ final class AIWorkspaceStore: ObservableObject {
         let selectedItems = proposal.items.filter(\.isSelected)
         guard !selectedItems.isEmpty else { return }
 
+        let operations = Set(selectedItems.map(\.operation))
+        guard operations.count == 1, let operation = operations.first else {
+            workspaceRouter.emitBanner("Create and scheduling proposals must be approved separately")
+            return
+        }
+
+        if operation == .scheduleExisting {
+            guard let requests = schedulingRequests(
+                for: selectedItems,
+                currentTasks: workspaceRouter.aiRoutableTasks
+            ) else {
+                workspaceRouter.emitBanner("Schedule changed — regenerate the week plan before approving")
+                return
+            }
+
+            do {
+                guard try await workspaceRouter.applyBatchAndWait(requests) == .success else {
+                    workspaceRouter.emitBanner("Schedule changed outside Next — nothing was written")
+                    return
+                }
+            } catch {
+                workspaceRouter.emitBanner("Unable to apply schedule — nothing was written")
+                return
+            }
+
+            appendMessage(
+                ChatMessage(sender: .system, text: "Scheduled \(selectedItems.count) existing task(s)"),
+                to: conversationID
+            )
+            return
+        }
+
         var groupedLines: [String: [String]] = [:]
         var resolvedProjectsByLowercaseName: [String: String] = [:]
         var usedGeneralFallback = false
@@ -213,32 +245,49 @@ final class AIWorkspaceStore: ObservableObject {
         }
 
         if intentRouter.responseIntent(for: prompt) == .batchSchedule {
-            let targetDates = workspaceRouter.defaultStagingVisibleDates()
-            let existingSchedule = workspaceRouter.scheduledBlocksByDate
-            let stagingTasks = (workspaceRouter as? WorkspaceStore)?.stagingBacklogTasks ?? []
-            let proposals = SchedulingConstraintSolver.proposeWeekPlan(
-                stagingTasks: stagingTasks,
-                targetDates: targetDates,
-                existingSchedule: existingSchedule
+            let requests = SchedulingConstraintSolver.proposeWeekPlan(
+                stagingTasks: workspaceRouter.stagingBacklogTasks,
+                targetDates: workspaceRouter.defaultStagingVisibleDates(),
+                existingSchedule: workspaceRouter.scheduledBlocksByDate
             )
-
-            if proposals.isEmpty {
-                appendMessage(ChatMessage(sender: .assistant, text: "I checked your workspace, but couldn't find any unassigned staging tasks that fit into free schedule slots for this week."), to: conversationID)
-            } else {
-                let proposalItems = proposals.map { req in
-                    AITaskProposalItem(
-                        id: UUID(),
-                        displayText: req.task.displayDescription,
-                        proposedTaskLine: req.updatedLine,
-                        preferredProjectTitle: req.task.projectTitle,
-                        isSelected: true
-                    )
+            let identifiedItems = requests.compactMap { request -> AITaskProposalItem? in
+                guard let stableID = request.task.stableID?.normalizedWhitespace(), !stableID.isEmpty else {
+                    return nil
                 }
-                let proposal = AITaskProposal(
-                    id: UUID(),
-                    items: proposalItems
+                return AITaskProposalItem(
+                    displayText: request.task.displayDescription,
+                    proposedTaskLine: request.updatedLine,
+                    preferredProjectTitle: request.task.projectTitle,
+                    operation: .scheduleExisting,
+                    sourceStableID: stableID
                 )
-                appendMessage(ChatMessage(sender: .assistant, text: "Here is your proposed week schedule based on priority and duration estimates:", proposal: proposal), to: conversationID)
+            }
+
+            if requests.isEmpty {
+                appendMessage(
+                    ChatMessage(
+                        sender: .assistant,
+                        text: "I couldn't find any unscheduled tasks that fit into the available week."
+                    ),
+                    to: conversationID
+                )
+            } else if identifiedItems.count != requests.count {
+                appendMessage(
+                    ChatMessage(
+                        sender: .assistant,
+                        text: "Some tasks are missing stable IDs, so I did not create an unsafe schedule proposal."
+                    ),
+                    to: conversationID
+                )
+            } else {
+                appendMessage(
+                    ChatMessage(
+                        sender: .assistant,
+                        text: "Here is a proposed week schedule for your existing tasks.",
+                        proposal: AITaskProposal(items: identifiedItems)
+                    ),
+                    to: conversationID
+                )
             }
 
             if respondingConversationID == conversationID {
@@ -325,6 +374,7 @@ final class AIWorkspaceStore: ObservableObject {
         return AITaskProposal(
             id: proposal.id,
             items: proposal.items.map { item in
+                guard item.operation == .create else { return item }
                 let title = TaskRequestTitleExtractor.title(from: prompt, suggestedTitle: item.displayText)
                 return AITaskProposalItem(
                     id: item.id,
@@ -334,10 +384,83 @@ final class AIWorkspaceStore: ObservableObject {
                         preservingMetadataFrom: item.proposedTaskLine
                     ),
                     preferredProjectTitle: item.preferredProjectTitle,
-                    isSelected: item.isSelected
+                    isSelected: item.isSelected,
+                    operation: item.operation,
+                    sourceStableID: item.sourceStableID
                 )
             }
         )
+    }
+
+    private func schedulingRequests(
+        for items: [AITaskProposalItem],
+        currentTasks: [TaskItem]
+    ) -> [BatchTaskMutationRequest]? {
+        let tasksByStableID = Dictionary(grouping: currentTasks) { $0.stableID ?? "" }
+        let selectedIDs = items.compactMap(\.sourceStableID)
+        guard selectedIDs.count == items.count, Set(selectedIDs).count == selectedIDs.count else {
+            return nil
+        }
+
+        let parser = MarkdownTaskParser()
+        var requests: [BatchTaskMutationRequest] = []
+        for item in items {
+            guard item.operation == .scheduleExisting,
+                  let stableID = item.sourceStableID,
+                  let matches = tasksByStableID[stableID],
+                  matches.count == 1,
+                  let currentTask = matches.first,
+                  let parsed = parser.parseTaskLine(
+                      rawLine: item.proposedTaskLine,
+                      fileURL: currentTask.sourceFileURL,
+                      lineNumber: currentTask.sourceLineNumber,
+                      fileModificationDate: currentTask.sourceFileModificationDate,
+                      projectTitle: currentTask.projectTitle,
+                      isGeneralTask: currentTask.isGeneralTask
+                  ),
+                  parsed.stableID == stableID,
+                  parsed.displayDescription == currentTask.displayDescription,
+                  parsed.effectiveStatus == .scheduled,
+                  let scheduledDate = parsed.scheduledDate,
+                  let scheduledTimeWindow = parsed.scheduledTimeWindow,
+                  let scheduledTimeBlock = parsed.scheduledTimeBlock
+            else {
+                return nil
+            }
+
+            var mergedLine = currentTask.rawLine
+            mergedLine = parser.upsertingToken(named: "status", value: "scheduled", in: mergedLine)
+            mergedLine = parser.upsertingToken(named: "date", value: scheduledDate, in: mergedLine)
+            mergedLine = parser.upsertingToken(named: "time", value: scheduledTimeWindow, in: mergedLine)
+            guard let mergedTask = parser.parseTaskLine(
+                rawLine: mergedLine,
+                fileURL: currentTask.sourceFileURL,
+                lineNumber: currentTask.sourceLineNumber,
+                fileModificationDate: currentTask.sourceFileModificationDate,
+                projectTitle: currentTask.projectTitle,
+                isGeneralTask: currentTask.isGeneralTask
+            ), mergedTask.scheduledTimeBlock == scheduledTimeBlock else {
+                return nil
+            }
+
+            requests.append(
+                BatchTaskMutationRequest(
+                    task: currentTask,
+                    updatedLine: mergedTask.rawLine,
+                    isCompletedCheckbox: mergedTask.isCompletedCheckbox,
+                    explicitStatus: mergedTask.explicitStatus,
+                    effectiveStatus: mergedTask.effectiveStatus,
+                    scheduledDate: scheduledDate,
+                    scheduledTimeWindow: scheduledTimeWindow,
+                    scheduledTimeBlock: scheduledTimeBlock,
+                    rolledCount: mergedTask.rolledCount,
+                    isRolled: mergedTask.isRolled,
+                    priority: mergedTask.priority,
+                    estimate: mergedTask.estimate
+                )
+            )
+        }
+        return requests
     }
 
     private func extractReferencedDates(from prompt: String) -> Set<String> {

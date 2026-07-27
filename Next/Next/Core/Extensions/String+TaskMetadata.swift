@@ -17,12 +17,16 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     static let rolledRegex = try! NSRegularExpression(pattern: #"\[rolled:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let priorityRegex = try! NSRegularExpression(pattern: #"\[priority:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let estimateRegex = try! NSRegularExpression(pattern: #"\[estimate:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let deadlineRegex = try! NSRegularExpression(pattern: #"\[deadline:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let timeZoneRegex = try! NSRegularExpression(pattern: #"\[timezone:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let recurrenceAnchorRegex = try! NSRegularExpression(pattern: #"\[repeat-anchor:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let completedAtRegex = try! NSRegularExpression(pattern: #"\[completed-at:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let recurrenceRegex = try! NSRegularExpression(pattern: #"\[repeat:\s*(daily|weekly|monthly)\s*\]"#, options: [.caseInsensitive])
     static let tagRegex = try! NSRegularExpression(pattern: #"(^|\s)#([A-Za-z0-9_-]+)"#)
     static let linkRegex = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://[^\s\)]+)\)"#)
-    static let metadataRegex = try! NSRegularExpression(pattern: #"\s*\[[A-Za-z]+:\s*[^\]]+\]"#)
+    static let metadataRegex = try! NSRegularExpression(pattern: #"\s*\[[A-Za-z-]+:\s*[^\]]+\]"#)
     static let displayMetadataRegex = try! NSRegularExpression(
-        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*|repeat:\s*[^\]]*)\]"#,
+        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*|deadline:\s*[^\]]*|timezone:\s*[^\]]*|repeat:\s*[^\]]*|repeat-anchor:\s*[^\]]*|completed-at:\s*[^\]]*)\]"#,
         options: [.caseInsensitive]
     )
 
@@ -65,7 +69,11 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let parsedRolled = parseRolled(from: rawLine)
         let parsedPriority = parsePriority(from: rawLine)
         let parsedEstimate = parseEstimate(from: rawLine)
+        let parsedDeadline = parseDeadline(from: rawLine)
+        let parsedTimeZone = parseTimeZone(from: rawLine)
         let parsedRecurrence = parseRecurrence(from: rawLine)
+        let parsedAnchor = parseRecurrenceAnchor(from: rawLine)
+        let parsedCompletedAt = parseCompletedAt(from: rawLine)
         let parsedTags = parseTags(from: rawLine)
         let parsedLinks = parseLinks(from: rawLine)
 
@@ -85,6 +93,16 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         if parsedEstimate.token != nil, parsedEstimate.value == nil {
             warnings.append(.invalidEstimate)
         }
+        if parsedDeadline.token != nil, parsedDeadline.value == nil { warnings.append(.invalidDeadline) }
+        if parsedTimeZone.token != nil, parsedTimeZone.value == nil { warnings.append(.invalidTimeZone) }
+        if parsedAnchor.token != nil, parsedAnchor.value == nil { warnings.append(.invalidRecurrenceAnchor) }
+        if parsedCompletedAt.token != nil, parsedCompletedAt.value == nil { warnings.append(.invalidCompletedAt) }
+        let hasInvalidDSTStart = !isValidScheduledLocalStart(
+            date: parsedDate.value,
+            block: parsedTime.block,
+            timeZoneIdentifier: parsedTimeZone.value
+        )
+        if hasInvalidDSTStart, !warnings.contains(.invalidTime) { warnings.append(.invalidTime) }
 
         let effectiveStatus: TaskLifecycleStatus
         if isCompleted {
@@ -95,13 +113,13 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
             effectiveStatus = explicitStatus ?? .active
         }
 
-        let scheduledDate = warnings.isEmpty ? parsedDate.value : nil
-        let scheduledTimeWindow = warnings.isEmpty ? parsedTime.value : nil
-        let scheduledTimeBlock = warnings.isEmpty ? parsedTime.block : nil
+        let scheduledDate = parsedDate.value
+        let scheduledTimeWindow = hasInvalidDSTStart ? nil : parsedTime.value
+        let scheduledTimeBlock = hasInvalidDSTStart ? nil : parsedTime.block
         let persistedStableID = stableID(from: rawLine)
         let taskID = persistedStableID ?? "\(fileURL.path)#\(lineNumber)"
 
-        return TaskItem(
+        let task = TaskItem(
             id: taskID,
             stableID: persistedStableID,
             rawLine: rawLine,
@@ -125,8 +143,13 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
             isGeneralTask: isGeneralTask,
             recurrence: parsedRecurrence,
             tags: parsedTags,
-            links: parsedLinks
+            links: parsedLinks,
+            deadline: parsedDeadline.value,
+            timeZoneIdentifier: parsedTimeZone.value,
+            recurrenceAnchor: parsedAnchor.value ?? .scheduled,
+            completedAt: parsedCompletedAt.value
         )
+        return task
     }
 
     func sanitizedCheckboxLine(from rawLine: String) -> String? {
@@ -138,28 +161,28 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
         let lineWithStatus = parseStatus(from: lineWithoutBlockID) == nil
             ? upsertingToken(named: "status", value: "active", in: lineWithoutBlockID)
-            : lineWithoutBlockID.normalizedWhitespace()
-        let withoutIDs = Self.removingStableIDMarkers(in: lineWithStatus).normalizedWhitespace()
-        let sanitized = "\(withoutIDs) <!-- id: \(stableID) -->".normalizedWhitespace()
+            : lineWithoutBlockID.normalizedTaskLine
+        let withoutIDs = Self.removingStableIDMarkers(in: lineWithStatus).normalizedTaskLine
+        let sanitized = "\(withoutIDs) <!-- id: \(stableID) -->".normalizedTaskLine
         return appendingTrailingBlockID(blockID, to: sanitized)
     }
 
     func generalTransferLine(from rawLine: String) -> String? {
         guard match(in: rawLine, regex: checkboxRegex) != nil else { return nil }
-        return sanitizedCheckboxLine(from: rawLine) ?? rawLine.normalizedWhitespace()
+        return sanitizedCheckboxLine(from: rawLine) ?? rawLine.normalizedTaskLine
     }
 
     func removingToken(named tokenName: String, in rawLine: String) -> String {
         let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
         let regex = try! NSRegularExpression(pattern: #"\s*\[\#(tokenName):\s*[^\]]+\]"#)
-        return appendingTrailingBlockID(blockID, to: Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedWhitespace())
+        return appendingTrailingBlockID(blockID, to: Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedTaskLine)
     }
 
     func upsertingToken(named tokenName: String, value: String, in rawLine: String) -> String {
         let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
         let token = "[\(tokenName): \(value)]"
         let regex = try! NSRegularExpression(pattern: #"\[\#(tokenName):\s*[^\]]+\]"#)
-        let lineWithoutExistingToken = Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedWhitespace()
+        let lineWithoutExistingToken = Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedTaskLine
         let updated = insertingTokenBeforeStableID(token, in: lineWithoutExistingToken)
         return appendingTrailingBlockID(blockID, to: updated)
     }
@@ -249,7 +272,7 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     }
 
     private func removingTrailingBlockID(from rawLine: String) -> (String, String?) {
-        let normalizedLine = rawLine.normalizedWhitespace()
+        let normalizedLine = rawLine.normalizedTaskLine
         guard
             let separatorIndex = normalizedLine.lastIndex(of: " "),
             separatorIndex < normalizedLine.index(before: normalizedLine.endIndex)
@@ -266,18 +289,67 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         else {
             return (normalizedLine, nil)
         }
-        return (String(normalizedLine[..<separatorIndex]).normalizedWhitespace(), blockID)
+        return (String(normalizedLine[..<separatorIndex]).normalizedTaskLine, blockID)
     }
 
     private func appendingTrailingBlockID(_ blockID: String?, to rawLine: String) -> String {
-        guard let blockID else { return rawLine.normalizedWhitespace() }
-        return "\(rawLine.normalizedWhitespace()) \(blockID)"
+        guard let blockID else { return rawLine.normalizedTaskLine }
+        return "\(rawLine.normalizedTaskLine) \(blockID)"
     }
 
     private func parseRecurrence(from rawLine: String) -> RecurrenceFrequency? {
         guard let match = match(in: rawLine, regex: Self.recurrenceRegex) else { return nil }
         let token = value(for: match, in: rawLine, at: 1)
         return RecurrenceFrequency(tokenValue: token)
+    }
+
+    private func parseDeadline(from rawLine: String) -> (token: String?, value: String?) {
+        guard let match = match(in: rawLine, regex: Self.deadlineRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace()
+        guard token.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil,
+              Self.isoDateFormatter.date(from: token) != nil else { return (token, nil) }
+        return (token, token)
+    }
+
+    private func parseTimeZone(from rawLine: String) -> (token: String?, value: String?) {
+        guard let match = match(in: rawLine, regex: Self.timeZoneRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace()
+        return (token, TimeZone(identifier: token) == nil ? nil : token)
+    }
+
+    private func parseRecurrenceAnchor(from rawLine: String) -> (token: String?, value: RecurrenceAnchor?) {
+        guard let match = match(in: rawLine, regex: Self.recurrenceAnchorRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace().lowercased()
+        return (token, RecurrenceAnchor(rawValue: token))
+    }
+
+    private func parseCompletedAt(from rawLine: String) -> (token: String?, value: Date?) {
+        guard let match = match(in: rawLine, regex: Self.completedAtRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace()
+        return (token, ISO8601DateFormatter().date(from: token))
+    }
+
+    private func isValidScheduledLocalStart(
+        date: String?,
+        block: TimeIntervalBlock?,
+        timeZoneIdentifier: String?
+    ) -> Bool {
+        guard let date, let block, let timeZoneIdentifier,
+              let timeZone = TimeZone(identifier: timeZoneIdentifier) else { return true }
+        let pieces = date.split(separator: "-").compactMap { Int($0) }
+        guard pieces.count == 3 else { return false }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let components = DateComponents(
+            calendar: calendar,
+            timeZone: timeZone,
+            year: pieces[0], month: pieces[1], day: pieces[2],
+            hour: block.startHour, minute: block.startMinute
+        )
+        guard let resolved = calendar.date(from: components) else { return false }
+        let roundTrip = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: resolved)
+        return roundTrip.year == pieces[0] && roundTrip.month == pieces[1] && roundTrip.day == pieces[2]
+            && roundTrip.hour == block.startHour && roundTrip.minute == block.startMinute
     }
 
     private func parseTags(from rawLine: String) -> [String] {
@@ -368,15 +440,15 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
 
     private func insertingTokenBeforeStableID(_ token: String, in line: String) -> String {
         guard let marker = Self.stableIDMarker(in: line) else {
-            return "\(line.normalizedWhitespace()) \(token)".normalizedWhitespace()
+            return "\(line.normalizedTaskLine) \(token)".normalizedTaskLine
         }
-        let prefix = String(line[..<marker.range.lowerBound]).normalizedWhitespace()
+        let prefix = String(line[..<marker.range.lowerBound]).normalizedTaskLine
         let stableID = String(line[marker.range]).normalizedWhitespace()
         let suffix = String(line[marker.range.upperBound...]).normalizedWhitespace()
         return [prefix, token, stableID, suffix]
             .filter { !$0.isEmpty }
             .joined(separator: " ")
-            .normalizedWhitespace()
+            .normalizedTaskLine
     }
 
     private func minutesSinceMidnight(for token: String, allowsDayBoundary: Bool = false) -> Int? {
@@ -543,7 +615,11 @@ nonisolated extension String {
     }
 
     var normalizedTaskLine: String {
-        normalizedWhitespace()
+        let indentation = prefix { $0 == " " || $0 == "\t" }
+        let body = dropFirst(indentation.count)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(indentation) + body
     }
 
     var taskLineWithoutStableID: String {

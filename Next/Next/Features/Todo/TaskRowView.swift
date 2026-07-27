@@ -23,6 +23,8 @@ struct TaskRowView: View, Equatable {
     let updateScheduledDate: (String?) -> Void
     let moveTask: (String) -> Void
     let deleteTask: () -> Void
+    var indentationLevel: Int = 0
+    var subtaskProgress: (completed: Int, total: Int)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -32,6 +34,9 @@ struct TaskRowView: View, Equatable {
 
     static func == (lhs: TaskRowView, rhs: TaskRowView) -> Bool {
         lhs.task == rhs.task && lhs.projectPalette == rhs.projectPalette
+            && lhs.indentationLevel == rhs.indentationLevel
+            && lhs.subtaskProgress?.completed == rhs.subtaskProgress?.completed
+            && lhs.subtaskProgress?.total == rhs.subtaskProgress?.total
     }
 
     private var isCompleted: Bool {
@@ -145,6 +150,11 @@ struct TaskRowView: View, Equatable {
                 Spacer()
 
                 HStack(spacing: 8) {
+                    if let subtaskProgress {
+                        Text("\(subtaskProgress.completed)/\(subtaskProgress.total)")
+                            .font(.organicMono(9, weight: .semibold))
+                            .foregroundStyle(secondaryInk)
+                    }
                     Text(task.dateString)
                         .font(.system(size: 11, weight: .medium))
                         .padding(.horizontal, 10)
@@ -165,6 +175,15 @@ struct TaskRowView: View, Equatable {
                             .background(Color.surfaceAccentSelected, in: Capsule())
                     }
 
+                    if let rolledCount = task.rolledCount, rolledCount > 0 {
+                        Text("↩️ rolled \(rolledCount)x")
+                            .font(.organicMono(9, weight: .semibold))
+                            .foregroundStyle(secondaryInk)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceMuted, in: Capsule())
+                    }
+
                     ForEach(task.tags, id: \.self) { tag in
                         Text("#\(tag)")
                             .font(.organicMono(9, weight: .bold))
@@ -183,7 +202,8 @@ struct TaskRowView: View, Equatable {
             },
             updateModelCompletion: toggleCompletion
         )
-        .padding(.horizontal, Layout.horizontalPadding)
+        .padding(.leading, Layout.horizontalPadding + CGFloat(indentationLevel) * 18)
+        .padding(.trailing, Layout.horizontalPadding)
         .padding(.vertical, Layout.verticalPadding)
         .frame(maxWidth: .infinity, minHeight: Layout.rowHeight, maxHeight: Layout.rowHeight)
         .background(isCompleted ? rowFillColor : Color.clear)

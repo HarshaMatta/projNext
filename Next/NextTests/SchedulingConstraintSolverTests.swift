@@ -22,7 +22,8 @@ final class SchedulingConstraintSolverTests: XCTestCase {
             workStartHour: 9,
             workEndHour: 17,
             lunchStartHour: 12,
-            lunchDurationMinutes: 60
+            lunchDurationMinutes: 60,
+            activeWeekdayIndexes: Set(1...7)
         )
 
         let proposals = SchedulingConstraintSolver.proposeWeekPlan(
@@ -62,5 +63,143 @@ final class SchedulingConstraintSolverTests: XCTestCase {
         )
 
         XCTAssertTrue(proposals.isEmpty)
+    }
+
+    func testDeadlineSortsBeforePriorityAndInactiveWeekdaysAreSkipped() throws {
+        let fileURL = try makeTemporaryDirectory().appendingPathComponent("General.tasks.md")
+        let urgentDeadline = try makeTask(
+            rawLine: "- [ ] Deadline [priority: P4] [deadline: 2026-08-03] [estimate: 30m]",
+            fileURL: fileURL, lineNumber: 0
+        )
+        let highPriority = try makeTask(
+            rawLine: "- [ ] Priority [priority: P1] [estimate: 30m]",
+            fileURL: fileURL, lineNumber: 1
+        )
+        let availability = AvailabilityModel(
+            workStartHour: 9, workEndHour: 11, lunchStartHour: 12, lunchDurationMinutes: 0,
+            activeWeekdayIndexes: [2], defaultTimeZoneIdentifier: "UTC"
+        )
+        let proposals = SchedulingConstraintSolver.proposeWeekPlan(
+            stagingTasks: [highPriority, urgentDeadline],
+            targetDates: ["2026-08-02", "2026-08-03"],
+            existingSchedule: [:], availability: availability
+        )
+        XCTAssertEqual(proposals.count, 2)
+        XCTAssertEqual(proposals.first?.task.displayDescription, "Deadline")
+        XCTAssertTrue(proposals.allSatisfy { $0.scheduledDate == "2026-08-03" })
+    }
+
+    func testWeekPlanProposalEditsOnlySelectedPlacementsBeforeCommit() throws {
+        let fileURL = try makeTemporaryDirectory().appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "- [ ] Review plan [status: active] <!-- id: task-123 -->",
+            fileURL: fileURL,
+            lineNumber: 0
+        )
+        let initial = BatchTaskMutationRequest(
+            task: task,
+            updatedLine: "- [ ] Review plan [status: scheduled] [date: 2026-08-03] [time: 09:00-10:00] <!-- id: task-123 -->",
+            isCompletedCheckbox: false,
+            explicitStatus: .scheduled,
+            effectiveStatus: .scheduled,
+            scheduledDate: "2026-08-03",
+            scheduledTimeWindow: "09:00-10:00",
+            scheduledTimeBlock: TimeIntervalBlock(rawValue: "09:00-10:00"),
+            rolledCount: nil,
+            isRolled: false
+        )
+
+        var proposal = WeekPlanProposal(requests: [initial])
+        proposal.updatePlacement(
+            id: task.id,
+            scheduledDate: "2026-08-04",
+            scheduledTimeWindow: "13:30-14:15"
+        )
+
+        let edited = try XCTUnwrap(proposal.selectedRequests.first)
+        XCTAssertEqual(edited.scheduledDate, "2026-08-04")
+        XCTAssertEqual(edited.scheduledTimeWindow, "13:30-14:15")
+        XCTAssertTrue(edited.updatedLine.contains("[date: 2026-08-04]"))
+        XCTAssertTrue(edited.updatedLine.contains("[time: 13:30-14:15]"))
+        XCTAssertTrue(edited.updatedLine.contains("<!-- id: task-123 -->"))
+
+        proposal.setIncluded(false, for: task.id)
+        XCTAssertTrue(proposal.selectedRequests.isEmpty)
+    }
+
+    func testWeekPlanProposalRejectsAnEditedCalendarConflict() throws {
+        let fileURL = try makeTemporaryDirectory().appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "- [ ] Write brief [estimate: 1h] <!-- id: proposal-conflict -->",
+            fileURL: fileURL,
+            lineNumber: 0
+        )
+        let request = BatchTaskMutationRequest(
+            task: task,
+            updatedLine: "- [ ] Write brief [status: scheduled] [date: 2026-07-27] [time: 09:00-10:00] <!-- id: proposal-conflict -->",
+            isCompletedCheckbox: false,
+            explicitStatus: .scheduled,
+            effectiveStatus: .scheduled,
+            scheduledDate: "2026-07-27",
+            scheduledTimeWindow: "09:00-10:00",
+            scheduledTimeBlock: TimeIntervalBlock(rawValue: "09:00-10:00"),
+            rolledCount: nil,
+            isRolled: false
+        )
+        let busy = ScheduleBlock(
+            id: "calendar-busy", title: "Calendar meeting",
+            interval: TimeIntervalBlock(rawValue: "10:00-11:00"),
+            palette: .slate, isCompleted: false, isGhost: true
+        )
+        let availability = AvailabilityModel(
+            workStartHour: 9, workEndHour: 17,
+            lunchStartHour: 12, lunchDurationMinutes: 0,
+            activeWeekdayIndexes: [2]
+        )
+        var proposal = WeekPlanProposal(requests: [request])
+        proposal.updatePlacement(
+            id: task.id,
+            scheduledDate: "2026-07-27",
+            scheduledTimeWindow: "10:00-11:00"
+        )
+
+        XCTAssertEqual(
+            proposal.validationIssues(
+                existingSchedule: ["2026-07-27": [busy]],
+                availability: availability
+            )[task.id],
+            "Conflicts with busy or protected time"
+        )
+    }
+
+    func testWeekPlanProposalRejectsProtectedTimeAndCrossPlacementConflicts() throws {
+        let fileURL = try makeTemporaryDirectory().appendingPathComponent("General.tasks.md")
+        let first = try makeTask(rawLine: "- [ ] First [estimate: 1h] <!-- id: first -->", fileURL: fileURL, lineNumber: 0)
+        let second = try makeTask(rawLine: "- [ ] Second [estimate: 1h] <!-- id: second -->", fileURL: fileURL, lineNumber: 1)
+        func request(_ task: TaskItem) -> BatchTaskMutationRequest {
+            BatchTaskMutationRequest(
+                task: task,
+                updatedLine: task.rawLine,
+                isCompletedCheckbox: false, explicitStatus: .scheduled, effectiveStatus: .scheduled,
+                scheduledDate: "2026-07-27", scheduledTimeWindow: "09:00-10:00",
+                scheduledTimeBlock: TimeIntervalBlock(rawValue: "09:00-10:00"),
+                rolledCount: nil, isRolled: false
+            )
+        }
+        let availability = AvailabilityModel(
+            workStartHour: 9, workEndHour: 17, lunchStartHour: 12, lunchDurationMinutes: 0,
+            activeWeekdayIndexes: [2],
+            protectedWindows: [.init(startMinutes: 13 * 60, endMinutes: 14 * 60)]
+        )
+        var proposal = WeekPlanProposal(requests: [request(first), request(second)])
+        proposal.updatePlacement(id: first.id, scheduledDate: "2026-07-27", scheduledTimeWindow: "13:00-14:00")
+        proposal.updatePlacement(id: second.id, scheduledDate: "2026-07-27", scheduledTimeWindow: "09:00-10:00")
+
+        let issues = proposal.validationIssues(existingSchedule: [:], availability: availability)
+        XCTAssertEqual(issues[first.id], "Conflicts with busy or protected time")
+
+        proposal.updatePlacement(id: first.id, scheduledDate: "2026-07-27", scheduledTimeWindow: "09:00-10:00")
+        let crossPlacementIssues = proposal.validationIssues(existingSchedule: [:], availability: availability)
+        XCTAssertEqual(crossPlacementIssues[second.id], "Conflicts with busy or protected time")
     }
 }

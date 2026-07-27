@@ -40,160 +40,180 @@ struct MacTodoView: View {
         dynamicTypeSize.isAccessibilitySize ? max(denseRowHeight, 40) : denseRowHeight
     }
 
+    @State private var selectedTaskIDs: Set<TaskItem.ID> = []
+
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("To-do")
-                        .font(.literarySerif(30, weight: .semibold))
-                        .foregroundStyle(Color.inkPrimary)
-                    
-                    // Quick-Add row
-                    HStack(spacing: 12) {
-                        TextField("Add a task...", text: $quickAddDescription)
-                            .focused($isQuickAddFocused)
-                            .onSubmit {
-                                addQuickTask()
-                            }
-                            .font(.editorialSans(14))
-                            .textFieldStyle(.plain)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 32)
-                            .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.emphasisLine)
-                        
-                        Picker("", selection: $quickAddProject) {
-                            ForEach(availableProjects, id: \.self) { project in
-                                Text(project).tag(project)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .frame(width: 120)
-                        .labelsHidden()
-                        
-                        Toggle(isOn: $hasDate) {
-                            Image(systemName: "calendar")
-                        }
-                        .toggleStyle(.button)
-                        .help("Schedule date")
-                        
-                        if hasDate {
-                            DatePicker("", selection: $quickAddDate, displayedComponents: .date)
-                                .datePickerStyle(.compact)
-                                .labelsHidden()
-                                .frame(width: 100)
-                        }
-                        
-                        Button(action: addQuickTask) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(Color.inkPrimary)
-                                .frame(width: 32, height: 32)
-                                .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine, shadow: true)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.vertical, 8)
-                    .padding(.horizontal)
-                    .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: true)
-                }
-                
-                if workspaceStore.projectTaskGroups.isEmpty {
-                    Text("No tasks found.")
-                        .foregroundColor(.secondary)
-                } else {
-                    ForEach(workspaceStore.projectTaskGroups) { group in
-                        let openTasks = group.tasks.filter { !$0.isCompletedCheckbox && $0.effectiveStatus != .completed }
-                        let completedTasks = group.tasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }
+        ZStack(alignment: .bottom) {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("To-do")
+                            .font(.literarySerif(30, weight: .semibold))
+                            .foregroundStyle(Color.inkPrimary)
 
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Image(systemName: "chevron.right")
-                                    .rotationEffect(uiExpandedProjectGroups.contains(group.title) ? .degrees(90) : .degrees(0))
-                                    .foregroundColor(.secondary)
-                                    .font(.system(size: 11, weight: .bold))
-                                
-                                Text(group.title)
-                                    .font(.literarySerif(20, weight: .semibold))
+                        // Quick-Add row
+                        HStack(spacing: 12) {
+                            TextField("Add a task...", text: $quickAddDescription)
+                                .focused($isQuickAddFocused)
+                                .onSubmit {
+                                    addQuickTask()
+                                }
+                                .font(.editorialSans(14))
+                                .textFieldStyle(.plain)
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 32)
+                                .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.emphasisLine)
+
+                            Picker("", selection: $quickAddProject) {
+                                ForEach(availableProjects, id: \.self) { project in
+                                    Text(project).tag(project)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .frame(width: 120)
+                            .labelsHidden()
+
+                            Toggle(isOn: $hasDate) {
+                                Image(systemName: "calendar")
+                            }
+                            .toggleStyle(.button)
+                            .help("Schedule date")
+
+                            if hasDate {
+                                DatePicker("", selection: $quickAddDate, displayedComponents: .date)
+                                    .datePickerStyle(.compact)
+                                    .labelsHidden()
+                                    .frame(width: 100)
+                            }
+
+                            Button(action: addQuickTask) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 13, weight: .bold))
                                     .foregroundStyle(Color.inkPrimary)
-                                
-                                Spacer()
-                                
-                                Text("\(openTasks.count) tasks")
-                                    .font(.organicMono(10, weight: .medium))
-                                    .foregroundStyle(Color.inkMuted)
+                                    .frame(width: 32, height: 32)
+                                    .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine, shadow: true)
                             }
-                            .contentShape(Rectangle())
-                            .contextMenu {
-                                Button("Edit Project Color…") {
-                                    colorEditingGroup = group
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.vertical, 8)
+                        .padding(.horizontal)
+                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: true)
+                    }
+
+                    if workspaceStore.projectTaskGroups.isEmpty {
+                        Text("No tasks found.")
+                            .foregroundColor(.secondary)
+                    } else {
+                        ForEach(workspaceStore.projectTaskGroups) { group in
+                            let openTasks = group.tasks.filter { !$0.isCompletedCheckbox && $0.effectiveStatus != .completed }
+                            let completedTasks = group.tasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }
+
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Image(systemName: "chevron.right")
+                                        .rotationEffect(uiExpandedProjectGroups.contains(group.title) ? .degrees(90) : .degrees(0))
+                                        .foregroundColor(.secondary)
+                                        .font(.system(size: 11, weight: .bold))
+
+                                    Text(group.title)
+                                        .font(.literarySerif(20, weight: .semibold))
+                                        .foregroundStyle(Color.inkPrimary)
+
+                                    Spacer()
+
+                                    Text("\(openTasks.count) tasks")
+                                        .font(.organicMono(10, weight: .medium))
+                                        .foregroundStyle(Color.inkMuted)
                                 }
-                                Button("Ask AI about this Project") {
-                                    startChat(TodoAIHandoffPrompt.project(group.title))
-                                }
-                            }
-                            .onTapGesture {
-                                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                                    if uiExpandedProjectGroups.contains(group.title) {
-                                        uiExpandedProjectGroups.remove(group.title)
-                                    } else {
-                                        uiExpandedProjectGroups.insert(group.title)
+                                .contentShape(Rectangle())
+                                .contextMenu {
+                                    Button("Edit Project Color…") {
+                                        colorEditingGroup = group
+                                    }
+                                    Button("Ask AI about this Project") {
+                                        startChat(TodoAIHandoffPrompt.project(group.title))
                                     }
                                 }
-                            }
-                            .padding(.bottom, 4)
-
-                            if uiExpandedProjectGroups.contains(group.title) {
-                                LazyVStack(spacing: 0) {
-                                    ForEach(openTasks) { task in
-                                        taskRow(task, in: group)
-                                    }
-
-                                    if !completedTasks.isEmpty {
-                                        Divider()
-                                            .padding(.vertical, 8)
-
-                                        HStack(spacing: 7) {
-                                            Image(systemName: "chevron.right")
-                                                .rotationEffect(uiExpandedCompletedGroups.contains(group.title) ? .degrees(90) : .degrees(0))
-                                                .foregroundStyle(Color.inkMuted)
-                                                .font(.system(size: 10, weight: .bold))
-
-                                            Text("Completed")
-                                                .font(.editorialSans(13, weight: .medium))
-                                                .foregroundStyle(Color.inkSecondary)
-
-                                            Spacer()
-
-                                            Text("\(completedTasks.count)")
-                                                .font(.organicMono(10, weight: .medium))
-                                                .foregroundStyle(Color.inkMuted)
+                                .onTapGesture {
+                                    PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                                        if uiExpandedProjectGroups.contains(group.title) {
+                                            uiExpandedProjectGroups.remove(group.title)
+                                        } else {
+                                            uiExpandedProjectGroups.insert(group.title)
                                         }
-                                        .contentShape(Rectangle())
-                                        .onTapGesture {
-                                            PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                                                if uiExpandedCompletedGroups.contains(group.title) {
-                                                    uiExpandedCompletedGroups.remove(group.title)
-                                                } else {
-                                                    uiExpandedCompletedGroups.insert(group.title)
+                                    }
+                                }
+                                .padding(.bottom, 4)
+
+                                if uiExpandedProjectGroups.contains(group.title) {
+                                    LazyVStack(spacing: 0) {
+                                        ForEach(openTasks) { task in
+                                            taskRow(task, in: group)
+                                        }
+
+                                        if !completedTasks.isEmpty {
+                                            Divider()
+                                                .padding(.vertical, 8)
+
+                                            HStack(spacing: 7) {
+                                                Image(systemName: "chevron.right")
+                                                    .rotationEffect(uiExpandedCompletedGroups.contains(group.title) ? .degrees(90) : .degrees(0))
+                                                    .foregroundStyle(Color.inkMuted)
+                                                    .font(.system(size: 10, weight: .bold))
+
+                                                Text("Completed")
+                                                    .font(.editorialSans(13, weight: .medium))
+                                                    .foregroundStyle(Color.inkSecondary)
+
+                                                Spacer()
+
+                                                Text("\(completedTasks.count)")
+                                                    .font(.organicMono(10, weight: .medium))
+                                                    .foregroundStyle(Color.inkMuted)
+                                            }
+                                            .contentShape(Rectangle())
+                                            .onTapGesture {
+                                                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                                                    if uiExpandedCompletedGroups.contains(group.title) {
+                                                        uiExpandedCompletedGroups.remove(group.title)
+                                                    } else {
+                                                        uiExpandedCompletedGroups.insert(group.title)
+                                                    }
+                                                }
+                                            }
+
+                                            if uiExpandedCompletedGroups.contains(group.title) {
+                                                ForEach(completedTasks) { task in
+                                                    taskRow(task, in: group)
                                                 }
                                             }
                                         }
-
-                                        if uiExpandedCompletedGroups.contains(group.title) {
-                                            ForEach(completedTasks) { task in
-                                                taskRow(task, in: group)
-                                            }
-                                        }
                                     }
                                 }
                             }
+                            .padding()
+                            .paperCardStyle()
                         }
-                        .padding()
-                        .paperCardStyle()
                     }
                 }
+                .padding()
             }
-            .padding()
+
+            if !selectedTaskIDs.isEmpty {
+                let selectedTasks = workspaceStore.allTasks.filter { selectedTaskIDs.contains($0.id) }
+                BulkActionBarView(
+                    selectedTasks: selectedTasks,
+                    onApplyBatch: { requests in
+                        workspaceStore.applyBatch(requests)
+                    },
+                    onDeselectAll: {
+                        selectedTaskIDs.removeAll()
+                    }
+                )
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .background(Color.canvas)
         .popover(item: $editingTask) { task in
@@ -239,7 +259,9 @@ struct MacTodoView: View {
             task: task,
             projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
             availableProjectTitles: availableProjects,
-            workspaceStore: workspaceStore
+            workspaceStore: workspaceStore,
+            indentationLevel: hierarchyDepth(of: task, in: group.tasks),
+            subtaskProgress: subtaskProgress(for: task, in: group.tasks)
         )
         .frame(minHeight: effectiveRowHeight)
         .padding(.horizontal, 8)
@@ -298,6 +320,28 @@ struct MacTodoView: View {
                 reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
             }
         ))
+    }
+
+    private func hierarchyDepth(of task: TaskItem, in tasks: [TaskItem]) -> Int {
+        let parents = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.parentID) })
+        var depth = 0
+        var parent = task.parentID
+        while let id = parent, depth < 16 {
+            depth += 1
+            parent = parents[id] ?? nil
+        }
+        return depth
+    }
+
+    private func subtaskProgress(for task: TaskItem, in tasks: [TaskItem]) -> (completed: Int, total: Int)? {
+        guard !task.subtaskIDs.isEmpty else { return nil }
+        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        func descendants(_ id: String) -> [TaskItem] {
+            guard let item = byID[id] else { return [] }
+            return [item] + item.subtaskIDs.flatMap(descendants)
+        }
+        let descendants = task.subtaskIDs.flatMap(descendants)
+        return (descendants.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }.count, descendants.count)
     }
 
     func addQuickTask() {
@@ -395,6 +439,8 @@ struct MacTaskRow: View {
     let projectPalette: ProjectPalette
     let availableProjectTitles: [String]
     @ObservedObject var workspaceStore: WorkspaceStore
+    var indentationLevel: Int = 0
+    var subtaskProgress: (completed: Int, total: Int)? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
@@ -408,6 +454,7 @@ struct MacTaskRow: View {
     
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
+            Color.clear.frame(width: CGFloat(indentationLevel) * 18)
             // Circular checkbox
             Button(action: {
                 PaperMotion.perform(.spring(response: 0.25, dampingFraction: 0.8), reduceMotion: reduceMotion) {
@@ -440,6 +487,12 @@ struct MacTaskRow: View {
                 .foregroundColor((task.isCompletedCheckbox || task.effectiveStatus == .completed) ? .secondary : .primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+
+            if let subtaskProgress {
+                Text("\(subtaskProgress.completed)/\(subtaskProgress.total)")
+                    .font(.organicMono(9, weight: .semibold))
+                    .foregroundColor(.inkSecondary)
+            }
             
             // Warnings
             if task.showsFormatWarning {
@@ -603,5 +656,440 @@ private enum MacTodoFormatters {
         f.dateFormat = "yyyy-MM-dd"
         return f
     }()
+}
+
+// MARK: - Pass 7: Multi-Select Bulk Action Bar & Review Mode
+
+struct BulkActionBarView: View {
+    let selectedTasks: [TaskItem]
+    let onApplyBatch: ([BatchTaskMutationRequest]) -> Void
+    let onDeselectAll: () -> Void
+
+    private var todayString: String {
+        MacTodoFormatters.isoDate.string(from: .now)
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("\(selectedTasks.count) selected")
+                .font(.organicMono(12, weight: .bold))
+                .foregroundStyle(Color.inkPrimary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.surfaceAccentSelected, in: Capsule())
+
+            Divider()
+                .frame(height: 16)
+                .overlay(PaperTheme.softLine)
+
+            Button("Complete All") {
+                completeSelected()
+            }
+            .font(.editorialSans(12, weight: .semibold))
+            .foregroundStyle(Color.inkPrimary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.surfaceSuccess, in: Capsule())
+            .buttonStyle(.plain)
+
+            Button("Today") {
+                rescheduleSelected(to: todayString)
+            }
+            .font(.editorialSans(12, weight: .semibold))
+            .foregroundStyle(Color.inkPrimary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.surfaceMuted, in: Capsule())
+            .buttonStyle(.plain)
+
+            Button("P1 Priority") {
+                setPrioritySelected(to: .p1)
+            }
+            .font(.editorialSans(12, weight: .semibold))
+            .foregroundStyle(Color.inkPrimary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.surfaceMuted, in: Capsule())
+            .buttonStyle(.plain)
+
+            Spacer()
+
+            Button("Deselect") {
+                onDeselectAll()
+            }
+            .font(.editorialSans(12, weight: .medium))
+            .foregroundStyle(Color.inkSecondary)
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(Color.surfaceEditor)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 4)
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: 1)
+        )
+    }
+
+    private func completeSelected() {
+        let parser = MarkdownTaskParser()
+        let requests = selectedTasks.map { task -> BatchTaskMutationRequest in
+            var line = task.rawLine.replacingOccurrences(
+                of: #"- \[( |/|x|X)\]"#,
+                with: "- [x]",
+                options: .regularExpression
+            )
+            line = parser.upsertingToken(named: "status", value: "completed", in: line)
+            return BatchTaskMutationRequest(
+                task: task,
+                updatedLine: line,
+                isCompletedCheckbox: true,
+                explicitStatus: .completed,
+                effectiveStatus: .completed,
+                scheduledDate: task.scheduledDate,
+                scheduledTimeWindow: task.scheduledTimeWindow,
+                scheduledTimeBlock: task.scheduledTimeBlock,
+                rolledCount: task.rolledCount,
+                isRolled: task.isRolled
+            )
+        }
+        onApplyBatch(requests)
+        onDeselectAll()
+    }
+
+    private func rescheduleSelected(to dateStr: String) {
+        let parser = MarkdownTaskParser()
+        let requests = selectedTasks.map { task -> BatchTaskMutationRequest in
+            var line = parser.upsertingToken(named: "date", value: dateStr, in: task.rawLine)
+            line = parser.upsertingToken(named: "status", value: "scheduled", in: line)
+            return BatchTaskMutationRequest(
+                task: task,
+                updatedLine: line,
+                isCompletedCheckbox: false,
+                explicitStatus: .scheduled,
+                effectiveStatus: .scheduled,
+                scheduledDate: dateStr,
+                scheduledTimeWindow: task.scheduledTimeWindow,
+                scheduledTimeBlock: task.scheduledTimeBlock,
+                rolledCount: task.rolledCount,
+                isRolled: task.isRolled
+            )
+        }
+        onApplyBatch(requests)
+        onDeselectAll()
+    }
+
+    private func setPrioritySelected(to priority: TaskPriority) {
+        let parser = MarkdownTaskParser()
+        let requests = selectedTasks.map { task -> BatchTaskMutationRequest in
+            let line = parser.upsertingToken(named: "priority", value: priority.rawValue, in: task.rawLine)
+            return BatchTaskMutationRequest(
+                task: task,
+                updatedLine: line,
+                isCompletedCheckbox: task.isCompletedCheckbox,
+                explicitStatus: task.explicitStatus,
+                effectiveStatus: task.effectiveStatus,
+                scheduledDate: task.scheduledDate,
+                scheduledTimeWindow: task.scheduledTimeWindow,
+                scheduledTimeBlock: task.scheduledTimeBlock,
+                rolledCount: task.rolledCount,
+                isRolled: task.isRolled,
+                priority: priority
+            )
+        }
+        onApplyBatch(requests)
+        onDeselectAll()
+    }
+}
+
+struct ReviewModeView: View {
+    @ObservedObject var workspaceStore: WorkspaceStore
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var currentStep: ReviewStep = .accomplishments
+    @State private var pastDueReschedules: [TaskItem.ID: String] = [:]
+
+    enum ReviewStep: Int, CaseIterable, Identifiable {
+        case accomplishments = 1
+        case pastDue = 2
+        case stagingSetup = 3
+
+        var id: Int { rawValue }
+
+        var title: String {
+            switch self {
+            case .accomplishments: return "1. Accomplishments"
+            case .pastDue: return "2. Past-Due Audit"
+            case .stagingSetup: return "3. Staging Setup"
+            }
+        }
+    }
+
+    private var todayString: String {
+        MacTodoFormatters.isoDate.string(from: .now)
+    }
+
+    private var completedTasks: [TaskItem] {
+        workspaceStore.allTasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }
+    }
+
+    private var pastDueTasks: [TaskItem] {
+        workspaceStore.allTasks.filter { task in
+            guard !(task.isCompletedCheckbox || task.effectiveStatus == .completed) else { return false }
+            guard let date = task.scheduledDate else { return false }
+            return date < todayString
+        }
+    }
+
+    private var stagingTasks: [TaskItem] {
+        workspaceStore.stagingBacklogTasks
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Daily & Weekly Review")
+                        .font(.editorialSans(18, weight: .bold))
+                        .foregroundStyle(Color.inkPrimary)
+                    Text("Audit past-due tasks, celebrate wins, and set up your upcoming week.")
+                        .font(.editorialSans(12, weight: .regular))
+                        .foregroundStyle(Color.inkSecondary)
+                }
+
+                Spacer()
+
+                Button("Close") {
+                    dismiss()
+                }
+                .font(.editorialSans(13, weight: .medium))
+                .foregroundStyle(Color.inkSecondary)
+                .buttonStyle(.plain)
+            }
+            .padding(16)
+            .background(Color.surfaceMuted)
+
+            Divider().overlay(PaperTheme.softLine)
+
+            // Step Selector Tabs
+            HStack(spacing: 12) {
+                ForEach(ReviewStep.allCases) { step in
+                    Button {
+                        withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                            currentStep = step
+                        }
+                    } label: {
+                        Text(step.title)
+                            .font(.editorialSans(13, weight: currentStep == step ? .bold : .medium))
+                            .foregroundStyle(currentStep == step ? Color.inkPrimary : Color.inkMuted)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(currentStep == step ? Color.surfaceAccentSelected : Color.clear, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color.canvas)
+
+            Divider().overlay(PaperTheme.softLine)
+
+            // Content Body
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    switch currentStep {
+                    case .accomplishments:
+                        accomplishmentsStep
+                    case .pastDue:
+                        pastDueStep
+                    case .stagingSetup:
+                        stagingSetupStep
+                    }
+                }
+                .padding(20)
+            }
+
+            Divider().overlay(PaperTheme.softLine)
+
+            // Footer Actions
+            HStack {
+                if currentStep != .accomplishments {
+                    Button("Previous") {
+                        if let prev = ReviewStep(rawValue: currentStep.rawValue - 1) {
+                            currentStep = prev
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.inkSecondary)
+                }
+
+                Spacer()
+
+                if currentStep != .stagingSetup {
+                    Button("Next Step") {
+                        if let next = ReviewStep(rawValue: currentStep.rawValue + 1) {
+                            currentStep = next
+                        }
+                    }
+                    .font(.editorialSans(13, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.surfaceSuccess, in: Capsule())
+                    .buttonStyle(.plain)
+                } else {
+                    Button("Complete Review") {
+                        completeReview()
+                    }
+                    .font(.editorialSans(13, weight: .bold))
+                    .foregroundStyle(Color.inkPrimary)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.surfaceSuccess, in: Capsule())
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(16)
+            .background(Color.surfaceMuted)
+        }
+        .frame(minWidth: 540, minHeight: 460)
+        .background(Color.canvas)
+    }
+
+    private var accomplishmentsStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Color.surfaceSuccess)
+                    .font(.title2)
+                Text("You've completed \(completedTasks.count) task(s)!")
+                    .font(.editorialSans(16, weight: .bold))
+                    .foregroundStyle(Color.inkPrimary)
+            }
+
+            if completedTasks.isEmpty {
+                Text("No tasks completed yet today. Keep making progress!")
+                    .font(.editorialSans(13, weight: .medium))
+                    .foregroundStyle(Color.inkSecondary)
+            } else {
+                ForEach(completedTasks.prefix(10)) { task in
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark.square.fill")
+                            .foregroundStyle(Color.inkSecondary)
+                        Text(task.displayDescription)
+                            .font(.editorialSans(14, weight: .medium))
+                            .strikethrough()
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+        }
+    }
+
+    private var pastDueStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Past-Due Tasks (\(pastDueTasks.count))")
+                .font(.editorialSans(16, weight: .bold))
+                .foregroundStyle(Color.inkPrimary)
+
+            if pastDueTasks.isEmpty {
+                Text("🎉 All caught up! No past-due tasks.")
+                    .font(.editorialSans(13, weight: .medium))
+                    .foregroundStyle(Color.inkSecondary)
+            } else {
+                ForEach(pastDueTasks) { task in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(task.displayDescription)
+                                .font(.editorialSans(14, weight: .semibold))
+                                .foregroundStyle(Color.inkPrimary)
+                            if let date = task.scheduledDate {
+                                Text("Scheduled: \(date)")
+                                    .font(.organicMono(10, weight: .medium))
+                                    .foregroundStyle(Color.inkSecondary)
+                            }
+                        }
+
+                        Spacer()
+
+                        Button("Move to Today") {
+                            pastDueReschedules[task.id] = todayString
+                        }
+                        .font(.editorialSans(11, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.surfaceAccentSelected, in: Capsule())
+                        .buttonStyle(.plain)
+                    }
+                    .padding(10)
+                    .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: 6))
+                }
+            }
+        }
+    }
+
+    private var stagingSetupStep: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Staging Backlog Setup (\(stagingTasks.count) unassigned)")
+                .font(.editorialSans(16, weight: .bold))
+                .foregroundStyle(Color.inkPrimary)
+
+            Text("Auto-plan your week using priority rankings or assign tasks manually.")
+                .font(.editorialSans(13, weight: .medium))
+                .foregroundStyle(Color.inkSecondary)
+
+            Button {
+                workspaceStore.autoPlanWeek()
+                dismiss()
+            } label: {
+                Label("Auto-Plan Week Now", systemImage: "sparkles")
+                    .font(.editorialSans(13, weight: .bold))
+                    .foregroundStyle(Color.inkPrimary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.surfaceSuccess, in: Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func completeReview() {
+        var batchRequests: [BatchTaskMutationRequest] = []
+        let parser = MarkdownTaskParser()
+        for (taskID, newDate) in pastDueReschedules {
+            if let task = workspaceStore.task(for: taskID) {
+                var line = task.rawLine
+                line = parser.upsertingToken(named: "date", value: newDate, in: line)
+                line = parser.upsertingToken(named: "status", value: "scheduled", in: line)
+                batchRequests.append(
+                    BatchTaskMutationRequest(
+                        task: task,
+                        updatedLine: line,
+                        isCompletedCheckbox: false,
+                        explicitStatus: .scheduled,
+                        effectiveStatus: .scheduled,
+                        scheduledDate: newDate,
+                        scheduledTimeWindow: task.scheduledTimeWindow,
+                        scheduledTimeBlock: task.scheduledTimeBlock,
+                        rolledCount: task.rolledCount,
+                        isRolled: task.isRolled
+                    )
+                )
+            }
+        }
+
+        if !batchRequests.isEmpty {
+            workspaceStore.applyBatch(batchRequests)
+        }
+        dismiss()
+    }
 }
 #endif

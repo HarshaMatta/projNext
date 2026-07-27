@@ -143,7 +143,8 @@ actor BackgroundVaultWorker: VaultWorkering {
     }
 
     func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL) {
-        try await loadSnapshotAndParse(rootURL: rootURL, applyingSanitization: true)
+        try await recoverIncompleteTransactions(at: rootURL)
+        return try await loadSnapshotAndParse(rootURL: rootURL, applyingSanitization: true)
     }
 
     func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult {
@@ -157,6 +158,32 @@ actor BackgroundVaultWorker: VaultWorkering {
                 updatedLine: mutation.updatedLine
             )
             return try writer.replaceLine(coordinatedMutation)
+        }
+    }
+
+    func writeMutationsAtomically(_ mutations: [ConflictSafeLineMutation]) async throws -> ConflictSafeWriteResult {
+        guard !mutations.isEmpty else { return .success }
+        let rootURL = try bookmarkResolver.resolvedVaultURL()
+        let writer = self.writer
+        return try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
+            try writer.replaceLinesAtomically(mutations, inVault: coordinatedRootURL)
+        }
+    }
+
+    func applyTaskTransaction(
+        mutations: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion]
+    ) async throws -> ConflictSafeWriteResult {
+        let rootURL = try bookmarkResolver.resolvedVaultURL()
+        let writer = self.writer
+        return try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
+            try writer.applyTaskTransaction(
+                mutations: mutations,
+                appends: appends,
+                deletions: deletions,
+                inVault: coordinatedRootURL
+            )
         }
     }
 
@@ -203,6 +230,7 @@ actor BackgroundVaultWorker: VaultWorkering {
     func ensureVaultStructure(at rootURL: URL) async throws {
         let fileManager = self.fileManager
         try await executeCoordinatedWrite(for: rootURL) { coordinatedURL in
+            try VaultTransactionJournalStore.recover(in: coordinatedURL)
             let projectsDirectoryURL = coordinatedURL.appendingPathComponent("01_Projects", isDirectory: true)
             let generalTasksURL = coordinatedURL.appendingPathComponent("General.tasks.md")
 
@@ -211,6 +239,12 @@ actor BackgroundVaultWorker: VaultWorkering {
             }
 
             try self.innerEnsureFileExists(at: generalTasksURL, fileManager: fileManager)
+        }
+    }
+
+    private func recoverIncompleteTransactions(at rootURL: URL) async throws {
+        try await executeCoordinatedWrite(for: rootURL) { coordinatedURL in
+            try VaultTransactionJournalStore.recover(in: coordinatedURL)
         }
     }
 
@@ -489,7 +523,7 @@ actor BackgroundVaultWorker: VaultWorkering {
                 }
             }
 
-            return (tasks, pendingReplacements)
+            return (TaskHierarchyBuilder.link(tasks), pendingReplacements)
         }
     }
 
@@ -583,6 +617,17 @@ actor BackgroundVaultWorker: VaultWorkering {
         let fileManager = self.fileManager
         try await executeCoordinatedWrite(for: fileURL) { coordinatedURL in
             try fileManager.writeString(contents, to: coordinatedURL, atomically: true)
+        }
+    }
+
+    func overwriteFile(at fileURL: URL, with contents: String, expectedContents: String) async throws -> ConflictSafeWriteResult {
+        let fileManager = self.fileManager
+        return try await executeCoordinatedWrite(for: fileURL) { coordinatedURL in
+            guard try fileManager.stringContents(of: coordinatedURL) == expectedContents else {
+                return .conflict
+            }
+            try fileManager.writeString(contents, to: coordinatedURL, atomically: true)
+            return .success
         }
     }
 

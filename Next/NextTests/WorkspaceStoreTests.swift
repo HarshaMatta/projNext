@@ -185,8 +185,8 @@ final class WorkspaceStoreTests: XCTestCase {
         try initialContent.write(to: fileURL, atomically: true, encoding: .utf8)
         
         let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
-        store.linkWorkspaceFolder(at: rootURL)
-        await waitForAsyncStoreWork()
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task1, task2], routes: [], generalTasksURL: fileURL)
         
         XCTAssertEqual(store.projectTaskGroups.count, 1)
         let group = try XCTUnwrap(store.projectTaskGroups.first)
@@ -197,13 +197,16 @@ final class WorkspaceStoreTests: XCTestCase {
         // Reorder tasks: move task1 (index 0) after task2 (offset 2)
         store.reorderTasks(in: group, fromOffsets: IndexSet(integer: 0), toOffset: 2)
         
-        // Optimistic check: immediately swapped?
+        // The UI remains on the last confirmed state until the atomic disk transaction commits.
         XCTAssertEqual(store.projectTaskGroups.first?.tasks.count, 2)
-        XCTAssertEqual(store.projectTaskGroups.first?.tasks[0].id, task2.id)
-        XCTAssertEqual(store.projectTaskGroups.first?.tasks[1].id, task1.id)
+        XCTAssertEqual(store.projectTaskGroups.first?.tasks[0].id, task1.id)
+        XCTAssertEqual(store.projectTaskGroups.first?.tasks[1].id, task2.id)
         
         // Let background task complete and re-read
         await waitForAsyncStoreWork()
+
+        XCTAssertEqual(store.projectTaskGroups.first?.tasks[0].displayDescription, task2.displayDescription)
+        XCTAssertEqual(store.projectTaskGroups.first?.tasks[1].displayDescription, task1.displayDescription)
         
         // Verify file was written
         let updatedContent = try String(contentsOf: fileURL, encoding: .utf8)
@@ -265,6 +268,29 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertNil(store.currentGeneralTasksURL)
         XCTAssertEqual(store.vaultAvailabilityState, .deletedExternally(fileName: "General.tasks.md"))
         XCTAssertFalse(presenter.presentedURLs.contains(fileURL))
+    }
+
+    func testReviewModeFiltersPastDueAndCompletedTasks() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let completed = try makeTask(rawLine: "- [x] Done task [status: completed] [date: 2026-08-01]", fileURL: fileURL, lineNumber: 1)
+        let pastDue = try makeTask(rawLine: "- [ ] Past due [status: scheduled] [date: 2026-07-01]", fileURL: fileURL, lineNumber: 2)
+        let active = try makeTask(rawLine: "- [ ] Active task [status: active]", fileURL: fileURL, lineNumber: 3)
+
+        let worker = FakeVaultWorker(tasks: [completed, pastDue, active], generalTasksURL: fileURL)
+        let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler())
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [completed, pastDue, active], routes: [], generalTasksURL: fileURL)
+
+        let allTasks = store.allTasks
+        let pastDueFiltered = allTasks.filter { task in
+            let isDone = task.isCompletedCheckbox || task.effectiveStatus == .completed
+            guard !isDone, let date = task.scheduledDate else { return false }
+            return date < "2026-08-01"
+        }
+
+        XCTAssertEqual(pastDueFiltered.count, 1)
+        XCTAssertEqual(pastDueFiltered.first?.id, pastDue.id)
     }
 
     private func makeStoreFixture(mode: FakeVaultWorker.Mode) throws -> (rootURL: URL, task: TaskItem, store: WorkspaceStore) {

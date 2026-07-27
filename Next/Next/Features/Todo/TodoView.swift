@@ -73,7 +73,9 @@ struct TodoView: View {
                                             },
                                             deleteTask: {
                                                 workspaceStore.deleteTask(taskID: task.id)
-                                            }
+                                            },
+                                            indentationLevel: hierarchyDepth(of: task, in: group.tasks),
+                                            subtaskProgress: subtaskProgress(for: task, in: group.tasks)
                                         )
                                         .equatable()
 
@@ -177,6 +179,30 @@ struct TodoView: View {
                 expandedGroupIDs.remove(groupID)
             }
         }
+    }
+
+    private func hierarchyDepth(of task: TaskItem, in tasks: [TaskItem]) -> Int {
+        let parents = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.parentID) })
+        var depth = 0
+        var parent = task.parentID
+        while let id = parent, depth < 16 {
+            depth += 1
+            parent = parents[id] ?? nil
+        }
+        return depth
+    }
+
+    private func subtaskProgress(for task: TaskItem, in tasks: [TaskItem]) -> (completed: Int, total: Int)? {
+        guard !task.subtaskIDs.isEmpty else { return nil }
+        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let childTasks = task.subtaskIDs.flatMap { descendants(of: $0, byID: byID) }
+        let completed = childTasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }.count
+        return (completed, childTasks.count)
+    }
+
+    private func descendants(of id: String, byID: [String: TaskItem]) -> [TaskItem] {
+        guard let task = byID[id] else { return [] }
+        return [task] + task.subtaskIDs.flatMap { descendants(of: $0, byID: byID) }
     }
 
     private func isoDateString(forOffset offset: Int) -> String {

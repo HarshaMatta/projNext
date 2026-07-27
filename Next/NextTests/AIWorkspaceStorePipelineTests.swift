@@ -113,6 +113,85 @@ final class AIWorkspaceStorePipelineTests: XCTestCase {
         XCTAssertEqual(router.injectedLines, ["- [ ] Flying [status: active]"])
     }
 
+    func testBatchScheduleApprovalMutatesExistingStableIDsWithoutInjectingTasks() async throws {
+        let stableID = "11111111-1111-1111-1111-111111111111"
+        let task = try makeTask(
+            rawLine: "- [ ] Plan launch [status: active] [estimate: 30m] <!-- id: \(stableID) -->",
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md")
+        )
+        let router = RecordingAIWorkspaceRouter(tasks: [task])
+        let store = AIWorkspaceStore(
+            provider: RecordingAIProvider(),
+            conversationStore: AIConversationStore(defaults: makeIsolatedDefaults())
+        )
+
+        _ = await store.startConversation(initialPrompt: "plan my week", using: router)
+
+        let proposal = try XCTUnwrap(store.selectedConversation?.messages.last?.proposal)
+        XCTAssertEqual(proposal.items.count, 1)
+        XCTAssertEqual(proposal.items[0].operation, .scheduleExisting)
+        XCTAssertEqual(proposal.items[0].sourceStableID, stableID)
+
+        let conversationID = try XCTUnwrap(store.selectedConversation?.id)
+        let staleLine = MarkdownTaskParser().removingToken(
+            named: "estimate",
+            in: proposal.items[0].proposedTaskLine
+        )
+        let staleProposal = AITaskProposal(
+            id: proposal.id,
+            items: [
+                AITaskProposalItem(
+                    id: proposal.items[0].id,
+                    displayText: proposal.items[0].displayText,
+                    proposedTaskLine: staleLine,
+                    preferredProjectTitle: proposal.items[0].preferredProjectTitle,
+                    operation: .scheduleExisting,
+                    sourceStableID: stableID
+                )
+            ]
+        )
+        await store.confirmProposal(staleProposal, in: conversationID, using: router)
+
+        XCTAssertTrue(router.injectedLines.isEmpty)
+        XCTAssertEqual(router.appliedBatchRequests.count, 1)
+        XCTAssertEqual(router.appliedBatchRequests[0].task.stableID, stableID)
+        XCTAssertTrue(router.appliedBatchRequests[0].updatedLine.contains("[estimate: 30m]"))
+        XCTAssertNotNil(router.appliedBatchRequests[0].scheduledDate)
+        XCTAssertNotNil(router.appliedBatchRequests[0].scheduledTimeWindow)
+    }
+
+    func testSchedulingApprovalWithMissingStableIDAbortsEntireSelection() async throws {
+        let stableID = "22222222-2222-2222-2222-222222222222"
+        let task = try makeTask(
+            rawLine: "- [ ] Existing [status: active] <!-- id: \(stableID) -->",
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md")
+        )
+        let router = RecordingAIWorkspaceRouter(tasks: [task])
+        let store = AIWorkspaceStore(
+            provider: RecordingAIProvider(),
+            conversationStore: AIConversationStore(defaults: makeIsolatedDefaults())
+        )
+        _ = await store.startConversation(initialPrompt: "Create tasks", using: router)
+        let conversationID = try XCTUnwrap(store.selectedConversation?.id)
+        let proposal = AITaskProposal(
+            items: [
+                AITaskProposalItem(
+                    displayText: "Missing",
+                    proposedTaskLine: "- [ ] Missing [status: scheduled] [date: 2026-08-03] [time: 09:00-09:30] <!-- id: missing -->",
+                    preferredProjectTitle: "General",
+                    operation: .scheduleExisting,
+                    sourceStableID: "missing"
+                )
+            ]
+        )
+
+        await store.confirmProposal(proposal, in: conversationID, using: router)
+
+        XCTAssertTrue(router.appliedBatchRequests.isEmpty)
+        XCTAssertTrue(router.injectedLines.isEmpty)
+        XCTAssertEqual(router.banners, ["Schedule changed — regenerate the week plan before approving"])
+    }
+
     func testConfirmProposalResolvesProjectsThenRebuildsOnceAndInjectsOneBatch() async throws {
         let router = RecordingAIWorkspaceRouter(tasks: [])
         let store = AIWorkspaceStore(
@@ -240,6 +319,7 @@ private final class RecordingAIProvider: AIProviding {
 @MainActor
 private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
     let aiRoutableTasks: [TaskItem]
+    let stagingBacklogTasks: [TaskItem]
     private(set) var completedTaskTitles: [String] = []
     private(set) var appendedAIContexts: [String] = []
     private(set) var injectedPrompts: [String] = []
@@ -250,6 +330,7 @@ private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
     private(set) var batchInjectionCallCount = 0
     private(set) var banners: [String] = []
     private(set) var calls: [String] = []
+    private(set) var appliedBatchRequests: [BatchTaskMutationRequest] = []
     var projectsThatFailResolution: Set<String> = []
     var shouldFailBatchInjection = false
 
@@ -265,6 +346,7 @@ private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
 
     init(tasks: [TaskItem]) {
         aiRoutableTasks = tasks
+        stagingBacklogTasks = tasks
     }
 
     func appendAIContext(_ text: String, matching prompt: String) {
@@ -284,6 +366,12 @@ private final class RecordingAIWorkspaceRouter: AIWorkspaceRouting {
         }
         injectedLinesByProject = linesByProject
         injectedLines.append(contentsOf: linesByProject.values.flatMap { $0 })
+    }
+
+    func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult {
+        calls.append("applyBatch")
+        appliedBatchRequests = requests
+        return .success
     }
 
     func ensureProjectExists(named name: String) async throws -> String {

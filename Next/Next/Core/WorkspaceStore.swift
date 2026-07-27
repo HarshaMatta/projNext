@@ -23,6 +23,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     @Published private(set) var scheduledBlocksByDate: [String: [ScheduleBlock]] = [:]
     @Published private(set) var isSyncing = false
     @Published private(set) var vaultAvailabilityState: VaultAvailabilityState = .available
+    @Published private(set) var availabilityModel: AvailabilityModel = .default
 
     private let parser: any MarkdownTaskParsing
     private let worker: any VaultWorkering
@@ -50,6 +51,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     var currentTasks: [TaskItem] {
         Array(tasksByID.values)
+    }
+
+    var allTasks: [TaskItem] {
+        currentTasks
     }
 
     var currentTaskRoutes: [ProjectVaultRoute] {
@@ -166,6 +171,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
                     routes: result.routes,
                     generalTasksURL: result.generalTasksURL
                 )
+                self.loadAvailabilitySettings(from: rootFolderURL)
                 vaultAvailabilityState = .available
             } catch is CancellationError {
                 // Reload was superseded by a newer reload — no action needed
@@ -273,6 +279,42 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         taskMutationService.applyBatch(requests)
     }
 
+    func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult {
+        try await taskMutationService.applyBatchAndWait(requests)
+    }
+
+    /// Persist scheduling preferences through the coordinated vault worker. The
+    /// read-then-expected-write protects a concurrently edited settings file.
+    func saveAvailabilitySettings(_ model: AvailabilityModel) {
+        guard let rootFolderURL else {
+            emitBanner("Link a vault before saving availability settings")
+            return
+        }
+        let settingsURL = VaultAvailabilitySettingsStore.settingsURL(for: rootFolderURL)
+        let encoded = VaultAvailabilitySettingsStore.encoded(model)
+
+        Task(priority: .userInitiated) { @MainActor in
+            do {
+                try await worker.ensureFileExists(at: settingsURL)
+                let currentContents = try await worker.readContents(of: settingsURL)
+                let result = try await worker.overwriteFile(
+                    at: settingsURL,
+                    with: encoded,
+                    expectedContents: currentContents
+                )
+                guard case .success = result else {
+                    loadAvailabilitySettings(from: rootFolderURL)
+                    emitBanner("Availability settings changed elsewhere; reloaded without overwriting")
+                    return
+                }
+                availabilityModel = model
+                emitBanner("Availability settings saved")
+            } catch {
+                emitBanner("Unable to save availability settings")
+            }
+        }
+    }
+
     func ensureProjectExists(named name: String) async throws -> String {
         let normalizedName = name.normalizedWhitespace()
         guard !normalizedName.isEmpty else { return normalizedName }
@@ -292,86 +334,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     }
 
     func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
-        let tasks = group.tasks
-        guard fromOffsets.allSatisfy({ $0 >= 0 && $0 < tasks.count }) else { return }
-        guard toOffset >= 0 && toOffset <= tasks.count else { return }
-        guard let fileURL = tasks.first?.sourceFileURL else { return }
-        
-        var reorderedTasks = tasks
-        reorderedTasks.move(fromOffsets: fromOffsets, toOffset: toOffset)
-        
-        let lineNumbers = tasks.map { $0.sourceLineNumber }
-        
-        // Optimistic UI update
-        var updatedTasks = currentTasks
-        let taskIDsInGroup = tasks.map { $0.id }
-        let indicesInCurrentTasks = taskIDsInGroup.compactMap { id in
-            updatedTasks.firstIndex(where: { $0.id == id })
-        }
-        if indicesInCurrentTasks.count == tasks.count {
-            var newTasksInGroup = tasks
-            newTasksInGroup.move(fromOffsets: fromOffsets, toOffset: toOffset)
-            
-            // Assign new line numbers to match their reordered positions
-            for idx in 0..<newTasksInGroup.count {
-                let originalTask = newTasksInGroup[idx]
-                let updatedTask = TaskItem(
-                    id: originalTask.id,
-                    stableID: originalTask.stableID,
-                    rawLine: originalTask.rawLine,
-                    displayDescription: originalTask.displayDescription,
-                    projectTitle: originalTask.projectTitle,
-                    sourceFileURL: originalTask.sourceFileURL,
-                    sourceLineNumber: lineNumbers[idx],
-                    sourceLineHash: originalTask.sourceLineHash,
-                    sourceFileModificationDate: originalTask.sourceFileModificationDate,
-                    isCompletedCheckbox: originalTask.isCompletedCheckbox,
-                    explicitStatus: originalTask.explicitStatus,
-                    effectiveStatus: originalTask.effectiveStatus,
-                    scheduledDate: originalTask.scheduledDate,
-                    scheduledTimeWindow: originalTask.scheduledTimeWindow,
-                    scheduledTimeBlock: originalTask.scheduledTimeBlock,
-                    rolledCount: originalTask.rolledCount,
-                    isRolled: originalTask.isRolled,
-                    priority: originalTask.priority,
-                    estimate: originalTask.estimate,
-                    warnings: originalTask.warnings,
-                    isGeneralTask: originalTask.isGeneralTask
-                )
-                newTasksInGroup[idx] = updatedTask
-            }
-            
-            for (idx, originalIndex) in indicesInCurrentTasks.enumerated() {
-                updatedTasks[originalIndex] = newTasksInGroup[idx]
-            }
-            applyOptimisticTasks(updatedTasks)
-        }
-        
-        Task(priority: .background) { @MainActor in
-            do {
-                let contents = try await worker.readContents(of: fileURL)
-                var lines = contents.components(separatedBy: .newlines)
-                
-                let maxLineNumber = lineNumbers.max() ?? 0
-                while lines.count <= maxLineNumber {
-                    lines.append("")
-                }
-                
-                for i in 0..<reorderedTasks.count {
-                    let targetLineNumber = lineNumbers[i]
-                    let task = reorderedTasks[i]
-                    if targetLineNumber < lines.count {
-                        lines[targetLineNumber] = task.rawLine
-                    }
-                }
-                
-                let newContents = lines.joined(separator: "\n")
-                try await worker.overwriteFile(at: fileURL, with: newContents)
-                reloadVaultContents()
-            } catch {
-                emitBanner("Unable to reorder tasks")
-            }
-        }
+        taskMutationService.reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
     }
 
 
@@ -405,6 +368,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
             filePresenterManager.stopPresenting()
         }
         rootFolderURL = rootURL
+        loadAvailabilitySettings(from: rootURL)
     }
 
     func clearLinkedVault() {
@@ -414,6 +378,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         projectRoutes = []
         applyOptimisticTasks([])
         isInitialized = false
+        availabilityModel = .default
     }
 
     func applyVaultSnapshot(tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL) {
@@ -422,6 +387,15 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         applyProjection(projectionBuilder.build(from: tasks))
         isInitialized = true
         presentLoadedLedgers()
+    }
+
+    private func loadAvailabilitySettings(from rootURL: URL) {
+        do {
+            availabilityModel = try VaultAvailabilitySettingsStore.load(from: rootURL)
+        } catch {
+            availabilityModel = .default
+            emitBanner("Could not read availability settings; using defaults")
+        }
     }
 
     func applyOptimisticTasks(_ tasks: [TaskItem]) {
@@ -469,7 +443,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
             guard let existingID = existingIDs[externalIdentity(for: task)], existingID != task.id else { return task }
             return task.replacingID(with: existingID)
         }
-        applyOptimisticTasks(existingTasks.filter { $0.sourceFileURL.standardizedFileURL != fileURL.standardizedFileURL } + reconciledTasks)
+        applyOptimisticTasks(
+            existingTasks.filter { $0.sourceFileURL.standardizedFileURL != fileURL.standardizedFileURL }
+                + TaskHierarchyBuilder.link(reconciledTasks)
+        )
     }
 
     private func applyExternalLedgerMove(from oldURL: URL, to newURL: URL) {
@@ -588,6 +565,17 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     func flush() {
         worker.flush()
+    }
+
+    func autoPlanWeek() {
+        let requests = SchedulingConstraintSolver.proposeWeekPlan(
+            stagingTasks: stagingBacklogTasks,
+            targetDates: defaultStagingVisibleDates(),
+            existingSchedule: scheduledBlocksByDate
+        )
+        if !requests.isEmpty {
+            applyBatch(requests)
+        }
     }
 
     #if os(macOS)

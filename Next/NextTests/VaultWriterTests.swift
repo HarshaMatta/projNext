@@ -101,6 +101,130 @@ final class VaultWriterTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: fileURL, encoding: .utf8), "preface without newline\n- [ ] next [status: active]\n")
     }
 
+    func testDeleteAndAppendTransactionMovesLineWithoutDuplication() throws {
+        let directory = try makeTemporaryDirectory()
+        let sourceURL = directory.appendingPathComponent("A.tasks.md")
+        let destinationURL = directory.appendingPathComponent("B.tasks.md")
+        let movedLine = "- [ ] Move me [status: active] <!-- id: move-id -->"
+        try "\(movedLine)\n- [ ] Stay [status: active]\n".write(to: sourceURL, atomically: true, encoding: .utf8)
+        try "- [ ] Existing [status: active]\n".write(to: destinationURL, atomically: true, encoding: .utf8)
+
+        let result = try VaultWriter().applyTaskTransaction(
+            mutations: [],
+            appends: [TaskLedgerBatchAppend(fileURL: destinationURL, lines: [movedLine])],
+            deletions: [
+                ConflictSafeLineDeletion(
+                    fileURL: sourceURL,
+                    lineNumber: 0,
+                    expectedLineHash: movedLine.sha256Digest,
+                    expectedModificationDate: nil
+                )
+            ],
+            inVault: directory
+        )
+
+        XCTAssertEqual(result, .success)
+        XCTAssertFalse(try String(contentsOf: sourceURL, encoding: .utf8).contains("Move me"))
+        XCTAssertEqual(
+            try String(contentsOf: destinationURL, encoding: .utf8)
+                .components(separatedBy: "move-id").count - 1,
+            1
+        )
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
+    func testDeleteAndAppendTransactionRollsBackAfterDestinationWriteFailure() throws {
+        let directory = try makeTemporaryDirectory()
+        let sourceURL = directory.appendingPathComponent("A.tasks.md")
+        let destinationURL = directory.appendingPathComponent("B.tasks.md")
+        let source = "- [ ] Move me [status: active] <!-- id: move-id -->\n"
+        let destination = "- [ ] Existing [status: active]\n"
+        try source.write(to: sourceURL, atomically: true, encoding: .utf8)
+        try destination.write(to: destinationURL, atomically: true, encoding: .utf8)
+        let writer = VaultWriter(fileManager: FailingDataWriteFileManager(failOnWriteNumber: 2))
+
+        XCTAssertThrowsError(
+            try writer.applyTaskTransaction(
+                mutations: [],
+                appends: [
+                    TaskLedgerBatchAppend(
+                        fileURL: destinationURL,
+                        lines: ["- [ ] Move me [status: active] <!-- id: move-id -->"]
+                    )
+                ],
+                deletions: [
+                    ConflictSafeLineDeletion(
+                        fileURL: sourceURL,
+                        lineNumber: 0,
+                        expectedLineHash: source.trimmingCharacters(in: .newlines).sha256Digest,
+                        expectedModificationDate: nil
+                    )
+                ],
+                inVault: directory
+            )
+        )
+
+        XCTAssertEqual(try String(contentsOf: sourceURL, encoding: .utf8), source)
+        XCTAssertEqual(try String(contentsOf: destinationURL, encoding: .utf8), destination)
+        try VaultTransactionJournalStore.recover(in: directory)
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
+    func testDeleteConflictDoesNotCreateDestinationOrJournal() throws {
+        let directory = try makeTemporaryDirectory()
+        let sourceURL = directory.appendingPathComponent("A.tasks.md")
+        let destinationURL = directory.appendingPathComponent("B.tasks.md")
+        let source = "- [ ] Externally changed [status: active]\n"
+        try source.write(to: sourceURL, atomically: true, encoding: .utf8)
+
+        let result = try VaultWriter().applyTaskTransaction(
+            mutations: [],
+            appends: [
+                TaskLedgerBatchAppend(
+                    fileURL: destinationURL,
+                    lines: ["- [ ] Stale move [status: active]"]
+                )
+            ],
+            deletions: [
+                ConflictSafeLineDeletion(
+                    fileURL: sourceURL,
+                    lineNumber: 0,
+                    expectedLineHash: "- [ ] Original [status: active]".sha256Digest,
+                    expectedModificationDate: nil
+                )
+            ],
+            inVault: directory
+        )
+
+        XCTAssertEqual(result, .conflict)
+        XCTAssertEqual(try String(contentsOf: sourceURL, encoding: .utf8), source)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destinationURL.path))
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
+    func testPreparedTransactionRecoveryRemovesNewDestinationLedger() throws {
+        let directory = try makeTemporaryDirectory()
+        let destinationURL = directory.appendingPathComponent("New.tasks.md")
+        let staged = Data("- [ ] Created during interrupted move [status: active]\n".utf8)
+        try staged.write(to: destinationURL)
+        _ = try VaultTransactionJournalStore.write(
+            VaultTransactionJournal(
+                id: UUID(),
+                state: .prepared,
+                createdAt: .now,
+                entries: [
+                    .init(relativePath: "New.tasks.md", originalData: nil, stagedData: staged)
+                ]
+            ),
+            in: directory
+        )
+
+        try VaultTransactionJournalStore.recover(in: directory)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destinationURL.path))
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
     func testConcurrentWorkerAppendsDoNotDropLines() async throws {
         let directory = try makeTemporaryDirectory()
         let fileURL = directory.appendingPathComponent("General.tasks.md")
@@ -126,5 +250,55 @@ final class VaultWriterTests: XCTestCase {
 
         XCTAssertEqual(lines.count, 100)
         XCTAssertEqual(Set(lines).count, 100, "Concurrent appends should not drop or duplicate task lines")
+    }
+}
+
+private final class FailingDataWriteFileManager: FileManaging {
+    private let underlying = FileManager.default
+    private let failOnWriteNumber: Int
+    private var writeCount = 0
+
+    init(failOnWriteNumber: Int) {
+        self.failOnWriteNumber = failOnWriteNumber
+    }
+
+    func attributesOfItem(atPath path: String) throws -> [FileAttributeKey: Any] {
+        try underlying.attributesOfItem(atPath: path)
+    }
+
+    func contentsOfDirectory(
+        at url: URL,
+        includingPropertiesForKeys keys: [URLResourceKey]?,
+        options mask: FileManager.DirectoryEnumerationOptions
+    ) throws -> [URL] {
+        try underlying.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+    }
+
+    func fileExists(atPath path: String) -> Bool {
+        underlying.fileExists(atPath: path)
+    }
+
+    func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool) throws {
+        try underlying.createDirectory(at: url, withIntermediateDirectories: createIntermediates)
+    }
+
+    func stringContents(of url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+
+    func writeString(_ string: String, to url: URL, atomically useAuxiliaryFile: Bool) throws {
+        try string.write(to: url, atomically: useAuxiliaryFile, encoding: .utf8)
+    }
+
+    func removeItem(at url: URL) throws {
+        try underlying.removeItem(at: url)
+    }
+
+    func writeData(_ data: Data, to url: URL, atomically: Bool) throws {
+        writeCount += 1
+        if writeCount == failOnWriteNumber {
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        try data.write(to: url, options: atomically ? .atomic : [])
     }
 }

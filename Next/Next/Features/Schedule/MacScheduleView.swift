@@ -174,6 +174,10 @@ struct MacScheduleView: View {
     @State private var isNowIndicatorVisible = true
     @State private var isStagingExpanded: Bool
     @State private var hasUserSetStagingExpansion = false
+    @State private var weekPlanProposal: WeekPlanProposal? = nil
+    @State private var isAvailabilitySettingsPresented = false
+    @State private var externalCalendarBlocks: [String: [ScheduleBlock]] = [:]
+    @ObservedObject private var calendarService = SystemCalendarService.shared
 
     init(workspaceStore: WorkspaceStore, walkthroughController: WalkthroughController? = nil) {
         self.workspaceStore = workspaceStore
@@ -374,6 +378,23 @@ struct MacScheduleView: View {
                     }
                     .help("Automatically schedule staging tasks into open slots based on priority & duration")
 
+                    Button {
+                        isAvailabilitySettingsPresented = true
+                    } label: {
+                        Label("Availability", systemImage: "calendar.badge.clock")
+                    }
+                    .help("Edit working hours and protected time")
+
+                    Button {
+                        requestCalendarOverlay()
+                    } label: {
+                        Label(
+                            "Calendar",
+                            systemImage: calendarService.isAccessGranted ? "calendar.badge.checkmark" : "calendar.badge.plus"
+                        )
+                    }
+                    .help(calendarService.isAccessGranted ? "Refresh calendar busy time" : "Show calendar busy time")
+
                     Button(action: createNewEvent) {
                         Label("New Event", systemImage: "plus")
                     }
@@ -401,6 +422,35 @@ struct MacScheduleView: View {
                 )
             }
         }
+        .sheet(isPresented: $isAvailabilitySettingsPresented) {
+            AvailabilitySettingsSheet(model: workspaceStore.availabilityModel) { model in
+                workspaceStore.saveAvailabilitySettings(model)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { weekPlanProposal != nil },
+            set: { isPresented in
+                if !isPresented { weekPlanProposal = nil }
+            }
+        )) {
+            if let proposal = weekPlanProposal {
+                WeekPlanPreviewSheet(
+                    proposal: proposal,
+                    weekDates: planningWeekDates,
+                    existingSchedule: scheduleIncludingCalendarBusyTime,
+                    availability: workspaceStore.availabilityModel,
+                    onApply: { requests in
+                        workspaceStore.applyBatch(requests)
+                        workspaceStore.emitBanner("Applying \(requests.count) planned placement(s)")
+                        weekPlanProposal = nil
+                    },
+                    onReplan: {
+                        weekPlanProposal = nil
+                        DispatchQueue.main.async { autoPlanWeek() }
+                    }
+                )
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .macJumpToToday)) { _ in
             PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
                 centerDate = today
@@ -419,6 +469,12 @@ struct MacScheduleView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .macRequestNewScheduleEvent)) { _ in
             createNewEvent()
+        }
+        .task(id: visibleDays.map(\.date)) {
+            await refreshCalendarOverlay()
+        }
+        .onChange(of: calendarService.changeToken) { _, _ in
+            Task { await refreshCalendarOverlay() }
         }
         .onChange(of: unstagingTasks.count) { _, taskCount in
             guard !hasUserSetStagingExpansion else { return }
@@ -442,12 +498,15 @@ struct MacScheduleView: View {
     }
 
     private func autoPlanWeek() {
-        let visibleDateStrings = visibleDays.map(\.date)
+        selectedSpan = .week
+        let visibleDateStrings = planningWeekDates
         let stagingTasks = workspaceStore.stagingBacklogTasks
+        let availability = workspaceStore.availabilityModel
         let proposals = SchedulingConstraintSolver.proposeWeekPlan(
             stagingTasks: stagingTasks,
             targetDates: visibleDateStrings,
-            existingSchedule: workspaceStore.scheduledBlocksByDate
+            existingSchedule: scheduleIncludingCalendarBusyTime,
+            availability: availability
         )
 
         guard !proposals.isEmpty else {
@@ -455,8 +514,45 @@ struct MacScheduleView: View {
             return
         }
 
-        workspaceStore.applyBatch(proposals)
-        workspaceStore.emitBanner("Auto-scheduled \(proposals.count) task(s) into your schedule")
+        weekPlanProposal = WeekPlanProposal(requests: proposals)
+    }
+
+    private var planningWeekDates: [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2 // Monday
+        guard let interval = calendar.dateInterval(of: .weekOfYear, for: centerDate) else {
+            return visibleDays.map(\.date)
+        }
+        return (0..<7).compactMap { offset in
+            calendar.date(byAdding: .day, value: offset, to: interval.start)
+                .map(Self.isoDateFormatter.string(from:))
+        }
+    }
+
+    private var scheduleIncludingCalendarBusyTime: [String: [ScheduleBlock]] {
+        var result = workspaceStore.scheduledBlocksByDate
+        for (date, blocks) in externalCalendarBlocks {
+            result[date, default: []].append(contentsOf: blocks)
+        }
+        return result
+    }
+
+    private func requestCalendarOverlay() {
+        Task {
+            guard await calendarService.requestCalendarAccess() else {
+                workspaceStore.emitBanner("Calendar access was not granted")
+                return
+            }
+            await refreshCalendarOverlay()
+        }
+    }
+
+    private func refreshCalendarOverlay() async {
+        guard calendarService.isAccessGranted else {
+            externalCalendarBlocks = [:]
+            return
+        }
+        externalCalendarBlocks = await calendarService.fetchExternalCalendarBlocks(for: visibleDays.map(\.date))
     }
 
     private func shiftDays(by count: Int) {
@@ -605,7 +701,8 @@ struct MacScheduleView: View {
 
     private func dayTimeline(day: ScheduleDay, columnWidth: CGFloat) -> some View {
         let isToday = day.date == isoToday()
-        let blocks = workspaceStore.scheduledBlocksByDate[day.date] ?? []
+        let blocks = (workspaceStore.scheduledBlocksByDate[day.date] ?? [])
+            + (externalCalendarBlocks[day.date] ?? [])
 
         return ZStack(alignment: .topLeading) {
             timelineGrid(width: columnWidth)
@@ -642,6 +739,7 @@ struct MacScheduleView: View {
                             workspaceStore.updateTaskInterval(for: block, to: newInterval)
                         }
                     )
+                    .allowsHitTesting(!block.isGhost)
                 }
             }
 

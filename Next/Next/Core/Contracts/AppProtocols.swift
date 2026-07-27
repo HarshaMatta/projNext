@@ -55,6 +55,14 @@ protocol TaskMutating: AnyObject {
     func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int)
     func removeTaskTiming(for block: ScheduleBlock)
     func applyBatch(_ requests: [BatchTaskMutationRequest])
+    func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult
+}
+
+extension TaskMutating {
+    func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult {
+        applyBatch(requests)
+        return .success
+    }
 }
 
 nonisolated struct BatchTaskMutationRequest: Sendable {
@@ -111,6 +119,7 @@ protocol BookmarkStoring: AnyObject {
 protocol AIWorkspaceRouting: AnyObject {
     var projectTitles: [String] { get }
     var aiRoutableTasks: [TaskItem] { get }
+    var stagingBacklogTasks: [TaskItem] { get }
     var scheduledBlocksByDate: [String: [ScheduleBlock]] { get }
     func defaultStagingVisibleDates() -> [String]
     func appendAIContext(_ text: String, matching prompt: String)
@@ -120,6 +129,7 @@ protocol AIWorkspaceRouting: AnyObject {
     func rebuildDerivedState()
     func emitBanner(_ message: String)
     func completeTask(_ task: TaskItem)
+    func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult
 }
 
 nonisolated protocol MarkdownTaskParsing: Sendable {
@@ -228,6 +238,18 @@ nonisolated protocol FileManaging: AnyObject {
     func stringContents(of url: URL) throws -> String
     func writeString(_ string: String, to url: URL, atomically useAuxiliaryFile: Bool) throws
     func removeItem(at url: URL) throws
+    func dataContents(of url: URL) throws -> Data
+    func writeData(_ data: Data, to url: URL, atomically: Bool) throws
+}
+
+nonisolated extension FileManaging {
+    func dataContents(of url: URL) throws -> Data {
+        try Data(contentsOf: url, options: [.mappedIfSafe])
+    }
+
+    func writeData(_ data: Data, to url: URL, atomically: Bool) throws {
+        try data.write(to: url, options: atomically ? .atomic : [])
+    }
 }
 
 nonisolated extension FileManager: FileManaging {
@@ -341,6 +363,12 @@ nonisolated final class SystemFileCoordinator: FileCoordinating {
 protocol VaultWorkering: AnyObject {
     func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
     func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult
+    func writeMutationsAtomically(_ mutations: [ConflictSafeLineMutation]) async throws -> ConflictSafeWriteResult
+    func applyTaskTransaction(
+        mutations: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion]
+    ) async throws -> ConflictSafeWriteResult
     func appendLine(_ line: String, to fileURL: URL, expectedModificationDate: Date?) async throws -> ConflictSafeWriteResult
     func deleteLine(deletion: ConflictSafeLineDeletion) async throws -> ConflictSafeWriteResult
     func fileModificationDate(for fileURL: URL) async throws -> Date?
@@ -351,7 +379,37 @@ protocol VaultWorkering: AnyObject {
     func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette
     func overwriteFile(at fileURL: URL, with contents: String) async throws
+    func overwriteFile(at fileURL: URL, with contents: String, expectedContents: String) async throws -> ConflictSafeWriteResult
     func flush()
+}
+
+extension VaultWorkering {
+    /// Compatibility implementation for lightweight test doubles. BackgroundVaultWorker
+    /// overrides this with the real staged transaction implementation.
+    func writeMutationsAtomically(_ mutations: [ConflictSafeLineMutation]) async throws -> ConflictSafeWriteResult {
+        for mutation in mutations {
+            if case .conflict = try await writeMutation(mutation: mutation) { return .conflict }
+        }
+        return .success
+    }
+
+    func applyTaskTransaction(
+        mutations: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion] = []
+    ) async throws -> ConflictSafeWriteResult {
+        if case .conflict = try await writeMutationsAtomically(mutations) { return .conflict }
+        for deletion in deletions {
+            if case .conflict = try await deleteLine(deletion: deletion) { return .conflict }
+        }
+        try await appendTaskLinesAtomically(appends)
+        return .success
+    }
+
+    func overwriteFile(at fileURL: URL, with contents: String, expectedContents: String) async throws -> ConflictSafeWriteResult {
+        try await overwriteFile(at: fileURL, with: contents)
+        return .success
+    }
 }
 
 protocol VaultFilePresentationManaging: AnyObject {
@@ -367,8 +425,45 @@ nonisolated enum VaultFilePresentationEvent: Sendable {
 
 nonisolated protocol ConflictSafeWriting: Sendable {
     func replaceLine(_ mutation: ConflictSafeLineMutation) throws -> ConflictSafeWriteResult
+    func replaceLinesAtomically(_ mutations: [ConflictSafeLineMutation]) throws -> ConflictSafeWriteResult
+    func replaceLinesAtomically(_ mutations: [ConflictSafeLineMutation], inVault rootURL: URL) throws -> ConflictSafeWriteResult
+    func applyTaskTransaction(
+        mutations: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion],
+        inVault rootURL: URL
+    ) throws -> ConflictSafeWriteResult
     func deleteLine(_ deletion: ConflictSafeLineDeletion) throws -> ConflictSafeWriteResult
     func appendLine(_ line: String, to fileURL: URL, expectedModificationDate: Date?) throws -> ConflictSafeWriteResult
+}
+
+nonisolated extension ConflictSafeWriting {
+    /// Test doubles which only model single-line writes retain source compatibility. Production
+    /// uses VaultWriter's staged implementation below; callers must not rely on this fallback
+    /// for persistence semantics.
+    func replaceLinesAtomically(_ mutations: [ConflictSafeLineMutation]) throws -> ConflictSafeWriteResult {
+        for mutation in mutations {
+            if case .conflict = try replaceLine(mutation) { return .conflict }
+        }
+        return .success
+    }
+
+    func replaceLinesAtomically(_ mutations: [ConflictSafeLineMutation], inVault rootURL: URL) throws -> ConflictSafeWriteResult {
+        try replaceLinesAtomically(mutations)
+    }
+
+    func applyTaskTransaction(
+        mutations: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion] = [],
+        inVault rootURL: URL
+    ) throws -> ConflictSafeWriteResult {
+        if case .conflict = try replaceLinesAtomically(mutations, inVault: rootURL) { return .conflict }
+        for deletion in deletions {
+            if case .conflict = try deleteLine(deletion) { return .conflict }
+        }
+        return .success
+    }
 }
 
 @MainActor

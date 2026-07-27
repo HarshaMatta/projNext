@@ -150,6 +150,68 @@ actor FakeVaultWorker: VaultWorkering {
         }
     }
 
+    func writeMutationsAtomically(_ batch: [ConflictSafeLineMutation]) async throws -> ConflictSafeWriteResult {
+        for mutation in batch {
+            if case .conflict = try await writeMutation(mutation: mutation) {
+                return .conflict
+            }
+        }
+
+        for (fileURL, fileMutations) in Dictionary(grouping: batch, by: \.fileURL) {
+            guard FileManager.default.fileExists(atPath: fileURL.path) else { continue }
+            let existing = try String(contentsOf: fileURL, encoding: .utf8)
+            var lines = existing.components(separatedBy: "\n")
+            if lines.last == "" { lines.removeLast() }
+            for mutation in fileMutations {
+                guard lines.indices.contains(mutation.lineNumber) else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                lines[mutation.lineNumber] = mutation.updatedLine
+            }
+            try lines.joined(separator: "\n").write(to: fileURL, atomically: true, encoding: .utf8)
+        }
+        return .success
+    }
+
+    func applyTaskTransaction(
+        mutations batch: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion]
+    ) async throws -> ConflictSafeWriteResult {
+        switch mode {
+        case .conflict:
+            return .conflict
+        case .throwError:
+            throw CocoaError(.fileWriteOutOfSpace)
+        case .unavailable(let url):
+            throw VaultFileAvailabilityError.unavailable(url)
+        case .success:
+            break
+        }
+
+        if case .conflict = try await writeMutationsAtomically(batch) {
+            return .conflict
+        }
+        for deletion in deletions {
+            if case .conflict = try await deleteLine(deletion: deletion) {
+                return .conflict
+            }
+        }
+        for append in appends {
+            for line in append.lines {
+                if case .conflict = try await appendLine(
+                    line,
+                    to: append.fileURL,
+                    expectedModificationDate: nil
+                ) {
+                    return .conflict
+                }
+            }
+        }
+        try await appendTaskLinesAtomically(appends)
+        return .success
+    }
+
     func appendLine(_ line: String, to fileURL: URL, expectedModificationDate: Date?) async throws -> ConflictSafeWriteResult {
         let lineNumber = tasks.filter { $0.sourceFileURL == fileURL }.count
         let projectTitle = fileURL.deletingPathExtension().deletingPathExtension().lastPathComponent

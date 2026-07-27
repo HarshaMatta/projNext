@@ -306,8 +306,72 @@ final class MarkdownTaskParserTests: XCTestCase {
         )
 
         XCTAssertEqual(task.recurrence, .weekly)
-        XCTAssertEqual(task.tags, ["work", "project"])
+        XCTAssertEqual(task.resolvedTags(), ["work", "project"])
         XCTAssertEqual(task.links.map(\.absoluteString), ["https://example.com"])
         XCTAssertFalse(task.displayDescription.contains("[repeat: weekly]"))
+    }
+
+    func testParsesDeadlineTimezoneAnchorAndCompletionTimestamp() throws {
+        let task = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: "- [x] Review [status: completed] [date: 2026-11-02] [time: 09:00-10:00] [deadline: 2026-11-03] [timezone: America/New_York] [repeat: weekly] [repeat-anchor: completion] [completed-at: 2026-11-02T15:00:00Z]",
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"), lineNumber: 0,
+            fileModificationDate: nil, projectTitle: "General", isGeneralTask: true
+        ))
+        XCTAssertEqual(task.deadline, "2026-11-03")
+        XCTAssertEqual(task.timeZoneIdentifier, "America/New_York")
+        XCTAssertEqual(task.recurrenceAnchor, .completion)
+        XCTAssertNotNil(task.completedAt)
+        XCTAssertTrue(task.warnings.isEmpty)
+    }
+
+    func testInvalidTimezoneAndDSTGapProduceWarningsWithoutDroppingDate() throws {
+        let invalidZone = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: "- [ ] Call [date: 2026-03-08] [time: 02:30-03:30] [timezone: Mars/Olympus]",
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"), lineNumber: 0,
+            fileModificationDate: nil, projectTitle: "General", isGeneralTask: true
+        ))
+        XCTAssertTrue(invalidZone.warnings.contains(.invalidTimeZone))
+        XCTAssertEqual(invalidZone.scheduledDate, "2026-03-08")
+
+        let dstGap = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: "- [ ] Call [date: 2026-03-08] [time: 02:30-03:30] [timezone: America/New_York]",
+            fileURL: URL(fileURLWithPath: "/tmp/General.tasks.md"), lineNumber: 0,
+            fileModificationDate: nil, projectTitle: "General", isGeneralTask: true
+        ))
+        XCTAssertTrue(dstGap.warnings.contains(.invalidTime))
+        XCTAssertNil(dstGap.scheduledTimeBlock)
+        XCTAssertEqual(dstGap.scheduledDate, "2026-03-08")
+    }
+
+    func testIndentedTasksPreserveIndentationAndReceiveHierarchy() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let parentID = "11111111-1111-1111-1111-111111111111"
+        let childID = "22222222-2222-2222-2222-222222222222"
+        let grandchildID = "33333333-3333-3333-3333-333333333333"
+        let siblingID = "44444444-4444-4444-4444-444444444444"
+        let lines = [
+            "- [ ] Parent <!-- id: \(parentID) -->",
+            "  - [ ] Child <!-- id: \(childID) -->",
+            "    - [ ] Grandchild <!-- id: \(grandchildID) -->",
+            "- [ ] Sibling <!-- id: \(siblingID) -->"
+        ]
+        let parsed = try lines.enumerated().map { index, line in
+            try XCTUnwrap(parser.parseTaskLine(
+                rawLine: line, fileURL: fileURL, lineNumber: index,
+                fileModificationDate: nil, projectTitle: "General", isGeneralTask: true
+            ))
+        }
+        let linked = TaskHierarchyBuilder.link(parsed)
+
+        XCTAssertNil(linked[0].parentID)
+        XCTAssertEqual(linked[0].subtaskIDs, [childID])
+        XCTAssertEqual(linked[1].parentID, parentID)
+        XCTAssertEqual(linked[1].subtaskIDs, [grandchildID])
+        XCTAssertEqual(linked[2].parentID, childID)
+        XCTAssertNil(linked[3].parentID)
+
+        let updated = parser.upsertingToken(named: "priority", value: "P1", in: lines[1])
+        XCTAssertTrue(updated.hasPrefix("  - [ ] Child"))
+        XCTAssertTrue(updated.contains("[priority: P1] <!-- id: \(childID) -->"))
     }
 }

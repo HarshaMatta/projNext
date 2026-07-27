@@ -25,7 +25,10 @@ struct AIProposalCardView: View {
         if !isDiscarded {
             VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Label("Proposed tasks", systemImage: "checkmark.square")
+                Label(
+                    isSchedulingProposal ? "Proposed schedule" : "Proposed tasks",
+                    systemImage: "checkmark.square"
+                )
                     .font(.organicMono(11, weight: .semibold))
                     .foregroundStyle(Color.inkMuted)
 
@@ -42,8 +45,8 @@ struct AIProposalCardView: View {
                         .background(Color.surfaceSuccess, in: Capsule())
                 }
                 .buttonStyle(.plain)
-                .disabled(selectedCount == 0)
-                .opacity(selectedCount == 0 ? 0.45 : 1)
+                .disabled(selectedCount == 0 || hasInvalidSchedulingIdentity)
+                .opacity(selectedCount == 0 || hasInvalidSchedulingIdentity ? 0.45 : 1)
 
                 Button("Discard") {
                     isDiscarded = true
@@ -76,7 +79,11 @@ struct AIProposalCardView: View {
         HStack(alignment: .top, spacing: 10) {
             Toggle("", isOn: selectionBinding(for: item.id))
                 .labelsHidden()
+                #if os(macOS)
                 .toggleStyle(.checkbox)
+                #else
+                .toggleStyle(.switch)
+                #endif
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.displayText)
@@ -121,10 +128,26 @@ struct AIProposalCardView: View {
                     displayText: $0.displayText,
                     proposedTaskLine: $0.proposedTaskLine,
                     preferredProjectTitle: $0.preferredProjectTitle,
-                    isSelected: selectedItemIDs.contains($0.id)
+                    isSelected: selectedItemIDs.contains($0.id),
+                    operation: $0.operation,
+                    sourceStableID: $0.sourceStableID
                 )
             }
         )
+    }
+
+    private var isSchedulingProposal: Bool {
+        proposal.items.allSatisfy { $0.operation == .scheduleExisting }
+    }
+
+    private var hasInvalidSchedulingIdentity: Bool {
+        let selectedItems = proposal.items.filter { selectedItemIDs.contains($0.id) }
+        guard selectedItems.allSatisfy({ $0.operation == .scheduleExisting }) else { return false }
+        let currentIDs = Dictionary(grouping: workspaceStore.aiRoutableTasks) { $0.stableID ?? "" }
+        return selectedItems.contains { item in
+            guard let stableID = item.sourceStableID else { return true }
+            return currentIDs[stableID]?.count != 1
+        }
     }
 
     private func selectionBinding(for itemID: AITaskProposalItem.ID) -> Binding<Bool> {

@@ -63,6 +63,10 @@ final class TaskMutationService: TaskMutating {
     }
 
     func completeTask(_ task: TaskItem) {
+        if task.recurrence != nil {
+            completeRecurringTask(task)
+            return
+        }
         var updatedLine = updateCheckbox(in: task.rawLine, completed: true)
         updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
         applyOptimisticLineMutation(
@@ -77,11 +81,14 @@ final class TaskMutationService: TaskMutating {
             rolledCount: task.rolledCount,
             isRolled: task.isRolled
         )
-        spawnRecurringInstanceIfNeeded(for: task)
     }
 
     func toggleTaskCompletion(_ task: TaskItem) {
         let shouldComplete = !(task.isCompletedCheckbox || task.effectiveStatus == .completed)
+        if shouldComplete, task.recurrence != nil {
+            completeRecurringTask(task)
+            return
+        }
         var updatedLine = updateCheckbox(in: task.rawLine, completed: shouldComplete)
         updatedLine = parser.upsertingToken(named: "status", value: shouldComplete ? "completed" : "active", in: updatedLine)
         applyOptimisticLineMutation(
@@ -96,9 +103,6 @@ final class TaskMutationService: TaskMutating {
             rolledCount: task.rolledCount,
             isRolled: task.isRolled
         )
-        if shouldComplete {
-            spawnRecurringInstanceIfNeeded(for: task)
-        }
     }
 
     func toggleCompletion(for block: ScheduleBlock) {
@@ -290,65 +294,48 @@ final class TaskMutationService: TaskMutating {
 
     func moveTask(_ task: TaskItem, toProject projectTitle: String) {
         guard let state else { return }
+        guard let currentTask = state.task(for: task.id) else { return }
         let normalizedProject = projectTitle.normalizedWhitespace()
-        guard !normalizedProject.isEmpty, normalizedProject != task.projectTitle else { return }
+        guard !normalizedProject.isEmpty, normalizedProject != currentTask.projectTitle else { return }
         guard let resolvedURL = taskTargetURL(for: normalizedProject, state: state) else { return }
 
-        let updatedTask = TaskItem(
-            id: task.stableID ?? "\(resolvedURL.path)#new",
-            stableID: task.stableID,
-            rawLine: task.rawLine,
-            displayDescription: task.displayDescription,
-            projectTitle: normalizedProject,
-            sourceFileURL: resolvedURL,
-            sourceLineNumber: 999999,
-            sourceLineHash: task.sourceLineHash,
-            sourceFileModificationDate: nil,
-            isCompletedCheckbox: task.isCompletedCheckbox,
-            explicitStatus: task.explicitStatus,
-            effectiveStatus: task.effectiveStatus,
-            scheduledDate: task.scheduledDate,
-            scheduledTimeWindow: task.scheduledTimeWindow,
-            scheduledTimeBlock: task.scheduledTimeBlock,
-            rolledCount: task.rolledCount,
-            isRolled: task.isRolled,
-            priority: task.priority,
-            estimate: task.estimate,
-            warnings: [],
-            isGeneralTask: normalizedProject == "General"
-        )
+        let tasksByID = Dictionary(uniqueKeysWithValues: state.currentTasks.map { ($0.id, $0) })
+        let subtree = taskSubtree(rootedAt: currentTask, tasksByID: tasksByID)
+            .sorted { $0.sourceLineNumber < $1.sourceLineNumber }
+        guard !subtree.isEmpty,
+              subtree.allSatisfy({
+                  $0.sourceFileURL.standardizedFileURL == currentTask.sourceFileURL.standardizedFileURL
+              })
+        else { return }
 
-        state.pushTransaction(for: [task.id, updatedTask.id])
-        var updatedTasks = state.currentTasks
-        guard let taskIndex = updatedTasks.firstIndex(where: { $0.id == task.id }) else { return }
-        updatedTasks.remove(at: taskIndex)
-        updatedTasks.append(updatedTask)
-        state.applyOptimisticTasks(updatedTasks)
-
-        let deletion = ConflictSafeLineDeletion(
-            fileURL: task.sourceFileURL,
-            lineNumber: task.sourceLineNumber,
-            expectedLineHash: task.sourceLineHash,
-            expectedModificationDate: task.sourceFileModificationDate
-        )
+        let rootIndentation = indentationColumns(in: currentTask.rawLine)
+        let movedLines = subtree.map { outdenting($0.rawLine, by: rootIndentation) }
+        let deletions = subtree.map {
+            ConflictSafeLineDeletion(
+                fileURL: $0.sourceFileURL,
+                lineNumber: $0.sourceLineNumber,
+                expectedLineHash: $0.sourceLineHash,
+                expectedModificationDate: $0.sourceFileModificationDate
+            )
+        }
 
         Task(priority: .background) { @MainActor in
             do {
-                // Append-then-delete: if append fails we have not yet mutated the source file,
-                // so the task is safe and we can simply revert the optimistic UI update.
-                try await worker.ensureFileExists(at: resolvedURL)
-                let appendResult = try await worker.appendLine(task.rawLine, to: resolvedURL, expectedModificationDate: nil)
-                guard appendResult == .success else {
-                    state.emitBanner("Unable to move task — destination write conflict")
-                    state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
+                let result = try await worker.applyTaskTransaction(
+                    mutations: [],
+                    appends: [TaskLedgerBatchAppend(fileURL: resolvedURL, lines: movedLines)],
+                    deletions: deletions
+                )
+                guard result == .success else {
+                    state.emitBanner("Unable to move task — source changed outside Next")
+                    state.reloadVaultContents()
                     return
                 }
-
-                let delResult = try await worker.deleteLine(deletion: deletion)
-                handleWriteResult(delResult)
+                state.reloadVaultContents()
+                WidgetCenter.shared.reloadAllTimelines()
             } catch {
-                state.emitBanner("Unable to move task")
-                state.revertLatestTransaction(dueTo: error)
+                state.emitBanner("Unable to move task — vault was not changed")
+                state.reloadVaultContents()
             }
         }
     }
@@ -567,7 +554,14 @@ final class TaskMutationService: TaskMutating {
             priority: priority ?? existingTask.priority,
             estimate: estimate ?? existingTask.estimate,
             warnings: [],
-            isGeneralTask: existingTask.isGeneralTask
+            isGeneralTask: existingTask.isGeneralTask,
+            recurrence: existingTask.recurrence,
+            tags: existingTask.tags,
+            links: existingTask.links,
+            deadline: existingTask.deadline,
+            timeZoneIdentifier: existingTask.timeZoneIdentifier,
+            recurrenceAnchor: existingTask.recurrenceAnchor,
+            completedAt: existingTask.completedAt
         )
 
         var updatedTasks = state.currentTasks
@@ -587,17 +581,30 @@ final class TaskMutationService: TaskMutating {
     }
 
     func applyBatch(_ requests: [BatchTaskMutationRequest]) {
-        guard let state, !requests.isEmpty else { return }
+        guard let state else { return }
+        Task(priority: .background) { @MainActor in
+            do {
+                if try await self.applyBatchAndWait(requests) == .conflict {
+                    state.emitBanner("Batch update conflict detected — vault was not changed")
+                }
+            } catch {
+                state.emitBanner("Unable to apply batch updates")
+            }
+        }
+    }
 
-        let taskIDs = requests.map(\.task.id)
-        state.pushTransaction(for: taskIDs)
+    func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult {
+        guard let state else { return .conflict }
+        guard !requests.isEmpty else { return .success }
 
         var updatedTasks = state.currentTasks
         var mutationsToPersist: [ConflictSafeLineMutation] = []
 
-        for req in requests {
-            guard let existingTask = state.task(for: req.task.id) else { continue }
-            let normalizedLine = req.updatedLine.normalizedTaskLine
+        for request in requests {
+            guard let existingTask = state.task(for: request.task.id) else {
+                return .conflict
+            }
+            let normalizedLine = request.updatedLine.normalizedTaskLine
             let updatedTask = TaskItem(
                 id: existingTask.id,
                 stableID: existingTask.stableID,
@@ -608,24 +615,30 @@ final class TaskMutationService: TaskMutating {
                 sourceLineNumber: existingTask.sourceLineNumber,
                 sourceLineHash: existingTask.sourceLineHash,
                 sourceFileModificationDate: existingTask.sourceFileModificationDate,
-                isCompletedCheckbox: req.isCompletedCheckbox,
-                explicitStatus: req.explicitStatus,
-                effectiveStatus: req.effectiveStatus,
-                scheduledDate: req.scheduledDate,
-                scheduledTimeWindow: req.scheduledTimeWindow,
-                scheduledTimeBlock: req.scheduledTimeBlock,
-                rolledCount: req.rolledCount,
-                isRolled: req.isRolled,
-                priority: req.priority ?? existingTask.priority,
-                estimate: req.estimate ?? existingTask.estimate,
+                isCompletedCheckbox: request.isCompletedCheckbox,
+                explicitStatus: request.explicitStatus,
+                effectiveStatus: request.effectiveStatus,
+                scheduledDate: request.scheduledDate,
+                scheduledTimeWindow: request.scheduledTimeWindow,
+                scheduledTimeBlock: request.scheduledTimeBlock,
+                rolledCount: request.rolledCount,
+                isRolled: request.isRolled,
+                priority: request.priority ?? existingTask.priority,
+                estimate: request.estimate ?? existingTask.estimate,
                 warnings: [],
-                isGeneralTask: existingTask.isGeneralTask
+                isGeneralTask: existingTask.isGeneralTask,
+                recurrence: existingTask.recurrence,
+                tags: existingTask.tags,
+                links: existingTask.links,
+                deadline: existingTask.deadline,
+                timeZoneIdentifier: existingTask.timeZoneIdentifier,
+                recurrenceAnchor: existingTask.recurrenceAnchor,
+                completedAt: existingTask.completedAt
             )
-
-            if let taskIndex = updatedTasks.firstIndex(where: { $0.id == existingTask.id }) {
-                updatedTasks[taskIndex] = updatedTask
+            guard let taskIndex = updatedTasks.firstIndex(where: { $0.id == existingTask.id }) else {
+                return .conflict
             }
-
+            updatedTasks[taskIndex] = updatedTask
             mutationsToPersist.append(
                 ConflictSafeLineMutation(
                     fileURL: existingTask.sourceFileURL,
@@ -637,27 +650,23 @@ final class TaskMutationService: TaskMutating {
             )
         }
 
-        state.applyOptimisticTasks(updatedTasks)
-
-        let worker = self.worker
-        Task(priority: .background) { @MainActor in
-            do {
-                for mutation in mutationsToPersist {
-                    let result = try await worker.writeMutation(mutation: mutation)
-                    if result == .conflict {
-                        state.emitBanner("Batch update conflict detected — rolling back batch")
-                        state.revertLatestTransaction(dueTo: NSError(domain: "BatchMutation", code: 1))
-                        state.reloadVaultContents()
-                        return
-                    }
-                }
-                state.pruneTransactionStack()
+        state.pushTransaction(for: requests.map(\.task.id))
+        do {
+            let result = try await worker.writeMutationsAtomically(mutationsToPersist)
+            guard result == .success else {
+                state.revertLatestTransaction(dueTo: NSError(domain: "BatchMutation", code: 1))
                 state.reloadVaultContents()
-            } catch {
-                state.emitBanner("Unable to apply batch updates")
-                state.revertLatestTransaction(dueTo: error)
-                state.reloadVaultContents()
+                return .conflict
             }
+            state.pruneTransactionStack()
+            state.applyOptimisticTasks(updatedTasks)
+            state.reloadVaultContents()
+            WidgetCenter.shared.reloadAllTimelines()
+            return .success
+        } catch {
+            state.revertLatestTransaction(dueTo: error)
+            state.reloadVaultContents()
+            throw error
         }
     }
 
@@ -837,7 +846,17 @@ final class TaskMutationService: TaskMutating {
                     """
                 }
 
-                try await worker.overwriteFile(at: noteURL, with: updatedContents)
+                if case .conflict = try await worker.overwriteFile(
+                    at: noteURL,
+                    with: updatedContents,
+                    expectedContents: contents
+                ) {
+                    await MainActor.run {
+                        state.emitBanner("Project note changed outside Next — color update was not applied")
+                        state.reloadVaultContents()
+                    }
+                    return
+                }
 
                 await MainActor.run {
                     ProjectAccentCatalog.shared.setPalette(newPalette, for: projectTitle)
@@ -949,88 +968,53 @@ final class TaskMutationService: TaskMutating {
     }
 
     func reorderTasks(in group: ProjectTaskGroup, fromOffsets: IndexSet, toOffset: Int) {
-        guard let state = self.state, !group.tasks.isEmpty else { return }
-        let fileURL = group.tasks[0].sourceFileURL
+        guard let state, !group.tasks.isEmpty,
+              fromOffsets.allSatisfy({ group.tasks.indices.contains($0) }),
+              (0...group.tasks.count).contains(toOffset),
+              let fileURL = group.tasks.first?.sourceFileURL else { return }
 
-        // 1. Compute new task order optimistically
-        var updatedTasksInGroup = group.tasks
-        updatedTasksInGroup.move(fromOffsets: fromOffsets, toOffset: toOffset)
+        let sourceIDs = Set(fromOffsets.map { group.tasks[$0].id })
+        let destinationID = toOffset < group.tasks.count ? group.tasks[toOffset].id : nil
+        let fileTasks = state.currentTasks
+            .filter { $0.sourceFileURL.standardizedFileURL == fileURL.standardizedFileURL }
+            .sorted { $0.sourceLineNumber < $1.sourceLineNumber }
+        let units = subtreeUnits(from: fileTasks)
+        let selectedUnitIndexes = Set(units.indices.filter { index in
+            units[index].contains { sourceIDs.contains($0.id) }
+        })
+        guard !selectedUnitIndexes.isEmpty else { return }
 
-        // 2. Identify the line numbers corresponding to the slots of these tasks in the file
-        let lineNumbers = group.tasks.map(\.sourceLineNumber)
-
-        // 3. Register optimistic transaction for rollbacks
-        let taskIDs = group.tasks.map(\.id)
-        state.pushTransaction(for: taskIDs)
-
-        // 4. Update the tasks in memory optimistically (updating their sourceLineNumbers to match their new positions)
-        var updatedTasks = state.currentTasks
-        for (i, lineNum) in lineNumbers.enumerated() {
-            let movedTask = updatedTasksInGroup[i]
-            let originalTask = group.tasks[i]
-
-            let updatedTask = TaskItem(
-                id: movedTask.id,
-                stableID: movedTask.stableID,
-                rawLine: movedTask.rawLine,
-                displayDescription: movedTask.displayDescription,
-                projectTitle: movedTask.projectTitle,
-                sourceFileURL: movedTask.sourceFileURL,
-                sourceLineNumber: lineNum,
-                sourceLineHash: movedTask.rawLine.sha256Digest,
-                sourceFileModificationDate: originalTask.sourceFileModificationDate,
-                isCompletedCheckbox: movedTask.isCompletedCheckbox,
-                explicitStatus: movedTask.explicitStatus,
-                effectiveStatus: movedTask.effectiveStatus,
-                scheduledDate: movedTask.scheduledDate,
-                scheduledTimeWindow: movedTask.scheduledTimeWindow,
-                scheduledTimeBlock: movedTask.scheduledTimeBlock,
-                rolledCount: movedTask.rolledCount,
-                isRolled: movedTask.isRolled,
-                priority: movedTask.priority,
-                estimate: movedTask.estimate,
-                warnings: movedTask.warnings,
-                isGeneralTask: movedTask.isGeneralTask
-            )
-
-            if let index = updatedTasks.firstIndex(where: { $0.id == movedTask.id }) {
-                updatedTasks[index] = updatedTask
-            }
+        let movingUnits = units.enumerated().compactMap { selectedUnitIndexes.contains($0.offset) ? $0.element : nil }
+        var remainingUnits = units.enumerated().compactMap { selectedUnitIndexes.contains($0.offset) ? nil : $0.element }
+        let insertionIndex: Int
+        if let destinationID,
+           let index = remainingUnits.firstIndex(where: { $0.contains(where: { $0.id == destinationID }) }) {
+            insertionIndex = index
+        } else {
+            insertionIndex = remainingUnits.count
         }
-        state.applyOptimisticTasks(updatedTasks)
+        remainingUnits.insert(contentsOf: movingUnits, at: insertionIndex)
+        let reordered = remainingUnits.flatMap { $0 }
+        guard reordered.count == fileTasks.count else { return }
 
-        // 5. Write to file asynchronously
+        state.pushTransaction(for: fileTasks.map(\.id))
         Task(priority: .background) { @MainActor in
             do {
-                let fileContents = try await worker.readContents(of: fileURL)
-                var lines = fileContents.components(separatedBy: .newlines)
-
-                // Verify hashes of all target lines first to prevent race conditions / stale writes
-                for task in group.tasks {
-                    guard task.sourceLineNumber < lines.count else {
-                        state.emitBanner("Reorder conflict detected — reloading...")
-                        state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
-                        state.reloadVaultContents()
-                        return
-                    }
-                    let fileLine = lines[task.sourceLineNumber]
-                    if fileLine.sha256Digest != task.sourceLineHash {
-                        state.emitBanner("Reorder conflict detected — reloading...")
-                        state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
-                        state.reloadVaultContents()
-                        return
-                    }
+                let mutations = zip(fileTasks, reordered).map { original, replacement in
+                    ConflictSafeLineMutation(
+                        fileURL: fileURL,
+                        lineNumber: original.sourceLineNumber,
+                        expectedLineHash: original.sourceLineHash,
+                        expectedModificationDate: original.sourceFileModificationDate,
+                        updatedLine: replacement.rawLine
+                    )
                 }
-
-                // Insert new task representations at pre-existing slots
-                for (i, lineNum) in lineNumbers.enumerated() {
-                    if lineNum < lines.count {
-                        lines[lineNum] = updatedTasksInGroup[i].rawLine
-                    }
+                if case .conflict = try await worker.writeMutationsAtomically(mutations) {
+                    state.emitBanner("Reorder conflict detected — reloading...")
+                    state.revertLatestTransaction(dueTo: NSError(domain: "WriteConflict", code: 0))
+                    state.reloadVaultContents()
+                    return
                 }
-
-                let updatedContents = lines.joined(separator: "\n")
-                try await worker.overwriteFile(at: fileURL, with: updatedContents)
 
                 state.pruneTransactionStack()
                 state.reloadVaultContents()
@@ -1041,6 +1025,43 @@ final class TaskMutationService: TaskMutating {
                 state.reloadVaultContents()
             }
         }
+    }
+
+    /// Builds contiguous root-and-descendant units. Reordering a child moves
+    /// its whole root subtree, preventing a drag gesture from orphaning it.
+    private func subtreeUnits(from tasks: [TaskItem]) -> [[TaskItem]] {
+        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let roots = tasks.filter { $0.parentID == nil || byID[$0.parentID ?? ""] == nil }
+        func descendants(of task: TaskItem) -> [TaskItem] {
+            [task] + task.subtaskIDs.flatMap { id in
+                byID[id].map(descendants(of:)) ?? []
+            }
+        }
+        return roots.map(descendants(of:))
+    }
+
+    private func taskSubtree(rootedAt task: TaskItem, tasksByID: [String: TaskItem]) -> [TaskItem] {
+        [task] + task.subtaskIDs.flatMap { id in
+            tasksByID[id].map { taskSubtree(rootedAt: $0, tasksByID: tasksByID) } ?? []
+        }
+    }
+
+    private func indentationColumns(in line: String) -> Int {
+        line.prefix { $0 == " " || $0 == "\t" }
+            .reduce(0) { $0 + ($1 == "\t" ? 4 : 1) }
+    }
+
+    private func outdenting(_ line: String, by columns: Int) -> String {
+        guard columns > 0 else { return line }
+        var removedColumns = 0
+        var index = line.startIndex
+        while index < line.endIndex, removedColumns < columns {
+            let character = line[index]
+            guard character == " " || character == "\t" else { break }
+            removedColumns += character == "\t" ? 4 : 1
+            index = line.index(after: index)
+        }
+        return String(line[index...])
     }
 
 
@@ -1058,14 +1079,21 @@ final class TaskMutationService: TaskMutating {
         contents.contains("\r\n") ? "\r\n" : "\n"
     }
 
-    private func spawnRecurringInstanceIfNeeded(for task: TaskItem) {
+    private func completeRecurringTask(_ task: TaskItem) {
         guard let recurrence = task.recurrence else { return }
 
-        let calendar = Calendar.current
+        var calendar = Calendar(identifier: .gregorian)
+        let recurrenceTimeZone = task.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? TimeZone.current
+        calendar.timeZone = recurrenceTimeZone
         let isoFormatter = DateFormatter()
+        isoFormatter.calendar = calendar
+        isoFormatter.locale = Locale(identifier: "en_US_POSIX")
+        isoFormatter.timeZone = recurrenceTimeZone
         isoFormatter.dateFormat = "yyyy-MM-dd"
 
-        let baseDateStr = task.scheduledDate ?? isoFormatter.string(from: .now)
+        let baseDateStr = task.recurrenceAnchor == .completion
+            ? isoFormatter.string(from: .now)
+            : (task.scheduledDate ?? isoFormatter.string(from: .now))
         guard let baseDate = isoFormatter.date(from: baseDateStr) else { return }
 
         let nextDate: Date?
@@ -1081,28 +1109,61 @@ final class TaskMutationService: TaskMutating {
         guard let nextDate = nextDate else { return }
         let nextDateStr = isoFormatter.string(from: nextDate)
 
-        var newLine = "- [ ] \(task.displayDescription)"
+        var completedLine = updateCheckbox(in: task.rawLine, completed: true)
+        completedLine = parser.upsertingToken(named: "status", value: "completed", in: completedLine)
+        completedLine = parser.upsertingToken(
+            named: "completed-at",
+            value: ISO8601DateFormatter().string(from: Date()),
+            in: completedLine
+        )
+
+        var newLine = updateCheckbox(in: task.rawLine, completed: false)
         newLine = parser.upsertingToken(named: "status", value: "active", in: newLine)
         newLine = parser.upsertingToken(named: "date", value: nextDateStr, in: newLine)
         newLine = parser.upsertingToken(named: "repeat", value: recurrence.rawValue, in: newLine)
-
-        if let priority = task.priority {
-            newLine = parser.upsertingToken(named: "priority", value: priority.rawValue, in: newLine)
-        }
-        if let estimate = task.estimate, let token = estimateToken(for: estimate) {
-            newLine = parser.upsertingToken(named: "estimate", value: token, in: newLine)
-        }
+        newLine = parser.removingToken(named: "rolled", in: newLine)
+        newLine = parser.removingToken(named: "completed-at", in: newLine)
+        newLine = newLine.replacingOccurrences(
+            of: #"\s+\^[A-Za-z0-9_-]+$"#,
+            with: "",
+            options: .regularExpression
+        )
+        newLine = parser.sanitizedTaskLine(from: newLine, stableID: UUID().uuidString.lowercased()) ?? newLine
 
         let targetURL = (state as? WorkspaceStore)?.projectRoutes.first(where: { $0.title == task.projectTitle })?.tasksURL
             ?? (state as? WorkspaceStore)?.currentGeneralTasksURL
             ?? task.sourceFileURL
 
+        let mutation = ConflictSafeLineMutation(
+            fileURL: task.sourceFileURL,
+            lineNumber: task.sourceLineNumber,
+            expectedLineHash: task.sourceLineHash,
+            expectedModificationDate: task.sourceFileModificationDate,
+            updatedLine: completedLine
+        )
         let batchAppend = TaskLedgerBatchAppend(fileURL: targetURL, lines: [newLine])
         let worker = self.worker
+        state?.pushTransaction(for: [task.id])
 
         Task(priority: .background) { @MainActor in
-            _ = try? await worker.appendTaskLinesAtomically([batchAppend])
-            self.state?.reloadVaultContents()
+            do {
+                let result = try await worker.applyTaskTransaction(
+                    mutations: [mutation],
+                    appends: [batchAppend]
+                )
+                switch result {
+                case .success:
+                    self.state?.pruneTransactionStack()
+                case .conflict:
+                    self.state?.emitBanner("Recurring task changed outside Next — nothing was written")
+                    self.state?.revertLatestTransaction(dueTo: NSError(domain: "RecurringTask", code: 1))
+                }
+                self.state?.reloadVaultContents()
+            } catch {
+                self.state?.emitBanner("Unable to complete recurring task — nothing was changed")
+                self.state?.revertLatestTransaction(dueTo: error)
+                self.state?.reloadVaultContents()
+            }
         }
     }
 }

@@ -161,6 +161,116 @@ final class BackgroundVaultWorkerTests: XCTestCase {
         }
     }
 
+    func testPreparedTransactionJournalRestoresStagedLedgerOnRecovery() throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let original = Data("- [ ] Original [status: active]\n".utf8)
+        let staged = Data("- [ ] Staged [status: scheduled]\n".utf8)
+        try original.write(to: fileURL)
+
+        let journal = VaultTransactionJournal(
+            id: UUID(),
+            state: .prepared,
+            createdAt: .now,
+            entries: [.init(relativePath: "General.tasks.md", originalData: original, stagedData: staged)]
+        )
+        _ = try VaultTransactionJournalStore.write(journal, in: directory)
+        try staged.write(to: fileURL)
+
+        try VaultTransactionJournalStore.recover(in: directory)
+
+        XCTAssertEqual(try Data(contentsOf: fileURL), original)
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
+    func testJournalRecoveryPreservesExternalContentsAndReportsConflict() throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let original = Data("- [ ] Original [status: active]\n".utf8)
+        let staged = Data("- [ ] Staged [status: scheduled]\n".utf8)
+        let external = Data("- [ ] External edit [status: active]\n".utf8)
+        try original.write(to: fileURL)
+        _ = try VaultTransactionJournalStore.write(
+            VaultTransactionJournal(
+                id: UUID(), state: .prepared, createdAt: .now,
+                entries: [.init(relativePath: "General.tasks.md", originalData: original, stagedData: staged)]
+            ),
+            in: directory
+        )
+        try external.write(to: fileURL)
+
+        XCTAssertThrowsError(try VaultTransactionJournalStore.recover(in: directory)) { error in
+            guard case VaultTransactionRecoveryError.externalChange(let url) = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+            XCTAssertEqual(url, fileURL)
+        }
+        XCTAssertEqual(try Data(contentsOf: fileURL), external)
+        XCTAssertEqual(try VaultTransactionJournalStore.journals(in: directory).count, 1)
+    }
+
+    func testCommittedJournalRecoveryKeepsStagedBytesAndOnlyCleansJournal() throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let original = Data("- [ ] Original [status: active]\n".utf8)
+        let staged = Data("- [x] Original [status: completed]\n".utf8)
+        try staged.write(to: fileURL)
+        _ = try VaultTransactionJournalStore.write(
+            VaultTransactionJournal(
+                id: UUID(), state: .committed, createdAt: .now,
+                entries: [.init(relativePath: "General.tasks.md", originalData: original, stagedData: staged)]
+            ),
+            in: directory
+        )
+
+        try VaultTransactionJournalStore.recover(in: directory)
+
+        XCTAssertEqual(try Data(contentsOf: fileURL), staged)
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
+    func testMalformedJournalFailsClosedWithoutTouchingLedger() throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let contents = Data("- [ ] Keep me\n".utf8)
+        try contents.write(to: fileURL)
+        let journalDirectory = VaultTransactionJournalStore.directory(in: directory)
+        try FileManager.default.createDirectory(at: journalDirectory, withIntermediateDirectories: true)
+        try Data("not valid json".utf8).write(to: journalDirectory.appendingPathComponent("broken.json"))
+
+        XCTAssertThrowsError(try VaultTransactionJournalStore.recover(in: directory)) { error in
+            guard case VaultTransactionRecoveryError.malformedJournal = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: fileURL), contents)
+    }
+
+    func testReplaceAndAppendTransactionCommitsTogetherAndRemovesJournal() async throws {
+        let directory = try makeTemporaryDirectory()
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let stableID = "11111111-1111-1111-1111-111111111111"
+        let original = "- [ ] Routine [status: active] [repeat: daily] <!-- id: \(stableID) -->"
+        try (original + "\n").write(to: fileURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+        let result = try await worker.applyTaskTransaction(
+            mutations: [ConflictSafeLineMutation(
+                fileURL: fileURL, lineNumber: 0, expectedLineHash: original.sha256Digest,
+                expectedModificationDate: nil,
+                updatedLine: original.replacingOccurrences(of: "- [ ]", with: "- [x]")
+            )],
+            appends: [TaskLedgerBatchAppend(
+                fileURL: fileURL,
+                lines: ["- [ ] Routine [status: active] [repeat: daily] <!-- id: 22222222-2222-2222-2222-222222222222 -->"]
+            )]
+        )
+        XCTAssertEqual(result, .success)
+        let contents = try String(contentsOf: fileURL, encoding: .utf8)
+        XCTAssertTrue(contents.contains("- [x] Routine"))
+        XCTAssertTrue(contents.contains("22222222-2222-2222-2222-222222222222"))
+        XCTAssertTrue(try VaultTransactionJournalStore.journals(in: directory).isEmpty)
+    }
+
     func testLoadSanitizesMissingAndDuplicateStableIDs() async throws {
         let directory = try makeTemporaryDirectory()
         let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
