@@ -290,4 +290,24 @@ final class MarkdownTaskParserTests: XCTestCase {
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
     }
+
+    func testParsingRecurrenceTagAndLinkTokens() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let rawLine = "- [ ] Weekly team sync #work #project [repeat: weekly] [link](https://example.com) [status: active]"
+        let task = try XCTUnwrap(
+            parser.parseTaskLine(
+                rawLine: rawLine,
+                fileURL: fileURL,
+                lineNumber: 1,
+                fileModificationDate: nil,
+                projectTitle: "General",
+                isGeneralTask: true
+            )
+        )
+
+        XCTAssertEqual(task.recurrence, .weekly)
+        XCTAssertEqual(task.tags, ["work", "project"])
+        XCTAssertEqual(task.links.map(\.absoluteString), ["https://example.com"])
+        XCTAssertFalse(task.displayDescription.contains("[repeat: weekly]"))
+    }
 }
