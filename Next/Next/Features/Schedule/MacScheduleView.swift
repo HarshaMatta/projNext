@@ -368,10 +368,17 @@ struct MacScheduleView: View {
             }
 
             ToolbarItem(placement: .primaryAction) {
-                Button(action: createNewEvent) {
-                    Label("New Event", systemImage: "plus")
+                HStack(spacing: 8) {
+                    Button(action: autoPlanWeek) {
+                        Label("Auto-Plan", systemImage: "sparkles")
+                    }
+                    .help("Automatically schedule staging tasks into open slots based on priority & duration")
+
+                    Button(action: createNewEvent) {
+                        Label("New Event", systemImage: "plus")
+                    }
+                    .keyboardShortcut("n", modifiers: .command)
                 }
-                .keyboardShortcut("n", modifiers: .command)
             }
         }
         .popover(item: $editingBlock) { block in
@@ -432,6 +439,24 @@ struct MacScheduleView: View {
 
     private func createNewEvent() {
         isCreatingEvent = true
+    }
+
+    private func autoPlanWeek() {
+        let visibleDateStrings = visibleDays.map(\.date)
+        let stagingTasks = workspaceStore.stagingBacklogTasks
+        let proposals = SchedulingConstraintSolver.proposeWeekPlan(
+            stagingTasks: stagingTasks,
+            targetDates: visibleDateStrings,
+            existingSchedule: workspaceStore.scheduledBlocksByDate
+        )
+
+        guard !proposals.isEmpty else {
+            workspaceStore.emitBanner("No unassigned staging tasks fit into current free slots")
+            return
+        }
+
+        workspaceStore.applyBatch(proposals)
+        workspaceStore.emitBanner("Auto-scheduled \(proposals.count) task(s) into your schedule")
     }
 
     private func shiftDays(by count: Int) {

@@ -35,7 +35,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     private var tasksByID: [TaskItem.ID: TaskItem] = [:]
     private var stagingTasksByDateIndex: [String: [TaskItem]] = [:]
-    private var stagingBacklogTasks: [TaskItem] = []
+    private(set) var stagingBacklogTasks: [TaskItem] = []
     private var generalTasksURL: URL?
 
     private lazy var defaultMutationService: any TaskMutating = TaskMutationService(

@@ -1,0 +1,109 @@
+import Foundation
+
+nonisolated enum SchedulingConstraintSolver {
+    /// Generates batch scheduling mutation proposals fitting unassigned staging tasks
+    /// into open free time windows across target week dates.
+    static func proposeWeekPlan(
+        stagingTasks: [TaskItem],
+        targetDates: [String],
+        existingSchedule: [String: [ScheduleBlock]],
+        availability: AvailabilityModel = .default
+    ) -> [BatchTaskMutationRequest] {
+        // Filter eligible staging tasks
+        let eligibleTasks = stagingTasks.filter { task in
+            !task.isCompletedCheckbox &&
+            task.effectiveStatus != .completed &&
+            task.scheduledTimeWindow == nil
+        }
+
+        // Sort tasks: Priority P1 > P2 > P3 > P4 > none, then larger estimates first ("big rocks" principle)
+        let sortedTasks = eligibleTasks.sorted { lhs, rhs in
+            let lhsPriority = lhs.priority?.rank ?? Int.max
+            let rhsPriority = rhs.priority?.rank ?? Int.max
+            if lhsPriority != rhsPriority {
+                return lhsPriority < rhsPriority
+            }
+
+            let lhsEstimate = lhs.estimate ?? 0
+            let rhsEstimate = rhs.estimate ?? 0
+            if lhsEstimate != rhsEstimate {
+                return lhsEstimate > rhsEstimate
+            }
+
+            return lhs.displayDescription < rhs.displayDescription
+        }
+
+        var proposals: [BatchTaskMutationRequest] = []
+        var mutableSchedule = existingSchedule
+
+        for task in sortedTasks {
+            let durationMinutes: Int
+            if let estimateSeconds = task.estimate, estimateSeconds.isFinite, estimateSeconds > 0 {
+                durationMinutes = max(15, Int(estimateSeconds / 60))
+            } else {
+                durationMinutes = 30 // 30m default estimate
+            }
+
+            // Find first day with a free window that fits the duration
+            var scheduled = false
+            for date in targetDates {
+                guard !scheduled else { break }
+
+                let currentBlocks = mutableSchedule[date] ?? []
+                let freeWindows = availability.freeTimeWindows(existingBlocks: currentBlocks)
+
+                for window in freeWindows {
+                    let windowCapacity = window.end - window.start
+                    if windowCapacity >= durationMinutes {
+                        let slotStart = window.start
+                        let slotEnd = slotStart + durationMinutes
+
+                        let timeBlock = TimeIntervalBlock(
+                            startHour: slotStart / 60,
+                            startMinute: slotStart % 60,
+                            endHour: slotEnd / 60,
+                            endMinute: slotEnd % 60
+                        )
+
+                        let parser = MarkdownTaskParser()
+                        let timeWindowStr = timeBlock.rawValue
+                        var updatedLine = task.rawLine.normalizedTaskLine
+                        updatedLine = parser.upsertingToken(named: "status", value: "scheduled", in: updatedLine)
+                        updatedLine = parser.upsertingToken(named: "date", value: date, in: updatedLine)
+                        updatedLine = parser.upsertingToken(named: "time", value: timeWindowStr, in: updatedLine)
+
+                        let request = BatchTaskMutationRequest(
+                            task: task,
+                            updatedLine: updatedLine,
+                            isCompletedCheckbox: false,
+                            explicitStatus: .scheduled,
+                            effectiveStatus: .scheduled,
+                            scheduledDate: date,
+                            scheduledTimeWindow: timeWindowStr,
+                            scheduledTimeBlock: timeBlock,
+                            rolledCount: nil,
+                            isRolled: false
+                        )
+
+                        proposals.append(request)
+
+                        // Update mutable schedule for subsequent task fittings
+                        let newBlock = ScheduleBlock(
+                            id: task.id,
+                            title: task.displayDescription,
+                            interval: timeBlock,
+                            palette: .none,
+                            isCompleted: false,
+                            isGhost: false
+                        )
+                        mutableSchedule[date, default: []].append(newBlock)
+                        scheduled = true
+                        break
+                    }
+                }
+            }
+        }
+
+        return proposals
+    }
+}
