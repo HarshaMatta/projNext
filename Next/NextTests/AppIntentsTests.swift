@@ -165,8 +165,15 @@ final class AppIntentsTests: XCTestCase {
     func testGetTasksForTodayIntentFiltersCorrectly() async throws {
         let generalTasksURL = tempVaultURL.appendingPathComponent("General.tasks.md")
 
-        let todayLine = "- [ ] Today task [status: scheduled] [date: 2026-07-26] <!-- id: 66666666-6666-6666-6666-666666666666 -->"
-        let tomorrowLine = "- [ ] Tomorrow task [status: scheduled] [date: 2026-07-27] <!-- id: 77777777-7777-7777-7777-777777777777 -->"
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let todayStr = formatter.string(from: .now)
+        let tomorrowStr = formatter.string(from: Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: .now)!)
+
+        let todayLine = "- [ ] Today task [status: scheduled] [date: \(todayStr)] <!-- id: 66666666-6666-6666-6666-666666666666 -->"
+        let tomorrowLine = "- [ ] Tomorrow task [status: scheduled] [date: \(tomorrowStr)] <!-- id: 77777777-7777-7777-7777-777777777777 -->"
         let activeLine = "- [ ] Unscheduled active task [status: active] <!-- id: 88888888-8888-8888-8888-888888888888 -->"
 
         _ = try await worker.appendLine(todayLine, to: generalTasksURL, expectedModificationDate: nil)
@@ -174,7 +181,7 @@ final class AppIntentsTests: XCTestCase {
         _ = try await worker.appendLine(activeLine, to: generalTasksURL, expectedModificationDate: nil)
 
         let intent = GetTasksForTodayIntent(worker: worker, bookmarkResolver: bookmarkResolver)
-        intent.targetDate = "2026-07-26"
+        intent.targetDate = todayStr
 
         let result = try await intent.perform()
         let entities = try XCTUnwrap(result.value)
