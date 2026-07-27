@@ -161,6 +161,16 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
     }
 }
 
+nonisolated enum RecurrenceFrequency: String, Codable, Sendable, CaseIterable {
+    case daily
+    case weekly
+    case monthly
+
+    init?(tokenValue: String) {
+        self.init(rawValue: tokenValue.normalizedWhitespace().lowercased())
+    }
+}
+
 nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
     let id: String
     /// Persisted task identity. Legacy lines receive one during sanitize-on-load.
@@ -185,6 +195,67 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
     let estimate: TimeInterval?
     let warnings: [TaskFormatWarning]
     let isGeneralTask: Bool
+    let parentID: String?
+    let subtaskIDs: [String]
+    let recurrence: RecurrenceFrequency?
+    let tags: [String]
+    let links: [URL]
+
+    init(
+        id: String,
+        stableID: String?,
+        rawLine: String,
+        displayDescription: String,
+        projectTitle: String,
+        sourceFileURL: URL,
+        sourceLineNumber: Int,
+        sourceLineHash: String,
+        sourceFileModificationDate: Date?,
+        isCompletedCheckbox: Bool,
+        explicitStatus: TaskLifecycleStatus?,
+        effectiveStatus: TaskLifecycleStatus,
+        scheduledDate: String?,
+        scheduledTimeWindow: String?,
+        scheduledTimeBlock: TimeIntervalBlock?,
+        rolledCount: Int?,
+        isRolled: Bool,
+        priority: TaskPriority? = nil,
+        estimate: TimeInterval? = nil,
+        warnings: [TaskFormatWarning] = [],
+        isGeneralTask: Bool = false,
+        parentID: String? = nil,
+        subtaskIDs: [String] = [],
+        recurrence: RecurrenceFrequency? = nil,
+        tags: [String] = [],
+        links: [URL] = []
+    ) {
+        self.id = id
+        self.stableID = stableID
+        self.rawLine = rawLine
+        self.displayDescription = displayDescription
+        self.projectTitle = projectTitle
+        self.sourceFileURL = sourceFileURL
+        self.sourceLineNumber = sourceLineNumber
+        self.sourceLineHash = sourceLineHash
+        self.sourceFileModificationDate = sourceFileModificationDate
+        self.isCompletedCheckbox = isCompletedCheckbox
+        self.explicitStatus = explicitStatus
+        self.effectiveStatus = effectiveStatus
+        self.scheduledDate = scheduledDate
+        self.scheduledTimeWindow = scheduledTimeWindow
+        self.scheduledTimeBlock = scheduledTimeBlock
+        self.rolledCount = rolledCount
+        self.isRolled = isRolled
+        self.priority = priority
+        self.estimate = estimate
+        self.warnings = warnings
+        self.isGeneralTask = isGeneralTask
+        self.parentID = parentID
+        self.subtaskIDs = subtaskIDs
+        self.recurrence = recurrence
+        self.tags = tags
+        self.links = links
+    }
 
     var hasScheduledTime: Bool {
         scheduledDate != nil && scheduledTimeWindow != nil

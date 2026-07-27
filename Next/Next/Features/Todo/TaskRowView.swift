@@ -156,6 +156,24 @@ struct TaskRowView: View, Equatable {
                         .layoutPriority(1)
                         .fixedSize(horizontal: true, vertical: false)
 
+                    if let recurrence = task.recurrence {
+                        Text("🔁 \(recurrence.rawValue)")
+                            .font(.organicMono(9, weight: .semibold))
+                            .foregroundStyle(secondaryInk)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceAccentSelected, in: Capsule())
+                    }
+
+                    ForEach(task.tags, id: \.self) { tag in
+                        Text("#\(tag)")
+                            .font(.organicMono(9, weight: .bold))
+                            .foregroundStyle(secondaryInk)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceMuted, in: Capsule())
+                    }
+
                     if let durationStr = formattedDurationString {
                         Text(durationStr)
                             .font(.organicMono(10, weight: .medium))

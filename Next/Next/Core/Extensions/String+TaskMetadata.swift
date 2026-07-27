@@ -17,9 +17,12 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     static let rolledRegex = try! NSRegularExpression(pattern: #"\[rolled:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let priorityRegex = try! NSRegularExpression(pattern: #"\[priority:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let estimateRegex = try! NSRegularExpression(pattern: #"\[estimate:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let recurrenceRegex = try! NSRegularExpression(pattern: #"\[repeat:\s*(daily|weekly|monthly)\s*\]"#, options: [.caseInsensitive])
+    static let tagRegex = try! NSRegularExpression(pattern: #"(^|\s)#([A-Za-z0-9_-]+)"#)
+    static let linkRegex = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://[^\s\)]+)\)"#)
     static let metadataRegex = try! NSRegularExpression(pattern: #"\s*\[[A-Za-z]+:\s*[^\]]+\]"#)
     static let displayMetadataRegex = try! NSRegularExpression(
-        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*)\]"#,
+        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*|repeat:\s*[^\]]*)\]"#,
         options: [.caseInsensitive]
     )
 
@@ -62,6 +65,9 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let parsedRolled = parseRolled(from: rawLine)
         let parsedPriority = parsePriority(from: rawLine)
         let parsedEstimate = parseEstimate(from: rawLine)
+        let parsedRecurrence = parseRecurrence(from: rawLine)
+        let parsedTags = parseTags(from: rawLine)
+        let parsedLinks = parseLinks(from: rawLine)
 
         var warnings: [TaskFormatWarning] = []
         if parsedDate.token != nil, parsedDate.value == nil {
@@ -116,7 +122,10 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
             priority: parsedPriority.value,
             estimate: parsedEstimate.value,
             warnings: warnings,
-            isGeneralTask: isGeneralTask
+            isGeneralTask: isGeneralTask,
+            recurrence: parsedRecurrence,
+            tags: parsedTags,
+            links: parsedLinks
         )
     }
 
@@ -263,6 +272,28 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     private func appendingTrailingBlockID(_ blockID: String?, to rawLine: String) -> String {
         guard let blockID else { return rawLine.normalizedWhitespace() }
         return "\(rawLine.normalizedWhitespace()) \(blockID)"
+    }
+
+    private func parseRecurrence(from rawLine: String) -> RecurrenceFrequency? {
+        guard let match = match(in: rawLine, regex: Self.recurrenceRegex) else { return nil }
+        let token = value(for: match, in: rawLine, at: 1)
+        return RecurrenceFrequency(tokenValue: token)
+    }
+
+    private func parseTags(from rawLine: String) -> [String] {
+        let matches = Self.tagRegex.matches(in: rawLine, range: NSRange(rawLine.startIndex..<rawLine.endIndex, in: rawLine))
+        return matches.compactMap { match in
+            guard let range = Range(match.range(at: 2), in: rawLine) else { return nil }
+            return String(rawLine[range])
+        }
+    }
+
+    private func parseLinks(from rawLine: String) -> [URL] {
+        let matches = Self.linkRegex.matches(in: rawLine, range: NSRange(rawLine.startIndex..<rawLine.endIndex, in: rawLine))
+        return matches.compactMap { match in
+            guard let range = Range(match.range(at: 2), in: rawLine) else { return nil }
+            return URL(string: String(rawLine[range]))
+        }
     }
 
     private func parseDate(from rawLine: String) -> (token: String?, value: String?) {

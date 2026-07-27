@@ -77,6 +77,7 @@ final class TaskMutationService: TaskMutating {
             rolledCount: task.rolledCount,
             isRolled: task.isRolled
         )
+        spawnRecurringInstanceIfNeeded(for: task)
     }
 
     func toggleTaskCompletion(_ task: TaskItem) {
@@ -95,6 +96,9 @@ final class TaskMutationService: TaskMutating {
             rolledCount: task.rolledCount,
             isRolled: task.isRolled
         )
+        if shouldComplete {
+            spawnRecurringInstanceIfNeeded(for: task)
+        }
     }
 
     func toggleCompletion(for block: ScheduleBlock) {
@@ -1052,5 +1056,53 @@ final class TaskMutationService: TaskMutating {
     /// string-manipulated writes don't silently convert the line ending style.
     private func lineSeparator(in contents: String) -> String {
         contents.contains("\r\n") ? "\r\n" : "\n"
+    }
+
+    private func spawnRecurringInstanceIfNeeded(for task: TaskItem) {
+        guard let recurrence = task.recurrence else { return }
+
+        let calendar = Calendar.current
+        let isoFormatter = DateFormatter()
+        isoFormatter.dateFormat = "yyyy-MM-dd"
+
+        let baseDateStr = task.scheduledDate ?? isoFormatter.string(from: .now)
+        guard let baseDate = isoFormatter.date(from: baseDateStr) else { return }
+
+        let nextDate: Date?
+        switch recurrence {
+        case .daily:
+            nextDate = calendar.date(byAdding: .day, value: 1, to: baseDate)
+        case .weekly:
+            nextDate = calendar.date(byAdding: .day, value: 7, to: baseDate)
+        case .monthly:
+            nextDate = calendar.date(byAdding: .month, value: 1, to: baseDate)
+        }
+
+        guard let nextDate = nextDate else { return }
+        let nextDateStr = isoFormatter.string(from: nextDate)
+
+        var newLine = "- [ ] \(task.displayDescription)"
+        newLine = parser.upsertingToken(named: "status", value: "active", in: newLine)
+        newLine = parser.upsertingToken(named: "date", value: nextDateStr, in: newLine)
+        newLine = parser.upsertingToken(named: "repeat", value: recurrence.rawValue, in: newLine)
+
+        if let priority = task.priority {
+            newLine = parser.upsertingToken(named: "priority", value: priority.rawValue, in: newLine)
+        }
+        if let estimate = task.estimate, let token = estimateToken(for: estimate) {
+            newLine = parser.upsertingToken(named: "estimate", value: token, in: newLine)
+        }
+
+        let targetURL = (state as? WorkspaceStore)?.projectRoutes.first(where: { $0.title == task.projectTitle })?.tasksURL
+            ?? (state as? WorkspaceStore)?.currentGeneralTasksURL
+            ?? task.sourceFileURL
+
+        let batchAppend = TaskLedgerBatchAppend(fileURL: targetURL, lines: [newLine])
+        let worker = self.worker
+
+        Task(priority: .background) { @MainActor in
+            _ = try? await worker.appendTaskLinesAtomically([batchAppend])
+            self.state?.reloadVaultContents()
+        }
     }
 }
