@@ -42,10 +42,7 @@ struct AIWorkspaceView: View {
 
     var body: some View {
         workspaceContent
-            #if os(macOS)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .clipped()
-            #endif
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.canvas)
         .accessibilityIdentifier("ai.workspace")
         .onChange(of: isInputFocused) { _, isFocused in
@@ -115,8 +112,8 @@ struct AIWorkspaceView: View {
                     AppearanceSettingsButton()
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, isCompact ? 14 : 28)
-                .padding(.bottom, isCompact ? 8 : 16)
+                .padding(.top, isCompact ? 14 : 16)
+                .padding(.bottom, isCompact ? 8 : 10)
                 .fixedSize(horizontal: false, vertical: true)
                 .layoutPriority(3)
                 .accessibilityIdentifier("ai.header")
@@ -124,6 +121,7 @@ struct AIWorkspaceView: View {
 
             if !isCompact || compactNavigationPath.isEmpty {
                 privacyBanner
+                    .padding(.bottom, 8)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(3)
             }
@@ -136,7 +134,7 @@ struct AIWorkspaceView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .layoutPriority(0)
+            .layoutPriority(1)
         }
     }
 

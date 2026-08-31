@@ -1,22 +1,137 @@
 <!doctype html>
-<html lang="en"><head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Privacy Policy — Next</title><meta name="description" content="Privacy Policy for Next."><meta name="theme-color" content="#1b4332">
-  <link rel="icon" href="../assets/favicon.png" type="image/png"><link rel="stylesheet" href="../styles.css">
-</head><body>
-<a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="site-shell nav"><a class="wordmark" href="../" aria-label="Next home"><span class="mark" aria-hidden="true">N</span> Next</a><nav class="nav-links" aria-label="Primary navigation"><a href="../#features">Features</a><a href="../support/">Support</a><a href="./" aria-current="page">Privacy</a></nav></div></header>
-<main id="main" class="site-shell"><section class="page-hero"><p class="eyebrow">Privacy policy</p><h1>Your workspace stays yours.</h1><p class="lede">Next is built as a local-first productivity app. This policy explains how the app handles information when you use its workspace, permissions, and optional AI features.</p><p class="microcopy">Effective date: August 31, 2026 · Last updated: August 31, 2026</p></section>
-<article class="content"><div class="callout"><strong>At a glance:</strong> Next does not require an account, serve ads, or use developer-operated analytics. Your data remains on your device or in storage you select, except when you explicitly choose an optional cloud AI provider.</div>
-<h2>Who is responsible</h2><p>Next is provided by Harsha Matta (“we,” “us,” or “our”). For privacy questions or requests, email <a href="mailto:harsha.v.matta@gmail.com?subject=Next%20privacy">harsha.v.matta@gmail.com</a>.</p>
-<h2>Information Next handles</h2><h3>Your workspace and app data</h3><p>Next accesses the folder you choose as a workspace and reads, creates, and updates Markdown task files there. This can include task titles, project names, schedules, and other information you put into the files. Next also stores app preferences and conversation history locally on your device. If you select an iCloud Drive folder, Apple’s iCloud service may sync those files according to your Apple account settings.</p>
-<h3>API keys</h3><p>If you configure a third-party AI provider, your API key is stored in the device Keychain. We do not receive or operate a server for your API key.</p>
-<h3>Calendar and notifications</h3><p>With your permission, Next reads calendar events to show busy time in its schedule. It does not use calendar access to modify your events. If you enable notifications, task reminders are scheduled locally by the operating system.</p>
-<h2>Optional AI features</h2><p>Next may use on-device intelligence where supported. It also supports Apple-managed AI and Bring Your Own Key integrations with OpenAI, Anthropic, and Google Gemini. When you explicitly select one of these optional cloud services, the messages and workspace context needed to fulfill your request may be sent directly to that provider. The provider’s own privacy policy and terms govern its handling of that information. We do not operate an AI proxy or receive a copy of these requests.</p>
-<p>You control this choice in the app’s AI settings. Do not configure a cloud provider if you do not want task or conversation context sent to that provider.</p>
-<h2>What we do not collect</h2><p>Next does not require account registration and does not collect your workspace data, calendar data, API keys, or conversation content on developer-operated servers. It does not use advertising SDKs or developer-operated analytics.</p>
-<h2>Retention, deletion, and your choices</h2><p>Your workspace content remains in the folder you selected until you change or delete it. You can revoke Next’s folder, Calendar, or notification permissions at any time in system settings. You can remove API keys in Next’s settings and delete local app data by removing the app, subject to the storage and backup behavior of your device and any service you chose, such as iCloud Drive.</p>
-<p>For cloud AI requests, you must manage retention or deletion with the provider you selected. We do not retain those requests because we do not receive them.</p>
-<h2>Children</h2><p>Next is not directed to children under 13, and we do not knowingly collect personal information from children.</p>
-<h2>Changes to this policy</h2><p>We may update this policy when Next’s data practices change. The effective date above will be updated with each revision. Material changes will be reflected in the app or on this page before they take effect where required.</p>
-<h2>Contact</h2><p>For privacy questions, data requests, or concerns, contact <a href="mailto:harsha.v.matta@gmail.com?subject=Next%20privacy">harsha.v.matta@gmail.com</a>.</p>
-</article></main><footer class="site-footer"><div class="site-shell footer-row"><span>© 2026 Harsha Matta · Next</span><div class="footer-links"><a href="../support/">Support</a><a href="./">Privacy</a></div></div></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Next</title>
+  <meta name="description" content="Privacy Policy for Next. Explains how our local-first architecture and optional AI services safeguard your information.">
+  <meta name="theme-color" content="#0a0e13">
+  <link rel="icon" href="../assets/app-icon.png" type="image/png">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <!-- Ambient background glow -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-3"></div>
+  </div>
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="site-shell nav">
+      <a class="wordmark" href="../" aria-label="Next Home">
+        <div class="wordmark-icon">
+          <img src="../assets/app-icon.png" alt="Next Icon" width="34" height="34">
+        </div>
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="../#features">Features</a>
+        <a class="nav-link" href="../support/">Support</a>
+        <a class="nav-link" href="./" aria-current="page">Privacy</a>
+        <a class="nav-cta" href="mailto:harsha.v.matta@gmail.com?subject=Next%20Privacy%20Question">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+          Contact Harsha
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="site-shell">
+    <section class="page-header">
+      <div class="pill-badge">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        Privacy by Architecture
+      </div>
+      <h1>Your workspace stays yours.</h1>
+      <p class="lede">
+        Next is built as a local-first productivity app. This policy explains how information is handled when you use the workspace, system permissions, and optional AI integrations.
+      </p>
+      <span class="meta-tag">Effective Date: August 31, 2026 · Last Updated: August 31, 2026</span>
+    </section>
+
+    <article class="content-article">
+      <div class="callout-box">
+        <strong>At a glance:</strong> Next does not require an account, does not display advertisements, and does not operate analytics tracking servers. Your data remains on your physical device or your personal iCloud storage, except when you explicitly choose an optional cloud AI service.
+      </div>
+
+      <h2>1. Who is Responsible</h2>
+      <p>
+        Next is developed and operated by Harsha Matta (“we,” “us,” or “our”). For any privacy questions, data requests, or clarifications, contact <a href="mailto:harsha.v.matta@gmail.com?subject=Next%20Privacy%20Policy%20Inquiry">harsha.v.matta@gmail.com</a>.
+      </p>
+
+      <h2>2. Information Next Handles</h2>
+      
+      <h3>Your Workspace and Markdown Files</h3>
+      <p>
+        Next accesses the specific folder you select as a workspace and reads, creates, and updates plain-text Markdown files (e.g., <code>.tasks.md</code>). This content may contain task names, project titles, schedules, and custom notes you author. If you choose an iCloud Drive directory, file synchronization is handled entirely by Apple’s iCloud infrastructure in accordance with your Apple ID account settings.
+      </p>
+
+      <h3>API Keys & Credentials</h3>
+      <p>
+        If you configure a third-party AI provider, your API key is encrypted and stored strictly in the device’s native Apple Keychain. We do not operate an intermediary server, proxy, or database for your keys.
+      </p>
+
+      <h3>Calendar & Notification Permissions</h3>
+      <p>
+        With your explicit permission, Next reads local calendar events to display busy blocks on your daily schedule timeline. Next never modifies, deletes, or uploads your calendar events. Task reminders and alerts are scheduled locally via Apple’s UserNotifications framework without remote push servers.
+      </p>
+
+      <h2>3. Optional AI Features & Third Parties</h2>
+      <p>
+        Next supports on-device machine learning models where available. It also provides Bring-Your-Own-Key (BYOK) integrations with OpenAI, Anthropic, and Google Gemini.
+      </p>
+      <p>
+        When you explicitly initiate an AI planning or conversation request with a configured cloud provider, the necessary prompt text and workspace context are transmitted directly from your device to that provider’s API endpoint. Each provider’s own terms of service and privacy policy govern the handling of that data. We do not proxy, intercept, or retain copies of your AI requests.
+      </p>
+      <p>
+        You retain full control over AI settings in the app. If you do not wish for workspace context to be processed by a cloud provider, do not configure a third-party API key.
+      </p>
+
+      <h2>4. What We Do Not Collect</h2>
+      <p>
+        Next does not require account creation and does not collect your task files, calendar entries, API keys, or conversations on developer-operated servers. We do not include third-party advertising SDKs, session recording trackers, or behavioral analytics software in the application.
+      </p>
+
+      <h2>5. Data Retention, Deletion, and Revocation</h2>
+      <p>
+        Your workspace data remains in your designated folder until you choose to modify or delete it. You may revoke Next’s folder access, Calendar permissions, or notification permissions at any time through Apple System Settings. You can delete configured API keys within the app’s AI Settings screen, or delete all local application data by uninstalling the app.
+      </p>
+
+      <h2>6. Children’s Privacy</h2>
+      <p>
+        Next is not directed to children under the age of 13, and we do not knowingly collect personal information from children.
+      </p>
+
+      <h2>7. Policy Changes</h2>
+      <p>
+        We may update this Privacy Policy from time to time to reflect enhancements in the application. Any changes will be posted on this page with an updated effective date.
+      </p>
+
+      <h2>8. Contact Information</h2>
+      <p>
+        For privacy-related questions or inquiries, please contact us at <a href="mailto:harsha.v.matta@gmail.com?subject=Next%20Privacy%20Policy%20Inquiry">harsha.v.matta@gmail.com</a>.
+      </p>
+    </article>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="site-shell footer-inner">
+      <div class="footer-brand">
+        <div class="wordmark-icon" style="width: 1.6rem; height: 1.6rem;">
+          <img src="../assets/app-icon.png" alt="Next Icon" width="26" height="26">
+        </div>
+        <span>© 2026 Harsha Matta · Next</span>
+      </div>
+      <div class="footer-links">
+        <a href="../#features">Features</a>
+        <a href="../support/">Support</a>
+        <a href="./">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

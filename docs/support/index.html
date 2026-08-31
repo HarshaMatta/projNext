@@ -1,13 +1,115 @@
 <!doctype html>
-<html lang="en"><head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Support — Next</title><meta name="description" content="Support for Next, the local-first Markdown planning app."><meta name="theme-color" content="#1b4332">
-  <link rel="icon" href="../assets/favicon.png" type="image/png"><link rel="stylesheet" href="../styles.css">
-</head><body>
-<a class="skip-link" href="#main">Skip to content</a><header class="site-header"><div class="site-shell nav"><a class="wordmark" href="../" aria-label="Next home"><span class="mark" aria-hidden="true">N</span> Next</a><nav class="nav-links" aria-label="Primary navigation"><a href="../#features">Features</a><a href="./" aria-current="page">Support</a><a href="../privacy/">Privacy</a></nav></div></header>
-<main id="main" class="site-shell"><section class="page-hero"><p class="eyebrow">Next support</p><h1>Here when your plan needs help.</h1><p class="lede">Send questions, feedback, and bug reports directly to Harsha. Include your device, app version, and a short description of what happened so we can help quickly.</p><a class="button" href="mailto:harsha.v.matta@gmail.com?subject=Next%20support">harsha.v.matta@gmail.com</a></section>
-<section class="content"><div class="callout"><strong>Response route:</strong> This email is the official support contact for Next. Please do not include API keys or sensitive personal information in your message.</div>
-<div class="support-grid"><article><h3>Set up a workspace</h3><p>On first launch, choose a local or iCloud Drive folder. Next reads and writes your task Markdown files in that folder.</p></article><article><h3>Calendar access</h3><p>Calendar access is optional. When granted, Next reads events only to display busy times alongside your schedule.</p></article><article><h3>AI providers</h3><p>AI can run on-device where available, or with a provider you explicitly configure. Your provider account and its terms apply to optional cloud AI use.</p></article><article><h3>Notifications</h3><p>Notifications are optional and are scheduled locally on your device for the tasks you choose to plan.</p></article></div>
-<h2>Before you write</h2><ul><li>Confirm Next can access the selected folder in the Files app or macOS Finder.</li><li>For calendar overlays, check that Calendar access is enabled in your device’s privacy settings.</li><li>For optional cloud AI, confirm the provider and API key you selected in Next’s settings.</li></ul>
-<h2>Privacy and your data</h2><p>Next is designed to be local-first. Read the <a href="../privacy/">Privacy Policy</a> for a full description of storage, optional AI providers, permissions, and your choices.</p>
-</section></main><footer class="site-footer"><div class="site-shell footer-row"><span>© 2026 Harsha Matta · Next</span><div class="footer-links"><a href="./">Support</a><a href="../privacy/">Privacy</a></div></div></footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support & Documentation — Next</title>
+  <meta name="description" content="Official support, setup guides, and troubleshooting for Next, the local-first Markdown planning app.">
+  <meta name="theme-color" content="#0a0e13">
+  <link rel="icon" href="../assets/app-icon.png" type="image/png">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <!-- Ambient background glow -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+  </div>
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="site-shell nav">
+      <a class="wordmark" href="../" aria-label="Next Home">
+        <div class="wordmark-icon">
+          <img src="../assets/app-icon.png" alt="Next Icon" width="34" height="34">
+        </div>
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="../#features">Features</a>
+        <a class="nav-link" href="./" aria-current="page">Support</a>
+        <a class="nav-link" href="../privacy/">Privacy</a>
+        <a class="nav-cta" href="mailto:harsha.v.matta@gmail.com?subject=Next%20support">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+          Contact Harsha
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="site-shell">
+    <section class="page-header">
+      <div class="pill-badge">
+        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        Direct Developer Support
+      </div>
+      <h1>Here when your plan needs help.</h1>
+      <p class="lede">
+        Send questions, feedback, and bug reports directly to Harsha. Include your device model, iOS/macOS version, and a brief description of the issue so we can help quickly.
+      </p>
+      <a class="btn btn-primary" href="mailto:harsha.v.matta@gmail.com?subject=Next%20Support%20Request">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+        harsha.v.matta@gmail.com
+      </a>
+    </section>
+
+    <article class="content-article">
+      <div class="callout-box">
+        <strong>Direct Support Channel:</strong> This email is the official support contact for Next. Please do not transmit sensitive personal data or private API keys via email.
+      </div>
+
+      <h2>Quick Start Guides</h2>
+      <div class="support-cards-grid">
+        <div class="support-card">
+          <h3>1. Choose Your Workspace Folder</h3>
+          <p>On initial launch, pick any local directory or iCloud Drive folder. Next coordinates read/write access to your <code>.tasks.md</code> files while leaving your files fully editable in any text editor.</p>
+        </div>
+        <div class="support-card">
+          <h3>2. Apple Calendar Overlay</h3>
+          <p>Calendar permission is completely optional. When enabled, Next reads upcoming events solely to display busy slots on your daily timeline. It never modifies or deletes calendar entries.</p>
+        </div>
+        <div class="support-card">
+          <h3>3. Bring Your Own Key (BYOK) AI</h3>
+          <p>Choose between on-device intelligence or configure your own OpenAI, Anthropic, or Google Gemini API key. Keys are encrypted in the Apple Keychain on your device and are never sent to third-party proxy servers.</p>
+        </div>
+        <div class="support-card">
+          <h3>4. Local Reminders & Notifications</h3>
+          <p>Next uses local system notification services to alert you when scheduled task blocks begin. All scheduling happens locally on your device without server push notifications.</p>
+        </div>
+      </div>
+
+      <h2>Troubleshooting Checklist</h2>
+      <ul>
+        <li><strong>Folder Sync:</strong> Verify that the chosen workspace folder is accessible in the Files app (iOS) or Finder (macOS), and that iCloud Drive sync has completed.</li>
+        <li><strong>Calendar Visibility:</strong> Ensure Calendar permission is toggled on under <em>System Settings → Privacy & Security → Calendars → Next</em>.</li>
+        <li><strong>AI Connectivity:</strong> When using custom cloud AI providers, check that your API key is valid and has sufficient usage quota on the provider’s developer dashboard.</li>
+        <li><strong>Line Hash Safety:</strong> Next protects against write conflicts by calculating SHA-256 line hashes. If you edit files externally while the app is active, Next will reload the vault cleanly.</li>
+      </ul>
+
+      <h2>Privacy & Security</h2>
+      <p>
+        Next is engineered as a sovereignty-first application. To learn more about data storage, security-scoped bookmarks, and third-party AI provider disclosures, read our <a href="../privacy/">Privacy Policy</a>.
+      </p>
+    </article>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="site-shell footer-inner">
+      <div class="footer-brand">
+        <div class="wordmark-icon" style="width: 1.6rem; height: 1.6rem;">
+          <img src="../assets/app-icon.png" alt="Next Icon" width="26" height="26">
+        </div>
+        <span>© 2026 Harsha Matta · Next</span>
+      </div>
+      <div class="footer-links">
+        <a href="../#features">Features</a>
+        <a href="./">Support</a>
+        <a href="../privacy/">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

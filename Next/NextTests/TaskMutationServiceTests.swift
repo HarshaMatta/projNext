@@ -520,7 +520,7 @@ final class TaskMutationServiceTests: XCTestCase {
         let group = try XCTUnwrap(store.projectTaskGroups.first)
 
         service.reorderTasks(in: group, fromOffsets: IndexSet(integer: 0), toOffset: group.tasks.count)
-        try await Task.sleep(nanoseconds: 250_000_000)
+        await waitForAsyncStoreWork()
 
         let mutations = await worker.mutations.sorted { $0.lineNumber < $1.lineNumber }
         XCTAssertEqual(mutations.count, 4)

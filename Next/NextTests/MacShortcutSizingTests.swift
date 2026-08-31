@@ -8,8 +8,8 @@ final class MacShortcutSizingTests: XCTestCase {
     private var worker: FakeVaultWorker!
     
     @MainActor
-    override func setUp() async throws {
-        try await super.setUp()
+    override func setUpWithError() throws {
+        try super.setUpWithError()
         tempDir = try makeTemporaryDirectory()
         let generalTasksURL = tempDir.appendingPathComponent("General.tasks.md")
         try "".write(to: generalTasksURL, atomically: true, encoding: .utf8)
@@ -20,11 +20,11 @@ final class MacShortcutSizingTests: XCTestCase {
     }
     
     @MainActor
-    override func tearDown() async throws {
+    override func tearDown() {
         store = nil
         worker = nil
         tempDir = nil
-        try await super.tearDown()
+        super.tearDown()
     }
     
     @MainActor
@@ -41,10 +41,15 @@ final class MacShortcutSizingTests: XCTestCase {
         )
         let hostingController = NSHostingController(rootView: contentView)
         window.contentViewController = hostingController
+        window.setContentSize(NSSize(width: 1200, height: 800))
+        hostingController.view.frame = NSRect(x: 0, y: 0, width: 1200, height: 800)
+        window.makeKeyAndOrderFront(nil)
         window.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         
         XCTAssertLessThan(window.contentMinSize.width, 1000, "The legacy 1000pt minimum width should be removed")
         XCTAssertLessThan(window.contentMinSize.height, 650, "The legacy 650pt minimum height should be removed")
+        window.close()
     }
     
     @MainActor

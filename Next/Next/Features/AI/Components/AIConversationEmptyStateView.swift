@@ -15,14 +15,15 @@ struct AIConversationEmptyStateView: View {
     var body: some View {
         VStack(spacing: 0) {
             emptyStateContent
-                .frame(maxHeight: .infinity)
-                .layoutPriority(0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
 
             composerSection
                 #if !os(macOS)
                 .padding(.bottom, composerFocus.wrappedValue ? 0 : 70)
                 #endif
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var emptyStateContent: some View {

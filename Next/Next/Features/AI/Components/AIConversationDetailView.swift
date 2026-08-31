@@ -22,10 +22,12 @@ struct AIConversationDetailView: View {
     var body: some View {
         VStack(spacing: 0) {
             conversationContent
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
 
             composerSection
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.canvas)
         .onAppear {
             Task { @MainActor in

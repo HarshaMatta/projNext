@@ -277,7 +277,7 @@ struct MacTodoView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .menuStyle(.borderlessButton)
-                .frame(width: 140)
+                .frame(minWidth: 100, idealWidth: 130, maxWidth: 150)
                 .accessibilityLabel("Task project: \(quickAddProject)")
                 .help("Choose a project or create a new one")
                 .contextMenu {

@@ -73,7 +73,7 @@ struct MacAppRootView: View {
     private var computedInspectorPresented: Binding<Bool> {
         Binding(
             get: {
-                !uiInspectorCollapsed
+                !uiInspectorCollapsed && selectedTab != .ai
             },
             set: { val in
                 uiInspectorCollapsed = !val
@@ -244,6 +244,8 @@ struct MacAppRootView: View {
                 .spotlightTarget(.aiInspectorSidebar)
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .help("Toggle AI Inspector Panel (⌥⌘I)")
+                .disabled(selectedTab == .ai)
+                .opacity(selectedTab == .ai ? 0 : 1)
             }
         }
     }

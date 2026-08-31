@@ -3,50 +3,345 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Next — A calmer way to plan</title>
-  <meta name="description" content="Next is a local-first Markdown workspace for organizing tasks, protecting focus, and planning your day.">
-  <meta name="theme-color" content="#1b4332">
-  <meta property="og:title" content="Next — A calmer way to plan">
-  <meta property="og:description" content="A local-first Markdown workspace for organizing tasks, protecting focus, and planning your day.">
-  <meta property="og:image" content="assets/ai-chat.png">
+  <title>Next — A calmer, local-first way to plan</title>
+  <meta name="description" content="Next is a fast, local-first Markdown workspace for organizing tasks, visual timeblocking, and thoughtful planning with safe AI.">
+  <meta name="theme-color" content="#0a0e13">
+  
+  <!-- Open Graph / Social Media -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Next — A calmer, local-first way to plan">
+  <meta property="og:description" content="Transform plain Markdown files into a focused workspace for tasks, daily timelines, and human-in-the-loop AI planning.">
+  <meta property="og:image" content="assets/dashboard.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <meta name="twitter:title" content="Next — A calmer, local-first way to plan">
+  <meta name="twitter:description" content="Transform plain Markdown files into a focused workspace for tasks, daily timelines, and human-in-the-loop AI planning.">
+  <meta name="twitter:image" content="assets/dashboard.png">
+  
+  <link rel="icon" href="assets/app-icon.png" type="image/png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header"><div class="site-shell nav">
-    <a class="wordmark" href="./" aria-label="Next home"><span class="mark" aria-hidden="true">N</span> Next</a>
-    <nav class="nav-links" aria-label="Primary navigation"><a href="#features">Features</a><a href="support/">Support</a><a href="privacy/">Privacy</a></nav>
-  </div></header>
+  <!-- Ambient background glow -->
+  <div class="bg-ambient" aria-hidden="true">
+    <div class="bg-glow-1"></div>
+    <div class="bg-glow-2"></div>
+    <div class="bg-glow-3"></div>
+  </div>
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="site-shell nav">
+      <a class="wordmark" href="./" aria-label="Next Home">
+        <div class="wordmark-icon">
+          <img src="assets/app-icon.png" alt="Next Icon" width="34" height="34">
+        </div>
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="support/">Support</a>
+        <a class="nav-link" href="privacy/">Privacy</a>
+        <a class="nav-cta" href="mailto:harsha.v.matta@gmail.com?subject=Next%20Beta%20Inquiry">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+          Get in Touch
+        </a>
+      </nav>
+    </div>
+  </header>
+
   <main id="main">
+    <!-- Hero Section -->
     <section class="site-shell hero">
-      <div>
-        <p class="eyebrow">Local-first productivity</p>
-        <h1>Make space for what matters.</h1>
-        <p class="lede">Next turns the Markdown files you already own into a focused workspace for tasks, schedules, and thoughtful daily planning.</p>
-        <div class="actions"><span class="button" aria-disabled="true">Coming soon on the App Store</span><a class="button button-secondary" href="mailto:harsha.v.matta@gmail.com?subject=Next%20support">Contact support</a></div>
-        <p class="microcopy">No account required. Your workspace stays yours.</p>
+      <div class="hero-content">
+        <div class="pill-badge">
+          <svg viewBox="0 0 24 24"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
+          Local-First · Plain Markdown · Zero Lock-In
+        </div>
+        <h1 class="hero-title">
+          Make space for <span class="hero-title-highlight">what matters.</span>
+        </h1>
+        <p class="hero-lede">
+          Next turns the plain Markdown files you already own into an ultra-fast, focused workspace for your tasks, daily schedule timelines, and thoughtful AI planning.
+        </p>
+        <div class="hero-actions">
+          <span class="btn btn-primary" aria-disabled="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 0.92-2.87-.93.04-2.03.63-2.67 1.38-.56.65-.99 1.7-.87 2.72 1.02.08 2.02-.48 2.62-1.23z"/></svg>
+            App Store Release
+            <span class="btn-badge">Coming Soon</span>
+          </span>
+          <a class="btn btn-secondary" href="support/">
+            Documentation & Support
+          </a>
+        </div>
+        <div class="hero-meta">
+          <div class="hero-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            No Account Needed
+          </div>
+          <div class="hero-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            iCloud Drive Sync
+          </div>
+          <div class="hero-meta-item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            100% On-Device Data
+          </div>
+        </div>
       </div>
-      <div class="hero-art"><div class="screen"><img src="assets/ai-chat.png" alt="Next’s AI Chat screen showing task planning suggestions."></div></div>
-    </section>
-    <section class="site-shell trust-strip" aria-label="Key benefits">
-      <div class="trust-item">Markdown at the core<span>Read and write tasks in plain-text files you control.</span></div>
-      <div class="trust-item">Plan visually<span>Move tasks from a calm to-do list onto your day.</span></div>
-      <div class="trust-item">Privacy by choice<span>Use on-device intelligence or opt into your own AI provider.</span></div>
-    </section>
-    <section class="site-shell section" id="features">
-      <div class="section-heading"><div><p class="eyebrow">Your workspace, in flow</p><h2>One place for the work ahead.</h2></div><p>Next keeps planning tactile and legible: projects are organized in plain Markdown, time is visible at a glance, and automation never writes before you approve it.</p></div>
-      <div class="feature-grid">
-        <article class="feature"><div><p class="eyebrow">To-do</p><h3>See every project clearly.</h3><p>Group work the way you think, add tasks quickly, and give each project its own visual identity.</p></div><div class="screen"><img src="assets/todo.png" alt="Next’s To-do view, grouping tasks by project with due-date labels."></div></article>
-        <article class="feature"><div><p class="eyebrow">Schedule</p><h3>Give your priorities a place in time.</h3><p>Build a realistic day around the time you have, with a visual schedule designed for quick adjustments.</p></div><div class="screen"><img src="assets/schedule.png" alt="Next’s Schedule view showing tasks arranged in a daily timeline."></div></article>
-        <article class="feature"><div><p class="eyebrow">Dashboard</p><h3>Notice the momentum.</h3><p>A compact view of your velocity, focus time, friction, and the day’s timeline keeps progress understandable.</p></div><div class="screen"><img src="assets/dashboard.png" alt="Next’s Dashboard showing focus time, task velocity, and today’s timeline."></div></article>
-        <article class="feature feature-ai"><div><p class="eyebrow">AI, with approval built in</p><h3>Turn a thought into a workable plan.</h3><p>Ask Next to plan a week or shape a project. Review every proposed task and schedule before anything changes in your workspace.</p></div><div class="screen"><img src="assets/ai-proposal.png" alt="Next’s proposed schedule review sheet with tasks ready for approval."></div></article>
+
+      <!-- Hero iPhone Mockup (Dashboard) -->
+      <div class="iphone-wrapper hero-showcase">
+        <div class="phone-ambient-glow"></div>
+        <div class="iphone-frame">
+          <div class="iphone-screen">
+            <img src="assets/dashboard.png" alt="Next Dashboard with velocity metrics, focus time, and today's timeline" width="1206" height="2622">
+            <div class="iphone-glare"></div>
+          </div>
+        </div>
       </div>
     </section>
-    <section class="site-shell privacy"><div class="privacy-card"><div class="privacy-icon" aria-hidden="true">⌾</div><div><h3>Designed around your data, not a platform.</h3><p>Next uses a folder you choose as its source of truth. It does not require an account, run ads, or use developer-operated analytics. Cloud AI is optional and only runs after you explicitly configure a provider.</p><p><a href="privacy/">Read the privacy policy</a></p></div></div></section>
-    <section class="site-shell cta"><p class="eyebrow">A calmer system is on the way</p><h2>Keep your work close. Move it forward.</h2><p>Next is currently preparing for release. For support or product questions, reach Harsha directly.</p><a class="button" href="mailto:harsha.v.matta@gmail.com?subject=Next%20support">Email Harsha</a></section>
+
+    <!-- Key Pillars Strip -->
+    <section class="site-shell highlights-strip" aria-label="Core Capabilities">
+      <div class="highlights-grid">
+        <div class="highlight-card">
+          <div class="highlight-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          </div>
+          <h3>Markdown Backed</h3>
+          <p>Read and edit tasks in standard <code>.tasks.md</code> files. Use Obsidian, VS Code, or whatever tool you love alongside Next.</p>
+        </div>
+
+        <div class="highlight-card">
+          <div class="highlight-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          </div>
+          <h3>Visual Timeblocking</h3>
+          <p>Schedule your day around real time. Overlay busy events from Apple Calendar without ever risking your calendar data.</p>
+        </div>
+
+        <div class="highlight-card">
+          <div class="highlight-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
+          </div>
+          <h3>AI With Human Approval</h3>
+          <p>Generate week plans or decompose big projects. AI drafts interactive proposal cards; nothing touches disk without your review.</p>
+        </div>
+
+        <div class="highlight-card">
+          <div class="highlight-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <h3>Total Privacy</h3>
+          <p>Zero tracking, zero analytics, zero developer servers. Your vault lives strictly on your local disk or your personal iCloud Drive.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Deep-Dive Features -->
+    <section class="site-shell features-container" id="features">
+      
+      <!-- Feature 1: To-Do & Projects -->
+      <div class="feature-row">
+        <div class="feature-info">
+          <div class="pill-badge pill-badge-muted">Projects & Tasks</div>
+          <h2>See every project clearly. Structure without friction.</h2>
+          <p>
+            Organize complex initiatives into dedicated project folders. Group subtasks, apply customizable color tags, and prioritize effortlessly with an interface designed for instant capture.
+          </p>
+          <ul class="feature-checklist">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Coordinated Markdown Sync:</strong> Instant file writes with SHA-256 conflict safety and optimistic rollback.</div>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Subtasks & Metadata:</strong> Track due dates, tags, and project affinities in human-readable plain text.</div>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Universal Access:</strong> Files remain 100% accessible in Finder, Files app, and external markdown tools.</div>
+            </li>
+          </ul>
+        </div>
+        <div class="iphone-wrapper">
+          <div class="iphone-frame">
+            <div class="iphone-screen">
+              <img src="assets/todo.png" alt="Next To-Do and Projects list view" width="1206" height="2622" loading="lazy">
+              <div class="iphone-glare"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature 2: Schedule & Daily Timeline -->
+      <div class="feature-row reverse">
+        <div class="feature-info">
+          <div class="pill-badge pill-badge-muted">Daily Timeblocking</div>
+          <h2>Give your priorities a place in time.</h2>
+          <p>
+            A to-do list without a schedule is just a wishlist. Next gives you a dynamic daily timeline where you can slot tasks into realistic hours, avoid overcommitment, and protect deep focus time.
+          </p>
+          <ul class="feature-checklist">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Apple Calendar Overlays:</strong> View external meetings as read-only blocks to plan around actual availability.</div>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Tactile Adjustments:</strong> Drag, extend, or reschedule tasks with smooth haptic feedback and instant updates.</div>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Local Notifications:</strong> Gentle on-device reminders when scheduled blocks begin.</div>
+            </li>
+          </ul>
+        </div>
+        <div class="iphone-wrapper">
+          <div class="iphone-frame">
+            <div class="iphone-screen">
+              <img src="assets/schedule.png" alt="Next Schedule view with daily timeline and calendar blocks" width="1206" height="2622" loading="lazy">
+              <div class="iphone-glare"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature 3: Momentum Dashboard -->
+      <div class="feature-row">
+        <div class="feature-info">
+          <div class="pill-badge pill-badge-muted">Insights & Velocity</div>
+          <h2>Notice the momentum. Zero telemetry.</h2>
+          <p>
+            Stay motivated with a clean summary of your execution. Inspect your daily focus duration, completed task velocity, and friction bottlenecks computed strictly from your on-device Markdown timestamps.
+          </p>
+          <ul class="feature-checklist">
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Live Velocity Metrics:</strong> Track tasks completed versus planned in real time.</div>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Focus Hour Distribution:</strong> Measure deep work intervals without creepy tracking software.</div>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <div><strong>Zero Cloud Tracking:</strong> No analytics SDKs or server logs. Your history never leaves your device.</div>
+            </li>
+          </ul>
+        </div>
+        <div class="iphone-wrapper">
+          <div class="iphone-frame">
+            <div class="iphone-screen">
+              <img src="assets/dashboard.png" alt="Next Dashboard showing focus time and momentum metrics" width="1206" height="2622" loading="lazy">
+              <div class="iphone-glare"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature 4: AI Planner with Dual Showcase -->
+      <div class="ai-dual-showcase">
+        <div class="ai-dual-grid">
+          <div class="feature-info">
+            <div class="pill-badge">
+              <svg viewBox="0 0 24 24"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/></svg>
+              Human-in-the-Loop Intelligence
+            </div>
+            <h2>Turn complex thoughts into structured action.</h2>
+            <p>
+              Ask Next to plan your week or break down a new product launch. Next crafts a clean proposal sheet where you can review, customize, or reject individual tasks before anything commits to your files.
+            </p>
+            <ul class="feature-checklist">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <div><strong>Interactive Proposal Cards:</strong> Inspect proposed dates, projects, and subtasks before accepting.</div>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <div><strong>Bring Your Own Key (BYOK):</strong> Use on-device AI or plug in your OpenAI, Anthropic, or Gemini keys safely stored in Apple Keychain.</div>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <div><strong>No Intermediary Servers:</strong> Direct client-to-model connection. Next runs zero proxy servers.</div>
+              </li>
+            </ul>
+          </div>
+          <div class="ai-phones-wrapper">
+            <div class="iphone-frame ai-phone-1">
+              <div class="iphone-screen">
+                <img src="assets/ai-chat.png" alt="Next AI Chat conversation interface" width="1206" height="2622" loading="lazy">
+                <div class="iphone-glare"></div>
+              </div>
+            </div>
+            <div class="iphone-frame ai-phone-2">
+              <div class="iphone-screen">
+                <img src="assets/ai-proposal.png" alt="Next AI Proposal review and approval sheet" width="1206" height="2622" loading="lazy">
+                <div class="iphone-glare"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Architecture & Privacy Banner -->
+    <section class="site-shell">
+      <div class="architecture-card">
+        <div class="architecture-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+        </div>
+        <div class="architecture-text">
+          <h3>Architected for sovereignty, not platform lock-in.</h3>
+          <p>
+            Next is built from the ground up on standard Markdown files stored in a directory of your choice. No proprietary databases, no vendor lock-in, and zero analytics tracking. If you choose to sync via iCloud Drive, synchronization runs entirely over Apple’s encrypted infrastructure.
+          </p>
+          <a class="architecture-link" href="privacy/">
+            Read our complete Privacy Policy
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Call to Action Banner -->
+    <section class="site-shell cta-section">
+      <div class="cta-box">
+        <h2 class="cta-title">Ready for a calmer way to plan?</h2>
+        <p class="cta-desc">
+          Next is currently in preparation for public App Store release on iOS and macOS. For inquiries, feedback, or beta access, reach out directly.
+        </p>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="mailto:harsha.v.matta@gmail.com?subject=Next%20Beta%20Access%20Request">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+            Email Harsha
+          </a>
+          <a class="btn btn-secondary" href="support/">
+            Support & Guide
+          </a>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer class="site-footer"><div class="site-shell footer-row"><span>© 2026 Harsha Matta · Next</span><div class="footer-links"><a href="support/">Support</a><a href="privacy/">Privacy</a></div></div></footer>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="site-shell footer-inner">
+      <div class="footer-brand">
+        <div class="wordmark-icon" style="width: 1.6rem; height: 1.6rem;">
+          <img src="assets/app-icon.png" alt="Next Icon" width="26" height="26">
+        </div>
+        <span>© 2026 Harsha Matta · Next</span>
+      </div>
+      <div class="footer-links">
+        <a href="#features">Features</a>
+        <a href="support/">Support</a>
+        <a href="privacy/">Privacy Policy</a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
