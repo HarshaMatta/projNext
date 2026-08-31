@@ -91,8 +91,8 @@ final class AppIntentsTests: XCTestCase {
     func testToggleTaskIntentFlipsCompletionAndPersists() async throws {
         let generalTasksURL = tempVaultURL.appendingPathComponent("General.tasks.md")
         let stableID = "33333333-3333-3333-3333-333333333333"
-        let line = "- [ ] Call doctor [status: active] <!-- id: \(stableID) -->"
-        _ = try await worker.appendLine(line, to: generalTasksURL, expectedModificationDate: nil)
+        let line = "-  [ ] Call doctor [status: active] <!-- id: \(stableID) -->"
+        try (line + "\n").write(to: generalTasksURL, atomically: true, encoding: .utf8)
 
         let initialEntity = TaskEntity(
             id: stableID,
@@ -112,8 +112,20 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(updatedEntity.status, "completed")
 
         let contents = try await worker.readContents(of: generalTasksURL)
-        XCTAssertTrue(contents.contains("- [x] Call doctor"))
+        XCTAssertTrue(contents.contains("-  [x] Call doctor"))
         XCTAssertTrue(contents.contains("[status: completed]"))
+
+        let uncompleteIntent = ToggleTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
+        uncompleteIntent.task = updatedEntity
+        uncompleteIntent.value = false
+        let uncompleteResult = try await uncompleteIntent.perform()
+        let uncompletedEntity = try XCTUnwrap(uncompleteResult.value)
+        XCTAssertFalse(uncompletedEntity.isCompleted)
+        XCTAssertEqual(uncompletedEntity.status, "active")
+
+        let uncompletedContents = try await worker.readContents(of: generalTasksURL)
+        XCTAssertTrue(uncompletedContents.contains("-  [ ] Call doctor"))
+        XCTAssertTrue(uncompletedContents.contains("[status: active]"))
     }
 
     func testToggleTaskIntentReResolvesCurrentStateBeforeWrite() async throws {

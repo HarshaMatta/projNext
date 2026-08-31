@@ -4,26 +4,6 @@ import UIKit
 #endif
 import QuartzCore
 
-/// Stores mutable properties without triggering SwiftUI view updates.
-@propertyWrapper
-public struct NonReactiveState<Value>: DynamicProperty {
-    private class ReferenceStore {
-        var value: Value
-        init(_ value: Value) { self.value = value }
-    }
-    
-    private let store: ReferenceStore
-    
-    public init(wrappedValue: Value) {
-        self.store = ReferenceStore(wrappedValue)
-    }
-    
-    public var wrappedValue: Value {
-        get { store.value }
-        nonmutating set { store.value = newValue }
-    }
-}
-
 #if os(iOS)
 /// A gesture recognizer that filters movements based on axis-specific velocity constraints.
 public final class AxisLockedPanGestureRecognizer: UIPanGestureRecognizer {

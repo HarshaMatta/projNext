@@ -199,6 +199,9 @@ extension ScheduleTimelineLayoutMetrics {
     
     /// Translates a vertical position offset back into canvas minute space.
     static func minute(forYOffset y: CGFloat) -> Int { 
-        Int(round(y / pointsPerMinute)) 
+        guard pointsPerMinute > 0 else { return 0 }
+        let result = round(y / pointsPerMinute)
+        guard result.isFinite else { return 0 }
+        return Int(result) 
     }
 }

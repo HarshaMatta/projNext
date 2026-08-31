@@ -5,6 +5,24 @@ nonisolated enum AISourcePreference: String, Codable, Sendable {
     case ownKey
 }
 
+/// The persisted routing boundary. Legacy source preferences are migrated on
+/// read so saved API keys and existing settings remain intact.
+nonisolated enum AIPrivacyMode: Codable, Equatable, Sendable {
+    case localOnly
+    case appleModels
+    case byok(AIProvider)
+    case mock
+
+    var modelBoundary: ModelPrivacyBoundary {
+        switch self {
+        case .localOnly: .localOnly
+        case .appleModels: .appleModels
+        case .byok(let provider): .byok(provider)
+        case .mock: .mock
+        }
+    }
+}
+
 nonisolated enum AIProvider: CaseIterable, Identifiable, Codable, Sendable, Hashable {
     case anthropic
     case openAI
@@ -107,6 +125,12 @@ nonisolated enum AIProvider: CaseIterable, Identifiable, Codable, Sendable, Hash
 nonisolated enum AIServiceFactory {
     static let selectedProviderDefaultsKey = "Next.ai.activeProvider"
     static let sourcePreferenceDefaultsKey = "Next.ai.sourcePreference"
+    static let privacyModeDefaultsKey = "Next.ai.privacyMode"
+
+    private struct StoredPrivacyMode: Codable {
+        let kind: String
+        let provider: String?
+    }
 
     static func selectedProvider(defaults: UserDefaults = .standard) -> AIProvider {
         guard
@@ -138,5 +162,52 @@ nonisolated enum AIServiceFactory {
             return
         }
         defaults.set(preference.rawValue, forKey: sourcePreferenceDefaultsKey)
+    }
+
+    static func privacyMode(defaults: UserDefaults = .standard) -> AIPrivacyMode? {
+        if let data = defaults.data(forKey: privacyModeDefaultsKey),
+           let stored = try? JSONDecoder().decode(StoredPrivacyMode.self, from: data) {
+            switch stored.kind {
+            case "localOnly": return .localOnly
+            case "appleModels": return .appleModels
+            case "mock": return .mock
+            case "byok":
+                guard let raw = stored.provider, let provider = AIProvider(rawValue: raw) else { return nil }
+                return .byok(provider)
+            default: return nil
+            }
+        }
+
+        switch sourcePreference(defaults: defaults) {
+        case .appleIntelligence: return .localOnly
+        case .ownKey: return .byok(selectedProvider(defaults: defaults))
+        case nil: return nil
+        }
+    }
+
+    static func setPrivacyMode(_ mode: AIPrivacyMode?, defaults: UserDefaults = .standard) {
+        guard let mode else {
+            defaults.removeObject(forKey: privacyModeDefaultsKey)
+            setSourcePreference(nil, defaults: defaults)
+            return
+        }
+        let stored: StoredPrivacyMode
+        switch mode {
+        case .localOnly:
+            stored = StoredPrivacyMode(kind: "localOnly", provider: nil)
+            setSourcePreference(.appleIntelligence, defaults: defaults)
+        case .appleModels:
+            stored = StoredPrivacyMode(kind: "appleModels", provider: nil)
+            setSourcePreference(.appleIntelligence, defaults: defaults)
+        case .byok(let provider):
+            stored = StoredPrivacyMode(kind: "byok", provider: provider.rawValue)
+            setSelectedProvider(provider, defaults: defaults)
+            setSourcePreference(.ownKey, defaults: defaults)
+        case .mock:
+            stored = StoredPrivacyMode(kind: "mock", provider: nil)
+        }
+        if let data = try? JSONEncoder().encode(stored) {
+            defaults.set(data, forKey: privacyModeDefaultsKey)
+        }
     }
 }

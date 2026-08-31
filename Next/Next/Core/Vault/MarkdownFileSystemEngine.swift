@@ -20,7 +20,7 @@ nonisolated struct MarkdownFileSystemEngine: Sendable {
             return .conflict
         }
 
-        return .success(replaceLine(in: fileData, range: locatedLine.contentRange, with: updatedLine.normalizedTaskLine))
+        return .success(replaceLine(in: fileData, range: locatedLine.contentRange, with: updatedLine))
     }
 
     /// Fallback for when the stored line number has shifted (e.g. due to concurrent
@@ -67,7 +67,7 @@ nonisolated struct MarkdownFileSystemEngine: Sendable {
         }
 
         guard let contentRange = matchContentRange else { return .conflict }
-        return .success(replaceLine(in: fileData, range: contentRange, with: updatedLine.normalizedTaskLine))
+        return .success(replaceLine(in: fileData, range: contentRange, with: updatedLine))
     }
 
     func deletingLine(

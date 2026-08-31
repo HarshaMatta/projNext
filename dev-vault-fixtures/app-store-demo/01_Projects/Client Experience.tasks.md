@@ -1,0 +1,4 @@
+- [ ] Prepare customer briefing [priority: P1] [date: 2026-08-31] [time: 11:15-12:00] [estimate: 45m] [status: scheduled] <!-- id: 37a7e0bb-faf6-4925-af5c-000000000001 -->
+- [ ] Follow up with design partners [priority: P2] [date: 2026-08-31] [time: 14:00-14:30] [estimate: 30m] [status: scheduled] <!-- id: 37a7e0bb-faf6-4925-af5c-000000000002 -->
+- [ ] Consolidate product feedback [priority: P2] [estimate: 1h] [status: active] <!-- id: 37a7e0bb-faf6-4925-af5c-000000000003 -->
+- [ ] Share onboarding insights [priority: P3] [estimate: 30m] [status: active] <!-- id: 37a7e0bb-faf6-4925-af5c-000000000004 -->

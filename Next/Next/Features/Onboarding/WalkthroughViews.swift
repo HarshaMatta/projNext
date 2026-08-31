@@ -6,33 +6,30 @@ struct WalkthroughWelcomeSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Image(systemName: "checklist.checked")
-                .font(.system(size: 30, weight: .medium))
+            Image(systemName: "desktopcomputer")
+                .font(.system(size: 28, weight: .medium))
                 .foregroundStyle(Color.selectionAccent)
-                .frame(width: 58, height: 58)
+                .frame(width: 56, height: 56)
                 .background(Color.surfaceAccentSelected)
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your workspace is ready")
+                Text("Welcome to Next")
                     .font(.literarySerif(28, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
-                Text("Take a one-minute tour of the loop that makes Next useful: capture, schedule, and decide what AI changes.")
-                    .font(.editorialSans(15))
+                Text("Take an interactive desktop tour of Next's core workflow: Capture, Schedule, Automate with AI, and Review.")
+                    .font(.editorialSans(14))
                     .foregroundStyle(Color.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack(spacing: 8) {
-                ForEach(WalkthroughController.Step.allCases, id: \.rawValue) { step in
-                    Label(step.title.components(separatedBy: " ").first ?? step.title, systemImage: step.symbolName)
-                        .font(.organicMono(10, weight: .medium))
-                        .foregroundStyle(Color.inkSecondary)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 7)
-                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: false)
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                phaseRow(number: "1", title: "Setup", subtitle: "Local Plain Markdown Vault & Data Sovereignty")
+                phaseRow(number: "2", title: "Capture", subtitle: "Frictionless To-do, Project Accent Colors & Quick Look")
+                phaseRow(number: "3", title: "Schedule", subtitle: "Tactile Time-Blocking Canvas & Backlog Ribbon")
+                phaseRow(number: "4", title: "AI", subtitle: "Proposal-Based AI & Side-by-Side Inspector")
+                phaseRow(number: "5", title: "Review", subtitle: "Daily Review Mode, Status Bar Extra & System Integrations")
             }
 
             HStack(spacing: 12) {
@@ -44,10 +41,10 @@ struct WalkthroughWelcomeSheet: View {
                 Spacer()
 
                 Button(action: begin) {
-                    Label("Take the tour", systemImage: "arrow.right")
+                    Label("Start Tour", systemImage: "arrow.right")
                         .font(.editorialSans(15, weight: .semibold))
                         .foregroundStyle(Color.inkPrimary)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 18)
                         .padding(.vertical, 11)
                         .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine)
                 }
@@ -55,8 +52,28 @@ struct WalkthroughWelcomeSheet: View {
             }
         }
         .padding(24)
-        .frame(maxWidth: 460, alignment: .leading)
+        .frame(maxWidth: 480, alignment: .leading)
         .background(Color.canvas)
+    }
+
+    private func phaseRow(number: String, title: String, subtitle: String) -> some View {
+        HStack(spacing: 10) {
+            Text(number)
+                .font(.organicMono(11, weight: .bold))
+                .foregroundStyle(Color.selectionAccent)
+                .frame(width: 22, height: 22)
+                .background(Color.surfaceAccentSelected)
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.editorialSans(13, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+                Text(subtitle)
+                    .font(.editorialSans(11))
+                    .foregroundStyle(Color.inkMuted)
+            }
+        }
     }
 }
 

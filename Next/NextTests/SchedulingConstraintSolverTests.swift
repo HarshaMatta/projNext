@@ -2,6 +2,37 @@ import XCTest
 @testable import Next
 
 final class SchedulingConstraintSolverTests: XCTestCase {
+    func testProjectScopeAndMaximumTaskCountAreEnforced() throws {
+        let fileURL = try makeTemporaryDirectory().appendingPathComponent("Tasks.tasks.md")
+        let workspaceFirst = try makeTask(
+            rawLine: "- [ ] Workspace first [priority: P1] <!-- id: workspace-first -->",
+            fileURL: fileURL,
+            projectTitle: "Workspace"
+        )
+        let workspaceSecond = try makeTask(
+            rawLine: "- [ ] Workspace second [priority: P2] <!-- id: workspace-second -->",
+            fileURL: fileURL,
+            lineNumber: 1,
+            projectTitle: "Workspace"
+        )
+        let other = try makeTask(
+            rawLine: "- [ ] Other [priority: P1] <!-- id: other -->",
+            fileURL: fileURL,
+            lineNumber: 2,
+            projectTitle: "Other"
+        )
+
+        let proposals = SchedulingConstraintSolver.proposeWeekPlan(
+            stagingTasks: [other, workspaceSecond, workspaceFirst],
+            targetDates: ["2026-08-03"],
+            existingSchedule: [:],
+            projectTitle: " workspace ",
+            maximumTasks: 1
+        )
+
+        XCTAssertEqual(proposals.map(\.task.id), [workspaceFirst.id])
+    }
+
     func testProposeWeekPlanFitsP1TasksFirstAndRespectsDuration() throws {
         let tempDir = try makeTemporaryDirectory()
         let fileURL = tempDir.appendingPathComponent("General.tasks.md")

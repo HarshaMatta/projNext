@@ -42,6 +42,9 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     private var stagingTasksByDateIndex: [String: [TaskItem]] = [:]
     private(set) var stagingBacklogTasks: [TaskItem] = []
     private var generalTasksURL: URL?
+    private var nextAppWriteGeneration = 0
+    private var appWrittenLedgerVersions: [URL: (generation: Int, contentHash: String)] = [:]
+    private var pendingPresenterRefreshTasks: [URL: Task<Void, Never>] = [:]
 
     private lazy var defaultMutationService: any TaskMutating = TaskMutationService(
         state: self,
@@ -53,12 +56,33 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         mutationServiceOverride ?? defaultMutationService
     }
 
+    /// Returns all in-memory tasks in a deterministic, stable order.
+    ///
+    /// `tasksByID` is a `Dictionary`, whose `.values` iteration order is not
+    /// guaranteed across mutations. Feeding a non-deterministic sequence into
+    /// `WorkspaceProjectionBuilder.build(from:)` means that Swift's `sorted(by:)`
+    /// can produce different results for equal-ranked tasks on each call — causing
+    /// unrelated project groups to visually reorder whenever any task is mutated.
+    ///
+    /// The order here only normalizes the input; `WorkspaceProjectionBuilder`'s own
+    /// `taskSortComparator` still governs the final display ordering.
     var currentTasks: [TaskItem] {
-        Array(tasksByID.values)
+        Array(tasksByID.values).sorted(by: stableTaskOrder)
     }
 
     var allTasks: [TaskItem] {
         currentTasks
+    }
+
+    /// A total order over `TaskItem` that is strictly deterministic regardless of
+    /// dictionary iteration order. Primary key: file path; secondary: line number;
+    /// tertiary: stable ID (guarantees no tie is ever unresolved).
+    private func stableTaskOrder(_ lhs: TaskItem, _ rhs: TaskItem) -> Bool {
+        let lhsPath = lhs.sourceFileURL.standardizedFileURL.path
+        let rhsPath = rhs.sourceFileURL.standardizedFileURL.path
+        if lhsPath != rhsPath { return lhsPath < rhsPath }
+        if lhs.sourceLineNumber != rhs.sourceLineNumber { return lhs.sourceLineNumber < rhs.sourceLineNumber }
+        return lhs.id < rhs.id
     }
 
     var currentTaskRoutes: [ProjectVaultRoute] {
@@ -83,6 +107,14 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     var aiRoutableTasks: [TaskItem] {
         currentTasks
+    }
+
+    var schedulingAvailability: AvailabilityModel {
+        availabilityModel
+    }
+
+    func externalCalendarBlocks(for dates: [String]) async -> [String: [ScheduleBlock]] {
+        await SystemCalendarService.shared.fetchExternalCalendarBlocks(for: dates)
     }
 
     init(
@@ -149,6 +181,31 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         )
     }
 
+    func seedSampleWorkspaceIfNeeded(in rootURL: URL) {
+        let welcomeURL = rootURL.appendingPathComponent("Welcome.md")
+        let tasksURL = rootURL.appendingPathComponent("General.tasks.md")
+
+        Task { @MainActor in
+            do {
+                try await worker.ensureFileExists(at: welcomeURL)
+                try await worker.ensureFileExists(at: tasksURL)
+
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd"
+                let todayString = formatter.string(from: Date())
+                let sampleContent = """
+                - [ ] Try Next Walkthrough
+                - [ ] Prepare demo [date: \(todayString)]
+                - [ ] Break down my product launch into 3 subtasks
+                """
+                try await worker.appendLine(sampleContent, to: tasksURL, expectedModificationDate: nil)
+                self.reloadVaultContents()
+            } catch {
+                // Ignore seeding failures silently
+            }
+        }
+    }
+
     private var activeReloadTask: Task<Void, Never>?
 
     func reloadVaultContents() {
@@ -184,6 +241,13 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
                 )
                 self.loadAvailabilitySettings(from: rootFolderURL)
                 vaultAvailabilityState = .available
+
+                if result.tasks.isEmpty && rootFolderURL.isFileURL && FileManager.default.fileExists(atPath: rootFolderURL.path) {
+                    let welcomeFile = rootFolderURL.appendingPathComponent("Welcome.md")
+                    if !FileManager.default.fileExists(atPath: welcomeFile.path) {
+                        self.seedSampleWorkspaceIfNeeded(in: rootFolderURL)
+                    }
+                }
             } catch is CancellationError {
                 // Reload was superseded by a newer reload — no action needed
             } catch let error as VaultFileAvailabilityError {
@@ -219,6 +283,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     func completeTask(_ task: TaskItem) {
         taskMutationService.completeTask(task)
+    }
+
+    func setTaskCompletion(_ task: TaskItem, isCompleted: Bool) {
+        taskMutationService.setTaskCompletion(task, isCompleted: isCompleted)
     }
 
     func toggleTaskCompletion(_ task: TaskItem) {
@@ -294,6 +362,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         try await taskMutationService.applyBatchAndWait(requests)
     }
 
+    func queryTasks(_ query: TaskQuery) -> [TaskItem] {
+        TaskQueryExecutor.query(aiRoutableTasks, matching: query)
+    }
+
     /// Persist scheduling preferences through the coordinated vault worker. The
     /// read-then-expected-write protects a concurrently edited settings file.
     func saveAvailabilitySettings(_ model: AvailabilityModel) {
@@ -327,8 +399,9 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     }
 
     func ensureProjectExists(named name: String) async throws -> String {
-        let normalizedName = name.normalizedWhitespace()
-        guard !normalizedName.isEmpty else { return normalizedName }
+        let candidate = name.normalizedWhitespace()
+        if candidate.caseInsensitiveCompare("General") == .orderedSame { return "General" }
+        let normalizedName = try ProjectNameValidator.normalizedName(candidate)
 
         if let existingRoute = projectRoutes.first(where: {
             $0.title.caseInsensitiveCompare(normalizedName) == .orderedSame
@@ -337,7 +410,57 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         }
 
         try await worker.createProjectFiles(named: normalizedName)
+        if let rootFolderURL {
+            let tasksURL = rootFolderURL
+                .appendingPathComponent("01_Projects", isDirectory: true)
+                .appendingPathComponent("\(normalizedName).tasks.md")
+            ensureSessionProjectRoute(title: normalizedName, tasksURL: tasksURL)
+        }
+        emitBanner("Created project \(normalizedName)")
         return normalizedName
+    }
+
+    func renameProject(from sourceName: String, to destinationName: String) async throws -> Bool {
+        guard let source = ProjectNameValidator.canonicalProject(named: sourceName, in: projectTitles) else {
+            throw ProjectMutationError.projectNotFound(sourceName)
+        }
+        let destination = try ProjectNameValidator.normalizedName(destinationName)
+        if ProjectNameValidator.canonicalProject(named: destination, in: projectTitles) != nil {
+            throw ProjectMutationError.projectAlreadyExists(destination)
+        }
+        guard try await worker.renameProjectFiles(from: source, to: destination) == .success else {
+            emitBanner(ProjectMutationError.conflict.localizedDescription)
+            return false
+        }
+        ProjectAccentCatalog.shared.renameProject(from: source, to: destination)
+        reloadVaultContents()
+        emitBanner("Renamed \(source) to \(destination)")
+        return true
+    }
+
+    func deleteProject(named sourceName: String, reassigningTasksTo destinationName: String) async throws -> Bool {
+        guard let source = ProjectNameValidator.canonicalProject(named: sourceName, in: projectTitles) else {
+            throw ProjectMutationError.projectNotFound(sourceName)
+        }
+        let destination: String
+        if destinationName.normalizedWhitespace().caseInsensitiveCompare("General") == .orderedSame {
+            destination = "General"
+        } else if let canonical = ProjectNameValidator.canonicalProject(named: destinationName, in: projectTitles) {
+            destination = canonical
+        } else {
+            throw ProjectMutationError.projectNotFound(destinationName)
+        }
+        guard source.caseInsensitiveCompare(destination) != .orderedSame else {
+            throw ProjectMutationError.sameProject
+        }
+        guard try await worker.deleteProjectFiles(named: source, reassigningTasksTo: destination) == .success else {
+            emitBanner(ProjectMutationError.conflict.localizedDescription)
+            return false
+        }
+        ProjectAccentCatalog.shared.removeProject(source)
+        reloadVaultContents()
+        emitBanner("Deleted \(source); moved its tasks to \(destination)")
+        return true
     }
 
     func defaultStagingVisibleDates() -> [String] {
@@ -387,6 +510,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         rootFolderURL = nil
         generalTasksURL = nil
         projectRoutes = []
+        appWrittenLedgerVersions = [:]
+        nextAppWriteGeneration = 0
+        pendingPresenterRefreshTasks.values.forEach { $0.cancel() }
+        pendingPresenterRefreshTasks = [:]
         applyOptimisticTasks([])
         isInitialized = false
         availabilityModel = .default
@@ -395,7 +522,8 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     func applyVaultSnapshot(tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL) {
         self.generalTasksURL = generalTasksURL
         projectRoutes = routes
-        applyProjection(projectionBuilder.build(from: tasks))
+        applyProjection(projectionBuilder.build(from: tasks, knownProjectTitles: projectTitles))
+        AppWidgetSnapshotCoordinator.shared.refresh(state: self)
         isInitialized = true
         presentLoadedLedgers()
     }
@@ -410,14 +538,70 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     }
 
     func applyOptimisticTasks(_ tasks: [TaskItem]) {
-        applyProjection(projectionBuilder.build(from: tasks))
+        applyProjection(projectionBuilder.build(from: tasks, knownProjectTitles: projectTitles))
+    }
+
+    func ensureSessionProjectRoute(title: String, tasksURL: URL) {
+        guard projectRoutes.contains(where: {
+            $0.title.caseInsensitiveCompare(title) == .orderedSame
+        }) == false else { return }
+        let noteURL = tasksURL.deletingLastPathComponent().appendingPathComponent("\(title).md")
+        projectRoutes.append(
+            ProjectVaultRoute(
+                title: title,
+                noteURL: FileManager.default.fileExists(atPath: noteURL.path) ? noteURL : nil,
+                tasksURL: tasksURL.standardizedFileURL
+            )
+        )
+        projectRoutes.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        presentLoadedLedgers()
+        applyProjection(projectionBuilder.build(from: Array(tasksByID.values), knownProjectTitles: projectTitles))
+    }
+
+    func reconcilePersistedAppWrites(at urls: Set<URL>) async throws {
+        for url in urls.map(\.standardizedFileURL).sorted(by: { $0.path < $1.path }) {
+            let contents = try await worker.readContents(of: url)
+            let modificationDate = try await worker.fileModificationDate(for: url)
+            nextAppWriteGeneration += 1
+            appWrittenLedgerVersions[url] = (
+                generation: nextAppWriteGeneration,
+                contentHash: contents.sha256Digest
+            )
+
+            guard let descriptor = ledgerDescriptor(for: url) else { continue }
+            let parsedTasks = contents.components(separatedBy: .newlines).enumerated().compactMap { index, line in
+                parser.parseTaskLine(
+                    rawLine: line,
+                    fileURL: descriptor.url,
+                    lineNumber: index,
+                    fileModificationDate: modificationDate,
+                    projectTitle: descriptor.projectTitle,
+                    isGeneralTask: descriptor.isGeneralTask
+                )
+            }
+            reconcilePersistedLedger(parsedTasks, at: descriptor.url)
+        }
+        vaultAvailabilityState = .available
     }
 
     func handleVaultFilePresentationEvent(_ event: VaultFilePresentationEvent) {
         switch event {
-        case .changed(let url): refreshExternallyChangedLedger(at: url)
+        case .changed(let url): scheduleExternalLedgerRefresh(at: url)
         case .moved(let oldURL, let newURL): applyExternalLedgerMove(from: oldURL, to: newURL)
-        case .deleted(let url): applyExternalLedgerDeletion(at: url)
+        case .deleted(let url): confirmExternalLedgerDeletion(at: url)
+        }
+    }
+
+    private func scheduleExternalLedgerRefresh(at url: URL) {
+        let standardizedURL = url.standardizedFileURL
+        pendingPresenterRefreshTasks[standardizedURL]?.cancel()
+        pendingPresenterRefreshTasks[standardizedURL] = Task { @MainActor in
+            // Coalesce the callback burst produced by an atomic replace. The eventual
+            // decision is still content-hash based, not delay based.
+            try? await Task.sleep(nanoseconds: 75_000_000)
+            guard !Task.isCancelled else { return }
+            self.pendingPresenterRefreshTasks[standardizedURL] = nil
+            self.refreshExternallyChangedLedger(at: standardizedURL)
         }
     }
 
@@ -434,15 +618,76 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         Task(priority: .background) { @MainActor in
             do {
                 let contents = try await self.worker.readContents(of: descriptor.url)
+                let contentHash = contents.sha256Digest
+                if self.appWrittenLedgerVersions[descriptor.url.standardizedFileURL]?.contentHash == contentHash {
+                    self.vaultAvailabilityState = .available
+                    return
+                }
                 let modificationDate = try await self.worker.fileModificationDate(for: descriptor.url)
                 guard self.ledgerDescriptor(for: descriptor.url) != nil else { return }
                 let parsedTasks = contents.components(separatedBy: .newlines).enumerated().compactMap { index, line in
                     self.parser.parseTaskLine(rawLine: line, fileURL: descriptor.url, lineNumber: index, fileModificationDate: modificationDate, projectTitle: descriptor.projectTitle, isGeneralTask: descriptor.isGeneralTask)
                 }
+                self.appWrittenLedgerVersions[descriptor.url.standardizedFileURL] = nil
                 self.applyExternalLedgerTasks(parsedTasks, replacing: descriptor.url)
                 self.vaultAvailabilityState = .available
             } catch {
                 self.emitBanner("Unable to refresh externally changed file: \(descriptor.url.lastPathComponent)")
+            }
+        }
+    }
+
+    private func reconcilePersistedLedger(_ parsedTasks: [TaskItem], at fileURL: URL) {
+        let standardizedURL = fileURL.standardizedFileURL
+        let currentFileTasks = currentTasks.filter {
+            $0.sourceFileURL.standardizedFileURL == standardizedURL
+        }
+        let existingByIdentity = currentFileTasks.reduce(into: [String: TaskItem]()) { result, task in
+            let identity = persistenceIdentity(for: task)
+            if result[identity] == nil {
+                result[identity] = task
+            }
+        }
+        let positionalTasks = currentFileTasks.sorted { $0.sourceLineNumber < $1.sourceLineNumber }
+        let canReconcilePositionally = positionalTasks.count == parsedTasks.count
+        let reconciledTasks = parsedTasks.enumerated().map { index, persistedTask in
+            if let existingTask = existingByIdentity[persistenceIdentity(for: persistedTask)] {
+                return existingTask.replacingPersistenceMetadata(with: persistedTask)
+            }
+            if canReconcilePositionally {
+                return positionalTasks[index].replacingPersistenceMetadata(with: persistedTask)
+            }
+            return persistedTask
+        }
+        applyOptimisticTasks(
+            currentTasks.filter { $0.sourceFileURL.standardizedFileURL != standardizedURL }
+                + TaskHierarchyBuilder.link(reconciledTasks)
+        )
+    }
+
+    private func confirmExternalLedgerDeletion(at url: URL) {
+        let standardizedURL = url.standardizedFileURL
+        guard ledgerDescriptor(for: standardizedURL) != nil else { return }
+        Task(priority: .background) { @MainActor in
+            // A coordinated atomic replacement can briefly remove the old inode.
+            // Once it settles, content identity determines whether this was an echo.
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            do {
+                _ = try await self.worker.readContents(of: standardizedURL)
+                self.scheduleExternalLedgerRefresh(at: standardizedURL)
+            } catch let error as VaultFileAvailabilityError {
+                switch error {
+                case .downloadTimedOut:
+                    self.vaultAvailabilityState = .downloading(fileName: standardizedURL.lastPathComponent)
+                case .unavailable:
+                    self.vaultAvailabilityState = .unavailable(fileName: standardizedURL.lastPathComponent)
+                }
+            } catch let error as CocoaError
+                where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+                guard self.ledgerDescriptor(for: standardizedURL) != nil else { return }
+                self.applyExternalLedgerDeletion(at: standardizedURL)
+            } catch {
+                self.emitBanner("Unable to verify externally changed file: \(standardizedURL.lastPathComponent)")
             }
         }
     }
@@ -464,6 +709,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
         guard let descriptor = ledgerDescriptor(for: oldURL) else { return }
         let oldURL = oldURL.standardizedFileURL
         let newURL = newURL.standardizedFileURL
+        appWrittenLedgerVersions[oldURL] = nil
         applyOptimisticTasks(currentTasks.map { $0.sourceFileURL.standardizedFileURL == oldURL ? $0.replacingSourceFileURL(with: newURL) : $0 })
         if descriptor.isGeneralTask {
             generalTasksURL = newURL
@@ -479,6 +725,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     private func applyExternalLedgerDeletion(at url: URL) {
         guard let descriptor = ledgerDescriptor(for: url) else { return }
         let standardizedURL = url.standardizedFileURL
+        appWrittenLedgerVersions[standardizedURL] = nil
         applyOptimisticTasks(currentTasks.filter { $0.sourceFileURL.standardizedFileURL != standardizedURL })
         if descriptor.isGeneralTask {
             generalTasksURL = nil
@@ -501,6 +748,10 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
 
     private func externalIdentity(for task: TaskItem) -> String {
         task.stableID ?? "\(task.sourceFileURL.standardizedFileURL.path)#\(task.sourceLineNumber)"
+    }
+
+    private func persistenceIdentity(for task: TaskItem) -> String {
+        task.stableID ?? task.sourceLineHash
     }
 
     func pushTransaction(for taskIDs: [TaskItem.ID]) {
@@ -580,13 +831,34 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
     }
 
     func autoPlanWeek() {
-        let requests = SchedulingConstraintSolver.proposeWeekPlan(
-            stagingTasks: stagingBacklogTasks,
-            targetDates: defaultStagingVisibleDates(),
-            existingSchedule: scheduledBlocksByDate
-        )
-        if !requests.isEmpty {
-            applyBatch(requests)
+        Task { @MainActor in
+            let targetDates = defaultStagingVisibleDates()
+            var schedule = scheduledBlocksByDate
+            for (date, blocks) in await externalCalendarBlocks(for: targetDates) {
+                schedule[date, default: []].append(contentsOf: blocks)
+            }
+            let requests = SchedulingConstraintSolver.proposeWeekPlan(
+                stagingTasks: stagingBacklogTasks,
+                targetDates: targetDates,
+                existingSchedule: schedule,
+                availability: availabilityModel
+            )
+            guard !requests.isEmpty else {
+                emitBanner("No unassigned staging tasks fit into current free slots")
+                return
+            }
+            do {
+                switch try await applySchedulingBatchAndWait(requests) {
+                case .success:
+                    emitBanner("Applied \(requests.count) planned placement(s)")
+                case .writeConflict:
+                    emitBanner("Week plan changed outside Next — nothing was written")
+                case let .schedulingConflict(message):
+                    emitBanner(message)
+                }
+            } catch {
+                emitBanner("Unable to apply week plan — nothing was written")
+            }
         }
     }
 

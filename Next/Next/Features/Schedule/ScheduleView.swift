@@ -42,18 +42,16 @@ struct ScheduleView: View {
 
                     Spacer()
 
-                    PaperIconButton(
+                    HeaderActionButton(
                         systemName: "tray.full",
-                        fill: .surfaceMuted,
-                        symbolColor: .inkPrimary,
-                        accessibilityLabel: isSheetPresented ? "Collapse staging pool" : "Open staging pool"
-                    ) {
-                        toggleSheetDetent()
-                    }
+                        accessibilityLabel: isSheetPresented ? "Collapse staging pool" : "Open staging pool",
+                        action: toggleSheetDetent
+                    )
 
                     AppearanceSettingsButton()
                 }
                 .frame(height: 40, alignment: .center)
+                .padding(.horizontal, 14)
                 .padding(.bottom, 1)
 
                 ScheduleSpanPicker(selection: $scheduleSpan)
@@ -89,8 +87,14 @@ struct ScheduleView: View {
                     availability: workspaceStore.availabilityModel,
                     onApply: { requests in
                         do {
-                            guard try await workspaceStore.applyBatchAndWait(requests) == .success else {
+                            switch try await workspaceStore.applySchedulingBatchAndWait(requests) {
+                            case .success:
+                                break
+                            case .writeConflict:
                                 workspaceStore.emitBanner("Week plan changed outside Next — nothing was written")
+                                return false
+                            case let .schedulingConflict(message):
+                                workspaceStore.emitBanner(message)
                                 return false
                             }
                             workspaceStore.emitBanner("Applied \(requests.count) planned placement(s)")
@@ -137,7 +141,8 @@ struct ScheduleView: View {
     }
 
     private func toggleSheetDetent() {
-        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+        HapticFeedbackEngine.shared.drawerLift()
+        PaperMotion.perform(PaperMotion.drawerLift, reduceMotion: reduceMotion) {
             if isSheetPresented {
                 isSheetPresented = false
                 sheetDetent = .collapsed
@@ -157,7 +162,7 @@ private struct ScheduleSpanPicker: View {
         HStack(spacing: 0) {
             ForEach(ScheduleSpan.allCases) { span in
                 Button {
-                    PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+                    PaperMotion.perform(PaperMotion.interactive, reduceMotion: reduceMotion) {
                         selection = span
                     }
                 } label: {

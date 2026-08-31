@@ -1,0 +1,3 @@
+- [ ] Review launch metrics [priority: P1] [estimate: 30m] [status: active] <!-- id: 8016d63b-cfb1-4b1b-8b54-000000000001 -->
+- [ ] Send weekly team update [priority: P2] [estimate: 20m] [status: active] <!-- id: 8016d63b-cfb1-4b1b-8b54-000000000002 -->
+- [ ] Protect focus time [priority: P2] [date: 2026-08-31] [time: 08:30-09:00] [estimate: 30m] [status: scheduled] <!-- id: 8016d63b-cfb1-4b1b-8b54-000000000003 -->

@@ -13,7 +13,7 @@ struct MacAppRootView: View {
 
     @ObservedObject var store: WorkspaceStore
     @ObservedObject var walkthroughController: WalkthroughController
-    @StateObject private var aiWorkspaceStore = AIWorkspaceStore()
+    @StateObject private var aiWorkspaceStore: AIWorkspaceStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     var isSidebarCollapsed: Bool = false
@@ -31,7 +31,8 @@ struct MacAppRootView: View {
     init() {
         self.store = WorkspaceStore()
         self.walkthroughController = WalkthroughController()
-        self._selectedTab = .constant(.todo)
+        self._aiWorkspaceStore = StateObject(wrappedValue: AIWorkspaceStore())
+        self._selectedTab = .constant(.dashboard)
         self.isSidebarCollapsed = false
         self.isInspectorCollapsed = false
         self.uiSidebarCollapsed = false
@@ -42,11 +43,13 @@ struct MacAppRootView: View {
 
     init(
         store: WorkspaceStore,
-        selectedTab: Binding<WorkspaceTab> = .constant(.todo),
-        walkthroughController: WalkthroughController? = nil
+        selectedTab: Binding<WorkspaceTab> = .constant(.dashboard),
+        walkthroughController: WalkthroughController? = nil,
+        aiWorkspaceStore: AIWorkspaceStore? = nil
     ) {
         self.store = store
         self.walkthroughController = walkthroughController ?? WalkthroughController()
+        self._aiWorkspaceStore = StateObject(wrappedValue: aiWorkspaceStore ?? AIWorkspaceStore())
         self._selectedTab = selectedTab
         self.isSidebarCollapsed = false
         self.isInspectorCollapsed = false
@@ -105,6 +108,12 @@ struct MacAppRootView: View {
                 } detail: {
                     VStack(spacing: 0) {
                         switch selectedTab {
+                        case .dashboard:
+                            DashboardView(
+                                workspaceStore: store,
+                                pendingProposalCount: aiWorkspaceStore.pendingProposalCount,
+                                onOpenAIChat: { selectedTab = .ai }
+                            )
                         case .todo:
                             MacTodoView(
                                 store: store,
@@ -142,10 +151,15 @@ struct MacAppRootView: View {
                 OnboardingView {
                     isImportingVault = true
                 }
+                .spotlightTarget(.setupFolderLink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.canvas)
             }
         }
+        .overlay {
+            MacSpotlightTourOverlay(onboardingManager: walkthroughController.onboardingManager)
+        }
+        .environmentObject(walkthroughController.onboardingManager)
         .overlay(alignment: .top) {
             if let bannerMessage = store.bannerMessage {
                 TransientBannerView(message: bannerMessage)
@@ -160,6 +174,7 @@ struct MacAppRootView: View {
         ) { result in
             guard case let .success(urls) = result, let selectedURL = urls.first else { return }
             store.linkWorkspaceFolder(at: selectedURL)
+            walkthroughController.onboardingManager.notifyFolderLinked()
         }
         .task {
             store.restoreBookmarkedVaultIfAvailable()
@@ -167,17 +182,6 @@ struct MacAppRootView: View {
         .onChange(of: store.isInitialized) { _, isInitialized in
             guard isInitialized else { return }
             walkthroughController.presentWhenWorkspaceIsReady()
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if let step = walkthroughController.activeStep {
-                WalkthroughCoachmark(
-                    step: step,
-                    advance: walkthroughController.advance,
-                    dismiss: walkthroughController.skip
-                )
-                .padding(24)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
         }
         .sheet(isPresented: welcomePresentation) {
             WalkthroughWelcomeSheet(
@@ -202,12 +206,14 @@ struct MacAppRootView: View {
         // ── Menu bar / keyboard shortcut notifications ─────────────
         .onReceive(NotificationCenter.default.publisher(for: .macToggleInspector)) { _ in
             uiInspectorCollapsed.toggle()
+            walkthroughController.onboardingManager.notifyInspectorToggled()
         }
         .onReceive(NotificationCenter.default.publisher(for: .macOpenVault)) { _ in
             isImportingVault = true
         }
         .onReceive(NotificationCenter.default.publisher(for: .macStartReviewMode)) { _ in
             isReviewModePresented = true
+            walkthroughController.onboardingManager.notifyReviewModeOpened()
         }
         .onReceive(NotificationCenter.default.publisher(for: .macClearContextLog)) { _ in
             isContextLogPresented = true
@@ -222,26 +228,22 @@ struct MacAppRootView: View {
                 await aiWorkspaceStore.sendMessage("What tasks do I have scheduled today?", using: store)
             }
         }
-        .onChange(of: walkthroughController.activeStep) { _, step in
-            guard let step else { return }
-            selectedTab = step.tab
+        .onChange(of: walkthroughController.onboardingManager.currentStep) { _, step in
+            guard let tab = step?.targetTab else { return }
+            selectedTab = tab
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(action: {
-                    isReviewModePresented = true
-                }) {
-                    Label("Review", systemImage: "calendar.badge.checkmark")
-                }
-                .keyboardShortcut("r", modifiers: .command)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: {
                     uiInspectorCollapsed.toggle()
+                    walkthroughController.onboardingManager.notifyInspectorToggled()
                 }) {
-                    Label("Toggle Inspector", systemImage: "sidebar.right")
+                    Image(systemName: "sidebar.right")
                 }
+                .accessibilityLabel("Toggle AI Inspector")
+                .spotlightTarget(.aiInspectorSidebar)
                 .keyboardShortcut("i", modifiers: [.command, .option])
+                .help("Toggle AI Inspector Panel (⌥⌘I)")
             }
         }
     }

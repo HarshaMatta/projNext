@@ -3,6 +3,255 @@ import XCTest
 
 @MainActor
 final class TaskMutationServiceTests: XCTestCase {
+    func testExplicitCompletionSetterReopensWithoutToggleInference() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let stableID = "d01f2cbc-251e-400d-b99c-296a70c7d590"
+        let completedTask = try makeTask(
+            rawLine: "- [x] Reopen me [status: completed] <!-- id: \(stableID) -->",
+            fileURL: generalTasksURL
+        )
+        let worker = FakeVaultWorker(tasks: [completedTask], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(
+            worker: worker,
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: NoopVaultFilePresenterManager()
+        )
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [completedTask], routes: [], generalTasksURL: generalTasksURL)
+        let service = TaskMutationService(state: store, worker: worker)
+
+        service.setTaskCompletion(completedTask, isCompleted: false)
+        await waitUntil {
+            await worker.mutations.count == 1
+        }
+
+        let mutations = await worker.mutations
+        let persistedLine = try XCTUnwrap(mutations.first?.updatedLine)
+        XCTAssertTrue(persistedLine.contains("- [ ] Reopen me"))
+        XCTAssertTrue(persistedLine.contains("[status: active]"))
+    }
+
+    func testToggleResolvesLiveStoreTaskInsteadOfCapturedSnapshot() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let stableID = "e01f2cbc-251e-400d-b99c-296a70c7d590"
+        let staleActiveTask = try makeTask(
+            rawLine: "- [ ] Investor demo [status: active] <!-- id: \(stableID) -->",
+            fileURL: generalTasksURL
+        )
+        let liveCompletedTask = try makeTask(
+            rawLine: "- [x] Investor demo [status: completed] <!-- id: \(stableID) -->",
+            fileURL: generalTasksURL
+        )
+        let worker = FakeVaultWorker(tasks: [liveCompletedTask], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(
+            worker: worker,
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: NoopVaultFilePresenterManager()
+        )
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(
+            tasks: [liveCompletedTask],
+            routes: [],
+            generalTasksURL: generalTasksURL
+        )
+        let service = TaskMutationService(state: store, worker: worker)
+
+        service.toggleTaskCompletion(staleActiveTask)
+        await waitUntil {
+            await worker.mutations.count == 1
+        }
+
+        let mutations = await worker.mutations
+        let persistedLine = try XCTUnwrap(mutations.first?.updatedLine)
+        XCTAssertTrue(persistedLine.contains("- [ ] Investor demo"))
+        XCTAssertTrue(persistedLine.contains("[status: active]"))
+        XCTAssertFalse(store.task(for: stableID)?.isCompleted ?? true)
+    }
+
+    func testSchedulingCompletedTaskUnchecksCheckboxAndPersistsScheduledStatus() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "- [x] Investor demo [status: completed] <!-- id: e01f2cbc-251e-400d-b99c-296a70c7d590 -->",
+            fileURL: generalTasksURL
+        )
+        let worker = FakeVaultWorker(tasks: [task], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(
+            worker: worker,
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: NoopVaultFilePresenterManager()
+        )
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: generalTasksURL)
+        let service = TaskMutationService(state: store, worker: worker)
+
+        service.scheduleTask(task, on: "2026-07-29", timeWindow: "11:30-12:30")
+        await waitUntil {
+            await worker.mutations.count == 1
+        }
+
+        let mutations = await worker.mutations
+        let persistedLine = try XCTUnwrap(mutations.first?.updatedLine)
+        XCTAssertTrue(persistedLine.contains("- [ ] Investor demo"))
+        XCTAssertTrue(persistedLine.contains("[status: scheduled]"))
+        XCTAssertFalse(store.task(for: task.id)?.isCompleted ?? true)
+        XCTAssertEqual(store.task(for: task.id)?.effectiveStatus, .scheduled)
+    }
+
+    func testValidatedCompletionPersistsFlexibleCheckboxAndUncompletionToDisk() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let initialLine = "\t-  [ ] Flexible task [status: active]   "
+        try (initialLine + "\n").write(to: generalTasksURL, atomically: true, encoding: .utf8)
+
+        let modificationDate = try XCTUnwrap(
+            FileManager.default.attributesOfItem(atPath: generalTasksURL.path)[.modificationDate] as? Date
+        )
+        let parser = MarkdownTaskParser()
+        let writer = VaultWriter()
+        let completedLineToPersist = try parser.settingCompletion(true, in: initialLine)
+        let completionResult = try writer.replaceLine(
+            ConflictSafeLineMutation(
+                fileURL: generalTasksURL,
+                lineNumber: 0,
+                expectedLineHash: initialLine.sha256Digest,
+                expectedModificationDate: modificationDate,
+                updatedLine: completedLineToPersist
+            )
+        )
+        XCTAssertEqual(completionResult, .success)
+
+        let completedLine = try String(contentsOf: generalTasksURL, encoding: .utf8)
+            .components(separatedBy: .newlines)[0]
+        XCTAssertTrue(completedLine.hasPrefix("\t-  [x]"), "Persisted: \(String(reflecting: completedLine))")
+        XCTAssertTrue(completedLine.contains("[status: completed]"), "Persisted: \(String(reflecting: completedLine))")
+        XCTAssertTrue(completedLine.hasSuffix("   "), "Persisted: \(String(reflecting: completedLine))")
+        let completedTask = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: completedLine,
+            fileURL: generalTasksURL,
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+        XCTAssertEqual(completedTask.effectiveStatus, .completed)
+
+        let completedModificationDate = try XCTUnwrap(
+            FileManager.default.attributesOfItem(atPath: generalTasksURL.path)[.modificationDate] as? Date
+        )
+        let activeLineToPersist = try parser.settingCompletion(false, in: completedLine)
+        let uncompletionResult = try writer.replaceLine(
+            ConflictSafeLineMutation(
+                fileURL: generalTasksURL,
+                lineNumber: 0,
+                expectedLineHash: completedLine.sha256Digest,
+                expectedModificationDate: completedModificationDate,
+                updatedLine: activeLineToPersist
+            )
+        )
+        XCTAssertEqual(uncompletionResult, .success)
+
+        let activeLine = try String(contentsOf: generalTasksURL, encoding: .utf8)
+            .components(separatedBy: .newlines)[0]
+        XCTAssertTrue(activeLine.hasPrefix("\t-  [ ]"), "Persisted: \(String(reflecting: activeLine))")
+        XCTAssertTrue(activeLine.contains("[status: active]"), "Persisted: \(String(reflecting: activeLine))")
+        XCTAssertTrue(activeLine.hasSuffix("   "), "Persisted: \(String(reflecting: activeLine))")
+        let activeTask = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: activeLine,
+            fileURL: generalTasksURL,
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+        XCTAssertEqual(activeTask.effectiveStatus, .active)
+    }
+
+    func testBatchCompletionAbortsBeforeMutationWhenCheckboxIsMalformed() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "- [ ] Valid task [status: active]",
+            fileURL: generalTasksURL
+        )
+        let worker = FakeVaultWorker(tasks: [task], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(
+            worker: worker,
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: NoopVaultFilePresenterManager()
+        )
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: generalTasksURL)
+        let service = TaskMutationService(state: store, worker: worker)
+        let malformedRequest = BatchTaskMutationRequest(
+            task: task,
+            updatedLine: "Valid task [status: active]",
+            isCompletedCheckbox: true,
+            explicitStatus: .completed,
+            effectiveStatus: .completed,
+            scheduledDate: nil,
+            scheduledTimeWindow: nil,
+            scheduledTimeBlock: nil,
+            rolledCount: nil,
+            isRolled: false
+        )
+
+        do {
+            _ = try await service.applyBatchAndWait([malformedRequest])
+            XCTFail("Expected malformed checkbox completion to fail")
+        } catch {
+            XCTAssertEqual(error as? MarkdownCheckboxMutationError, .checkboxNotFound)
+        }
+
+        let persistedMutations = await worker.mutations
+        XCTAssertEqual(persistedMutations.count, 0)
+        XCTAssertEqual(store.task(for: task.id)?.effectiveStatus, .active)
+        XCTAssertEqual(store.task(for: task.id)?.rawLine, task.rawLine)
+    }
+
+    func testBatchReschedulingCompletedTaskUnchecksWithoutLosingScheduledStatus() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
+        let task = try makeTask(
+            rawLine: "-  [x] Reschedule me [status: completed]",
+            fileURL: generalTasksURL
+        )
+        let worker = FakeVaultWorker(tasks: [task], generalTasksURL: generalTasksURL)
+        let store = WorkspaceStore(
+            worker: worker,
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: NoopVaultFilePresenterManager()
+        )
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: generalTasksURL)
+        let service = TaskMutationService(state: store, worker: worker)
+        let request = BatchTaskMutationRequest(
+            task: task,
+            updatedLine: "-  [x] Reschedule me [status: scheduled] [date: 2026-08-02]",
+            isCompletedCheckbox: false,
+            explicitStatus: .scheduled,
+            effectiveStatus: .scheduled,
+            scheduledDate: "2026-08-02",
+            scheduledTimeWindow: nil,
+            scheduledTimeBlock: nil,
+            rolledCount: nil,
+            isRolled: false
+        )
+
+        let result = try await service.applyBatchAndWait([request])
+        XCTAssertEqual(result, .success)
+
+        let mutations = await worker.mutations
+        let persistedLine = try XCTUnwrap(mutations.first?.updatedLine)
+        XCTAssertTrue(persistedLine.hasPrefix("-  [ ]"), "Persisted: \(persistedLine)")
+        XCTAssertTrue(persistedLine.contains("[status: scheduled]"), "Persisted: \(persistedLine)")
+        XCTAssertFalse(persistedLine.contains("[status: active]"), "Persisted: \(persistedLine)")
+        XCTAssertEqual(store.task(for: task.id)?.effectiveStatus, .scheduled)
+        XCTAssertFalse(store.task(for: task.id)?.isCompletedCheckbox ?? true)
+    }
+
     func testPriorityAndEstimateMutationsPersistCanonicalTokens() async throws {
         let rootURL = try makeTemporaryDirectory()
         let generalTasksURL = rootURL.appendingPathComponent("General.tasks.md")
@@ -138,12 +387,27 @@ final class TaskMutationServiceTests: XCTestCase {
         )
 
         service.applyBatch([req1, req2])
-        try await Task.sleep(nanoseconds: 100_000_000)
+        await waitUntil {
+            await worker.mutations.count == 2
+                && store.task(for: task1.id)?.scheduledDate == "2026-08-01"
+                && store.task(for: task2.id)?.scheduledDate == "2026-08-01"
+        }
 
         let mutations = await worker.mutations
         XCTAssertEqual(mutations.count, 2)
         XCTAssertEqual(store.task(for: task1.id)?.scheduledDate, "2026-08-01")
         XCTAssertEqual(store.task(for: task2.id)?.scheduledDate, "2026-08-01")
+    }
+
+    private func waitUntil(
+        timeout: TimeInterval = 3,
+        condition: @escaping @MainActor () async -> Bool
+    ) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if await condition() { return }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
     }
 
     func testMoveTaskMovesEntireSubtreeThroughOneTransaction() async throws {
@@ -281,7 +545,7 @@ final class TaskMutationServiceTests: XCTestCase {
         let service = TaskMutationService(state: store, worker: worker)
 
         service.completeTask(task)
-        try await Task.sleep(nanoseconds: 250_000_000)
+        try await Task.sleep(nanoseconds: 750_000_000)
 
         let batchAppends = await worker.batchAppends
         let spawned = try XCTUnwrap(batchAppends.first?.first?.lines.first)

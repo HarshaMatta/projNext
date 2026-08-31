@@ -1,12 +1,14 @@
 import Foundation
 import FoundationModels
 
+@available(iOS 26.0, macOS 26.0, *)
 @Generable(description: "A batch of normalized task proposals extracted from the user's request.")
 nonisolated struct AppleGeneratedTaskBatch {
     @Guide(description: "The normalized tasks extracted from the user's request.")
     var tasks: [AppleGeneratedTask]
 }
 
+@available(iOS 26.0, macOS 26.0, *)
 @Generable(description: "A normalized task proposal extracted from the user's request.")
 nonisolated struct AppleGeneratedTask {
     @Guide(description: "A short, clean action title without markdown or scheduling metadata.")
@@ -22,6 +24,7 @@ nonisolated struct AppleGeneratedTask {
     var timeWindow: String?
 }
 
+@available(iOS 26.0, macOS 26.0, *)
 nonisolated final class AppleIntelligenceProvider: AIProviding {
     enum ProviderError: Error, Equatable, LocalizedError, Sendable {
         case unavailable
@@ -41,14 +44,10 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
     }
 
     private let model: SystemLanguageModel
-    private let intentRouter: IntentRouter
-
     init(
-        model: SystemLanguageModel = .default,
-        intentRouter: IntentRouter = IntentRouter()
+        model: SystemLanguageModel = .default
     ) {
         self.model = model
-        self.intentRouter = intentRouter
     }
 
     static func isEligible(
@@ -62,7 +61,8 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
 
     func generateResponse(
         for messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) async throws -> AIProviderResponse {
         guard Self.isEligible(availability: model.availability) else {
             throw ProviderError.unavailable
@@ -76,14 +76,14 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
 
         let session = LanguageModelSession(
             model: model,
-            instructions: PromptBuilder.staticSystemPrompt
+            instructions: PromptBuilder.systemPrompt(for: kind)
         )
-        let prompt = modelPrompt(messages: messages, context: context)
+        let prompt = Self.modelPrompt(messages: messages, context: context)
 
-        switch intentRouter.responseIntent(for: userPrompt) {
-        case .taskExtraction, .batchSchedule:
+        switch kind {
+        case .taskExtraction:
             let response = try await session.respond(
-                to: taskExtractionPrompt(userPrompt: userPrompt, basePrompt: prompt),
+                to: Self.taskExtractionPrompt(basePrompt: prompt),
                 generating: AppleGeneratedTaskBatch.self
             )
             guard !response.content.tasks.isEmpty else {
@@ -96,12 +96,12 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
         }
     }
 
-    private func modelPrompt(
+    static func modelPrompt(
         messages: [ChatMessage],
         context: MarkdownTaskParser.CompactedContext
     ) -> String {
         """
-        Workspace context:
+        Vault context:
         \(PromptBuilder.contextText(from: context))
 
         Recent conversation:
@@ -109,10 +109,7 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
         """
     }
 
-    private func taskExtractionPrompt(
-        userPrompt: String,
-        basePrompt: String
-    ) -> String {
+    static func taskExtractionPrompt(basePrompt: String) -> String {
         """
         \(basePrompt)
 
@@ -121,9 +118,6 @@ nonisolated final class AppleIntelligenceProvider: AIProviding {
         Use 24-hour time only when the user specifies a time.
         Leave the project nil when no project was specified.
         Do not invent missing scheduling details.
-
-        Latest user request:
-        \(userPrompt)
         """
     }
 

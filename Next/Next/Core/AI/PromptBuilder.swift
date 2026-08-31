@@ -12,11 +12,32 @@ nonisolated enum PromptBuilder {
     NEXT_AI_SYSTEM_PROMPT_V1
 
     You are Next's local-first task planning assistant. Reply with concise, actionable guidance. Preserve user intent, avoid inventing task details, and treat provided markdown context as the source of truth for task state.
-
-    For task extraction, return only this JSON shape:
-    {"tasks":[{"title":"short clean action name","project":"project name or null","date":"YYYY-MM-DD or null","timeWindow":"HH:mm-HH:mm or null"}]}
-    Include one item for each requested task. Resolve relative dates against the supplied current date, use 24-hour time only when specified, and leave unknown fields null.
     """
+
+    static func systemPrompt(for kind: AIRequestKind) -> String {
+        guard kind == .taskExtraction else { return staticSystemPrompt }
+        return """
+        \(staticSystemPrompt)
+
+        Today is \(todayString).
+        For task extraction, return only this JSON shape unless a task-proposal tool is supplied:
+        {"tasks":[{"title":"short clean action name","project":"project name or null","date":"YYYY-MM-DD or null","timeWindow":"HH:mm-HH:mm or null"}]}
+        Include exactly one item for each requested task and emit only the four documented fields. Never put tags, priorities, estimates, statuses, or other metadata into the title.
+
+        Date rules:
+        - Treat an explicit date or "assume today is" statement in the user's request as authoritative over the runtime date above.
+        - Resolve relative dates with the Gregorian calendar and verify that the resulting YYYY-MM-DD is the requested weekday before responding.
+        - Treat "by Friday", "before Friday", and "Friday noon" as a Friday due date unless the user explicitly asks for an earlier calendar day.
+
+        Scheduling rules:
+        - Use a timeWindow only when the user asks for scheduling or provides an exact clock time; a duration or estimate alone is not a clock time.
+        - Fixed events and stated planning-hour boundaries are hard constraints. Proposed windows must stay within those boundaries and must not overlap fixed events or one another.
+        - Preserve each task's requested duration. Place the longest high-focus task into the largest contiguous open window that can contain it, then fit shorter tasks around it.
+        - Recheck every proposed interval for duration, boundaries, and collisions before responding.
+
+        Leave unknown fields null. Do not invent dates, times, projects, or task details.
+        """
+    }
 
     static func contextText(from context: MarkdownTaskParser.CompactedContext) -> String {
         """
@@ -44,10 +65,12 @@ nonisolated enum PromptBuilder {
     static func encode(
         destination: Destination,
         messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) throws -> Data {
         let contextText = contextText(from: context)
         let tailMessages = messages.suffix(10).map(EncodedChatMessage.init(message:))
+        let systemPrompt = systemPrompt(for: kind)
 
         switch destination {
         case .anthropic:
@@ -55,19 +78,21 @@ nonisolated enum PromptBuilder {
                 AnthropicRequest(
                     system: [
                         AnthropicSystemBlock(
-                            text: staticSystemPrompt,
+                            text: systemPrompt,
                             cacheControl: AnthropicCacheControl(type: "ephemeral")
                         )
                     ],
                     messages: [AnthropicMessage(role: "user", content: contextText)] + tailMessages.map {
                         AnthropicMessage(role: $0.anthropicRole, content: $0.content)
-                    }
+                    },
+                    tools: kind == .taskExtraction ? [AnthropicTool.taskProposal] : nil,
+                    toolChoice: kind == .taskExtraction ? AnthropicToolChoice(type: "tool", name: "propose_tasks") : nil
                 )
             )
         case .openAI:
             return try JSONEncoder().encode(
                 OpenAIRequest(
-                    messages: [OpenAIMessage(role: "system", content: staticSystemPrompt)]
+                    messages: [OpenAIMessage(role: "system", content: systemPrompt)]
                         + [OpenAIMessage(role: "user", content: contextText)]
                         + tailMessages.map { OpenAIMessage(role: $0.openAIRole, content: $0.content) }
                 )
@@ -75,7 +100,7 @@ nonisolated enum PromptBuilder {
         case .gemini:
             return try JSONEncoder().encode(
                 GeminiRequest(
-                    systemInstruction: GeminiContent(parts: [GeminiPart(text: staticSystemPrompt)]),
+                    systemInstruction: GeminiContent(parts: [GeminiPart(text: systemPrompt)]),
                     contents: [
                         GeminiContent(role: "user", parts: [GeminiPart(text: contextText)])
                     ] + tailMessages.map {
@@ -92,7 +117,7 @@ nonisolated enum PromptBuilder {
                     sections: [
                         SubscriptionSection(
                             kind: "system",
-                            content: staticSystemPrompt,
+                            content: systemPrompt,
                             messages: nil
                         ),
                         SubscriptionSection(
@@ -109,6 +134,12 @@ nonisolated enum PromptBuilder {
                 )
             )
         }
+    }
+
+    private static var todayString: String {
+        Date.now.formatted(
+            .iso8601.year().month().day().dateSeparator(.dash)
+        )
     }
 
 }
@@ -140,12 +171,77 @@ nonisolated private struct AnthropicRequest: Encodable {
     let maxTokens = 1_024
     let system: [AnthropicSystemBlock]
     let messages: [AnthropicMessage]
+    let tools: [AnthropicTool]?
+    let toolChoice: AnthropicToolChoice?
 
     enum CodingKeys: String, CodingKey {
         case model
         case maxTokens = "max_tokens"
         case system
         case messages
+        case tools
+        case toolChoice = "tool_choice"
+    }
+}
+
+nonisolated private struct AnthropicToolChoice: Encodable {
+    let type: String
+    let name: String
+}
+
+nonisolated private struct AnthropicTool: Encodable {
+    let name: String
+    let description: String
+    let inputSchema: AnthropicTaskInputSchema
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case description
+        case inputSchema = "input_schema"
+    }
+
+    static let taskProposal = AnthropicTool(
+        name: "propose_tasks",
+        description: "Create normalized task proposals from the user's request.",
+        inputSchema: AnthropicTaskInputSchema()
+    )
+}
+
+nonisolated private struct AnthropicTaskInputSchema: Encodable {
+    let type = "object"
+    let properties = RootProperties()
+    let required = ["tasks"]
+    let additionalProperties = false
+
+    struct RootProperties: Encodable {
+        let tasks = TaskArraySchema()
+    }
+
+    struct TaskArraySchema: Encodable {
+        let type = "array"
+        let items = TaskObjectSchema()
+    }
+
+    struct TaskObjectSchema: Encodable {
+        let type = "object"
+        let properties = TaskProperties()
+        let required = ["title", "project", "date", "timeWindow"]
+        let additionalProperties = false
+    }
+
+    struct TaskProperties: Encodable {
+        let title = StringSchema()
+        let project = NullableStringSchema()
+        let date = NullableStringSchema()
+        let timeWindow = NullableStringSchema()
+    }
+
+    struct StringSchema: Encodable {
+        let type = "string"
+    }
+
+    struct NullableStringSchema: Encodable {
+        let type = ["string", "null"]
     }
 }
 

@@ -19,6 +19,7 @@ nonisolated enum StructuredTaskProposalBuilder {
         proposal(from: payload.tasks, originalPrompt: originalPrompt)
     }
 
+    @available(iOS 26.0, macOS 26.0, *)
     static func proposal(
         from batch: AppleGeneratedTaskBatch,
         originalPrompt: String
@@ -71,7 +72,8 @@ nonisolated enum StructuredTaskProposalBuilder {
             id: UUID(),
             displayText: title,
             proposedTaskLine: taskLine,
-            preferredProjectTitle: project
+            preferredProjectTitle: project,
+            operation: .create
         )
     }
 

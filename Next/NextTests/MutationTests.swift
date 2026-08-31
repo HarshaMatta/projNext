@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class MutationTests: XCTestCase {
-    func testCompletionPreservesIntervalTokens() throws {
+    func testCompletionPreservesIntervalTokens() async throws {
         let rootURL = try makeTemporaryDirectory()
         let fileURL = rootURL.appendingPathComponent("General.tasks.md")
         let task = try makeTask(
@@ -21,17 +21,12 @@ final class MutationTests: XCTestCase {
         // Run a small loop waiting or just use waitForAsyncStoreWork
         let maxRetries = 10
         var loaded = false
-        for i in 0..<maxRetries {
+        for _ in 0..<maxRetries {
             if store.task(for: task.id) != nil {
                 loaded = true
                 break
             }
-            // Sleep 50ms
-            let exp = expectation(description: "Wait \(i)")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                exp.fulfill()
-            }
-            wait(for: [exp], timeout: 1.0)
+            try await Task.sleep(for: .milliseconds(50))
         }
         
         XCTAssertTrue(loaded, "Failed to load task into store")
@@ -167,6 +162,8 @@ final class FailureTargetedFakeVaultWorker: VaultWorkering {
     func ensureVaultStructure(at rootURL: URL) async throws {}
     func ensureFileExists(at fileURL: URL) async throws {}
     func createProjectFiles(named name: String) async throws {}
+    func renameProjectFiles(from sourceName: String, to destinationName: String) async throws -> ConflictSafeWriteResult { .success }
+    func deleteProjectFiles(named sourceName: String, reassigningTasksTo destinationName: String) async throws -> ConflictSafeWriteResult { .success }
     func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws {}
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette {
         return .none

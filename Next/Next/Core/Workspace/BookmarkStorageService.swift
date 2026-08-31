@@ -14,7 +14,7 @@ final class BookmarkStorageService: BookmarkStoring {
     #endif
 
     init(
-        defaults: UserDefaults = UserDefaults(suiteName: "group.com.yourdomain.Next") ?? .standard,
+        defaults: UserDefaults = UserDefaults(suiteName: "group.com.matta.Next") ?? .standard,
         storageKey: String = "Next.vaultBookmarkData"
     ) {
         self.defaults = defaults
@@ -30,7 +30,7 @@ final class BookmarkStorageService: BookmarkStoring {
         worker: any VaultWorkering,
         scheduler: any RolloverScheduling
     ) {
-        guard let bookmarkData = defaults.data(forKey: storageKey) else { return }
+        guard let bookmarkData = defaults.data(forKey: storageKey) ?? UserDefaults.standard.data(forKey: storageKey) else { return }
 
         do {
             var isStale = false
@@ -119,6 +119,7 @@ final class BookmarkStorageService: BookmarkStoring {
             relativeTo: nil
         )
         defaults.set(bookmarkData, forKey: storageKey)
+        UserDefaults.standard.set(bookmarkData, forKey: storageKey)
     }
 
     private func prepareVaultAndReload(

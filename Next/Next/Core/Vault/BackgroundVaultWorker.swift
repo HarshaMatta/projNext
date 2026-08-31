@@ -256,9 +256,10 @@ actor BackgroundVaultWorker: VaultWorkering {
     }
 
     func createProjectFiles(named name: String) async throws {
+        let name = try ProjectNameValidator.normalizedName(name)
         let rootURL = try bookmarkResolver.resolvedVaultURL()
         let fileManager = self.fileManager
-        let frontmatter = "---\ncolor: matcha\n---\n"
+        let frontmatter = Self.defaultProjectFrontmatter(named: name)
 
         try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
             let projectsURL = coordinatedRootURL.appendingPathComponent("01_Projects", isDirectory: true)
@@ -273,6 +274,166 @@ actor BackgroundVaultWorker: VaultWorkering {
             }
             if !fileManager.fileExists(atPath: tasksURL.path) {
                 try fileManager.writeString("", to: tasksURL, atomically: true)
+            }
+        }
+    }
+
+    func renameProjectFiles(
+        from sourceName: String,
+        to destinationName: String
+    ) async throws -> ConflictSafeWriteResult {
+        let sourceName = try ProjectNameValidator.normalizedName(sourceName)
+        let destinationName = try ProjectNameValidator.normalizedName(destinationName)
+        guard sourceName.caseInsensitiveCompare(destinationName) != .orderedSame else {
+            throw ProjectMutationError.sameProject
+        }
+        let rootURL = try bookmarkResolver.resolvedVaultURL()
+        let fileManager = self.fileManager
+        let parser = self.parser
+
+        return try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
+            let projectsURL = coordinatedRootURL.appendingPathComponent("01_Projects", isDirectory: true)
+            let sourceNoteURL = projectsURL.appendingPathComponent("\(sourceName).md")
+            let sourceTasksURL = projectsURL.appendingPathComponent("\(sourceName).tasks.md")
+            let destinationNoteURL = projectsURL.appendingPathComponent("\(destinationName).md")
+            let destinationTasksURL = projectsURL.appendingPathComponent("\(destinationName).tasks.md")
+
+            let sourceNoteExists = fileManager.fileExists(atPath: sourceNoteURL.path)
+            let sourceTasksExists = fileManager.fileExists(atPath: sourceTasksURL.path)
+            guard sourceNoteExists || sourceTasksExists else {
+                throw ProjectMutationError.projectNotFound(sourceName)
+            }
+            guard !fileManager.fileExists(atPath: destinationNoteURL.path),
+                  !fileManager.fileExists(atPath: destinationTasksURL.path) else {
+                throw ProjectMutationError.projectAlreadyExists(destinationName)
+            }
+
+            let originalNote = sourceNoteExists
+                ? try fileManager.stringContents(of: sourceNoteURL)
+                : Self.defaultProjectFrontmatter(named: sourceName)
+            let originalTasks = sourceTasksExists
+                ? try fileManager.stringContents(of: sourceTasksURL)
+                : ""
+            try Self.validateTaskLedger(
+                originalTasks,
+                projectTitle: sourceName,
+                fileURL: sourceTasksURL,
+                parser: parser
+            )
+            let renamedNote = ProjectFrontmatterParser().mutating(
+                contents: originalNote,
+                updates: ["title": "\"\(destinationName)\""]
+            )
+
+            do {
+                try fileManager.writeString(renamedNote, to: destinationNoteURL, atomically: true)
+                guard try fileManager.stringContents(of: destinationNoteURL) == renamedNote else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try fileManager.writeString(originalTasks, to: destinationTasksURL, atomically: true)
+                guard try fileManager.stringContents(of: destinationTasksURL) == originalTasks else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                if sourceNoteExists { try fileManager.removeItem(at: sourceNoteURL) }
+                if sourceTasksExists { try fileManager.removeItem(at: sourceTasksURL) }
+                return .success
+            } catch {
+                try? fileManager.removeItem(at: destinationNoteURL)
+                try? fileManager.removeItem(at: destinationTasksURL)
+                if sourceNoteExists, !fileManager.fileExists(atPath: sourceNoteURL.path) {
+                    try? fileManager.writeString(originalNote, to: sourceNoteURL, atomically: true)
+                }
+                if sourceTasksExists, !fileManager.fileExists(atPath: sourceTasksURL.path) {
+                    try? fileManager.writeString(originalTasks, to: sourceTasksURL, atomically: true)
+                }
+                throw error
+            }
+        }
+    }
+
+    func deleteProjectFiles(
+        named sourceName: String,
+        reassigningTasksTo destinationName: String
+    ) async throws -> ConflictSafeWriteResult {
+        let sourceName = try ProjectNameValidator.normalizedName(sourceName)
+        let normalizedDestination = destinationName.normalizedWhitespace()
+        let destinationName = normalizedDestination.caseInsensitiveCompare("General") == .orderedSame
+            ? "General"
+            : try ProjectNameValidator.normalizedName(normalizedDestination)
+        guard sourceName.caseInsensitiveCompare(destinationName) != .orderedSame else {
+            throw ProjectMutationError.sameProject
+        }
+
+        let rootURL = try bookmarkResolver.resolvedVaultURL()
+        let fileManager = self.fileManager
+        let parser = self.parser
+        return try await executeCoordinatedWrite(for: rootURL) { coordinatedRootURL in
+            let projectsURL = coordinatedRootURL.appendingPathComponent("01_Projects", isDirectory: true)
+            let sourceNoteURL = projectsURL.appendingPathComponent("\(sourceName).md")
+            let sourceTasksURL = projectsURL.appendingPathComponent("\(sourceName).tasks.md")
+            let destinationTasksURL = destinationName == "General"
+                ? coordinatedRootURL.appendingPathComponent("General.tasks.md")
+                : projectsURL.appendingPathComponent("\(destinationName).tasks.md")
+
+            let sourceNoteExists = fileManager.fileExists(atPath: sourceNoteURL.path)
+            let sourceTasksExists = fileManager.fileExists(atPath: sourceTasksURL.path)
+            guard sourceNoteExists || sourceTasksExists else {
+                throw ProjectMutationError.projectNotFound(sourceName)
+            }
+            guard fileManager.fileExists(atPath: destinationTasksURL.path) else {
+                throw ProjectMutationError.projectNotFound(destinationName)
+            }
+
+            let originalNote = sourceNoteExists ? try fileManager.stringContents(of: sourceNoteURL) : nil
+            let originalSourceTasks = sourceTasksExists ? try fileManager.stringContents(of: sourceTasksURL) : ""
+            let originalDestinationTasks = try fileManager.stringContents(of: destinationTasksURL)
+            let sourceIDs = try Self.validateTaskLedger(
+                originalSourceTasks,
+                projectTitle: sourceName,
+                fileURL: sourceTasksURL,
+                parser: parser
+            )
+            let destinationIDs = try Self.validateTaskLedger(
+                originalDestinationTasks,
+                projectTitle: destinationName,
+                fileURL: destinationTasksURL,
+                parser: parser
+            )
+            if let duplicateID = sourceIDs.intersection(destinationIDs).first {
+                throw ProjectMutationError.conflictingTaskIdentity(duplicateID)
+            }
+
+            let sourcePayload = originalSourceTasks.trimmingCharacters(in: .newlines)
+            let updatedDestinationTasks: String
+            if sourcePayload.isEmpty {
+                updatedDestinationTasks = originalDestinationTasks
+            } else {
+                let separator = originalDestinationTasks.isEmpty || originalDestinationTasks.hasSuffix("\n") ? "" : "\n"
+                updatedDestinationTasks = originalDestinationTasks + separator + sourcePayload + "\n"
+            }
+
+            do {
+                if updatedDestinationTasks != originalDestinationTasks {
+                    try fileManager.writeString(updatedDestinationTasks, to: destinationTasksURL, atomically: true)
+                    guard try fileManager.stringContents(of: destinationTasksURL) == updatedDestinationTasks else {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                }
+                if sourceTasksExists { try fileManager.removeItem(at: sourceTasksURL) }
+                if sourceNoteExists { try fileManager.removeItem(at: sourceNoteURL) }
+                return .success
+            } catch {
+                if let currentDestination = try? fileManager.stringContents(of: destinationTasksURL),
+                   currentDestination == updatedDestinationTasks {
+                    try? fileManager.writeString(originalDestinationTasks, to: destinationTasksURL, atomically: true)
+                }
+                if sourceTasksExists, !fileManager.fileExists(atPath: sourceTasksURL.path) {
+                    try? fileManager.writeString(originalSourceTasks, to: sourceTasksURL, atomically: true)
+                }
+                if let originalNote, !fileManager.fileExists(atPath: sourceNoteURL.path) {
+                    try? fileManager.writeString(originalNote, to: sourceNoteURL, atomically: true)
+                }
+                throw error
             }
         }
     }
@@ -399,6 +560,39 @@ actor BackgroundVaultWorker: VaultWorkering {
         if !fileManager.fileExists(atPath: fileURL.path) {
             try fileManager.writeString("", to: fileURL, atomically: true)
         }
+    }
+
+    private nonisolated static func defaultProjectFrontmatter(named name: String) -> String {
+        "---\ntitle: \"\(name)\"\ncolor: matcha\n---\n"
+    }
+
+    @discardableResult
+    private nonisolated static func validateTaskLedger(
+        _ contents: String,
+        projectTitle: String,
+        fileURL: URL,
+        parser: any MarkdownTaskParsing
+    ) throws -> Set<String> {
+        var stableIDs = Set<String>()
+        for (index, line) in contents.components(separatedBy: .newlines).enumerated() {
+            guard !line.normalizedWhitespace().isEmpty else { continue }
+            guard let task = parser.parseTaskLine(
+                rawLine: line,
+                fileURL: fileURL,
+                lineNumber: index,
+                fileModificationDate: nil,
+                projectTitle: projectTitle,
+                isGeneralTask: projectTitle == "General"
+            ) else {
+                throw ProjectMutationError.malformedTaskLedger(projectTitle)
+            }
+            if let stableID = task.stableID {
+                guard stableIDs.insert(stableID).inserted else {
+                    throw ProjectMutationError.conflictingTaskIdentity(stableID)
+                }
+            }
+        }
+        return stableIDs
     }
 
     private func loadSnapshotAndParse(

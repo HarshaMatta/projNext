@@ -1,4 +1,5 @@
 import SwiftUI
+import NextCore
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -8,11 +9,12 @@ struct WorkspaceTabContainerView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
     @ObservedObject var walkthroughController: WalkthroughController
-    @State private var activeTab: WorkspaceTab = .todo
+    @State private var activeTab: WorkspaceTab = .dashboard
     @State private var scheduleSpan: ScheduleSpan = .oneDay
     @State private var isScheduleSheetPresented = false
     @State private var scheduleSheetDetent: BottomSheetDetent = .collapsed
     @State private var isAIInputFocused = false
+    @State private var isAIInConversation = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let scheduleDays = ScheduleDay.upcoming()
@@ -30,6 +32,13 @@ struct WorkspaceTabContainerView: View {
                 )
                     .tag(WorkspaceTab.todo)
 
+                DashboardView(
+                    workspaceStore: workspaceStore,
+                    pendingProposalCount: aiWorkspaceStore.pendingProposalCount,
+                    onOpenAIChat: { activeTab = .ai }
+                )
+                    .tag(WorkspaceTab.dashboard)
+
                 ScheduleView(
                     workspaceStore: workspaceStore,
                     scheduleSpan: $scheduleSpan,
@@ -42,7 +51,8 @@ struct WorkspaceTabContainerView: View {
                 AIWorkspaceView(
                     aiWorkspaceStore: aiWorkspaceStore,
                     workspaceStore: workspaceStore,
-                    isChatInputFocused: $isAIInputFocused
+                    isChatInputFocused: $isAIInputFocused,
+                    isInConversation: $isAIInConversation
                 )
                     .tag(WorkspaceTab.ai)
             }
@@ -75,14 +85,23 @@ struct WorkspaceTabContainerView: View {
         .coordinateSpace(name: scheduleWorkspaceCoordinateSpace)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if shouldShowDock {
-                FloatingPaperDock(activeTab: $activeTab)
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                VStack(spacing: 8) {
+                    if activeTab == .todo {
+                        BottomQuickCaptureBar {
+                            NotificationCenter.default.post(name: .quickAddTaskTriggered, object: nil)
+                        }
+                        .padding(.horizontal, 16)
+                    }
+
+                    FloatingPaperDock(activeTab: $activeTab)
+                        .padding(.horizontal, 24)
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: isAIInputFocused)
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: isAIInConversation)
         .overlay(alignment: .bottom) {
             if let step = walkthroughController.activeStep {
                 WalkthroughCoachmark(
@@ -106,10 +125,7 @@ struct WorkspaceTabContainerView: View {
         }
         .onChange(of: activeTab) { _, newTab in
             dismissKeyboard()
-
-            if newTab != .ai {
-                isAIInputFocused = false
-            }
+            isAIInputFocused = false
 
             guard newTab != .schedule else { return }
 
@@ -131,6 +147,19 @@ struct WorkspaceTabContainerView: View {
         .onReceive(NotificationCenter.default.publisher(for: .nextHandoffScheduleRequested)) { _ in
             activeTab = .schedule
         }
+        .onReceive(NotificationCenter.default.publisher(for: .widgetDeepLinkReceived)) { note in
+            guard let route = note.object as? WidgetDeepLink else { return }
+            switch route {
+            case .todoToday:
+                activeTab = .todo
+            case .schedule:
+                activeTab = .schedule
+            case .ai:
+                activeTab = .ai
+            case .capture:
+                break
+            }
+        }
     }
 
     private var welcomePresentation: Binding<Bool> {
@@ -146,7 +175,7 @@ struct WorkspaceTabContainerView: View {
 
     private var shouldShowDock: Bool {
         !(activeTab == .schedule && isScheduleSheetPresented)
-            && !(activeTab == .ai && isAIInputFocused)
+            && !(activeTab == .ai && isAIInConversation)
     }
 
     private func dismissKeyboard() {

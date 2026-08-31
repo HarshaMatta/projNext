@@ -20,6 +20,8 @@ protocol WorkspaceStateApplying: AnyObject {
     func clearLinkedVault()
     func applyVaultSnapshot(tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
     func applyOptimisticTasks(_ tasks: [TaskItem])
+    func ensureSessionProjectRoute(title: String, tasksURL: URL)
+    func reconcilePersistedAppWrites(at urls: Set<URL>) async throws
     func emitBanner(_ message: String)
     func revertLatestTransaction(dueTo error: Error)
     func pushTransaction(for taskIDs: [TaskItem.ID])
@@ -27,10 +29,16 @@ protocol WorkspaceStateApplying: AnyObject {
     func reloadVaultContents()
 }
 
+extension WorkspaceStateApplying {
+    func ensureSessionProjectRoute(title: String, tasksURL: URL) {}
+    func reconcilePersistedAppWrites(at urls: Set<URL>) async throws {}
+}
+
 @MainActor
 protocol TaskMutating: AnyObject {
     func scheduleTask(_ task: TaskItem, on date: String, timeWindow: String)
     func completeTask(_ task: TaskItem)
+    func setTaskCompletion(_ task: TaskItem, isCompleted: Bool)
     func toggleTaskCompletion(_ task: TaskItem)
     func updateTaskDescription(_ task: TaskItem, newDescription: String)
     func updateTaskScheduledDate(_ task: TaskItem, newScheduledDate: String?)
@@ -58,7 +66,22 @@ protocol TaskMutating: AnyObject {
     func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult
 }
 
+nonisolated enum SchedulingBatchApplyResult: Equatable, Sendable {
+    case success
+    case writeConflict
+    case schedulingConflict(String)
+}
+
 extension TaskMutating {
+    func setTaskCompletion(_ task: TaskItem, isCompleted: Bool) {
+        guard task.isCompleted != isCompleted else { return }
+        if isCompleted {
+            completeTask(task)
+        } else {
+            toggleTaskCompletion(task)
+        }
+    }
+
     func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult {
         applyBatch(requests)
         return .success
@@ -78,6 +101,7 @@ nonisolated struct BatchTaskMutationRequest: Sendable {
     let isRolled: Bool
     let priority: TaskPriority?
     let estimate: TimeInterval?
+    let spent: TimeInterval?
 
     init(
         task: TaskItem,
@@ -91,7 +115,8 @@ nonisolated struct BatchTaskMutationRequest: Sendable {
         rolledCount: Int?,
         isRolled: Bool,
         priority: TaskPriority? = nil,
-        estimate: TimeInterval? = nil
+        estimate: TimeInterval? = nil,
+        spent: TimeInterval? = nil
     ) {
         self.task = task
         self.updatedLine = updatedLine
@@ -105,6 +130,7 @@ nonisolated struct BatchTaskMutationRequest: Sendable {
         self.isRolled = isRolled
         self.priority = priority ?? task.priority
         self.estimate = estimate ?? task.estimate
+        self.spent = spent ?? task.spent
     }
 }
 
@@ -121,15 +147,63 @@ protocol AIWorkspaceRouting: AnyObject {
     var aiRoutableTasks: [TaskItem] { get }
     var stagingBacklogTasks: [TaskItem] { get }
     var scheduledBlocksByDate: [String: [ScheduleBlock]] { get }
+    var schedulingAvailability: AvailabilityModel { get }
+    func externalCalendarBlocks(for dates: [String]) async -> [String: [ScheduleBlock]]
+    func queryTasks(_ query: TaskQuery) -> [TaskItem]
     func defaultStagingVisibleDates() -> [String]
     func appendAIContext(_ text: String, matching prompt: String)
     func injectApprovedTask(_ line: String, matching prompt: String, preferredProjectTitle: String?)
     func injectApprovedTasks(_ linesByProject: [String: [String]]) async throws
     func ensureProjectExists(named name: String) async throws -> String
+    func renameProject(from sourceName: String, to destinationName: String) async throws -> Bool
+    func deleteProject(named sourceName: String, reassigningTasksTo destinationName: String) async throws -> Bool
     func rebuildDerivedState()
     func emitBanner(_ message: String)
     func completeTask(_ task: TaskItem)
+    func setTaskCompletion(_ task: TaskItem, isCompleted: Bool)
     func applyBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> ConflictSafeWriteResult
+    func applySchedulingBatchAndWait(_ requests: [BatchTaskMutationRequest]) async throws -> SchedulingBatchApplyResult
+}
+
+extension AIWorkspaceRouting {
+    func queryTasks(_ query: TaskQuery) -> [TaskItem] {
+        TaskQueryExecutor.query(aiRoutableTasks, matching: query)
+    }
+
+    var schedulingAvailability: AvailabilityModel { .default }
+
+    func externalCalendarBlocks(for dates: [String]) async -> [String: [ScheduleBlock]] { [:] }
+
+    func applySchedulingBatchAndWait(
+        _ requests: [BatchTaskMutationRequest]
+    ) async throws -> SchedulingBatchApplyResult {
+        let placements = requests.compactMap { request -> SchedulingPlacement? in
+            guard let date = request.scheduledDate,
+                  let interval = request.scheduledTimeBlock else { return nil }
+            return SchedulingPlacement(
+                id: request.task.id,
+                title: request.task.displayDescription,
+                date: date,
+                interval: interval
+            )
+        }
+        guard placements.count == requests.count else {
+            return .schedulingConflict("The proposed schedule is malformed — regenerate it before approving.")
+        }
+        let dates = Array(Set(placements.map(\.date))).sorted()
+        var schedule = scheduledBlocksByDate
+        for (date, blocks) in await externalCalendarBlocks(for: dates) {
+            schedule[date, default: []].append(contentsOf: blocks)
+        }
+        if let issue = SchedulingConflictValidator.validate(
+            placements,
+            existingSchedule: schedule,
+            availability: schedulingAvailability
+        ).first {
+            return .schedulingConflict(issue.message)
+        }
+        return try await applyBatchAndWait(requests) == .success ? .success : .writeConflict
+    }
 }
 
 nonisolated protocol MarkdownTaskParsing: Sendable {
@@ -148,6 +222,22 @@ nonisolated protocol MarkdownTaskParsing: Sendable {
     func generalTransferLine(from rawLine: String) -> String?
     func removingToken(named tokenName: String, in rawLine: String) -> String
     func upsertingToken(named tokenName: String, value: String, in rawLine: String) -> String
+    func upsertingTokenPreservingFormatting(named tokenName: String, value: String, in rawLine: String) -> String
+    func settingCompletion(
+        _ isCompleted: Bool,
+        status: TaskLifecycleStatus,
+        in rawLine: String
+    ) throws -> String
+}
+
+extension MarkdownTaskParsing {
+    func settingCompletion(_ isCompleted: Bool, in rawLine: String) throws -> String {
+        try settingCompletion(
+            isCompleted,
+            status: isCompleted ? .completed : .active,
+            in: rawLine
+        )
+    }
 }
 
 nonisolated enum VaultFileAvailabilityError: Error, LocalizedError, Sendable {
@@ -206,7 +296,8 @@ nonisolated struct SystemUbiquitousItemManager: UbiquitousItemManaging {
 nonisolated protocol AIProviding {
     func generateResponse(
         for messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) async throws -> AIProviderResponse
 }
 
@@ -304,7 +395,7 @@ nonisolated final class SystemSecurityScopeManager: SecurityScopeManaging {
 
 nonisolated protocol FileCoordinating: AnyObject {
     func coordinateRead<T>(at url: URL, block: (URL) throws -> T) throws -> T
-    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T
+    func coordinateWrite<T>(at url: URL, block: @escaping (URL) throws -> T) throws -> T
 }
 
 nonisolated final class SystemFileCoordinator: FileCoordinating {
@@ -331,13 +422,23 @@ nonisolated final class SystemFileCoordinator: FileCoordinating {
         }
     }
 
-    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T {
-        let coordinator: NSFileCoordinator
+    func coordinateWrite<T>(at url: URL, block: @escaping (URL) throws -> T) throws -> T {
+        VaultFilePresenterRegistry.shared.beginAppWrite(at: url)
+        defer { VaultFilePresenterRegistry.shared.endAppWrite(at: url) }
         if let presenter = VaultFilePresenterRegistry.shared.presenter(for: url) {
-            coordinator = NSFileCoordinator(filePresenter: presenter)
-        } else {
-            coordinator = NSFileCoordinator()
+            return try perform(on: presenter.presentedItemOperationQueue) {
+                try self.coordinateWrite(at: url, presenter: presenter, block: block)
+            }
         }
+        return try coordinateWrite(at: url, presenter: nil, block: block)
+    }
+
+    private func coordinateWrite<T>(
+        at url: URL,
+        presenter: (any NSFilePresenter)?,
+        block: (URL) throws -> T
+    ) throws -> T {
+        let coordinator = NSFileCoordinator(filePresenter: presenter)
         var coordinationError: NSError?
         var result: Result<T, Error>?
 
@@ -358,9 +459,34 @@ nonisolated final class SystemFileCoordinator: FileCoordinating {
             throw CocoaError(.fileWriteUnknown)
         }
     }
+
+    private func perform<T>(
+        on queue: OperationQueue,
+        operation: @escaping () throws -> T
+    ) throws -> T {
+        if OperationQueue.current === queue {
+            return try operation()
+        }
+
+        let semaphore = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var result: Result<T, Error>?
+        queue.addOperation {
+            let operationResult = Result { try operation() }
+            lock.lock()
+            result = operationResult
+            lock.unlock()
+            semaphore.signal()
+        }
+        semaphore.wait()
+        lock.lock()
+        defer { lock.unlock() }
+        guard let result else { throw CocoaError(.fileWriteUnknown) }
+        return try result.get()
+    }
 }
 
-protocol VaultWorkering: AnyObject {
+nonisolated protocol VaultWorkering: AnyObject {
     func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
     func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult
     func writeMutationsAtomically(_ mutations: [ConflictSafeLineMutation]) async throws -> ConflictSafeWriteResult
@@ -376,6 +502,8 @@ protocol VaultWorkering: AnyObject {
     func ensureVaultStructure(at rootURL: URL) async throws
     func ensureFileExists(at fileURL: URL) async throws
     func createProjectFiles(named name: String) async throws
+    func renameProjectFiles(from sourceName: String, to destinationName: String) async throws -> ConflictSafeWriteResult
+    func deleteProjectFiles(named sourceName: String, reassigningTasksTo destinationName: String) async throws -> ConflictSafeWriteResult
     func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette
     func overwriteFile(at fileURL: URL, with contents: String) async throws
@@ -471,4 +599,3 @@ protocol RolloverScheduling: AnyObject {
     func schedule(_ handler: @escaping @MainActor () -> Void)
     func invalidate()
 }
-

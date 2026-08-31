@@ -8,7 +8,7 @@ struct TaskRowView: View, Equatable {
         static let rowSpacing: CGFloat = 8
         static let horizontalPadding: CGFloat = 9
         static let verticalPadding: CGFloat = 2
-        static let rowHeight: CGFloat = 36
+        static let rowHeight: CGFloat = 44
         static let checkboxSize: CGFloat = 18
         static let checkboxHitArea: CGFloat = 26
         static let warningHorizontalPadding: CGFloat = 4
@@ -40,19 +40,15 @@ struct TaskRowView: View, Equatable {
     }
 
     private var isCompleted: Bool {
-        task.isCompletedCheckbox || task.effectiveStatus == .completed
+        task.isCompleted
     }
 
     private var rowFillColor: Color {
-        if colorScheme == .dark {
-            return isCompleted ? projectColor.opacity(0.14) : Color(red: 34/255, green: 34/255, blue: 32/255)
-        } else {
-            return isCompleted ? projectColor.opacity(0.12) : Color.surface
-        }
+        isCompleted ? projectColor.opacity(colorScheme == .dark ? 0.18 : 0.12) : Color.surface
     }
 
     private var checkmarkInk: Color {
-        colorScheme == .dark ? Color.warmAlabaster : Color.inkPrimary
+        .white
     }
 
     var projectColor: Color {
@@ -63,8 +59,8 @@ struct TaskRowView: View, Equatable {
         }
     }
 
-    private var primaryInk: Color { colorScheme == .dark ? Color(red: 250/255, green: 248/255, blue: 245/255) : Color.inkPrimary }
-    private var secondaryInk: Color { colorScheme == .dark ? Color.white.opacity(0.6) : Color.inkSecondary }
+    private var primaryInk: Color { Color.inkPrimary }
+    private var secondaryInk: Color { Color.inkSecondary }
 
     var formattedDurationString: String? {
         guard let block = task.scheduledTimeBlock else { return nil }
@@ -129,6 +125,7 @@ struct TaskRowView: View, Equatable {
                             .onTapGesture(perform: beginEditing)
                     }
                 }
+                .layoutPriority(1)
                 .opacity(isCompleted ? 0.48 : 1)
                 .animation(PaperMotion.animation(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion), value: isCompleted)
             },
@@ -154,6 +151,11 @@ struct TaskRowView: View, Equatable {
                         Text("\(subtaskProgress.completed)/\(subtaskProgress.total)")
                             .font(.organicMono(9, weight: .semibold))
                             .foregroundStyle(secondaryInk)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(Color.surfaceMuted, in: Capsule())
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     Text(task.dateString)
                         .font(.system(size: 11, weight: .medium))
@@ -163,7 +165,6 @@ struct TaskRowView: View, Equatable {
                         .foregroundColor(textColorForDateState)
                         .clipShape(Capsule())
                         .saturation(datePillSaturation)
-                        .layoutPriority(1)
                         .fixedSize(horizontal: true, vertical: false)
 
                     if let recurrence = task.recurrence {
@@ -173,15 +174,6 @@ struct TaskRowView: View, Equatable {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 3)
                             .background(Color.surfaceAccentSelected, in: Capsule())
-                    }
-
-                    if let rolledCount = task.rolledCount, rolledCount > 0 {
-                        Text("↩️ rolled \(rolledCount)x")
-                            .font(.organicMono(9, weight: .semibold))
-                            .foregroundStyle(secondaryInk)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
-                            .background(Color.surfaceMuted, in: Capsule())
                     }
 
                     ForEach(task.tags, id: \.self) { tag in
@@ -212,8 +204,8 @@ struct TaskRowView: View, Equatable {
             },
             updateModelCompletion: toggleCompletion
         )
-        .padding(.leading, Layout.horizontalPadding + CGFloat(indentationLevel) * 18)
-        .padding(.trailing, Layout.horizontalPadding)
+        .padding(.leading, CGFloat(indentationLevel) * 18)
+        .padding(.horizontal, Layout.horizontalPadding)
         .padding(.vertical, Layout.verticalPadding)
         .frame(maxWidth: .infinity, minHeight: Layout.rowHeight, maxHeight: Layout.rowHeight)
         .background(isCompleted ? rowFillColor : Color.clear)
@@ -314,16 +306,6 @@ struct TaskRowView: View, Equatable {
         TaskRowFormatters.displayDate.string(from: date)
     }
 
-    private func handleCheckboxToggle() {
-        #if os(iOS)
-        UISelectionFeedbackGenerator().selectionChanged()
-        #endif
-
-        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.7), reduceMotion: reduceMotion) {
-            toggleCompletion()
-        }
-    }
-
     private func beginEditing() {
         NotificationCenter.default.post(name: .nextHandoffTaskViewed, object: task)
         draftDescription = task.displayDescription
@@ -332,9 +314,7 @@ struct TaskRowView: View, Equatable {
 
     private func handleLongPress() {
         #if os(iOS)
-        let generator = UIImpactFeedbackGenerator(style: .medium)
-        generator.prepare()
-        generator.impactOccurred()
+        HapticFeedbackEngine.shared.composerExpansion()
         #endif
         isDetailEditorPresented = true
     }
@@ -611,6 +591,7 @@ private struct TaskSwipeModifier: ViewModifier {
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button("Complete", action: markComplete)
                     .tint(Color.selectionAccent)
+                    .simultaneousGesture(TapGesture().onEnded { HapticFeedbackEngine.shared.swipeCommit() })
             }
         #else
         content

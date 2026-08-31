@@ -1,6 +1,7 @@
 import AppIntents
 import CoreSpotlight
 import Foundation
+import NextCore
 import WidgetKit
 
 struct ToggleTaskIntent: SetValueIntent, Sendable {
@@ -47,22 +48,16 @@ struct ToggleTaskIntent: SetValueIntent, Sendable {
         if let targetID = task?.id {
             targetTask = tasks.first(where: { ($0.stableID ?? $0.id) == targetID })
         } else {
-            targetTask = tasks.first(where: { !($0.isCompletedCheckbox || $0.effectiveStatus == .completed) }) ?? tasks.first
+            targetTask = tasks.first(where: { !$0.isCompleted }) ?? tasks.first
         }
         guard let currentTask = targetTask else {
             throw TaskIntentError.taskNotFound
         }
 
-        let shouldComplete = value || !(currentTask.isCompletedCheckbox || currentTask.effectiveStatus == .completed)
-        var updatedLine = currentTask.rawLine.replacingOccurrences(
-            of: #"- \[( |/|x|X)\]"#,
-            with: shouldComplete ? "- [x]" : "- [ ]",
-            options: .regularExpression
-        )
-        updatedLine = parser.upsertingToken(
-            named: "status",
-            value: shouldComplete ? "completed" : "active",
-            in: updatedLine
+        let shouldComplete = value || !currentTask.isCompleted
+        let updatedLine = try parser.settingCompletion(
+            shouldComplete,
+            in: currentTask.rawLine
         )
 
         let mutation = ConflictSafeLineMutation(
@@ -94,7 +89,13 @@ struct ToggleTaskIntent: SetValueIntent, Sendable {
             try? await CSSearchableIndex.default().indexAppEntities([updatedEntity])
         }
         #endif
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.today.rawValue)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.todayGlance.rawValue)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.taskProgressLockScreen.rawValue)
+        if currentTask.scheduledDate != nil {
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.upNext.rawValue)
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.nextEventLockScreen.rawValue)
+        }
 
         return .result(value: updatedEntity)
     }

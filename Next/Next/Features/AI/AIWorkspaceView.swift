@@ -1,18 +1,39 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct AIWorkspaceView: View {
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
     @ObservedObject var workspaceStore: WorkspaceStore
     @Binding var isChatInputFocused: Bool
+    @Binding var isInConversation: Bool
     @EnvironmentObject private var appearanceController: AppearanceController
     @EnvironmentObject private var walkthroughController: WalkthroughController
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isInputFocused: Bool
     @State private var draftResetSeed = UUID()
+    @State private var isImportingText = false
+    @State private var compactNavigationPath: [UUID] = []
+    @State private var responseTask: Task<Void, Never>?
+
+    init(
+        aiWorkspaceStore: AIWorkspaceStore,
+        workspaceStore: WorkspaceStore,
+        isChatInputFocused: Binding<Bool> = .constant(false),
+        isInConversation: Binding<Bool> = .constant(false)
+    ) {
+        self.aiWorkspaceStore = aiWorkspaceStore
+        self.workspaceStore = workspaceStore
+        self._isChatInputFocused = isChatInputFocused
+        self._isInConversation = isInConversation
+    }
 
     private var isCompact: Bool {
+        #if os(macOS)
+        false
+        #else
         horizontalSizeClass == .compact
+        #endif
     }
 
     private var selectedConversation: Conversation? {
@@ -20,8 +41,92 @@ struct AIWorkspaceView: View {
     }
 
     var body: some View {
+        workspaceContent
+            #if os(macOS)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .clipped()
+            #endif
+            .background(Color.canvas)
+        .accessibilityIdentifier("ai.workspace")
+        .onChange(of: isInputFocused) { _, isFocused in
+            isChatInputFocused = isFocused
+        }
+        .onChange(of: isChatInputFocused) { _, isFocused in
+            guard isInputFocused != isFocused else { return }
+            isInputFocused = isFocused
+        }
+        .onChange(of: compactNavigationPath) { _, path in
+            isInConversation = !path.isEmpty
+        }
+        .onChange(of: appearanceController.isSettingsPresented) { _, isPresented in
+            if !isPresented {
+                aiWorkspaceStore.refreshExecutionMode()
+            }
+        }
+        .onAppear {
+            aiWorkspaceStore.refreshExecutionMode()
+            if isCompact {
+                compactNavigationPath = []
+                isInConversation = false
+                aiWorkspaceStore.prepareForNewConversation()
+            }
+        }
+        .onDisappear {
+            responseTask?.cancel()
+            responseTask = nil
+            guard isCompact else { return }
+            compactNavigationPath = []
+            isInConversation = false
+            aiWorkspaceStore.prepareForNewConversation()
+        }
+        .fileImporter(
+            isPresented: $isImportingText,
+            allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .plainText],
+            allowsMultipleSelection: false
+        ) { result in
+            importTextFile(result)
+        }
+    }
+
+    private var workspaceContent: some View {
         VStack(spacing: 0) {
-            privacyBanner
+            if !isCompact || compactNavigationPath.isEmpty {
+                WorkspaceHeader(
+                    title: "AI Chat",
+                    detail: isCompact ? nil : "Plan, review, and make changes with your approval."
+                ) {
+                    HeaderActionButton(
+                        systemName: "square.and.pencil",
+                        accessibilityLabel: "New Chat",
+                        isDisabled: !aiWorkspaceStore.isAIAvailable,
+                        action: startNewConversation
+                    )
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                    .help("New Chat (⇧⌘N)")
+
+                    HeaderActionButton(
+                        systemName: "doc.badge.plus",
+                        accessibilityLabel: "Attach text or Markdown",
+                        isDisabled: !aiWorkspaceStore.isAIAvailable,
+                        action: { isImportingText = true }
+                    )
+                    .help("Attach text or Markdown (.txt or .md)")
+
+                    AppearanceSettingsButton()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, isCompact ? 14 : 28)
+                .padding(.bottom, isCompact ? 8 : 16)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(3)
+                .accessibilityIdentifier("ai.header")
+            }
+
+            if !isCompact || compactNavigationPath.isEmpty {
+                privacyBanner
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(3)
+            }
 
             Group {
                 if isCompact {
@@ -31,137 +136,161 @@ struct AIWorkspaceView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .background(Color.canvas)
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button(action: startNewConversation) {
-                    Label("New Chat", systemImage: "square.and.pencil")
-                }
-                .disabled(!aiWorkspaceStore.isAIAvailable)
-
-                AppearanceSettingsButton()
-            }
-        }
-        .onChange(of: isInputFocused) { _, isFocused in
-            isChatInputFocused = isFocused
-        }
-        .onChange(of: isChatInputFocused) { _, isFocused in
-            guard isInputFocused != isFocused else { return }
-            isInputFocused = isFocused
-        }
-        .onChange(of: appearanceController.isSettingsPresented) { _, isPresented in
-            if !isPresented {
-                aiWorkspaceStore.refreshExecutionMode()
-            }
-        }
-        .onAppear {
-            aiWorkspaceStore.refreshExecutionMode()
+            .layoutPriority(0)
         }
     }
 
     @ViewBuilder
     private var privacyBanner: some View {
-        if aiWorkspaceStore.executionMode == .unavailable {
-            Button(action: appearanceController.presentSettings) {
+        Group {
+            if aiWorkspaceStore.executionMode == .unavailable {
+                Button(action: appearanceController.presentSettings) {
+                    privacyBannerLabel
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Settings to choose an AI source.")
+            } else {
                 privacyBannerLabel
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Opens Settings to choose an AI source.")
-        } else {
-            privacyBannerLabel
         }
+        .spotlightTarget(.aiProviderSetup)
+        .accessibilityIdentifier("ai.privacyBanner")
     }
 
     private var privacyBannerLabel: some View {
-        Text(privacyBannerText)
-            .font(.editorialSans(11, weight: .medium))
-            .foregroundStyle(privacyBannerColor)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surfaceMuted)
+        HStack(spacing: 6) {
+            Image(systemName: "lock.shield")
+                .font(.system(size: 11, weight: .medium))
+            Text(privacyBannerText)
+                .font(.editorialSans(11, weight: .medium))
+                .lineLimit(1)
+        }
+        .foregroundStyle(privacyBannerColor)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 5)
+        .background(Color.surfaceEditor, in: Capsule())
+        .paperControlBorder(Capsule(), stroke: PaperTheme.softLine)
+        .padding(.horizontal, 20)
     }
 
     private var privacyBannerText: String {
         switch aiWorkspaceStore.executionMode {
         case .appleIntelligence(.onDevice):
-            // App Store Guideline 2.3: AI features must clearly disclose their nature.
-            "🔒 Responses use local heuristics & Apple Intelligence. No data leaves your device."
+            "Responses use local heuristics. No data leaves your device."
+        case .appleModels:
+            "Uses Apple Intelligence & Private Cloud Compute."
         case let .cloud(provider):
-            "⚡ Powered by \(provider.title) via your API key. Requests are sent to \(provider.title)'s servers."
+            "Powered by \(provider.title) via your API key."
         case .unavailable:
-            "Add an API key or enable Apple Intelligence to use AI features"
+            "Tap to set up an AI source in Settings"
         }
     }
 
     private var privacyBannerColor: Color {
+        Color.inkSecondary
+    }
+
+    private var sourceLabel: String {
         switch aiWorkspaceStore.executionMode {
-        case .appleIntelligence(.onDevice): Color.inkSecondary
-        case .cloud: Color.inkPrimary
-        case .unavailable: Color.selectionAccent
+        case .appleIntelligence: "Apple Intelligence"
+        case .appleModels: "Apple Intelligence + Cloud"
+        case .cloud(let provider): provider.title
+        case .unavailable: "Choose AI source"
         }
     }
 
     private var regularBody: some View {
-        GeometryReader { geometry in
-            HStack(spacing: 0) {
-                AIConversationListView(
-                    conversations: aiWorkspaceStore.conversations,
-                    selectedConversationID: $aiWorkspaceStore.selectedConversationID,
-                    selectConversation: openConversation(id:),
-                    deleteConversation: deleteConversation(id:),
-                    isResponding: aiWorkspaceStore.respondingConversationID != nil,
-                    isAvailable: aiWorkspaceStore.isAIAvailable,
-                    composerFocus: $isInputFocused,
-                    draftResetSeed: draftResetSeed,
-                    isCompact: false,
-                    sendMessage: sendMessage
+        HStack(spacing: 0) {
+            AIConversationListView(
+                conversations: aiWorkspaceStore.conversations,
+                workspaceStore: workspaceStore,
+                selectedConversationID: $aiWorkspaceStore.selectedConversationID,
+                startNewConversation: startNewConversation,
+                selectConversation: openConversation(id:),
+                deleteConversation: deleteConversation(id:),
+                isResponding: aiWorkspaceStore.respondingConversationID != nil,
+                isAvailable: aiWorkspaceStore.isAIAvailable,
+                composerFocus: $isInputFocused,
+                draftResetSeed: draftResetSeed,
+                isCompact: false,
+                sendMessage: sendMessage
+            )
+            .frame(
+                minWidth: AIWorkspaceLayout.minimumSidebarWidth,
+                idealWidth: 320,
+                maxWidth: AIWorkspaceLayout.maximumSidebarWidth
+            )
+            .background(Color.sidebarShade)
+            .overlay(
+                Rectangle()
+                    .fill(PaperTheme.softLine)
+                    .frame(width: 0.5),
+                alignment: .trailing
+            )
+            .overlay(alignment: .trailing) {
+                LinearGradient(
+                    colors: [Color.clear, PaperTheme.shadow.opacity(0.55)],
+                    startPoint: .leading,
+                    endPoint: .trailing
                 )
-                .frame(width: sidebarWidth(for: geometry.size.width))
-                .background(Color.canvas)
-                .overlay(
-                    Rectangle()
-                        .fill(PaperTheme.softLine)
-                        .frame(width: 0.5),
-                    alignment: .trailing
-                )
-
-                detailPanel
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: PaperTheme.sidebarInsetShadowRadius)
+                .allowsHitTesting(false)
             }
+
+            detailPanel
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private var compactBody: some View {
-        Group {
-            if let conversation = selectedConversation {
-                AIConversationDetailView(
-                    conversation: conversation,
-                    workspaceStore: workspaceStore,
-                    isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
-                    isAvailable: aiWorkspaceStore.isAIAvailable,
-                    backAction: closeActiveConversation,
-                    composerFocus: $isInputFocused,
-                    draftResetSeed: draftResetSeed,
-                    sendMessage: { sendMessage($0, in: conversation.id) },
-                    confirmProposal: { proposal in
-                        confirmProposal(proposal, in: conversation.id)
+        NavigationStack(path: $compactNavigationPath) {
+            AICompactChatListView(
+                conversations: aiWorkspaceStore.conversations.filter { !$0.messages.isEmpty },
+                workspaceStore: workspaceStore,
+                isResponding: aiWorkspaceStore.respondingConversationID != nil,
+                isAvailable: aiWorkspaceStore.isAIAvailable,
+                composerFocus: $isInputFocused,
+                draftResetSeed: draftResetSeed,
+                selectConversation: openCompactConversation(id:),
+                deleteConversation: deleteConversation(id:),
+                sendFirstMessage: sendFirstMessage
+            )
+            #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            #endif
+            .navigationDestination(for: UUID.self) { conversationID in
+                if let conversation = aiWorkspaceStore.conversations.first(where: { $0.id == conversationID }) {
+                    AIConversationDetailView(
+                        conversation: conversation,
+                        workspaceStore: workspaceStore,
+                        isResponding: aiWorkspaceStore.isResponding(in: conversation.id),
+                        isAvailable: aiWorkspaceStore.isAIAvailable,
+                        backAction: nil,
+                        composerFocus: $isInputFocused,
+                        draftResetSeed: draftResetSeed,
+                        sourceLabel: sourceLabel,
+                        attachText: { isImportingText = true },
+                        selectSource: selectSource,
+                        openSettings: appearanceController.presentSettings,
+                        stopResponding: stopResponse,
+                        sendMessage: { sendMessage($0, in: conversation.id) },
+                        confirmProposal: { proposal in
+                            await confirmProposal(proposal, in: conversation.id)
+                        },
+                        discardProposal: { discardProposal($0, in: conversation.id) },
+                        regenerateProposal: { await regenerateProposal($0, in: conversation.id) },
+                        retryMessage: { retryMessage($0, in: conversation.id) }
+                    )
+                    .navigationTitle("AI Chat")
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .onDisappear {
+                        if !compactNavigationPath.contains(conversationID) {
+                            aiWorkspaceStore.discardConversationIfEmpty(id: conversationID)
+                        }
                     }
-                )
-            } else {
-                AIConversationListView(
-                    conversations: aiWorkspaceStore.conversations,
-                    selectedConversationID: $aiWorkspaceStore.selectedConversationID,
-                    selectConversation: openConversation(id:),
-                    deleteConversation: deleteConversation(id:),
-                    isResponding: aiWorkspaceStore.respondingConversationID != nil,
-                    isAvailable: aiWorkspaceStore.isAIAvailable,
-                    composerFocus: $isInputFocused,
-                    draftResetSeed: draftResetSeed,
-                    isCompact: true,
-                    sendMessage: sendMessage
-                )
+                }
             }
         }
     }
@@ -177,10 +306,18 @@ struct AIWorkspaceView: View {
                 backAction: nil,
                 composerFocus: $isInputFocused,
                 draftResetSeed: draftResetSeed,
+                sourceLabel: sourceLabel,
+                attachText: { isImportingText = true },
+                selectSource: selectSource,
+                openSettings: appearanceController.presentSettings,
+                stopResponding: stopResponse,
                 sendMessage: { sendMessage($0, in: conversation.id) },
                 confirmProposal: { proposal in
-                    confirmProposal(proposal, in: conversation.id)
-                }
+                    await confirmProposal(proposal, in: conversation.id)
+                },
+                discardProposal: { discardProposal($0, in: conversation.id) },
+                regenerateProposal: { await regenerateProposal($0, in: conversation.id) },
+                retryMessage: { retryMessage($0, in: conversation.id) }
             )
         } else {
             AIConversationEmptyStateView(
@@ -188,22 +325,30 @@ struct AIWorkspaceView: View {
                 isAvailable: aiWorkspaceStore.isAIAvailable,
                 composerFocus: $isInputFocused,
                 draftResetSeed: draftResetSeed,
+                sourceLabel: sourceLabel,
+                attachText: { isImportingText = true },
+                selectSource: selectSource,
+                openSettings: appearanceController.presentSettings,
+                stopResponding: stopResponse,
                 sendMessage: sendMessage
             )
         }
     }
 
-    private func sidebarWidth(for availableWidth: CGFloat) -> CGFloat {
-        let proportion = dynamicTypeSize.isAccessibilitySize ? 0.42 : 0.34
-        let idealWidth = availableWidth * proportion
-        return min(max(idealWidth, AIWorkspaceLayout.minimumSidebarWidth), AIWorkspaceLayout.maximumSidebarWidth)
-    }
 
     private func openConversation(id: UUID) {
         isInputFocused = false
         draftResetSeed = UUID()
         aiWorkspaceStore.selectConversation(id: id)
-        AIWorkspaceHaptics.selection()
+        HapticFeedbackEngine.shared.selectionChanged()
+    }
+
+    private func openCompactConversation(id: UUID) {
+        isInputFocused = false
+        draftResetSeed = UUID()
+        aiWorkspaceStore.selectConversation(id: id)
+        compactNavigationPath = [id]
+        HapticFeedbackEngine.shared.selectionChanged()
     }
 
     private func deleteConversation(id: UUID) {
@@ -215,8 +360,15 @@ struct AIWorkspaceView: View {
     private func startNewConversation() {
         isInputFocused = false
         draftResetSeed = UUID()
+        HapticFeedbackEngine.shared.composerExpansion()
+
+        if isCompact {
+            let conversationID = aiWorkspaceStore.createEmptyConversation()
+            compactNavigationPath = [conversationID]
+            return
+        }
+
         aiWorkspaceStore.prepareForNewConversation()
-        AIWorkspaceHaptics.impact(.medium)
 
         Task { @MainActor in
             isInputFocused = true
@@ -230,24 +382,206 @@ struct AIWorkspaceView: View {
     }
 
     private func sendMessage(_ prompt: String) {
-        Task {
+        responseTask?.cancel()
+        responseTask = Task {
             await aiWorkspaceStore.sendMessage(prompt, using: workspaceStore)
+            if !Task.isCancelled {
+                responseTask = nil
+            }
+        }
+    }
+
+    private func sendFirstMessage(_ prompt: String) {
+        Task { @MainActor in
+            guard let conversationID = await aiWorkspaceStore.startConversation(initialPrompt: prompt, using: workspaceStore) else { return }
+            compactNavigationPath = [conversationID]
         }
     }
 
     private func sendMessage(_ prompt: String, in conversationID: UUID) {
-        Task {
+        responseTask?.cancel()
+        responseTask = Task {
             await aiWorkspaceStore.sendMessage(prompt, in: conversationID, using: workspaceStore)
+            if !Task.isCancelled {
+                responseTask = nil
+            }
         }
     }
 
-    private func confirmProposal(_ proposal: AITaskProposal, in conversationID: UUID) {
-        AIWorkspaceHaptics.impact(.medium)
-        Task {
-            await aiWorkspaceStore.confirmProposal(proposal, in: conversationID, using: workspaceStore)
+    private func stopResponse() {
+        responseTask?.cancel()
+        responseTask = nil
+        aiWorkspaceStore.cancelResponse()
+    }
+
+    private func selectSource(_ mode: AIPrivacyMode) {
+        AIServiceFactory.setPrivacyMode(mode)
+        aiWorkspaceStore.refreshExecutionMode()
+        if aiWorkspaceStore.executionMode == .unavailable {
+            appearanceController.presentSettings()
         }
-        AIWorkspaceHaptics.notification(.success)
+    }
+
+    private func confirmProposal(_ proposal: AITaskProposal, in conversationID: UUID) async -> Bool {
+        HapticFeedbackEngine.shared.composerExpansion()
+        let didSucceed = await aiWorkspaceStore.confirmProposal(
+            proposal,
+            in: conversationID,
+            using: workspaceStore
+        )
+        guard didSucceed else { return false }
+        HapticFeedbackEngine.shared.proposalSuccess()
         walkthroughController.complete(.ai)
+        return true
+    }
+
+    private func discardProposal(_ proposalID: UUID, in conversationID: UUID) {
+        aiWorkspaceStore.discardProposal(id: proposalID, in: conversationID)
+        HapticFeedbackEngine.shared.selectionChanged()
+    }
+
+    private func regenerateProposal(_ proposalID: UUID, in conversationID: UUID) async -> Bool {
+        await aiWorkspaceStore.regenerateProposal(
+            id: proposalID,
+            in: conversationID,
+            using: workspaceStore
+        )
+    }
+
+    private func retryMessage(_ messageID: UUID, in conversationID: UUID) {
+        Task {
+            await aiWorkspaceStore.retryFailedMessage(
+                id: messageID,
+                in: conversationID,
+                using: workspaceStore
+            )
+        }
+    }
+
+    private func importTextFile(_ result: Result<[URL], any Error>) {
+        guard case .success(let urls) = result, let url = urls.first else { return }
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let values = try url.resourceValues(forKeys: [.fileSizeKey])
+            guard (values.fileSize ?? 0) <= 512_000 else {
+                workspaceStore.emitBanner("Import is limited to 512 KB for this release")
+                return
+            }
+            let text = try String(contentsOf: url, encoding: .utf8)
+            let numbered = text.split(separator: "\n", omittingEmptySubsequences: false)
+                .enumerated()
+                .map { "L\($0.offset + 1): \($0.element)" }
+                .joined(separator: "\n")
+            sendMessage(
+                "Extract every actionable task from \(url.lastPathComponent). Preserve the line references and do not invent missing dates or projects.\n\n\(numbered)"
+            )
+        } catch {
+            workspaceStore.emitBanner("Next couldn't read that UTF-8 text file")
+        }
+    }
+}
+
+private struct AICompactChatListView: View {
+    let conversations: [Conversation]
+    @ObservedObject var workspaceStore: WorkspaceStore
+    let isResponding: Bool
+    let isAvailable: Bool
+    let composerFocus: FocusState<Bool>.Binding
+    let draftResetSeed: UUID
+    let selectConversation: (UUID) -> Void
+    let deleteConversation: (UUID) -> Void
+    let sendFirstMessage: (String) -> Void
+
+    var body: some View {
+        Group {
+            if conversations.isEmpty {
+                AIConversationEmptyStateView(
+                    isResponding: isResponding,
+                    isAvailable: isAvailable,
+                    composerFocus: composerFocus,
+                    draftResetSeed: draftResetSeed,
+                    sendMessage: sendFirstMessage
+                )
+            } else {
+                VStack(spacing: 0) {
+                    ScrollView(showsIndicators: false) {
+                        LazyVStack(spacing: 10) {
+                            ForEach(conversations) { conversation in
+                                Button {
+                                    selectConversation(conversation.id)
+                                } label: {
+                                    row(for: conversation)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Open chat: \(conversation.title)")
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    }
+                    .nextInteractiveKeyboardDismissal()
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("QUICK PROMPTS")
+                            .font(.organicMono(9, weight: .bold))
+                            .foregroundStyle(Color.inkMuted)
+
+                        Button {
+                            sendFirstMessage("Summarize today's priorities and open tasks")
+                        } label: {
+                            Label("Summarize priorities", systemImage: "sparkles")
+                                .font(.editorialSans(11, weight: .medium))
+                                .foregroundStyle(Color.inkSecondary)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            sendFirstMessage("Find open slots in my schedule for unscheduled tasks")
+                        } label: {
+                            Label("Schedule open tasks", systemImage: "calendar.badge.clock")
+                                .font(.editorialSans(11, weight: .medium))
+                                .foregroundStyle(Color.inkSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .paperSurface(
+                        fill: Color.surfaceElevated,
+                        stroke: PaperTheme.emphasisLine,
+                        shadow: true
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+                    .accessibilityIdentifier("ai.compact.quickPrompts")
+                }
+            }
+        }
+        .background(Color.canvas)
+    }
+
+    private func row(for conversation: Conversation) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            AIConversationListRow(
+                chat: ChatSession(
+                    conversation: conversation,
+                    knownProjects: workspaceStore.projectTitles,
+                    currentTasks: workspaceStore.aiRoutableTasks
+                ),
+                isSelected: false,
+                deleteConversation: { deleteConversation(conversation.id) }
+            )
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.inkMuted)
+                .padding(.trailing, 4)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .paperCardStyle()
     }
 }
 

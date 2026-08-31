@@ -26,6 +26,7 @@ final class StructuredTaskProposalBuilderTests: XCTestCase {
             "- [ ] Dentist appointment [status: scheduled] [date: 2026-08-12] [time: 15:00-16:00]"
         )
         XCTAssertEqual(item.preferredProjectTitle, "Health")
+        XCTAssertEqual(item.operation, .create)
     }
 
     func testRejectsInvalidDateAndNormalizesEqualTimeRange() {
@@ -53,6 +54,7 @@ final class StructuredTaskProposalBuilderTests: XCTestCase {
         XCTAssertEqual(item.preferredProjectTitle, "General")
     }
 
+    @available(iOS 26.0, macOS 26.0, *)
     func testAppleAndCloudBatchesProduceEquivalentProposalItems() {
         let cloudResponse = StructuredTaskProposalBuilder.proposal(
             from: StructuredTaskPayload(
@@ -106,5 +108,56 @@ final class StructuredTaskProposalBuilderTests: XCTestCase {
         XCTAssertEqual(cloudProposal.items.count, 2)
         XCTAssertTrue(cloudProposal.items[0].proposedTaskLine.contains("[status: scheduled]"))
         XCTAssertTrue(cloudProposal.items[1].proposedTaskLine.contains("[status: active]"))
+        XCTAssertTrue(cloudProposal.items.allSatisfy { $0.operation == .create })
+    }
+
+    func testLegacyProposalWithoutOperationOrDispositionDecodesAsCreatePending() throws {
+        let data = Data(
+            """
+            {
+              "id":"11111111-1111-1111-1111-111111111111",
+              "items":[{
+                "id":"22222222-2222-2222-2222-222222222222",
+                "displayText":"Legacy",
+                "proposedTaskLine":"- [ ] Legacy [status: active]",
+                "preferredProjectTitle":null,
+                "isSelected":true,
+                "sourceStableID":null
+              }]
+            }
+            """.utf8
+        )
+
+        let proposal = try JSONDecoder().decode(AITaskProposal.self, from: data)
+
+        XCTAssertEqual(proposal.disposition, .pending)
+        XCTAssertEqual(proposal.items.first?.operation, .create)
+        XCTAssertNil(proposal.scopeMetadata)
+    }
+
+    func testScopedProposalMetadataRoundTrips() throws {
+        let proposal = AITaskProposal(
+            items: [
+                AITaskProposalItem(
+                    displayText: "Scoped",
+                    proposedTaskLine: "- [ ] Scoped [status: scheduled] <!-- id: scoped -->",
+                    preferredProjectTitle: "Workspace",
+                    operation: .scheduleExisting,
+                    sourceStableID: "scoped"
+                )
+            ],
+            scopeMetadata: AITaskProposalScopeMetadata(
+                scope: .project("Workspace"),
+                requestedCount: 1,
+                resolvedCount: 1
+            )
+        )
+
+        let decoded = try JSONDecoder().decode(
+            AITaskProposal.self,
+            from: JSONEncoder().encode(proposal)
+        )
+
+        XCTAssertEqual(decoded, proposal)
     }
 }

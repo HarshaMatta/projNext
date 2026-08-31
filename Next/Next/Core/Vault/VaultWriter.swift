@@ -91,9 +91,25 @@ nonisolated final class VaultWriter: ConflictSafeWriting, @unchecked Sendable {
             let updated: Data
         }
 
-        let grouped = Dictionary(grouping: mutations, by: { $0.fileURL.standardizedFileURL })
-        let appendGroups = Dictionary(grouping: appends, by: { $0.fileURL.standardizedFileURL })
-        let deletionGroups = Dictionary(grouping: deletions, by: { $0.fileURL.standardizedFileURL })
+        // When a coordinated root URL is provided, re-derive file URLs relative to it so
+        // that writes land in the correct coordinated location (critical for iCloud).
+        let coordinatedMutations: [ConflictSafeLineMutation]
+        let coordinatedAppends: [TaskLedgerBatchAppend]
+        let coordinatedDeletions: [ConflictSafeLineDeletion]
+        if let rootURL {
+            let remap = Self.urlRemapper(rootURL: rootURL, mutations: mutations, appends: appends, deletions: deletions)
+            coordinatedMutations = remap.mutations
+            coordinatedAppends = remap.appends
+            coordinatedDeletions = remap.deletions
+        } else {
+            coordinatedMutations = mutations
+            coordinatedAppends = appends
+            coordinatedDeletions = deletions
+        }
+
+        let grouped = Dictionary(grouping: coordinatedMutations, by: { $0.fileURL.standardizedFileURL })
+        let appendGroups = Dictionary(grouping: coordinatedAppends, by: { $0.fileURL.standardizedFileURL })
+        let deletionGroups = Dictionary(grouping: coordinatedDeletions, by: { $0.fileURL.standardizedFileURL })
         var staged: [StagedWrite] = []
 
         let affectedURLs = Set(grouped.keys)
@@ -305,5 +321,49 @@ nonisolated final class VaultWriter: ConflictSafeWriting, @unchecked Sendable {
         guard let expectedModificationDate else { return false }
         guard let currentModificationDate else { return true }
         return abs(currentModificationDate.timeIntervalSince(expectedModificationDate)) > 0.001
+    }
+
+    /// Re-derives file URLs from mutations, appends, and deletions so they are relative to
+    /// the coordinated root URL provided by `NSFileCoordinator`. When iCloud or another
+    /// process redirects the root, this ensures writes target the correct coordinated location.
+    private static func urlRemapper(
+        rootURL: URL,
+        mutations: [ConflictSafeLineMutation],
+        appends: [TaskLedgerBatchAppend],
+        deletions: [ConflictSafeLineDeletion]
+    ) -> (mutations: [ConflictSafeLineMutation], appends: [TaskLedgerBatchAppend], deletions: [ConflictSafeLineDeletion]) {
+        func rederived(_ original: URL) -> URL {
+            let rootPath = rootURL.standardizedFileURL.path
+            let originalPath = original.standardizedFileURL.path
+            let rootPrefix = rootPath.hasSuffix("/") ? rootPath : rootPath + "/"
+            guard originalPath.hasPrefix(rootPrefix) else { return original }
+            let relativePath = String(originalPath.dropFirst(rootPrefix.count))
+            return rootURL.appendingPathComponent(relativePath)
+        }
+
+        let remappedMutations = mutations.map { m in
+            ConflictSafeLineMutation(
+                fileURL: rederived(m.fileURL),
+                lineNumber: m.lineNumber,
+                expectedLineHash: m.expectedLineHash,
+                expectedModificationDate: m.expectedModificationDate,
+                updatedLine: m.updatedLine
+            )
+        }
+        let remappedAppends = appends.map { a in
+            TaskLedgerBatchAppend(
+                fileURL: rederived(a.fileURL),
+                lines: a.lines
+            )
+        }
+        let remappedDeletions = deletions.map { d in
+            ConflictSafeLineDeletion(
+                fileURL: rederived(d.fileURL),
+                lineNumber: d.lineNumber,
+                expectedLineHash: d.expectedLineHash,
+                expectedModificationDate: d.expectedModificationDate
+            )
+        }
+        return (remappedMutations, remappedAppends, remappedDeletions)
     }
 }

@@ -102,8 +102,8 @@ struct NextMacCommands: Commands {
 
         // ── Go Menu ────────────────────────────────────────────────────
         CommandMenu("Go") {
-            Button("Schedule") {
-                selectedTab = .schedule
+            Button("Dashboard") {
+                selectedTab = .dashboard
             }
             .keyboardShortcut("1", modifiers: [.command, .shift])
 
@@ -112,10 +112,15 @@ struct NextMacCommands: Commands {
             }
             .keyboardShortcut("2", modifiers: [.command, .shift])
 
+            Button("Schedule") {
+                selectedTab = .schedule
+            }
+            .keyboardShortcut("3", modifiers: [.command, .shift])
+
             Button("AI Chat") {
                 selectedTab = .ai
             }
-            .keyboardShortcut("3", modifiers: [.command, .shift])
+            .keyboardShortcut("4", modifiers: [.command, .shift])
 
             Divider()
 

@@ -36,12 +36,26 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
 @MainActor
 final class AppearanceController: ObservableObject {
     static let storageKey = "Next.appearanceMode"
+    static let locationStorageKey = "Next.locationTheme"
+
+    public static private(set) var current: AppearanceController?
 
     @Published var mode: AppearanceMode {
         didSet {
             defaults.set(mode.rawValue, forKey: storageKey)
         }
     }
+
+    @Published var locationTheme: LocationTheme {
+        didSet {
+            defaults.set(locationTheme.rawValue, forKey: locationStorageKey)
+        }
+    }
+
+    /// Changes whenever the user explicitly applies a location theme. Views use
+    /// this as an identity boundary so color tokens resolved during construction
+    /// are rebuilt as well as environment-driven colors.
+    @Published private(set) var themeRefreshID = UUID()
 
     @Published var isSettingsPresented = false
 
@@ -51,15 +65,28 @@ final class AppearanceController: ObservableObject {
 
     private let defaults: UserDefaults
     private let storageKey: String
+    private let locationStorageKey: String
 
-    init(defaults: UserDefaults = .standard, storageKey: String = "Next.appearanceMode") {
+    init(
+        defaults: UserDefaults = .standard,
+        storageKey: String = "Next.appearanceMode",
+        locationStorageKey: String = "Next.locationTheme"
+    ) {
         self.defaults = defaults
         self.storageKey = storageKey
+        self.locationStorageKey = locationStorageKey
         self.mode = Self.resolveMode(defaults: defaults, storageKey: storageKey)
+        self.locationTheme = Self.resolveLocationTheme(defaults: defaults, storageKey: locationStorageKey)
+        Self.current = self
     }
 
     func presentSettings() {
         isSettingsPresented = true
+    }
+
+    func applyLocationTheme(_ theme: LocationTheme) {
+        locationTheme = theme
+        themeRefreshID = UUID()
     }
 
     static func resolveMode(defaults: UserDefaults, storageKey: String = "Next.appearanceMode") -> AppearanceMode {
@@ -71,5 +98,19 @@ final class AppearanceController: ObservableObject {
         }
 
         return mode
+    }
+
+    static func resolveLocationTheme(
+        defaults: UserDefaults = .standard,
+        storageKey: String = "Next.locationTheme"
+    ) -> LocationTheme {
+        guard
+            let storedValue = defaults.string(forKey: storageKey),
+            let theme = LocationTheme(rawValue: storedValue)
+        else {
+            return .cupertino
+        }
+
+        return theme
     }
 }

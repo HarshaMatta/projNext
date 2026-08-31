@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The interactive core of a task row. Completion feedback is rendered locally before the
-/// model changes, so a checked row has time to acknowledge the action before it reorders.
+/// The interactive core of a task row. The store-owned task is the only completion state;
+/// the row animates that state instead of maintaining a second, cancellable copy.
 struct TactileTaskRow<Title: View, Trailing: View>: View {
     private struct CompletionKeyframes {
         var scale = 1.0
@@ -15,16 +15,8 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
     private let trailing: () -> Trailing
     private let updateModelCompletion: () -> Void
 
-    @State private var displayedIsCompleted: Bool
-    @State private var pendingModelUpdate: Task<Void, Never>?
-
-    private var modelIsCompleted: Bool {
-        task.isCompletedCheckbox || task.effectiveStatus == .completed
-    }
-
-    /// The local completion state drives immediate checkbox and strike-through feedback.
     private var isCompleted: Bool {
-        displayedIsCompleted
+        task.isCompleted
     }
 
     init(
@@ -41,7 +33,6 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
         self.title = title
         self.trailing = trailing
         self.updateModelCompletion = updateModelCompletion
-        _displayedIsCompleted = State(initialValue: task.isCompletedCheckbox || task.effectiveStatus == .completed)
     }
 
     var body: some View {
@@ -87,55 +78,18 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
                 }
             }
             .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: isCompleted)
+            .minimumTouchTarget()
             .accessibilityLabel(isCompleted ? "Mark task incomplete" : "Mark task complete")
 
-            ZStack(alignment: .leading) {
-                title()
-
-                GeometryReader { proxy in
-                    Path { path in
-                        let y = proxy.size.height / 2
-                        path.move(to: CGPoint(x: 0, y: y))
-                        path.addLine(to: CGPoint(x: proxy.size.width, y: y))
-                    }
-                    .trim(from: 0.0, to: isCompleted ? 1.0 : 0.0)
-                    .stroke(projectColor.opacity(0.8), style: StrokeStyle(lineWidth: 1.25, lineCap: .round))
-                    // Task text strike-through: draws immediately, then the model moves the row after 300ms.
-                    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isCompleted)
-                    .allowsHitTesting(false)
-                }
-            }
-            .layoutPriority(1)
+            title()
+                .strikethrough(isCompleted, color: projectColor.opacity(0.8))
 
             trailing()
-        }
-        .onChange(of: modelIsCompleted) { _, newValue in
-            pendingModelUpdate?.cancel()
-            pendingModelUpdate = nil
-            displayedIsCompleted = newValue
-        }
-        .onDisappear {
-            pendingModelUpdate?.cancel()
         }
     }
 
     private func toggleCompletion() {
-        let desiredCompletion = !isCompleted
-        pendingModelUpdate?.cancel()
-
-        // Local state changes first so the checkbox fill and vector strike-through are never delayed by I/O.
-        displayedIsCompleted = desiredCompletion
-
-        pendingModelUpdate = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard !Task.isCancelled, desiredCompletion == displayedIsCompleted else { return }
-            guard desiredCompletion != modelIsCompleted else { return }
-
-            // The projection sorts completed rows after active rows; animate that final model-driven move.
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                updateModelCompletion()
-            }
-        }
+        HapticFeedbackEngine.shared.checkboxToggle()
+        updateModelCompletion()
     }
 }

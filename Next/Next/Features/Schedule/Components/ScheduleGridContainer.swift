@@ -32,7 +32,8 @@ struct ScheduleGridContainer<Content: View>: View {
         GeometryReader { geometry in
             let resolvedOverlapCount = max(overlapCount, 1)
             // Wi = GridWidth / N, where N is the number of events sharing this time range.
-            let eventWidth = geometry.size.width / CGFloat(resolvedOverlapCount)
+            let rawWidth = geometry.size.width / CGFloat(resolvedOverlapCount)
+            let eventWidth = rawWidth.isFinite ? max(rawWidth, 10) : 10
             let eventOffset = eventWidth * CGFloat(min(max(overlapIndex, 0), resolvedOverlapCount - 1))
             let frame = EventFrame(
                 width: eventWidth,
@@ -41,7 +42,7 @@ struct ScheduleGridContainer<Content: View>: View {
             )
 
             content(eventWidth)
-                .frame(width: eventWidth, alignment: .leading)
+                .frame(width: eventWidth, alignment: .topLeading)
                 .offset(x: eventOffset, y: verticalOffset)
                 // A single implicit spring retargets from the presentation value on interruption,
                 // retaining velocity as overlapping events expand or contract during a gesture.

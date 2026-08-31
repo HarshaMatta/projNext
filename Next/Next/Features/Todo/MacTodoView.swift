@@ -1,13 +1,48 @@
 #if os(macOS)
+import NextCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum MacTodoProjectSectionRow: Identifiable, Hashable {
+    case task(TaskItem)
+    case completedHeader(count: Int)
+
+    var id: String {
+        switch self {
+        case .task(let task):
+            "task:\(task.id)"
+        case .completedHeader:
+            "completed-header"
+        }
+    }
+
+    static func rows(for group: ProjectTaskGroup, showsCompletedTasks: Bool) -> [Self] {
+        let openTasks = group.tasks.filter { !$0.isCompleted }
+        let completedTasks = group.tasks.filter(\.isCompleted)
+        var rows = openTasks.map(Self.task)
+        guard !completedTasks.isEmpty else { return rows }
+        rows.append(.completedHeader(count: completedTasks.count))
+        if showsCompletedTasks {
+            rows.append(contentsOf: completedTasks.map(Self.task))
+        }
+        return rows
+    }
+}
+
 struct MacTodoView: View {
+    private static let widgetDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
     @ObservedObject var workspaceStore: WorkspaceStore
     let startChat: (String) -> Void
     let walkthroughController: WalkthroughController?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
     var denseRowHeight: CGFloat = 30
     var expandedProjectGroups: Set<String> = []
 
@@ -20,10 +55,17 @@ struct MacTodoView: View {
     @State private var draggedTask: TaskItem? = nil
     @State private var editingTask: TaskItem? = nil
     @State private var colorEditingGroup: ProjectTaskGroup? = nil
+    @State private var projectManagementMode: ProjectManagementMode?
     @State private var isExportingTasks = false
     @State private var exportDocument = TaskExportDocument(markdownContent: "")
     @State private var previewURL: URL?
+    @State private var isWidgetTodayFilterActive = false
+    @State private var widgetCategoryFilter: String?
     @FocusState private var isQuickAddFocused: Bool
+
+    private var effectiveOnboardingManager: OnboardingManager? {
+        walkthroughController?.onboardingManager
+    }
 
     init(
         store: WorkspaceStore,
@@ -43,159 +85,46 @@ struct MacTodoView: View {
         dynamicTypeSize.isAccessibilitySize ? max(denseRowHeight, 40) : denseRowHeight
     }
 
+    private var visibleProjectGroups: [ProjectTaskGroup] {
+        guard isWidgetTodayFilterActive else { return workspaceStore.projectTaskGroups }
+        let today = Self.widgetDateFormatter.string(from: .now)
+        return workspaceStore.projectTaskGroups.compactMap { group in
+            let categoryID = WidgetCategoryID.make(from: group.title)
+            guard widgetCategoryFilter == nil || widgetCategoryFilter == categoryID else { return nil }
+            let tasks = group.tasks.filter { $0.scheduledDate == today }
+            guard !tasks.isEmpty else { return nil }
+            return ProjectTaskGroup(id: group.id, title: group.title, tasks: tasks)
+        }
+    }
+
     @State private var selectedTaskIDs: Set<TaskItem.ID> = []
 
     var body: some View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("To-do")
-                            .font(.literarySerif(30, weight: .semibold))
-                            .foregroundStyle(Color.inkPrimary)
+                    quickAddHeader
+                        .spotlightTarget(.captureQuickAdd)
 
-                        // Quick-Add row
-                        HStack(spacing: 12) {
-                            TextField("Add a task...", text: $quickAddDescription)
-                                .focused($isQuickAddFocused)
-                                .onSubmit {
-                                    addQuickTask()
-                                }
-                                .font(.editorialSans(14))
-                                .textFieldStyle(.plain)
-                                .padding(.horizontal, 10)
-                                .frame(minHeight: 32)
-                                .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.emphasisLine)
-
-                            Picker("", selection: $quickAddProject) {
-                                ForEach(availableProjects, id: \.self) { project in
-                                    Text(project).tag(project)
-                                }
+                    if isWidgetTodayFilterActive {
+                        HStack {
+                            Label("Showing today", systemImage: "calendar")
+                            Spacer()
+                            Button("Show all") {
+                                isWidgetTodayFilterActive = false
+                                widgetCategoryFilter = nil
                             }
-                            .pickerStyle(.menu)
-                            .frame(width: 120)
-                            .labelsHidden()
-
-                            Toggle(isOn: $hasDate) {
-                                Image(systemName: "calendar")
-                            }
-                            .toggleStyle(.button)
-                            .help("Schedule date")
-
-                            if hasDate {
-                                DatePicker("", selection: $quickAddDate, displayedComponents: .date)
-                                    .datePickerStyle(.compact)
-                                    .labelsHidden()
-                                    .frame(width: 100)
-                            }
-
-                            Button(action: addQuickTask) {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(Color.inkPrimary)
-                                    .frame(width: 32, height: 32)
-                                    .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine, shadow: true)
-                            }
-                            .buttonStyle(.plain)
                         }
-                        .padding(.vertical, 8)
-                        .padding(.horizontal)
-                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: true)
+                        .padding(10)
+                        .paperCardStyle()
                     }
 
-                    if workspaceStore.projectTaskGroups.isEmpty {
+                    if visibleProjectGroups.isEmpty {
                         Text("No tasks found.")
                             .foregroundColor(.secondary)
                     } else {
-                        ForEach(workspaceStore.projectTaskGroups) { group in
-                            let openTasks = group.tasks.filter { !$0.isCompletedCheckbox && $0.effectiveStatus != .completed }
-                            let completedTasks = group.tasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }
-
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    Image(systemName: "chevron.right")
-                                        .rotationEffect(uiExpandedProjectGroups.contains(group.title) ? .degrees(90) : .degrees(0))
-                                        .foregroundColor(.secondary)
-                                        .font(.system(size: 11, weight: .bold))
-
-                                    Text(group.title)
-                                        .font(.literarySerif(20, weight: .semibold))
-                                        .foregroundStyle(Color.inkPrimary)
-
-                                    Spacer()
-
-                                    Text("\(openTasks.count) tasks")
-                                        .font(.organicMono(10, weight: .medium))
-                                        .foregroundStyle(Color.inkMuted)
-                                }
-                                .contentShape(Rectangle())
-                                .contextMenu {
-                                    Button("Edit Project Color…") {
-                                        colorEditingGroup = group
-                                    }
-                                    Button("Ask AI about this Project") {
-                                        startChat(TodoAIHandoffPrompt.project(group.title))
-                                    }
-                                }
-                                .onTapGesture {
-                                    PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                                        if uiExpandedProjectGroups.contains(group.title) {
-                                            uiExpandedProjectGroups.remove(group.title)
-                                        } else {
-                                            uiExpandedProjectGroups.insert(group.title)
-                                        }
-                                    }
-                                }
-                                .padding(.bottom, 4)
-
-                                if uiExpandedProjectGroups.contains(group.title) {
-                                    LazyVStack(spacing: 0) {
-                                        ForEach(openTasks) { task in
-                                            taskRow(task, in: group)
-                                        }
-
-                                        if !completedTasks.isEmpty {
-                                            Divider()
-                                                .padding(.vertical, 8)
-
-                                            HStack(spacing: 7) {
-                                                Image(systemName: "chevron.right")
-                                                    .rotationEffect(uiExpandedCompletedGroups.contains(group.title) ? .degrees(90) : .degrees(0))
-                                                    .foregroundStyle(Color.inkMuted)
-                                                    .font(.system(size: 10, weight: .bold))
-
-                                                Text("Completed")
-                                                    .font(.editorialSans(13, weight: .medium))
-                                                    .foregroundStyle(Color.inkSecondary)
-
-                                                Spacer()
-
-                                                Text(String(completedTasks.count))
-                                                    .font(.organicMono(10, weight: .medium))
-                                                    .foregroundStyle(Color.inkMuted)
-                                            }
-                                            .contentShape(Rectangle())
-                                            .onTapGesture {
-                                                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                                                    if uiExpandedCompletedGroups.contains(group.title) {
-                                                        uiExpandedCompletedGroups.remove(group.title)
-                                                    } else {
-                                                        uiExpandedCompletedGroups.insert(group.title)
-                                                    }
-                                                }
-                                            }
-
-                                            if uiExpandedCompletedGroups.contains(group.title) {
-                                                ForEach(completedTasks) { task in
-                                                    taskRow(task, in: group)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            .padding()
-                            .paperCardStyle()
+                        ForEach(visibleProjectGroups) { group in
+                            projectGroupSection(group)
                         }
                     }
                 }
@@ -219,33 +148,6 @@ struct MacTodoView: View {
             }
         }
         .background(Color.canvas)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("Export Tasks") {
-                        exportDocument = TaskExportDocument(
-                            markdownContent: TaskExportBuilder.markdown(
-                                from: workspaceStore.allTasks,
-                                projectTitle: "Next"
-                            )
-                        )
-                        isExportingTasks = true
-                    }
-                    Button("Quick Look Export") {
-                        do {
-                            previewURL = try TaskExportBuilder.temporaryMarkdownFile(
-                                from: workspaceStore.allTasks,
-                                projectTitle: "Next"
-                            )
-                        } catch {
-                            workspaceStore.emitBanner("Unable to preview task export")
-                        }
-                    }
-                } label: {
-                    Label("Export Tasks", systemImage: "square.and.arrow.up")
-                }
-            }
-        }
         .fileExporter(
             isPresented: $isExportingTasks,
             document: exportDocument,
@@ -259,6 +161,9 @@ struct MacTodoView: View {
         .sheet(item: $previewURL) { url in
             MacQuickLookPreview(url: url)
                 .frame(minWidth: 640, minHeight: 480)
+        }
+        .sheet(item: $projectManagementMode) { mode in
+            ProjectManagementSheet(mode: mode, workspaceStore: workspaceStore)
         }
         .popover(item: $editingTask) { task in
             MacTaskEditorPopover(
@@ -274,6 +179,14 @@ struct MacTodoView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .macFocusQuickAdd)) { _ in
             isQuickAddFocused = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .widgetDeepLinkReceived)) { note in
+            guard let route = note.object as? WidgetDeepLink,
+                  case .todoToday(let categoryID) = route
+            else { return }
+            isWidgetTodayFilterActive = true
+            widgetCategoryFilter = categoryID
+            uiExpandedProjectGroups = Set(visibleProjectGroups.map(\.title))
         }
         .onAppear {
             if expandedProjectGroups.isEmpty {
@@ -298,7 +211,242 @@ struct MacTodoView: View {
     }
 
     @ViewBuilder
-    private func taskRow(_ task: TaskItem, in group: ProjectTaskGroup) -> some View {
+    private var quickAddHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ContentHeader(title: "To-do") {
+                Spacer()
+                Menu {
+                    Button("Export tasks") {
+                        exportDocument = TaskExportDocument(
+                            markdownContent: TaskExportBuilder.markdown(
+                                from: workspaceStore.allTasks,
+                                projectTitle: "Next"
+                            )
+                        )
+                        isExportingTasks = true
+                    }
+                    Button("Quick Look export") {
+                        do {
+                            previewURL = try TaskExportBuilder.temporaryMarkdownFile(
+                                from: workspaceStore.allTasks,
+                                projectTitle: "Next"
+                            )
+                        } catch {
+                            workspaceStore.emitBanner("Unable to preview task export")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .accessibilityLabel("Export tasks")
+            }
+
+            HStack(spacing: 12) {
+                TextField("Add a task...", text: $quickAddDescription)
+                    .focused($isQuickAddFocused)
+                    .onSubmit {
+                        addQuickTask()
+                    }
+                    .font(.editorialSans(14))
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 32)
+                    .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.emphasisLine)
+
+                Menu {
+                    ForEach(availableProjects, id: \.self) { project in
+                        Button(project) {
+                            quickAddProject = project
+                        }
+                    }
+                    Divider()
+                    Button {
+                        projectManagementMode = .create
+                    } label: {
+                        Label("New Project…", systemImage: "folder.badge.plus")
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(quickAddProject)
+                            .lineLimit(1)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .font(.editorialSans(14))
+                    .foregroundStyle(Color.inkPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .menuStyle(.borderlessButton)
+                .frame(width: 140)
+                .accessibilityLabel("Task project: \(quickAddProject)")
+                .help("Choose a project or create a new one")
+                .contextMenu {
+                    Button {
+                        projectManagementMode = .create
+                    } label: {
+                        Label("New Project…", systemImage: "folder.badge.plus")
+                    }
+                }
+
+                Button {
+                    projectManagementMode = .create
+                } label: {
+                    Image(systemName: "folder.badge.plus")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("New Project")
+                .help("Create a new project")
+
+                Toggle(isOn: $hasDate) {
+                    Image(systemName: "calendar")
+                }
+                .toggleStyle(.button)
+                .help("Schedule date")
+
+                if hasDate {
+                    DatePicker("", selection: $quickAddDate, displayedComponents: .date)
+                        .datePickerStyle(.compact)
+                        .labelsHidden()
+                        .frame(width: 100)
+                }
+
+                Button(action: addQuickTask) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color.inkPrimary)
+                        .frame(width: 32, height: 32)
+                        .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine, shadow: true)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal)
+            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: true)
+        }
+    }
+
+    @ViewBuilder
+    private func projectGroupSection(_ group: ProjectTaskGroup) -> some View {
+        let openTasks = group.tasks.filter { !$0.isCompleted }
+        let sectionRows = MacTodoProjectSectionRow.rows(
+            for: group,
+            showsCompletedTasks: uiExpandedCompletedGroups.contains(group.title)
+        )
+        let palette = ProjectAccentCatalog.shared.palette(for: group.title)
+        let titleColor = palette == .none
+            ? Color.inkPrimary
+            : PaperTheme.color(for: palette, isLight: colorScheme != .dark)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(uiExpandedProjectGroups.contains(group.title) ? .degrees(90) : .degrees(0))
+                    .foregroundColor(Color.inkMuted)
+                    .font(.system(size: 11, weight: .bold))
+
+                Text(group.title)
+                    .font(.literarySerif(20, weight: .semibold))
+                    .foregroundStyle(titleColor)
+
+                Spacer()
+
+                Text("\(openTasks.count) tasks")
+                    .font(.organicMono(10, weight: .medium))
+                    .foregroundStyle(Color.inkMuted)
+            }
+            .spotlightTarget(.captureProjectColor)
+            .contentShape(Rectangle())
+            .contextMenu {
+                Button("Edit Project Color…") {
+                    colorEditingGroup = group
+                }
+                Button("Manage Project…") {
+                    projectManagementMode = .manage(group.title)
+                }
+                Button("Ask AI about this Project") {
+                    startChat(TodoAIHandoffPrompt.project(group.title))
+                }
+            }
+            .onTapGesture {
+                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                    if uiExpandedProjectGroups.contains(group.title) {
+                        uiExpandedProjectGroups.remove(group.title)
+                    } else {
+                        uiExpandedProjectGroups.insert(group.title)
+                    }
+                }
+            }
+            .padding(.bottom, 4)
+
+            if uiExpandedProjectGroups.contains(group.title) {
+                if sectionRows.isEmpty {
+                    Text("No tasks yet")
+                        .font(.editorialSans(13))
+                        .foregroundStyle(Color.inkMuted)
+                        .padding(.vertical, 8)
+                        .padding(.leading, 18)
+                } else {
+                    LazyVStack(spacing: 0) {
+                        ForEach(sectionRows) { row in
+                            switch row {
+                            case .task(let task):
+                                taskRow(task, in: group)
+                            case .completedHeader(let count):
+                                completedSectionHeader(projectTitle: group.title, count: count)
+                            }
+                        }
+                    }
+                    .animation(
+                        PaperMotion.animation(
+                            .spring(response: 0.35, dampingFraction: 0.85),
+                            reduceMotion: reduceMotion
+                        ),
+                        value: sectionRows.map(\.id)
+                    )
+                }
+            }
+        }
+        .padding()
+        .paperCardStyle()
+    }
+
+    @ViewBuilder
+    private func completedSectionHeader(projectTitle: String, count: Int) -> some View {
+        VStack(spacing: 0) {
+            Divider()
+                .padding(.vertical, 8)
+
+            HStack(spacing: 7) {
+                Image(systemName: "chevron.right")
+                    .rotationEffect(uiExpandedCompletedGroups.contains(projectTitle) ? .degrees(90) : .degrees(0))
+                    .foregroundStyle(Color.inkMuted)
+                    .font(.system(size: 10, weight: .bold))
+
+                Text("Completed")
+                    .font(.editorialSans(13, weight: .medium))
+                    .foregroundStyle(Color.inkSecondary)
+
+                Spacer()
+
+                Text(String(count))
+                    .font(.organicMono(10, weight: .medium))
+                    .foregroundStyle(Color.inkMuted)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                    if uiExpandedCompletedGroups.contains(projectTitle) {
+                        uiExpandedCompletedGroups.remove(projectTitle)
+                    } else {
+                        uiExpandedCompletedGroups.insert(projectTitle)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func taskRow(_ taskSnapshot: TaskItem, in group: ProjectTaskGroup) -> some View {
+        let task = workspaceStore.task(for: taskSnapshot.id) ?? taskSnapshot
         MacTaskRow(
             task: task,
             projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
@@ -322,8 +470,8 @@ struct MacTodoView: View {
 
             Divider()
 
-            Button(task.isCompletedCheckbox ? "Mark Incomplete" : "Mark Complete") {
-                workspaceStore.toggleTaskCompletion(task)
+            Button(task.isCompleted ? "Mark Incomplete" : "Mark Complete") {
+                workspaceStore.toggleTaskCompletion(taskID: task.id)
             }
 
             Menu("Move to Project") {
@@ -379,13 +527,17 @@ struct MacTodoView: View {
 
     private func subtaskProgress(for task: TaskItem, in tasks: [TaskItem]) -> (completed: Int, total: Int)? {
         guard !task.subtaskIDs.isEmpty else { return nil }
-        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let byID = Dictionary(uniqueKeysWithValues: workspaceStore.allTasks.map { ($0.id, $0) })
         func descendants(_ id: String) -> [TaskItem] {
             guard let item = byID[id] else { return [] }
             return [item] + item.subtaskIDs.flatMap(descendants)
         }
         let descendants = task.subtaskIDs.flatMap(descendants)
-        return (descendants.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }.count, descendants.count)
+        guard !descendants.isEmpty else { return nil }
+        let completed = descendants.filter(\.isCompleted).count
+        let total = descendants.count
+        guard total > 0 && completed <= total else { return nil }
+        return (completed, total)
     }
 
     func addQuickTask() {
@@ -396,6 +548,7 @@ struct MacTodoView: View {
         let projectParam = quickAddProject == "General" ? nil : quickAddProject
         
         workspaceStore.createTask(description: trimmedDesc, projectTitle: projectParam, scheduledDate: dateParam)
+        effectiveOnboardingManager?.notifyTaskCreated(description: trimmedDesc)
         walkthroughController?.complete(.capture)
         quickAddDescription = ""
         hasDate = false
@@ -405,6 +558,7 @@ struct MacTodoView: View {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         workspaceStore.createTask(description: trimmed, projectTitle: "General", scheduledDate: nil)
+        effectiveOnboardingManager?.notifyTaskCreated(description: trimmed)
         walkthroughController?.complete(.capture)
     }
 
@@ -431,19 +585,26 @@ enum TodoAIHandoffPrompt {
 private struct MacProjectColorPopover: View {
     let group: ProjectTaskGroup
     @ObservedObject var workspaceStore: WorkspaceStore
+    var onboardingManager: OnboardingManager? = nil
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let palette = ProjectAccentCatalog.shared.palette(for: group.title)
+        let titleColor = palette == .none
+            ? Color.inkPrimary
+            : PaperTheme.color(for: palette, isLight: colorScheme != .dark)
         VStack(alignment: .leading, spacing: 16) {
             Text(group.title)
                 .font(.literarySerif(20, weight: .semibold))
-                .foregroundStyle(Color.inkPrimary)
+                .foregroundStyle(titleColor)
 
             ProjectPalettePicker(
                 projectTitle: group.title,
                 selectedPalette: ProjectAccentCatalog.shared.palette(for: group.title)
             ) { palette in
                 workspaceStore.updateProjectColor(for: group.title, to: palette)
+                onboardingManager?.notifyProjectColorChanged()
                 dismiss()
             }
         }
@@ -485,6 +646,7 @@ struct MacTaskRow: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     var indentationLevel: Int = 0
     var subtaskProgress: (completed: Int, total: Int)? = nil
+    var onboardingManager: OnboardingManager? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
@@ -501,18 +663,17 @@ struct MacTaskRow: View {
             Color.clear.frame(width: CGFloat(indentationLevel) * 18)
             // Circular checkbox
             Button(action: {
-                PaperMotion.perform(.spring(response: 0.25, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                    workspaceStore.toggleTaskCompletion(task)
-                }
+                workspaceStore.toggleTaskCompletion(taskID: task.id)
+                onboardingManager?.notifyTaskCompleted()
             }) {
                 ZStack {
-                    if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+                    if task.isCompleted {
                         Circle()
                             .fill(projectColor)
                             .frame(width: 14, height: 14)
                         Image(systemName: "checkmark")
                             .font(.system(size: 8, weight: .bold))
-                            .foregroundColor(Color.surface)
+                            .foregroundColor(.white)
                     } else {
                         Circle()
                             .stroke(projectColor, lineWidth: 1)
@@ -521,21 +682,43 @@ struct MacTaskRow: View {
                 }
                 .frame(width: 20, height: 20)
                 .contentShape(Circle())
+                .animation(
+                    PaperMotion.animation(
+                        .spring(response: 0.25, dampingFraction: 0.8),
+                        reduceMotion: reduceMotion
+                    ),
+                    value: task.isCompleted
+                )
             }
+            .spotlightTarget(.captureTaskCompletion)
             .buttonStyle(.plain)
             
             // Task description
             Text(task.displayDescription)
+                .spotlightTarget(.captureTaskEditor)
                 .font(.editorialSans(13, weight: .medium))
-                .strikethrough(task.isCompletedCheckbox || task.effectiveStatus == .completed, color: Color.inkMuted)
-                .foregroundColor((task.isCompletedCheckbox || task.effectiveStatus == .completed) ? .secondary : .primary)
+                .strikethrough(task.isCompleted, color: Color.inkMuted)
+                .foregroundColor(task.isCompleted ? Color.inkMuted : Color.inkPrimary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .animation(
+                    PaperMotion.animation(
+                        .spring(response: 0.25, dampingFraction: 0.8),
+                        reduceMotion: reduceMotion
+                    ),
+                    value: task.isCompleted
+                )
 
             if let subtaskProgress {
                 Text("\(subtaskProgress.completed)/\(subtaskProgress.total)")
                     .font(.organicMono(9, weight: .semibold))
                     .foregroundColor(.inkSecondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Color.surfaceMuted, in: Capsule())
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             
             // Warnings
@@ -618,6 +801,7 @@ struct MacTaskEditorPopover: View {
     let task: TaskItem
     @ObservedObject var workspaceStore: WorkspaceStore
     let availableProjectTitles: [String]
+    var onboardingManager: OnboardingManager? = nil
     @Environment(\.dismiss) private var dismiss
 
     @State private var draftDescription: String = ""
@@ -663,6 +847,7 @@ struct MacTaskEditorPopover: View {
                     if selectedProjectTitle != task.projectTitle {
                         workspaceStore.moveTask(task, toProject: selectedProjectTitle)
                     }
+                    onboardingManager?.notifyTaskEdited()
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
@@ -777,17 +962,10 @@ struct BulkActionBarView: View {
     }
 
     private func completeSelected() {
-        let parser = MarkdownTaskParser()
         let requests = selectedTasks.map { task -> BatchTaskMutationRequest in
-            var line = task.rawLine.replacingOccurrences(
-                of: #"- \[( |/|x|X)\]"#,
-                with: "- [x]",
-                options: .regularExpression
-            )
-            line = parser.upsertingToken(named: "status", value: "completed", in: line)
             return BatchTaskMutationRequest(
                 task: task,
-                updatedLine: line,
+                updatedLine: task.rawLine,
                 isCompletedCheckbox: true,
                 explicitStatus: .completed,
                 effectiveStatus: .completed,
@@ -875,12 +1053,12 @@ struct ReviewModeView: View {
     }
 
     private var completedTasks: [TaskItem] {
-        workspaceStore.allTasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }
+        workspaceStore.allTasks.filter(\.isCompleted)
     }
 
     private var pastDueTasks: [TaskItem] {
         workspaceStore.allTasks.filter { task in
-            guard !(task.isCompletedCheckbox || task.effectiveStatus == .completed) else { return false }
+            guard !task.isCompleted else { return false }
             guard let date = task.scheduledDate else { return false }
             return date < todayString
         }
@@ -1135,5 +1313,9 @@ struct ReviewModeView: View {
         }
         dismiss()
     }
+}
+
+extension URL: Identifiable {
+    public var id: String { absoluteString }
 }
 #endif

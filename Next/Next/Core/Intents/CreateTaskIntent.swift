@@ -1,6 +1,7 @@
 import AppIntents
 import CoreSpotlight
 import Foundation
+import NextCore
 import WidgetKit
 
 struct CreateTaskIntent: AppIntent, Sendable {
@@ -67,32 +68,22 @@ struct CreateTaskIntent: AppIntent, Sendable {
             targetURL = rootURL.appendingPathComponent("General.tasks.md")
         }
 
-        try await worker.ensureFileExists(at: targetURL)
-
-        let newStableID = UUID().uuidString.lowercased()
         let trimmedDate = scheduledDate?.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTime = scheduledTimeWindow?.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        var line = "- [ ] \(trimmedTitle)"
-        if let trimmedDate, !trimmedDate.isEmpty {
-            line += " [date: \(trimmedDate)] [status: scheduled]"
-        } else {
-            line += " [status: active]"
-        }
-        if let trimmedTime, !trimmedTime.isEmpty {
-            line += " [time: \(trimmedTime)]"
-        }
-
-        let sanitizedLine = parser.sanitizedTaskLine(from: line, stableID: newStableID) ?? "\(line) <!-- id: \(newStableID) -->"
-        let writeResult = try await worker.appendLine(sanitizedLine, to: targetURL, expectedModificationDate: nil)
-
-        if case .conflict = writeResult {
-            throw TaskIntentError.writeConflict
-        }
+        let destination: TaskDestination = resolvedProject == "General" ? .inbox : .project(resolvedProject)
+        let taskWriter = NextCore.TaskWriter(
+            ledger: VaultTaskLedgerAdapter(worker: worker, targetURL: targetURL)
+        )
+        let created = try await taskWriter.createTask(
+            title: trimmedTitle,
+            destination: destination,
+            scheduledDate: trimmedDate,
+            scheduledTimeWindow: trimmedTime
+        )
 
         let effectiveStatusString = (trimmedDate != nil && !trimmedDate!.isEmpty) ? "scheduled" : "active"
         let entity = TaskEntity(
-            id: newStableID,
+            id: created.id,
             title: trimmedTitle,
             project: resolvedProject,
             status: effectiveStatusString,
@@ -106,7 +97,10 @@ struct CreateTaskIntent: AppIntent, Sendable {
             try? await CSSearchableIndex.default().indexAppEntities([entity])
         }
         #endif
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.today.rawValue)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.quickCapture.rawValue)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.todayGlance.rawValue)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.taskProgressLockScreen.rawValue)
 
         return .result(value: entity)
     }

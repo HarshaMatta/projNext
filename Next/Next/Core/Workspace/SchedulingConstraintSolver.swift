@@ -7,39 +7,29 @@ nonisolated enum SchedulingConstraintSolver {
         stagingTasks: [TaskItem],
         targetDates: [String],
         existingSchedule: [String: [ScheduleBlock]],
-        availability: AvailabilityModel = .default
+        availability: AvailabilityModel = .default,
+        projectTitle: String? = nil,
+        maximumTasks: Int? = nil
     ) -> [BatchTaskMutationRequest] {
         // Filter eligible staging tasks
         let eligibleTasks = stagingTasks.filter { task in
             !task.isCompletedCheckbox &&
             task.effectiveStatus != .completed &&
-            task.scheduledTimeWindow == nil
+            task.scheduledTimeWindow == nil &&
+            projectTitle.map {
+                task.projectTitle.normalizedWhitespace().caseInsensitiveCompare($0.normalizedWhitespace()) == .orderedSame
+            } ?? true
         }
 
-        // Sort tasks: Priority P1 > P2 > P3 > P4 > none, then larger estimates first ("big rocks" principle)
-        let sortedTasks = eligibleTasks.sorted { lhs, rhs in
-            let lhsDeadline = lhs.deadline ?? "9999-12-31"
-            let rhsDeadline = rhs.deadline ?? "9999-12-31"
-            if lhsDeadline != rhsDeadline { return lhsDeadline < rhsDeadline }
-            let lhsPriority = lhs.priority?.rank ?? Int.max
-            let rhsPriority = rhs.priority?.rank ?? Int.max
-            if lhsPriority != rhsPriority {
-                return lhsPriority < rhsPriority
-            }
-
-            let lhsEstimate = lhs.estimate ?? 0
-            let rhsEstimate = rhs.estimate ?? 0
-            if lhsEstimate != rhsEstimate {
-                return lhsEstimate > rhsEstimate
-            }
-
-            return lhs.displayDescription < rhs.displayDescription
-        }
+        let sortedTasks = prioritizedTasks(eligibleTasks)
+        let proposalLimit = maximumTasks.map { max(0, $0) }
+        guard proposalLimit != 0 else { return [] }
 
         var proposals: [BatchTaskMutationRequest] = []
         var mutableSchedule = existingSchedule
 
         for task in sortedTasks {
+            if let proposalLimit, proposals.count >= proposalLimit { break }
             let durationMinutes: Int
             if let estimateSeconds = task.estimate, estimateSeconds.isFinite, estimateSeconds > 0 {
                 durationMinutes = max(15, Int(estimateSeconds / 60))
@@ -109,6 +99,28 @@ nonisolated enum SchedulingConstraintSolver {
         }
 
         return proposals
+    }
+
+    static func prioritizedTasks(_ tasks: [TaskItem]) -> [TaskItem] {
+        // Priority P1 > P2 > P3 > P4 > none, then larger estimates first ("big rocks" principle).
+        tasks.sorted { lhs, rhs in
+            let lhsDeadline = lhs.deadline ?? "9999-12-31"
+            let rhsDeadline = rhs.deadline ?? "9999-12-31"
+            if lhsDeadline != rhsDeadline { return lhsDeadline < rhsDeadline }
+            let lhsPriority = lhs.priority?.rank ?? Int.max
+            let rhsPriority = rhs.priority?.rank ?? Int.max
+            if lhsPriority != rhsPriority {
+                return lhsPriority < rhsPriority
+            }
+
+            let lhsEstimate = lhs.estimate ?? 0
+            let rhsEstimate = rhs.estimate ?? 0
+            if lhsEstimate != rhsEstimate {
+                return lhsEstimate > rhsEstimate
+            }
+
+            return lhs.displayDescription < rhs.displayDescription
+        }
     }
 
     private static func isActiveDate(_ value: String, availability: AvailabilityModel) -> Bool {

@@ -10,7 +10,19 @@ final class IntentRouterTests: XCTestCase {
             knownTaskTitles: ["File taxes", "Review budget"]
         )
 
-        XCTAssertEqual(intent, .markComplete(taskTitle: "File taxes"))
+        XCTAssertEqual(intent, .setCompletion(taskTitle: "File taxes", isCompleted: true))
+    }
+
+    func testExactReopenCommandsResolveWithoutProviderIntent() {
+        let knownTitles = ["Send collaborator update"]
+        XCTAssertEqual(
+            router.resolve("reopen Send collaborator update", knownTaskTitles: knownTitles),
+            .setCompletion(taskTitle: "Send collaborator update", isCompleted: false)
+        )
+        XCTAssertEqual(
+            router.resolve("uncomplete send collaborator update", knownTaskTitles: knownTitles),
+            .setCompletion(taskTitle: "Send collaborator update", isCompleted: false)
+        )
     }
 
     func testRelativeAndJudgmentLanguageReturnsNone() {
@@ -93,7 +105,11 @@ final class IntentRouterTests: XCTestCase {
             "Plan my week",
             "Batch schedule my tasks",
             "Auto schedule my backlog",
-            "Organize my week"
+            "Organize my week",
+            "can you schedule all the unscheduled activities in workspace",
+            "schedule everything",
+            "reschedule the backlog",
+            "plan all unscheduled tasks"
         ]
 
         for prompt in prompts {
@@ -103,5 +119,53 @@ final class IntentRouterTests: XCTestCase {
                 "Expected batchSchedule intent for: \(prompt)"
             )
         }
+    }
+
+    func testResponseIntentDoesNotTreatSingleOrConversationalRequestsAsBatchSchedule() {
+        XCTAssertEqual(router.responseIntent(for: "Schedule the dentist tomorrow"), .taskExtraction)
+        XCTAssertEqual(router.responseIntent(for: "Can you explain my backlog?"), .conversation)
+        XCTAssertEqual(router.responseIntent(for: "Schedule an all-day meeting"), .taskExtraction)
+    }
+
+    func testResponseIntentRoutesScopedBatchCompletionAndReopen() {
+        XCTAssertEqual(router.responseIntent(for: "Complete all tasks in Workspace"), .batchComplete)
+        XCTAssertEqual(router.responseIntent(for: "Finish the two backlog items"), .batchComplete)
+        XCTAssertEqual(router.responseIntent(for: "Reopen everything in Archive"), .batchReopen)
+        XCTAssertEqual(router.responseIntent(for: "Uncomplete 3 tasks in Work"), .batchReopen)
+        XCTAssertEqual(router.responseIntent(for: "Mark two tasks not done"), .batchReopen)
+    }
+
+    func testResponseIntentRoutesExplicitVaultQuestionsLocally() {
+        let prompts = [
+            "What's on my schedule?",
+            "What is on the schedule today?",
+            "What do I have to do today?",
+            "What do I have on my schedule?",
+            "What tasks do I have?",
+            "What tasks are due today?",
+            "Do I have any tasks due today?",
+            "Show my tasks for today"
+        ]
+
+        for prompt in prompts {
+            XCTAssertEqual(
+                router.responseIntent(for: prompt),
+                .queryVault,
+                "Expected vault query for: \(prompt)"
+            )
+        }
+    }
+
+    func testResponseIntentKeepsAmbiguousHypotheticalAndCompoundQueriesOutOfVaultFastPath() {
+        XCTAssertEqual(router.responseIntent(for: "What should I do?"), .conversation)
+        XCTAssertEqual(
+            router.responseIntent(for: "What would happen if I didn't do my tasks today?"),
+            .conversation
+        )
+        XCTAssertEqual(
+            router.responseIntent(for: "What's on my schedule, and can you also add a dentist appointment?"),
+            .taskExtraction
+        )
+        XCTAssertEqual(router.responseIntent(for: "Explain my schedule?"), .conversation)
     }
 }

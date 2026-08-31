@@ -79,12 +79,14 @@ final class AITierRouterTests: XCTestCase {
         }
     }
 
+    @available(iOS 26.0, macOS 26.0, *)
     func testFoundationModelEligibilityMapsAvailableToTrue() {
         XCTAssertTrue(
             AppleIntelligenceProvider.isEligible(availability: .available)
         )
     }
 
+    @available(iOS 26.0, macOS 26.0, *)
     func testFoundationModelEligibilityMapsEveryUnavailableReasonToFalse() {
         let reasons: [SystemLanguageModel.Availability.UnavailableReason] = [
             .deviceNotEligible,
@@ -105,7 +107,7 @@ final class AITierRouterTests: XCTestCase {
         let router = AITierRouter(executionModeResolver: { .unavailable })
 
         do {
-            _ = try await router.generateResponse(for: [], context: emptyContext)
+            _ = try await router.generateResponse(for: [], context: emptyContext, kind: .conversation)
             XCTFail("Expected unavailable router to throw")
         } catch {
             XCTAssertEqual(error as? AITierRouter.RouterError, .unavailable)
@@ -122,7 +124,8 @@ final class AITierRouterTests: XCTestCase {
         do {
             _ = try await router.generateResponse(
                 for: [ChatMessage(sender: .user, text: "hello")],
-                context: emptyContext
+                context: emptyContext,
+                kind: .conversation
             )
             XCTFail("Expected cloud provider failure to propagate")
         } catch {
@@ -146,13 +149,98 @@ final class AITierRouterTests: XCTestCase {
 
         let response = try await router.generateResponse(
             for: [ChatMessage(sender: .user, text: "File taxes")],
-            context: emptyContext
+            context: emptyContext,
+            kind: .taskExtraction
         )
 
         guard case let .proposal(proposal) = response else {
             return XCTFail("Expected the injected Apple provider response")
         }
         XCTAssertEqual(proposal, expected)
+    }
+
+    func testCloudRouterForwardsOriginalMessagesAndContextWithoutComposingDuplicateContext() async throws {
+        let provider = CapturingAIProvider(
+            response: .commentary(
+                #"{"tasks":[{"title":"File taxes","project":null,"date":null,"timeWindow":null}]}"#
+            )
+        )
+        let router = AITierRouter(
+            executionModeResolver: { .cloud(.openAI) },
+            cloudProviderFactory: { _ in provider }
+        )
+        let messages = [ChatMessage(sender: .user, text: "File taxes")]
+
+        _ = try await router.generateResponse(
+            for: messages,
+            context: emptyContext,
+            kind: .taskExtraction
+        )
+
+        XCTAssertEqual(provider.messages, messages)
+        XCTAssertEqual(provider.context, emptyContext)
+        XCTAssertEqual(provider.kind, .taskExtraction)
+    }
+
+    func testOpenAIAndGeminiExtractionRetainTextJSONCompatibility() async throws {
+        let json = #"{"tasks":[{"title":"File taxes","project":null,"date":null,"timeWindow":null}]}"#
+        for provider in [AIProvider.openAI, .gemini] {
+            let router = AITierRouter(
+                executionModeResolver: { .cloud(provider) },
+                cloudProviderFactory: { _ in StaticAIProvider(response: .commentary(json)) }
+            )
+
+            let response = try await router.generateResponse(
+                for: [ChatMessage(sender: .user, text: "File taxes")],
+                context: emptyContext,
+                kind: .taskExtraction
+            )
+            guard case let .proposal(proposal) = response else {
+                return XCTFail("Expected text JSON extraction for \(provider)")
+            }
+            XCTAssertEqual(proposal.items.first?.operation, .create)
+            XCTAssertEqual(proposal.items.first?.displayText, "File taxes")
+        }
+    }
+
+    func testCloudConversationRemainsCommentaryWithoutStructuredDecoding() async throws {
+        let router = AITierRouter(
+            executionModeResolver: { .cloud(.openAI) },
+            cloudProviderFactory: { _ in StaticAIProvider(response: .commentary("plain commentary")) }
+        )
+
+        let response = try await router.generateResponse(
+            for: [ChatMessage(sender: .user, text: "Explain the plan")],
+            context: emptyContext,
+            kind: .conversation
+        )
+
+        guard case let .commentary(text) = response else {
+            return XCTFail("Expected commentary response")
+        }
+        XCTAssertEqual(text, "plain commentary")
+    }
+
+    @available(iOS 26.0, macOS 26.0, *)
+    func testAppleExtractionPromptContainsRequestAndContextOnce() {
+        let request = "Create the launch brief"
+        let context = MarkdownTaskParser.CompactedContext(
+            projectTitle: "Workspace",
+            activeLines: ["active-context-line"],
+            flaggedLines: ["flagged-context-line"],
+            droppedArchiveCount: 0
+        )
+        let base = AppleIntelligenceProvider.modelPrompt(
+            messages: [ChatMessage(sender: .user, text: request)],
+            context: context
+        )
+        let prompt = AppleIntelligenceProvider.taskExtractionPrompt(basePrompt: base)
+
+        XCTAssertEqual(prompt.components(separatedBy: request).count - 1, 1)
+        XCTAssertEqual(prompt.components(separatedBy: "active-context-line").count - 1, 1)
+        XCTAssertEqual(prompt.components(separatedBy: "flagged-context-line").count - 1, 1)
+        XCTAssertTrue(prompt.contains("Vault context:"))
+        XCTAssertFalse(prompt.contains("Workspace context:"))
     }
 
     private var emptyContext: MarkdownTaskParser.CompactedContext {
@@ -196,7 +284,8 @@ private struct ThrowingAIProvider: AIProviding {
 
     func generateResponse(
         for messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) async throws -> AIProviderResponse {
         throw error
     }
@@ -207,8 +296,31 @@ private struct StaticAIProvider: AIProviding {
 
     func generateResponse(
         for messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) async throws -> AIProviderResponse {
         response
+    }
+}
+
+private final class CapturingAIProvider: AIProviding {
+    let response: AIProviderResponse
+    private(set) var messages: [ChatMessage] = []
+    private(set) var context: MarkdownTaskParser.CompactedContext?
+    private(set) var kind: AIRequestKind?
+
+    init(response: AIProviderResponse) {
+        self.response = response
+    }
+
+    func generateResponse(
+        for messages: [ChatMessage],
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
+    ) async throws -> AIProviderResponse {
+        self.messages = messages
+        self.context = context
+        self.kind = kind
+        return response
     }
 }

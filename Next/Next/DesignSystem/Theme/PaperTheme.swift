@@ -1,4 +1,10 @@
+import NextCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 
 enum PaperTheme {
     #if os(macOS)
@@ -7,99 +13,112 @@ enum PaperTheme {
     static let cornerRadius: CGFloat = 14
     #endif
     static let borderWidth: CGFloat = 0.5
-    static let canvas = Color("ThemeCanvas")
-    static let surface = Color("ThemeSurface")
-    static let ink = Color("ThemeInkPrimary")
-    static let graphite = Color("ThemeInkSecondary")
-    static let inkMuted = Color("ThemeInkMuted")
-    static let inkSubtle = Color("ThemeInkSubtle")
-    static let inkFaint = Color("ThemeInkFaint")
-    static let disabledInk = Color("ThemeDisabledForeground")
-    static let matcha = Color("ThemeMatcha")
-    /// The sole accent for selected navigation and controls in both paper themes.
-    static let selectionAccent = Color("ThemeAccentPill")
-    static let line = Color("ThemeLine")
-    static let softLine = Color("ThemeSoftLine")
-    static let emphasisLine = Color("ThemeEmphasisLine")
-    static let shadow = Color("ThemeShadow")
-    static let surfaceMuted = Color("ThemeSurfaceMuted")
-    static let surfaceElevated = Color("ThemeSurfaceElevated")
-    static let surfaceOverlay = Color("ThemeSurfaceOverlay")
-    static let surfaceEditor = Color("ThemeSurfaceEditor")
-    static let surfaceAccentSelected = Color("ThemeSurfaceAccentSelected")
-    static let surfaceSuccess = Color("ThemeSurfaceSuccess")
-    static let destructive = Color("ThemeDestructive")
-    static let destructiveStroke = Color("ThemeDestructiveStroke")
-    static let pressedCotton = Color("ThemePressedCotton")
-    static let linen = Color("ThemeLinen")
-    static let warmAlabaster = Color("ThemeWarmAlabaster")
-    static let steelBlue = Color("ThemeSteelBlue")
-    private static func color(fromHex hex: String) -> Color {
-        var hexSanitized = hex.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        if hexSanitized.hasPrefix("#") {
-            hexSanitized.remove(at: hexSanitized.startIndex)
-        }
-        var rgbValue: UInt64 = 0
-        Scanner(string: hexSanitized).scanHexInt64(&rgbValue)
-        let red = Double((rgbValue & 0xFF0000) >> 16) / 255.0
-        let green = Double((rgbValue & 0x00FF00) >> 8) / 255.0
-        let blue = Double(rgbValue & 0x0000FF) / 255.0
-        return Color(red: red, green: green, blue: blue)
+    static let proposalCornerRadius: CGFloat = 14
+    static let controlCornerRadius: CGFloat = 9
+    static let proposalAccentWidth: CGFloat = 3
+    static let sidebarInsetShadowRadius: CGFloat = 6
+
+    private static var activeLocationTheme: LocationTheme {
+        AppearanceController.current?.locationTheme ?? AppearanceController.resolveLocationTheme()
     }
 
-    private static func hexStrings(for palette: ProjectPalette) -> (light: String, dark: String) {
-        switch palette {
-        case .matcha:
-            return ("#76946C", "#617D59")
-        case .terracotta:
-            return ("#D67347", "#B2523B")
-        case .slate:
-            return ("#6B8294", "#54697A")
-        case .warmSand:
-            return ("#C2A678", "#9C855E")
-        case .dustyRose:
-            return ("#C77D8A", "#A96370")
-        case .indigoIris:
-            return ("#827DC7", "#6963A9")
-        case .none:
-            return ("#F2F2F2", "#2C2C2C")
+    private static var activeColorScheme: ColorScheme {
+        switch AppearanceController.current?.mode ?? .system {
+        case .light: return .light
+        case .dark: return .dark
+        case .system:
+            #if os(macOS)
+            let appearance = NSApp?.effectiveAppearance
+            return appearance?.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+            #elseif canImport(UIKit)
+            return UITraitCollection.current.userInterfaceStyle == .dark ? .dark : .light
+            #else
+            return .light
+            #endif
         }
     }
+
+    static var tokens: PaperThemeTokens {
+        activeLocationTheme.themeTokens(for: activeColorScheme)
+    }
+
+    static var canvas: Color { Color(hex: tokens.canvas) }
+    static var surface: Color { Color(hex: tokens.surface) }
+    static var surfaceMuted: Color { Color(hex: tokens.surfaceMuted) }
+    static var surfaceElevated: Color { Color(hex: tokens.surfaceElevated) }
+    static var surfaceOverlay: Color { Color(hex: tokens.surfaceOverlay) }
+    static var surfaceEditor: Color { Color(hex: tokens.surfaceEditor) }
+    static var surfaceAccentSelected: Color { Color(hex: tokens.surfaceSelected) }
+    static var ink: Color { Color(hex: tokens.inkPrimary) }
+    static var graphite: Color { Color(hex: tokens.inkSecondary) }
+    static var inkMuted: Color { Color(hex: tokens.inkMuted) }
+    static var inkSubtle: Color { Color(hex: tokens.inkSubtle) }
+    static var inkFaint: Color { Color(hex: tokens.inkSubtle) }
+    static var disabledInk: Color { Color(hex: tokens.inkMuted) }
+    static var selectionAccent: Color { Color(hex: tokens.accent) }
+    static var accentProposed: Color { Color(hex: tokens.accent) }
+    static var line: Color { Color(hex: tokens.line) }
+    static var softLine: Color { Color(hex: tokens.softLine) }
+    static var emphasisLine: Color { Color(hex: tokens.emphasisLine) }
+    static var shadow: Color { .black.opacity(activeColorScheme == .dark ? 0.32 : 0.10) }
+    static var surfaceSuccess: Color { Color(hex: tokens.success) }
+    static var warning: Color { Color(hex: tokens.warning) }
+    static var warningSurface: Color { Color(hex: tokens.warningSurface) }
+    static var sidebarShade: Color { Color(hex: tokens.sidebarShade) }
+    static var destructive: Color { Color(hex: tokens.destructive) }
+    static var destructiveStroke: Color { Color(hex: tokens.destructiveStroke) }
+
+    // Compatibility names are semantic aliases, not independent asset colors.
+    static var matcha: Color { selectionAccent }
+    static var pressedCotton: Color { surfaceMuted }
+    static var linen: Color { surfaceElevated }
+    static var warmAlabaster: Color { ink }
+    static var steelBlue: Color { selectionAccent }
 
     static func color(for palette: ProjectPalette, isLight: Bool) -> Color {
         if palette == .none {
             return PaperTheme.surfaceMuted
         }
-        let pairs = hexStrings(for: palette)
-        return color(fromHex: isLight ? pairs.light : pairs.dark)
+        if let locationColor = activeLocationTheme.projectColor(for: palette) {
+            return locationColor
+        }
+        return PaperTheme.selectionAccent
     }
 }
 
 extension Color {
-    static let canvas = PaperTheme.canvas
-    static let surface = PaperTheme.surface
-    static let inkPrimary = PaperTheme.ink
-    static let inkSecondary = PaperTheme.graphite
-    static let inkMuted = PaperTheme.inkMuted
-    static let inkSubtle = PaperTheme.inkSubtle
-    static let inkFaint = PaperTheme.inkFaint
-    static let disabledForeground = PaperTheme.disabledInk
-    static let matcha = PaperTheme.matcha
-    static let selectionAccent = PaperTheme.selectionAccent
+    static var canvas: Color { PaperTheme.canvas }
+    static var surface: Color { PaperTheme.surface }
+    static var inkPrimary: Color { PaperTheme.ink }
+    static var inkSecondary: Color { PaperTheme.graphite }
+    static var inkMuted: Color { PaperTheme.inkMuted }
+    static var inkSubtle: Color { PaperTheme.inkSubtle }
+    static var inkFaint: Color { PaperTheme.inkFaint }
+    static var disabledForeground: Color { PaperTheme.disabledInk }
+    static var matcha: Color { PaperTheme.matcha }
+    static var selectionAccent: Color { PaperTheme.selectionAccent }
+    static var accentProposed: Color { PaperTheme.accentProposed }
     // Kept as an alias for existing non-selection decorative uses.
-    static let accentPill = PaperTheme.selectionAccent
-    static let surfaceMuted = PaperTheme.surfaceMuted
-    static let surfaceElevated = PaperTheme.surfaceElevated
-    static let surfaceOverlay = PaperTheme.surfaceOverlay
-    static let surfaceEditor = PaperTheme.surfaceEditor
-    static let surfaceAccentSelected = PaperTheme.surfaceAccentSelected
-    static let surfaceSuccess = PaperTheme.surfaceSuccess
-    static let destructive = PaperTheme.destructive
-    static let destructiveStroke = PaperTheme.destructiveStroke
-    static let pressedCotton = PaperTheme.pressedCotton
-    static let linen = PaperTheme.linen
-    static let warmAlabaster = PaperTheme.warmAlabaster
-    static let steelBlue = PaperTheme.steelBlue
+    static var accentPill: Color { PaperTheme.selectionAccent }
+    static var line: Color { PaperTheme.line }
+    static var softLine: Color { PaperTheme.softLine }
+    static var emphasisLine: Color { PaperTheme.emphasisLine }
+    static var shadow: Color { PaperTheme.shadow }
+    static var surfaceMuted: Color { PaperTheme.surfaceMuted }
+    static var surfaceElevated: Color { PaperTheme.surfaceElevated }
+    static var surfaceOverlay: Color { PaperTheme.surfaceOverlay }
+    static var surfaceEditor: Color { PaperTheme.surfaceEditor }
+    static var surfaceAccentSelected: Color { PaperTheme.surfaceAccentSelected }
+    static var surfaceSuccess: Color { PaperTheme.surfaceSuccess }
+    static var warning: Color { PaperTheme.warning }
+    static var warningSurface: Color { PaperTheme.warningSurface }
+    static var sidebarShade: Color { PaperTheme.sidebarShade }
+    static var destructive: Color { PaperTheme.destructive }
+    static var destructiveStroke: Color { PaperTheme.destructiveStroke }
+    static var pressedCotton: Color { PaperTheme.pressedCotton }
+    static var linen: Color { PaperTheme.linen }
+    static var warmAlabaster: Color { PaperTheme.warmAlabaster }
+    static var steelBlue: Color { PaperTheme.steelBlue }
 
     static func color(for palette: ProjectPalette, isLight: Bool) -> Color {
         PaperTheme.color(for: palette, isLight: isLight)
@@ -163,6 +182,9 @@ private struct PaperSurfaceModifier: ViewModifier {
                         policy.strengthensSeparation ? PaperTheme.emphasisLine : stroke,
                         lineWidth: policy.borderWidth(base: PaperTheme.borderWidth)
                     )
+                    // This is only a visual border. Let controls inside a paper surface
+                    // receive touches on iOS instead of having the overlay intercept them.
+                    .allowsHitTesting(false)
             )
             .shadow(color: shadow ? PaperTheme.shadow : .clear, radius: 2, x: 0, y: 1)
     }
@@ -189,6 +211,8 @@ private struct PaperControlBorderModifier<S: InsettableShape>: ViewModifier {
                 policy.strengthensSeparation ? PaperTheme.emphasisLine : stroke,
                 lineWidth: policy.borderWidth(base: baseWidth)
             )
+            // Keep the decorative border out of the responder chain.
+            .allowsHitTesting(false)
         )
     }
 }

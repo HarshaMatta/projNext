@@ -3,69 +3,81 @@ import SwiftUI
 struct AIChatMessageBubble: View {
     let message: ChatMessage
     @ObservedObject var workspaceStore: WorkspaceStore
-    let confirmProposal: (AITaskProposal) -> Void
+    let confirmProposal: (AITaskProposal) async -> Bool
+    let discardProposal: (UUID) -> Void
+    let regenerateProposal: (UUID) async -> Bool
+    let retryMessage: (UUID) -> Void
 
-    @State private var isHovered = false
+    @State private var proposalForReview: AITaskProposal?
 
     var body: some View {
-        Group {
+        HStack {
             if message.sender == .user {
-                messageContent
-                    .padding(.vertical, 10)
-                    .padding(.horizontal, 14)
-                    .background(Color.surfaceElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .frame(maxWidth: 440, alignment: .trailing)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                Spacer(minLength: 40)
+                userMessage
+            } else if let proposal = message.proposal {
+                proposalMessage(proposal)
+                Spacer(minLength: 40)
             } else {
-                messageContent
-                    .padding(.vertical, 10)
-                    .padding(.leading, 14)
-                    .padding(.trailing, 16)
-                    .overlay(alignment: .leading) {
-                        Rectangle()
-                            .fill(Color.accentPill)
-                            .frame(width: 2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                assistantMessage
+                Spacer(minLength: 40)
             }
         }
-        .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
+        .padding(.vertical, 6)
+        .sheet(item: $proposalForReview) { proposal in
+            AIProposalReviewSheet(
+                proposal: proposal,
+                workspaceStore: workspaceStore,
+                confirmProposal: confirmProposal,
+                regenerateProposal: regenerateProposal
+            )
+        }
     }
 
-    private var messageContent: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(senderLabel)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(Color.inkMuted)
+    private var userMessage: some View {
+        messageBody
+            .frame(maxWidth: AIWorkspaceLayout.messageMaximumWidth, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+    }
 
-                Spacer()
+    private var assistantMessage: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            messageBody
 
-                Text(message.timestamp.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color.inkSecondary)
-
-                if isHovered {
-                    Button {
-                        AIWorkspacePasteboard.copy(message.text)
-                        AIWorkspaceHaptics.selection()
-                    } label: {
-                        Image(systemName: "doc.on.doc")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color.inkMuted)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Copy message")
-                    .transition(.opacity)
+            if let failure = message.failure, failure.allowsRetry {
+                Button("Retry") {
+                    retryMessage(message.id)
                 }
+                .font(.editorialSans(12, weight: .semibold))
+                .buttonStyle(.bordered)
             }
+        }
+        .padding(12)
+        .frame(maxWidth: AIWorkspaceLayout.messageMaximumWidth, alignment: .leading)
+        .paperCardStyle()
+    }
 
+    private func proposalMessage(_ proposal: AITaskProposal) -> some View {
+        AIProposalSummaryCard(
+            proposal: proposal,
+            workspaceStore: workspaceStore,
+            review: { proposalForReview = proposal },
+            discard: { discardProposal(proposal.id) }
+        )
+        .frame(maxWidth: AIWorkspaceLayout.messageMaximumWidth, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var messageBody: some View {
+        let alignment: HorizontalAlignment = message.sender == .user ? .trailing : .leading
+
+        return VStack(alignment: alignment, spacing: 4) {
             if !message.text.isEmpty {
                 Text(message.text)
-                    .font(.body)
+                    .font(.editorialSans(14, weight: .regular))
                     .foregroundStyle(Color.inkPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(message.sender == .user ? .trailing : .leading)
+                    .frame(maxWidth: .infinity, alignment: message.sender == .user ? .trailing : .leading)
                     .textSelection(.enabled)
             }
 
@@ -73,19 +85,38 @@ struct AIChatMessageBubble: View {
                 AICommandCodeBlock(command: AIWorkspaceLayout.verificationCommand)
             }
 
-            if let proposal = message.proposal {
-                AIProposalCardView(proposal: proposal, workspaceStore: workspaceStore) { selectedProposal in
-                    confirmProposal(selectedProposal)
-                }
-            }
+            Text(message.timestamp.relativeTimestampLabel)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
+}
 
-    private var senderLabel: String {
-        switch message.sender {
-        case .user: "You"
-        case .assistant: "Assistant"
-        case .system: "System"
+private struct AIProposalReviewSheet: View {
+    let proposal: AITaskProposal
+    @ObservedObject var workspaceStore: WorkspaceStore
+    let confirmProposal: (AITaskProposal) async -> Bool
+    let regenerateProposal: (UUID) async -> Bool
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            AIProposalCardView(
+                proposal: proposal,
+                workspaceStore: workspaceStore,
+                confirm: confirmProposal,
+                regenerate: { await regenerateProposal(proposal.id) },
+                close: { dismiss() }
+            )
+            #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            #endif
         }
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #elseif os(macOS)
+        .frame(minWidth: 480, minHeight: 560)
+        #endif
     }
 }

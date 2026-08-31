@@ -42,4 +42,23 @@ final class AppGroupBookmarkMigrationTests: XCTestCase {
         XCTAssertNil(appGroup.data(forKey: key))
         XCTAssertNil(standard.data(forKey: key))
     }
+
+    func testMigrationRetainsStandardWhenAppGroupIsNil() throws {
+        let standard = try XCTUnwrap(UserDefaults(suiteName: "test.standard.\(UUID().uuidString)"))
+        defer {
+            standard.removePersistentDomain(forName: standard.description)
+        }
+
+        let dummyData = "testBookmarkData".data(using: .utf8)!
+        let key = "Next.vaultBookmarkData"
+        standard.set(dummyData, forKey: key)
+
+        AppGroupBookmarkMigration.migrateIfNeeded(
+            standardDefaults: standard,
+            appGroupDefaults: nil,
+            key: key
+        )
+
+        XCTAssertEqual(standard.data(forKey: key), dummyData)
+    }
 }

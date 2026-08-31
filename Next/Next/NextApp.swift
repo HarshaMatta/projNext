@@ -19,11 +19,15 @@ struct NextApp: App {
         #if os(macOS)
         WindowGroup {
             ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
+                .frame(minWidth: 840, minHeight: 560)
+                .id(appearanceController.themeRefreshID)
+                .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
                 .sheet(isPresented: $appearanceController.isSettingsPresented) {
                     SettingsSheet()
+                        .locationThemed()
                         .environmentObject(appearanceController)
                         .environmentObject(walkthroughController)
                         .preferredColorScheme(appearanceController.preferredColorScheme)
@@ -39,7 +43,6 @@ struct NextApp: App {
                     handoffController.continueActivity(activity)
                 }
         }
-        .windowResizability(.contentMinSize)
         .commands {
             NextMacCommands(
                 store: workspaceStore,
@@ -50,6 +53,7 @@ struct NextApp: App {
 
         Settings {
             SettingsSheet()
+                .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
@@ -58,16 +62,20 @@ struct NextApp: App {
 
         MenuBarExtra("Next", systemImage: "checkmark.circle") {
             MenuBarExtraContentView(workspaceStore: workspaceStore)
+                .locationThemed()
         }
         .menuBarExtraStyle(.window)
         #else
         WindowGroup {
             ContentView(workspaceStore: workspaceStore)
+                .id(appearanceController.themeRefreshID)
+                .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
                 .sheet(isPresented: $appearanceController.isSettingsPresented) {
                     SettingsSheet()
+                        .locationThemed()
                         .environmentObject(appearanceController)
                         .environmentObject(walkthroughController)
                         .preferredColorScheme(appearanceController.preferredColorScheme)

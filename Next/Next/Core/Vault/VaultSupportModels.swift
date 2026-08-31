@@ -147,10 +147,12 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
     case invalidRolled
     case invalidPriority
     case invalidEstimate
+    case invalidSpent
     case invalidDeadline
     case invalidTimeZone
     case invalidRecurrenceAnchor
     case invalidCompletedAt
+    case completionMismatch
 
     var id: String { rawValue }
 
@@ -161,10 +163,12 @@ nonisolated enum TaskFormatWarning: String, Codable, Identifiable, Sendable {
         case .invalidRolled: "Rolled"
         case .invalidPriority: "Priority"
         case .invalidEstimate: "Estimate"
+        case .invalidSpent: "Spent"
         case .invalidDeadline: "Deadline"
         case .invalidTimeZone: "Timezone"
         case .invalidRecurrenceAnchor: "Repeat anchor"
         case .invalidCompletedAt: "Completed at"
+        case .completionMismatch: "Checkbox/status"
         }
     }
 }
@@ -207,6 +211,8 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
     let priority: TaskPriority?
     /// Estimated effort in seconds, persisted in Markdown as an `estimate` token.
     let estimate: TimeInterval?
+    /// Actual effort spent in seconds, persisted in Markdown as a `spent` token.
+    let spent: TimeInterval?
     let warnings: [TaskFormatWarning]
     let isGeneralTask: Bool
     let parentID: String?
@@ -240,6 +246,7 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
         isRolled: Bool,
         priority: TaskPriority? = nil,
         estimate: TimeInterval? = nil,
+        spent: TimeInterval? = nil,
         warnings: [TaskFormatWarning] = [],
         isGeneralTask: Bool = false,
         parentID: String? = nil,
@@ -271,6 +278,7 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
         self.isRolled = isRolled
         self.priority = priority
         self.estimate = estimate
+        self.spent = spent
         self.deadline = deadline
         self.timeZoneIdentifier = timeZoneIdentifier
         self.warnings = warnings
@@ -286,6 +294,14 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
 
     var hasScheduledTime: Bool {
         scheduledDate != nil && scheduledTimeWindow != nil
+    }
+
+    /// Checkbox-backed completion truth used by every UI and projection.
+    ///
+    /// `effectiveStatus` remains useful for active/scheduled lifecycle state, but must
+    /// never independently make an unchecked Markdown task appear completed.
+    var isCompleted: Bool {
+        isCompletedCheckbox
     }
 
     @inline(never)
@@ -308,15 +324,51 @@ nonisolated struct TaskItem: Identifiable, Hashable, Sendable {
 
 nonisolated extension TaskItem {
     func replacingHierarchy(parentID: String?, subtaskIDs: [String]) -> TaskItem {
-        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
+        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, spent: spent, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
     }
 
     func replacingID(with id: String) -> TaskItem {
-        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
+        TaskItem(id: id, stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, spent: spent, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
     }
 
     func replacingSourceFileURL(with sourceFileURL: URL) -> TaskItem {
-        TaskItem(id: stableID ?? "\(sourceFileURL.path)#\(sourceLineNumber)", stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
+        TaskItem(id: stableID ?? "\(sourceFileURL.path)#\(sourceLineNumber)", stableID: stableID, rawLine: rawLine, displayDescription: displayDescription, projectTitle: projectTitle, sourceFileURL: sourceFileURL, sourceLineNumber: sourceLineNumber, sourceLineHash: sourceLineHash, sourceFileModificationDate: sourceFileModificationDate, isCompletedCheckbox: isCompletedCheckbox, explicitStatus: explicitStatus, effectiveStatus: effectiveStatus, scheduledDate: scheduledDate, scheduledTimeWindow: scheduledTimeWindow, scheduledTimeBlock: scheduledTimeBlock, rolledCount: rolledCount, isRolled: isRolled, priority: priority, estimate: estimate, spent: spent, warnings: warnings, isGeneralTask: isGeneralTask, parentID: parentID, subtaskIDs: subtaskIDs, recurrence: recurrence, tags: tags, links: links, deadline: deadline, timeZoneIdentifier: timeZoneIdentifier, recurrenceAnchor: recurrenceAnchor, completedAt: completedAt)
+    }
+
+    func replacingPersistenceMetadata(with persistedTask: TaskItem) -> TaskItem {
+        TaskItem(
+            id: id,
+            stableID: stableID ?? persistedTask.stableID,
+            rawLine: rawLine,
+            displayDescription: displayDescription,
+            projectTitle: projectTitle,
+            sourceFileURL: persistedTask.sourceFileURL,
+            sourceLineNumber: persistedTask.sourceLineNumber,
+            sourceLineHash: persistedTask.sourceLineHash,
+            sourceFileModificationDate: persistedTask.sourceFileModificationDate,
+            isCompletedCheckbox: isCompletedCheckbox,
+            explicitStatus: explicitStatus,
+            effectiveStatus: effectiveStatus,
+            scheduledDate: scheduledDate,
+            scheduledTimeWindow: scheduledTimeWindow,
+            scheduledTimeBlock: scheduledTimeBlock,
+            rolledCount: rolledCount,
+            isRolled: isRolled,
+            priority: priority,
+            estimate: estimate,
+            spent: spent,
+            warnings: warnings,
+            isGeneralTask: persistedTask.isGeneralTask,
+            parentID: parentID,
+            subtaskIDs: subtaskIDs,
+            recurrence: recurrence,
+            tags: tags,
+            links: links,
+            deadline: deadline,
+            timeZoneIdentifier: timeZoneIdentifier,
+            recurrenceAnchor: recurrenceAnchor,
+            completedAt: completedAt
+        )
     }
 }
 
@@ -431,16 +483,89 @@ nonisolated enum SenderType: String, Codable, Sendable {
 nonisolated enum AITaskProposalOperation: String, Codable, Hashable, Sendable {
     case create
     case scheduleExisting
+    case completeExisting
+    case reopenExisting
+    case createProject
+    case renameProject
+    case deleteProject
+}
+
+nonisolated extension AITaskProposalOperation {
+    var isProjectMutation: Bool {
+        switch self {
+        case .createProject, .renameProject, .deleteProject: true
+        default: false
+        }
+    }
+}
+
+nonisolated enum AITaskProposalDisposition: String, Codable, Hashable, Sendable {
+    case pending
+    case approved
+    case discarded
+}
+
+nonisolated enum AIProposalValidationState: String, Codable, Hashable, Sendable {
+    case verified
+    case needsReview
+    case unresolved
+}
+
+nonisolated enum AIProposalValidationSeverity: String, Codable, Hashable, Sendable {
+    case warning
+    case blocking
+}
+
+nonisolated struct AIProposalValidationIssue: Identifiable, Codable, Hashable, Sendable {
+    let id: UUID
+    let code: String
+    let message: String
+    let severity: AIProposalValidationSeverity
+    let itemID: UUID?
+
+    init(
+        id: UUID = UUID(),
+        code: String,
+        message: String,
+        severity: AIProposalValidationSeverity,
+        itemID: UUID? = nil
+    ) {
+        self.id = id
+        self.code = code
+        self.message = message
+        self.severity = severity
+        self.itemID = itemID
+    }
+}
+
+nonisolated struct AIProposalProvenance: Codable, Hashable, Sendable {
+    let providerID: String
+    let modelName: String
+    let requestHash: String
+}
+
+nonisolated struct AITaskProposalScopeMetadata: Codable, Hashable, Sendable {
+    let scope: ResolvedTaskScope
+    let requestedCount: Int?
+    let resolvedCount: Int
+
+    init(scope: ResolvedTaskScope, requestedCount: Int?, resolvedCount: Int) {
+        self.scope = scope
+        self.requestedCount = requestedCount
+        self.resolvedCount = resolvedCount
+    }
 }
 
 nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
-    let displayText: String
-    let proposedTaskLine: String
-    let preferredProjectTitle: String?
+    var displayText: String
+    var proposedTaskLine: String
+    var preferredProjectTitle: String?
     let isSelected: Bool
     let operation: AITaskProposalOperation
     let sourceStableID: String?
+    let sourceProjectTitle: String?
+    let destinationProjectTitle: String?
 
     var targetProject: String {
         let normalizedProject = preferredProjectTitle?.normalizedWhitespace() ?? ""
@@ -453,8 +578,10 @@ nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable
         proposedTaskLine: String,
         preferredProjectTitle: String?,
         isSelected: Bool = true,
-        operation: AITaskProposalOperation = .create,
-        sourceStableID: String? = nil
+        operation: AITaskProposalOperation,
+        sourceStableID: String? = nil,
+        sourceProjectTitle: String? = nil,
+        destinationProjectTitle: String? = nil
     ) {
         self.id = id
         self.displayText = displayText
@@ -463,6 +590,8 @@ nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable
         self.isSelected = isSelected
         self.operation = operation
         self.sourceStableID = sourceStableID
+        self.sourceProjectTitle = sourceProjectTitle
+        self.destinationProjectTitle = destinationProjectTitle
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -473,6 +602,8 @@ nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable
         case isSelected
         case operation
         case sourceStableID
+        case sourceProjectTitle
+        case destinationProjectTitle
     }
 
     init(from decoder: any Decoder) throws {
@@ -482,18 +613,52 @@ nonisolated struct AITaskProposalItem: Identifiable, Codable, Hashable, Sendable
         proposedTaskLine = try container.decode(String.self, forKey: .proposedTaskLine)
         preferredProjectTitle = try container.decodeIfPresent(String.self, forKey: .preferredProjectTitle)
         isSelected = try container.decodeIfPresent(Bool.self, forKey: .isSelected) ?? true
+        // Compatibility migration for conversations persisted before proposal
+        // operations became compiler-required at construction sites.
         operation = try container.decodeIfPresent(AITaskProposalOperation.self, forKey: .operation) ?? .create
         sourceStableID = try container.decodeIfPresent(String.self, forKey: .sourceStableID)
+        sourceProjectTitle = try container.decodeIfPresent(String.self, forKey: .sourceProjectTitle)
+        destinationProjectTitle = try container.decodeIfPresent(String.self, forKey: .destinationProjectTitle)
     }
 }
 
 nonisolated struct AITaskProposal: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let items: [AITaskProposalItem]
+    let disposition: AITaskProposalDisposition
+    let scopeMetadata: AITaskProposalScopeMetadata?
+    let rationale: String?
+    let provenance: AIProposalProvenance?
+    let validationIssues: [AIProposalValidationIssue]
+    let createdAt: Date
+    let updatedAt: Date
 
-    init(id: UUID = UUID(), items: [AITaskProposalItem]) {
+    var validationState: AIProposalValidationState {
+        if validationIssues.contains(where: { $0.severity == .blocking }) { return .unresolved }
+        if !validationIssues.isEmpty { return .needsReview }
+        return .verified
+    }
+
+    init(
+        id: UUID = UUID(),
+        items: [AITaskProposalItem],
+        disposition: AITaskProposalDisposition = .pending,
+        scopeMetadata: AITaskProposalScopeMetadata? = nil,
+        rationale: String? = nil,
+        provenance: AIProposalProvenance? = nil,
+        validationIssues: [AIProposalValidationIssue] = [],
+        createdAt: Date = .now,
+        updatedAt: Date = .now
+    ) {
         self.id = id
         self.items = items
+        self.disposition = disposition
+        self.scopeMetadata = scopeMetadata
+        self.rationale = rationale
+        self.provenance = provenance
+        self.validationIssues = validationIssues
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 
     init(
@@ -509,15 +674,98 @@ nonisolated struct AITaskProposal: Identifiable, Codable, Hashable, Sendable {
                     id: id,
                     displayText: displayText,
                     proposedTaskLine: proposedTaskLine,
-                    preferredProjectTitle: preferredProjectTitle
+                    preferredProjectTitle: preferredProjectTitle,
+                    operation: .create
                 )
             ]
         )
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case items
+        case disposition
+        case scopeMetadata
+        case rationale
+        case provenance
+        case validationIssues
+        case createdAt
+        case updatedAt
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        items = try container.decode([AITaskProposalItem].self, forKey: .items)
+        disposition = try container.decodeIfPresent(AITaskProposalDisposition.self, forKey: .disposition) ?? .pending
+        scopeMetadata = try container.decodeIfPresent(AITaskProposalScopeMetadata.self, forKey: .scopeMetadata)
+        rationale = try container.decodeIfPresent(String.self, forKey: .rationale)
+        provenance = try container.decodeIfPresent(AIProposalProvenance.self, forKey: .provenance)
+        validationIssues = try container.decodeIfPresent([AIProposalValidationIssue].self, forKey: .validationIssues) ?? []
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
+    }
+
     var displayText: String { items.first?.displayText ?? "Task" }
     var proposedTaskLine: String { items.first?.proposedTaskLine ?? "- [ ] Task [status: active]" }
     var preferredProjectTitle: String? { items.first?.preferredProjectTitle }
+}
+
+nonisolated enum AIRequestKind: String, Codable, Hashable, Sendable {
+    case conversation
+    case taskExtraction
+}
+
+nonisolated enum AIRequestFailureKind: String, Codable, Hashable, Sendable {
+    case authentication
+    case rateLimited
+    case connectivity
+    case providerRejected
+    case malformedResponse
+    case unavailableModel
+    case budgetExceeded
+}
+
+nonisolated struct AIRequestFailure: Codable, Hashable, Sendable {
+    let kind: AIRequestFailureKind
+    let originalPrompt: String
+    let statusCode: Int?
+
+    init(kind: AIRequestFailureKind, originalPrompt: String, statusCode: Int? = nil) {
+        self.kind = kind
+        self.originalPrompt = originalPrompt
+        self.statusCode = statusCode
+    }
+
+    var allowsRetry: Bool {
+        switch kind {
+        case .rateLimited, .connectivity, .malformedResponse:
+            true
+        case .providerRejected:
+            statusCode.map { $0 >= 500 } ?? false
+        case .authentication, .unavailableModel, .budgetExceeded:
+            false
+        }
+    }
+
+    var message: String {
+        switch kind {
+        case .authentication:
+            "Your provider rejected the API key. Check AI provider settings and try again."
+        case .rateLimited:
+            "The provider is rate limiting requests right now. You can retry shortly."
+        case .connectivity:
+            "Next couldn't reach the AI provider. Check your connection and retry."
+        case .providerRejected:
+            "The AI provider couldn't complete this request."
+        case .malformedResponse:
+            "The provider returned an invalid structured response. You can retry the request."
+        case .unavailableModel:
+            "The selected AI model is unavailable. Check AI settings or model availability."
+        case .budgetExceeded:
+            "The configured AI usage limit has been reached. Check AI settings before trying again."
+        }
+    }
 }
 
 nonisolated struct ChatMessage: Identifiable, Codable, Hashable, Sendable {
@@ -526,19 +774,22 @@ nonisolated struct ChatMessage: Identifiable, Codable, Hashable, Sendable {
     let text: String
     let timestamp: Date
     let proposal: AITaskProposal?
+    let failure: AIRequestFailure?
 
     init(
         id: UUID = UUID(),
         sender: SenderType,
         text: String,
         timestamp: Date = .now,
-        proposal: AITaskProposal? = nil
+        proposal: AITaskProposal? = nil,
+        failure: AIRequestFailure? = nil
     ) {
         self.id = id
         self.sender = sender
         self.text = text
         self.timestamp = timestamp
         self.proposal = proposal
+        self.failure = failure
     }
 }
 
@@ -585,5 +836,6 @@ nonisolated struct AIConversationEntry: Identifiable, Codable, Hashable, Sendabl
 
 nonisolated enum AIProviderResponse: Sendable {
     case commentary(String)
+    case commentaryFallback(text: String, originalIntent: AIRequestKind)
     case proposal(AITaskProposal)
 }

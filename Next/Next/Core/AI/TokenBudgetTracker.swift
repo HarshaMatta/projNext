@@ -9,7 +9,7 @@ nonisolated struct TokenUsage: Equatable, Sendable {
     }
 }
 
-nonisolated final class TokenBudgetTracker {
+nonisolated final class TokenBudgetTracker: @unchecked Sendable {
     static let shared = TokenBudgetTracker()
 
     enum BudgetError: Error, Equatable {
@@ -23,9 +23,11 @@ nonisolated final class TokenBudgetTracker {
     private let dailyTokenLimit: Int
     private let maxRequestsPerMinute: Int
     private let now: () -> Date
+    private let lock = NSLock()
     private var requestTimestamps: [Date] = []
+    private var storedDailyUsage: Int
 
-    private(set) var dailyUsage: Int
+    var dailyUsage: Int { lock.withLock { storedDailyUsage } }
 
     init(
         dailyTokenLimit: Int = defaultDailyTokenLimit,
@@ -35,7 +37,7 @@ nonisolated final class TokenBudgetTracker {
     ) {
         self.dailyTokenLimit = dailyTokenLimit
         self.maxRequestsPerMinute = maxRequestsPerMinute
-        self.dailyUsage = dailyUsage
+        self.storedDailyUsage = dailyUsage
         self.now = now
     }
 
@@ -51,9 +53,10 @@ nonisolated final class TokenBudgetTracker {
     }
 
     func assertWithinBudget(_ estimate: Int, config: AIServiceConfiguration) throws {
+        try lock.withLock {
         if case .subscriptionProxy = config {
-            guard dailyUsage + estimate <= dailyTokenLimit else {
-                throw BudgetError.overDailyLimit(used: dailyUsage, limit: dailyTokenLimit)
+            guard storedDailyUsage + estimate <= dailyTokenLimit else {
+                throw BudgetError.overDailyLimit(used: storedDailyUsage, limit: dailyTokenLimit)
             }
         }
 
@@ -64,11 +67,29 @@ nonisolated final class TokenBudgetTracker {
         }
 
         requestTimestamps.append(currentDate)
+        }
     }
 
     func reconcile(actual: TokenUsage, config: AIServiceConfiguration) {
-        if case .subscriptionProxy = config {
-            dailyUsage += actual.totalTokens
+        lock.withLock {
+            if case .subscriptionProxy = config {
+                storedDailyUsage += actual.totalTokens
+            }
+        }
+    }
+
+    func preflight(_ request: ModelRequest, capabilities: ModelCapabilities) throws -> Int {
+        let characters = request.context.reduce(0) { $0 + $1.text.count }
+        let conservativeEstimate = max(1, characters / 3)
+        if let limit = capabilities.contextWindowTokens, conservativeEstimate > limit {
+            throw NextModelError.contextTooLarge(observedTokens: conservativeEstimate, limit: limit)
+        }
+        return conservativeEstimate
+    }
+
+    func reconcile(actual: ModelUsage) {
+        lock.withLock {
+            storedDailyUsage += actual.inputTokens + actual.outputTokens
         }
     }
 }

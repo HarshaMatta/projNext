@@ -9,27 +9,14 @@ struct MacSidebarView: View {
     }
 
     @ObservedObject var workspaceStore: WorkspaceStore
-    @State private var localSelectedTab: WorkspaceTab = .todo
+    @Binding var selectedTab: WorkspaceTab
     @State private var sidebarSelection: SidebarSelection? = .tab(.todo)
     @State private var searchText = ""
     @State private var isSearchPresented = false
-    var selectedTabBinding: Binding<WorkspaceTab>? = nil
-
-    init(store: WorkspaceStore) {
-        self.workspaceStore = store
-        self.selectedTabBinding = nil
-    }
 
     init(workspaceStore: WorkspaceStore, selectedTab: Binding<WorkspaceTab>) {
         self.workspaceStore = workspaceStore
-        self.selectedTabBinding = selectedTab
-    }
-
-    private var activeTabBinding: Binding<WorkspaceTab> {
-        selectedTabBinding ?? Binding(
-            get: { localSelectedTab },
-            set: { localSelectedTab = $0 }
-        )
+        self._selectedTab = selectedTab
     }
 
     private var projectTitles: [String] {
@@ -67,6 +54,15 @@ struct MacSidebarView: View {
                     }
                 }
             }
+
+            Section {
+                Link(destination: URL(string: "https://form.typeform.com/to/X2cU7AYA")!) {
+                    Label("Found a bug?", systemImage: "ladybug")
+                        .font(.editorialSans(13))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
         }
         .listStyle(.sidebar)
         .tint(Color.selectionAccent)
@@ -77,13 +73,13 @@ struct MacSidebarView: View {
             prompt: "Search projects"
         )
         .onAppear {
-            sidebarSelection = .tab(activeTabBinding.wrappedValue)
+            sidebarSelection = .tab(selectedTab)
         }
         .onChange(of: sidebarSelection) { _, selection in
             guard case let .tab(tab) = selection else { return }
-            activeTabBinding.wrappedValue = tab
+            selectedTab = tab
         }
-        .onChange(of: activeTabBinding.wrappedValue) { _, tab in
+        .onChange(of: selectedTab) { _, tab in
             guard sidebarSelection != .tab(tab) else { return }
             sidebarSelection = .tab(tab)
         }

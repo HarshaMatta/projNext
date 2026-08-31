@@ -9,6 +9,7 @@ nonisolated enum AppleComputeTier: Equatable, Sendable {
 nonisolated struct AITierRouter: AIProviding {
     enum ExecutionMode: Equatable, Sendable {
         case appleIntelligence(AppleComputeTier)
+        case appleModels
         case cloud(AIProvider)
         case unavailable
     }
@@ -28,21 +29,28 @@ nonisolated struct AITierRouter: AIProviding {
     private let cloudProviderFactory: (AIProvider) -> any AIProviding
     private let appleProviderFactory: () -> any AIProviding
 
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
-
     init(
         executionModeResolver: @escaping () -> ExecutionMode = AITierRouter.executionMode,
         cloudProviderFactory: @escaping (AIProvider) -> any AIProviding = {
-            HybridAIProvider(provider: $0)
+            let provider: any NextModelProvider = switch $0 {
+            case .anthropic: AnthropicModelProvider()
+            case .openAI: OpenAIModelProvider()
+            case .gemini: GeminiModelProvider()
+            #if DEBUG
+            case .testOnly: MockModelProvider()
+            #endif
+            }
+            return NextModelLegacyAdapter(provider: provider, privacyBoundary: .byok($0))
         },
         appleProviderFactory: @escaping () -> any AIProviding = {
-            AppleIntelligenceProvider()
+            if #available(iOS 26.0, macOS 26.0, *) {
+                NextModelLegacyAdapter(
+                    provider: AppleOnDeviceModelProvider(),
+                    privacyBoundary: .localOnly
+                )
+            } else {
+                UnavailableAppleIntelligenceProvider()
+            }
         }
     ) {
         self.executionModeResolver = executionModeResolver
@@ -52,19 +60,37 @@ nonisolated struct AITierRouter: AIProviding {
 
     func generateResponse(
         for messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) async throws -> AIProviderResponse {
         switch executionModeResolver() {
         case let .cloud(provider):
             return try await generateCloudResponse(
                 provider: provider,
                 messages: messages,
-                context: context
+                context: context,
+                kind: kind
             )
         case .appleIntelligence(.onDevice):
             return try await appleProviderFactory().generateResponse(
                 for: messages,
-                context: context
+                context: context,
+                kind: kind
+            )
+        case .appleModels:
+            let request = ModelRequestFactory.makeRequest(
+                messages: messages,
+                context: context,
+                kind: kind,
+                privacyBoundary: .appleModels
+            )
+            let selected = try await ModelProviderRegistry().provider(for: request)
+            let response = try await selected.respond(to: request)
+            return try NextModelLegacyAdapter.legacyResponse(
+                from: response,
+                kind: kind,
+                messages: messages,
+                requestHash: request.deduplicationHash
             )
         case .unavailable:
             throw RouterError.unavailable
@@ -74,23 +100,23 @@ nonisolated struct AITierRouter: AIProviding {
     private func generateCloudResponse(
         provider: AIProvider,
         messages: [ChatMessage],
-        context: MarkdownTaskParser.CompactedContext
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
     ) async throws -> AIProviderResponse {
         let userPrompt = messages.last(where: { $0.sender == .user })?.text
             ?? messages.last?.text
             ?? ""
         let response = try await cloudProviderFactory(provider).generateResponse(
-            for: [
-                ChatMessage(
-                    sender: .user,
-                    text: cloudPrompt(for: userPrompt, context: context)
-                )
-            ],
-            context: context
+            for: messages,
+            context: context,
+            kind: kind
         )
+        guard kind == .taskExtraction else { return response }
         switch response {
         case let .commentary(text):
             return try structuredProposal(from: text, originalPrompt: userPrompt)
+        case .commentaryFallback:
+            return response
         case .proposal:
             return response
         }
@@ -109,13 +135,12 @@ nonisolated struct AITierRouter: AIProviding {
         apiKeyLoader: (AIProvider) -> String?,
         appleIntelligenceEligibility: () -> Bool
     ) -> ExecutionMode {
-        guard let preference = AIServiceFactory.sourcePreference(defaults: defaults) else {
+        guard let privacyMode = AIServiceFactory.privacyMode(defaults: defaults) else {
             return .unavailable
         }
 
-        switch preference {
-        case .ownKey:
-            let provider = AIServiceFactory.selectedProvider(defaults: defaults)
+        switch privacyMode {
+        case .byok(let provider):
             guard
                 let apiKey = apiKeyLoader(provider),
                 !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -123,41 +148,27 @@ nonisolated struct AITierRouter: AIProviding {
                 return .unavailable
             }
             return .cloud(provider)
-        case .appleIntelligence:
+        case .localOnly:
             guard appleIntelligenceEligibility() else {
                 return .unavailable
             }
             return .appleIntelligence(.onDevice)
+        case .appleModels:
+            if appleIntelligenceEligibility() { return .appleModels }
+            if #available(iOS 27.0, macOS 27.0, *), PrivateCloudComputeLanguageModel().isAvailable {
+                return .appleModels
+            }
+            return .unavailable
+        case .mock:
+            return .unavailable
         }
     }
 
     static func checkAppleIntelligenceEligibility() -> Bool {
-        AppleIntelligenceProvider.isEligible(
+        guard #available(iOS 26.0, macOS 26.0, *) else { return false }
+        return AppleIntelligenceProvider.isEligible(
             availability: SystemLanguageModel.default.availability
         )
-    }
-
-    private func cloudPrompt(
-        for userPrompt: String,
-        context: MarkdownTaskParser.CompactedContext
-    ) -> String {
-        return """
-        You are a task scheduling parser. Today is \(Self.dateFormatter.string(from: .now)).
-        Return ONLY JSON matching the task-extraction shape in the system instructions.
-
-        Rules:
-        - title must be a short clean action name, never a copy of the user's sentence.
-        - resolve relative dates against today's date.
-        - use 24-hour time only when the user specifies a time.
-        - include one item for each requested task.
-        - leave project null when no project was specified.
-
-        Workspace context:
-        \(context.flaggedLines.joined(separator: "\n"))
-
-        User request:
-        \(userPrompt)
-        """
     }
 
     private func structuredProposal(from response: String, originalPrompt: String) throws -> AIProviderResponse {
@@ -179,4 +190,14 @@ nonisolated struct AITierRouter: AIProviding {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+}
+
+private nonisolated struct UnavailableAppleIntelligenceProvider: AIProviding {
+    func generateResponse(
+        for messages: [ChatMessage],
+        context: MarkdownTaskParser.CompactedContext,
+        kind: AIRequestKind
+    ) async throws -> AIProviderResponse {
+        throw AITierRouter.RouterError.unavailable
+    }
 }

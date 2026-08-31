@@ -75,6 +75,10 @@ nonisolated struct AvailabilityModel: Hashable, Codable, Sendable {
         lunchStartMinutes + lunchDurationMinutes
     }
 
+    var maxWorkingHoursPerDay: Int {
+        max(1, (workEndMinutes - workStartMinutes - lunchDurationMinutes) / 60)
+    }
+
     /// Computes available unblocked time slots (in minutes since midnight) for a given day,
     /// subtracting working hour bounds, protected lunch break, and existing scheduled task blocks.
     func freeTimeWindows(existingBlocks: [ScheduleBlock]) -> [(start: Int, end: Int)] {

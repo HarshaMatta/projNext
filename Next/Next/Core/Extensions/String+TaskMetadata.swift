@@ -1,8 +1,60 @@
 import CryptoKit
 import Foundation
 
+nonisolated enum MarkdownCheckboxMutationError: Error, Equatable, LocalizedError, Sendable {
+    case checkboxNotFound
+    case completionInvariantFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .checkboxNotFound:
+            "The task line does not contain a supported Markdown checkbox."
+        case .completionInvariantFailed:
+            "The task checkbox and completion status could not be updated together."
+        }
+    }
+}
+
+nonisolated enum MarkdownCheckbox {
+    static let regex = try! NSRegularExpression(
+        pattern: #"^\s*-\s+\[( |/|x|X)\]\s*(.*)$"#
+    )
+
+    static func completionState(in rawLine: String) -> Bool? {
+        guard
+            let match = regex.firstMatch(in: rawLine, range: rawLine.nsRange),
+            let stateRange = Range(match.range(at: 1), in: rawLine)
+        else { return nil }
+        return rawLine[stateRange].lowercased() == "x"
+    }
+
+    static func taskBody(in rawLine: String) -> String? {
+        guard
+            let match = regex.firstMatch(in: rawLine, range: rawLine.nsRange),
+            let bodyRange = Range(match.range(at: 2), in: rawLine)
+        else { return nil }
+        return String(rawLine[bodyRange])
+    }
+
+    static func rewriting(_ rawLine: String, completed: Bool) throws -> String {
+        guard
+            let match = regex.firstMatch(in: rawLine, range: rawLine.nsRange),
+            let stateRange = Range(match.range(at: 1), in: rawLine)
+        else {
+            throw MarkdownCheckboxMutationError.checkboxNotFound
+        }
+
+        var rewritten = rawLine
+        rewritten.replaceSubrange(stateRange, with: completed ? "x" : " ")
+        guard completionState(in: rewritten) == completed else {
+            throw MarkdownCheckboxMutationError.completionInvariantFailed
+        }
+        return rewritten
+    }
+}
+
 nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
-    private let checkboxRegex = Self.checkboxRegex
+    private let checkboxRegex = MarkdownCheckbox.regex
     private let statusRegex = Self.statusRegex
     private let dateRegex = Self.dateRegex
     private let timeRegex = Self.timeRegex
@@ -10,23 +62,24 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     private let priorityRegex = Self.priorityRegex
     private let estimateRegex = Self.estimateRegex
 
-    static let checkboxRegex = try! NSRegularExpression(pattern: #"^\s*-\s\[( |/|x|X)\]\s*(.*)$"#)
+    static let checkboxRegex = MarkdownCheckbox.regex
     static let statusRegex = try! NSRegularExpression(pattern: #"\[status:\s*(active|scheduled|completed)\s*\]"#, options: [.caseInsensitive])
     static let dateRegex = try! NSRegularExpression(pattern: #"\[date:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let timeRegex = try! NSRegularExpression(pattern: #"\[time:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let rolledRegex = try! NSRegularExpression(pattern: #"\[rolled:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let priorityRegex = try! NSRegularExpression(pattern: #"\[priority:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let estimateRegex = try! NSRegularExpression(pattern: #"\[estimate:\s*([^\]]*)\]"#, options: [.caseInsensitive])
+    static let spentRegex = try! NSRegularExpression(pattern: #"\[spent:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let deadlineRegex = try! NSRegularExpression(pattern: #"\[deadline:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let timeZoneRegex = try! NSRegularExpression(pattern: #"\[timezone:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let recurrenceAnchorRegex = try! NSRegularExpression(pattern: #"\[repeat-anchor:\s*([^\]]*)\]"#, options: [.caseInsensitive])
     static let completedAtRegex = try! NSRegularExpression(pattern: #"\[completed-at:\s*([^\]]*)\]"#, options: [.caseInsensitive])
-    static let recurrenceRegex = try! NSRegularExpression(pattern: #"\[repeat:\s*(daily|weekly|monthly)\s*\]"#, options: [.caseInsensitive])
+    static let recurrenceRegex = try! NSRegularExpression(pattern: #"\[repeat:\s*(daily|weekly|monthly|yearly)\s*\]"#, options: [.caseInsensitive])
     static let tagRegex = try! NSRegularExpression(pattern: #"(^|\s)#([A-Za-z0-9_-]+)"#)
     static let linkRegex = try! NSRegularExpression(pattern: #"\[([^\]]+)\]\((https?://[^\s\)]+)\)"#)
     static let metadataRegex = try! NSRegularExpression(pattern: #"\s*\[[A-Za-z-]+:\s*[^\]]+\]"#)
     static let displayMetadataRegex = try! NSRegularExpression(
-        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*|deadline:\s*[^\]]*|timezone:\s*[^\]]*|repeat:\s*[^\]]*|repeat-anchor:\s*[^\]]*|completed-at:\s*[^\]]*)\]"#,
+        pattern: #"\s*\[(status:\s*(active|scheduled|completed)|date:\s*\d{4}-\d{2}-\d{2}|time:\s*[^\]]*|rolled:\s*(\d+|true|false)|priority:\s*[^\]]*|estimate:\s*[^\]]*|spent:\s*[^\]]*|deadline:\s*[^\]]*|timezone:\s*[^\]]*|repeat:\s*[^\]]*|repeat-anchor:\s*[^\]]*|completed-at:\s*[^\]]*)\]"#,
         options: [.caseInsensitive]
     )
 
@@ -60,15 +113,15 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         projectTitle: String,
         isGeneralTask: Bool
     ) -> TaskItem? {
-        guard let checkboxMatch = match(in: rawLine, regex: checkboxRegex) else { return nil }
-
-        let isCompleted = value(for: checkboxMatch, in: rawLine, at: 1).lowercased() == "x"
+        guard match(in: rawLine, regex: checkboxRegex) != nil else { return nil }
+        guard let isCompleted = MarkdownCheckbox.completionState(in: rawLine) else { return nil }
         let explicitStatus = parseStatus(from: rawLine)
         let parsedDate = parseDate(from: rawLine)
         let parsedTime = parseTime(from: rawLine)
         let parsedRolled = parseRolled(from: rawLine)
         let parsedPriority = parsePriority(from: rawLine)
         let parsedEstimate = parseEstimate(from: rawLine)
+        let parsedSpent = parseSpent(from: rawLine)
         let parsedDeadline = parseDeadline(from: rawLine)
         let parsedTimeZone = parseTimeZone(from: rawLine)
         let parsedRecurrence = parseRecurrence(from: rawLine)
@@ -93,10 +146,18 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         if parsedEstimate.token != nil, parsedEstimate.value == nil {
             warnings.append(.invalidEstimate)
         }
+        if parsedSpent.token != nil, parsedSpent.value == nil {
+            warnings.append(.invalidSpent)
+        }
         if parsedDeadline.token != nil, parsedDeadline.value == nil { warnings.append(.invalidDeadline) }
         if parsedTimeZone.token != nil, parsedTimeZone.value == nil { warnings.append(.invalidTimeZone) }
         if parsedAnchor.token != nil, parsedAnchor.value == nil { warnings.append(.invalidRecurrenceAnchor) }
         if parsedCompletedAt.token != nil, parsedCompletedAt.value == nil { warnings.append(.invalidCompletedAt) }
+        if let explicitStatus,
+           (isCompleted && explicitStatus != .completed)
+            || (!isCompleted && explicitStatus == .completed) {
+            warnings.append(.completionMismatch)
+        }
         let hasInvalidDSTStart = !isValidScheduledLocalStart(
             date: parsedDate.value,
             block: parsedTime.block,
@@ -139,6 +200,7 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
             isRolled: parsedRolled.isRolled ?? (parsedRolled.count != nil),
             priority: parsedPriority.value,
             estimate: parsedEstimate.value,
+            spent: parsedSpent.value,
             warnings: warnings,
             isGeneralTask: isGeneralTask,
             recurrence: parsedRecurrence,
@@ -159,12 +221,47 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     func sanitizedTaskLine(from rawLine: String, stableID: String) -> String? {
         guard match(in: rawLine, regex: checkboxRegex) != nil else { return nil }
         let (lineWithoutBlockID, blockID) = removingTrailingBlockID(from: rawLine)
-        let lineWithStatus = parseStatus(from: lineWithoutBlockID) == nil
-            ? upsertingToken(named: "status", value: "active", in: lineWithoutBlockID)
-            : lineWithoutBlockID.normalizedTaskLine
+        var lineWithStatus = lineWithoutBlockID.normalizedTaskLine
+        let checkboxCompleted = MarkdownCheckbox.completionState(in: lineWithStatus) == true
+        let parsedStatus = parseStatus(from: lineWithStatus)
+        let needsStatusRepair = parsedStatus == nil
+            || (checkboxCompleted && parsedStatus != .completed)
+            || (!checkboxCompleted && parsedStatus == .completed)
+        if needsStatusRepair {
+            let expectedStatus: TaskLifecycleStatus = checkboxCompleted ? .completed : .active
+            lineWithStatus = upsertingToken(named: "status", value: expectedStatus.rawValue, in: lineWithStatus)
+        }
+        for token in invalidMetadataTokenNames(in: lineWithStatus) {
+            lineWithStatus = removingToken(named: token, in: lineWithStatus)
+        }
         let withoutIDs = Self.removingStableIDMarkers(in: lineWithStatus).normalizedTaskLine
         let sanitized = "\(withoutIDs) <!-- id: \(stableID) -->".normalizedTaskLine
         return appendingTrailingBlockID(blockID, to: sanitized)
+    }
+
+    private func invalidMetadataTokenNames(in line: String) -> [String] {
+        var invalid: [String] = []
+        let date = parseDate(from: line)
+        if date.token != nil, date.value == nil { invalid.append("date") }
+        let time = parseTime(from: line)
+        if time.token != nil, time.value == nil { invalid.append("time") }
+        let rolled = parseRolled(from: line)
+        if rolled.token != nil, rolled.count == nil, rolled.isRolled == nil { invalid.append("rolled") }
+        let priority = parsePriority(from: line)
+        if priority.token != nil, priority.value == nil { invalid.append("priority") }
+        let estimate = parseEstimate(from: line)
+        if estimate.token != nil, estimate.value == nil { invalid.append("estimate") }
+        let spent = parseSpent(from: line)
+        if spent.token != nil, spent.value == nil { invalid.append("spent") }
+        let deadline = parseDeadline(from: line)
+        if deadline.token != nil, deadline.value == nil { invalid.append("deadline") }
+        let timeZone = parseTimeZone(from: line)
+        if timeZone.token != nil, timeZone.value == nil { invalid.append("timezone") }
+        let anchor = parseRecurrenceAnchor(from: line)
+        if anchor.token != nil, anchor.value == nil { invalid.append("repeat-anchor") }
+        let completedAt = parseCompletedAt(from: line)
+        if completedAt.token != nil, completedAt.value == nil { invalid.append("completed-at") }
+        return invalid
     }
 
     func generalTransferLine(from rawLine: String) -> String? {
@@ -185,6 +282,46 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         let lineWithoutExistingToken = Self.replacing(regex: regex, in: lineWithoutBlockID, with: "").normalizedTaskLine
         let updated = insertingTokenBeforeStableID(token, in: lineWithoutExistingToken)
         return appendingTrailingBlockID(blockID, to: updated)
+    }
+
+    func settingCompletion(
+        _ isCompleted: Bool,
+        status: TaskLifecycleStatus,
+        in rawLine: String
+    ) throws -> String {
+        guard isCompleted == (status == .completed) else {
+            throw MarkdownCheckboxMutationError.completionInvariantFailed
+        }
+        let checkboxUpdatedLine = try MarkdownCheckbox.rewriting(rawLine, completed: isCompleted)
+        let statusUpdatedLine = upsertingTokenPreservingFormatting(
+            named: "status",
+            value: status.rawValue,
+            in: checkboxUpdatedLine
+        )
+
+        guard
+            MarkdownCheckbox.completionState(in: statusUpdatedLine) == isCompleted,
+            parseStatus(from: statusUpdatedLine) == status
+        else {
+            throw MarkdownCheckboxMutationError.completionInvariantFailed
+        }
+        return statusUpdatedLine
+    }
+
+    func upsertingTokenPreservingFormatting(
+        named tokenName: String,
+        value: String,
+        in rawLine: String
+    ) -> String {
+        let token = "[\(tokenName): \(value)]"
+        let regex = try! NSRegularExpression(
+            pattern: #"\[\#(tokenName):\s*[^\]]+\]"#,
+            options: [.caseInsensitive]
+        )
+        if regex.firstMatch(in: rawLine, range: rawLine.nsRange) != nil {
+            return Self.replacing(regex: regex, in: rawLine, with: token)
+        }
+        return insertingMetadataTokenPreservingFormatting(token, into: rawLine)
     }
 
     func compactedContext(
@@ -438,6 +575,16 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
         return (token, TimeInterval((hours * 60 + minutes) * 60))
     }
 
+    private func parseSpent(from rawLine: String) -> (token: String?, value: TimeInterval?) {
+        guard let match = match(in: rawLine, regex: Self.spentRegex) else { return (nil, nil) }
+        let token = value(for: match, in: rawLine, at: 1).normalizedWhitespace().lowercased()
+        guard let match = token.wholeMatch(of: /(?:(\d+)h)?(?:(\d+)m)?/) else { return (token, nil) }
+        let hours = match.1.flatMap { Int($0) } ?? 0
+        let minutes = match.2.flatMap { Int($0) } ?? 0
+        guard (hours > 0 || minutes > 0), minutes < 60 else { return (token, nil) }
+        return (token, TimeInterval((hours * 60 + minutes) * 60))
+    }
+
     private func insertingTokenBeforeStableID(_ token: String, in line: String) -> String {
         guard let marker = Self.stableIDMarker(in: line) else {
             return "\(line.normalizedTaskLine) \(token)".normalizedTaskLine
@@ -449,6 +596,27 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
             .filter { !$0.isEmpty }
             .joined(separator: " ")
             .normalizedTaskLine
+    }
+
+    private func insertingMetadataTokenPreservingFormatting(_ token: String, into line: String) -> String {
+        let insertionIndex: String.Index
+        if let marker = Self.stableIDMarker(in: line) {
+            insertionIndex = marker.range.lowerBound
+        } else if let blockIDRange = line.range(
+            of: #"\s+\^[A-Za-z0-9_-]+\s*$"#,
+            options: .regularExpression
+        ) {
+            insertionIndex = blockIDRange.lowerBound
+        } else {
+            insertionIndex = line.lastIndex(where: { !$0.isWhitespace })
+                .map { line.index(after: $0) } ?? line.startIndex
+        }
+
+        let prefix = String(line[..<insertionIndex])
+        let suffix = String(line[insertionIndex...])
+        let leadingSeparator = prefix.last.map { $0.isWhitespace ? "" : " " } ?? ""
+        let trailingSeparator = suffix.first.map { $0.isWhitespace ? "" : " " } ?? ""
+        return prefix + leadingSeparator + token + trailingSeparator + suffix
     }
 
     private func minutesSinceMidnight(for token: String, allowsDayBoundary: Bool = false) -> Int? {
@@ -478,7 +646,7 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     }
 
     private func isArchivedCompletedTask(_ task: TaskItem, now: Date) -> Bool {
-        guard task.isCompletedCheckbox || task.effectiveStatus == .completed else { return false }
+        guard task.isCompleted else { return false }
         guard let scheduledDate = task.scheduledDate, let date = contextDateFormatter.date(from: scheduledDate) else {
             return false
         }
@@ -519,7 +687,7 @@ nonisolated struct MarkdownTaskParser: MarkdownTaskParsing, Sendable {
     // Cached ISO-date formatter used by parseDate() and contextDateFormatter.
     // Allocated once — DateFormatter init costs ~170µs and parseDate is called
     // for every line in every vault file during snapshot loads.
-    private static let isoDateFormatter: DateFormatter = {
+    nonisolated static let isoDateFormatter: DateFormatter = {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
@@ -607,10 +775,7 @@ nonisolated extension String {
             in: MarkdownTaskParser.removingStableIDMarkers(in: self),
             with: ""
         )
-        return withoutMetadata
-            .replacingOccurrences(of: "- [ ]", with: "")
-            .replacingOccurrences(of: "- [/]", with: "")
-            .replacingOccurrences(of: "- [x]", with: "", options: .caseInsensitive)
+        return (MarkdownCheckbox.taskBody(in: withoutMetadata) ?? withoutMetadata)
             .normalizedWhitespace()
     }
 

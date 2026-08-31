@@ -1,0 +1,5 @@
+- [ ] Finalize release notes [priority: P1] [date: 2026-08-31] [time: 09:00-10:00] [estimate: 1h] [status: scheduled] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000001 -->
+- [ ] Review App Store metadata [priority: P1] [date: 2026-08-31] [time: 10:15-11:00] [estimate: 45m] [status: scheduled] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000002 -->
+- [ ] Coordinate launch announcement [priority: P2] [date: 2026-08-31] [time: 13:00-13:45] [estimate: 45m] [status: scheduled] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000003 -->
+- [ ] Verify release checklist [priority: P1] [estimate: 20m] [status: active] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000004 -->
+- [x] Confirm build number [status: completed] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000005 -->

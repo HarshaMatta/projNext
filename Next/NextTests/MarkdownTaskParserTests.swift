@@ -34,6 +34,96 @@ final class MarkdownTaskParserTests: XCTestCase {
         }
     }
 
+    func testParsesReportedInvestorLinesAsCheckedAndCompleted() throws {
+        let lines = [
+            "- [x] Investor demo [status: completed] <!-- id: e01f2cbc-251e-400d-b99c-296a70c7d590 -->",
+            "- [x] Investor Outreach Call [status: completed] [date: 2026-07-28] [time: 13:00-14:30] <!-- id: 31294226-d81e-41db-9a20-06cb41088135 -->",
+            "- [x] Daily Investor Pipeline Review [date: 2026-07-28] [time: 09:30-10:00] [recurring: daily] [status: completed] <!-- id: 1ac8341b-bdfd-4b33-8111-f176b6c65371 -->",
+            "- [x] Term Sheet Strategy Meeting [status: completed] [date: 2026-07-29] [time: 11:30-12:30] <!-- id: 903f27ec-f48a-4108-90fb-3bf6eb680ed7 -->",
+            "- [x] Angel Investor Follow-ups [status: completed] <!-- id: 5d6ebec8-8e7f-4eb2-bc77-cbc8ebfe44cb -->"
+        ]
+        let fileURL = URL(fileURLWithPath: "/tmp/Investor.tasks.md")
+
+        for (index, line) in lines.enumerated() {
+            let task = try XCTUnwrap(parser.parseTaskLine(
+                rawLine: line,
+                fileURL: fileURL,
+                lineNumber: index,
+                fileModificationDate: nil,
+                projectTitle: "Investor",
+                isGeneralTask: false
+            ))
+            XCTAssertTrue(task.isCompleted, "Expected checked completion for: \(line)")
+            XCTAssertEqual(task.effectiveStatus, .completed)
+        }
+    }
+
+    func testSettingCompletionPreservesFlexibleCheckboxFormatting() throws {
+        let variants = [
+            "- [ ] Task   ",
+            "-  [ ] Task [status: active]   ",
+            "-   [/] Task ^task-id\t",
+            "\t-\t[ ] Task <!-- id: 11111111-1111-1111-1111-111111111111 -->  "
+        ]
+
+        for line in variants {
+            let originalPrefix = try XCTUnwrap(checkboxPrefix(in: line))
+            let originalTrailingWhitespace = trailingWhitespace(in: line)
+
+            let completed = try parser.settingCompletion(true, in: line)
+            XCTAssertEqual(checkboxPrefix(in: completed), originalPrefix)
+            XCTAssertEqual(trailingWhitespace(in: completed), originalTrailingWhitespace)
+            XCTAssertTrue(completed.contains("[x]"))
+            XCTAssertTrue(completed.contains("[status: completed]"))
+            XCTAssertEqual(
+                completed.displayLineWithoutMetadata,
+                line.contains("^task-id") ? "Task ^task-id" : "Task"
+            )
+
+            let uncompleted = try parser.settingCompletion(false, in: completed)
+            XCTAssertEqual(checkboxPrefix(in: uncompleted), originalPrefix)
+            XCTAssertEqual(trailingWhitespace(in: uncompleted), originalTrailingWhitespace)
+            XCTAssertTrue(uncompleted.contains("[ ]"))
+            XCTAssertTrue(uncompleted.contains("[status: active]"))
+        }
+    }
+
+    func testSettingCompletionRejectsMalformedLineWithoutAddingStatus() {
+        let malformed = "Task without a Markdown checkbox"
+
+        XCTAssertThrowsError(try parser.settingCompletion(true, in: malformed)) { error in
+            XCTAssertEqual(error as? MarkdownCheckboxMutationError, .checkboxNotFound)
+        }
+        XCTAssertFalse(malformed.contains("[status: completed]"))
+    }
+
+    func testCheckboxIsAuthoritativeWhenExternalStatusDisagrees() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/General.tasks.md")
+        let unchecked = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: "-  [ ] Externally mismatched [status: completed]",
+            fileURL: fileURL,
+            lineNumber: 0,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+        let checked = try XCTUnwrap(parser.parseTaskLine(
+            rawLine: "-   [x] Externally mismatched [status: active]",
+            fileURL: fileURL,
+            lineNumber: 1,
+            fileModificationDate: nil,
+            projectTitle: "General",
+            isGeneralTask: true
+        ))
+
+        XCTAssertEqual(unchecked.effectiveStatus, .active)
+        XCTAssertFalse(unchecked.isCompletedCheckbox)
+        XCTAssertTrue(unchecked.warnings.contains(.completionMismatch))
+        XCTAssertEqual(checked.effectiveStatus, .completed)
+        XCTAssertTrue(checked.isCompletedCheckbox)
+        XCTAssertTrue(checked.warnings.contains(.completionMismatch))
+    }
+
     func testParsesYearlyRecurrence() throws {
         let task = try XCTUnwrap(parser.parseTaskLine(
             rawLine: "- [ ] Renew subscription [repeat: yearly] [date: 2026-02-28]",
@@ -385,5 +475,14 @@ final class MarkdownTaskParserTests: XCTestCase {
         let updated = parser.upsertingToken(named: "priority", value: "P1", in: lines[1])
         XCTAssertTrue(updated.hasPrefix("  - [ ] Child"))
         XCTAssertTrue(updated.contains("[priority: P1] <!-- id: \(childID) -->"))
+    }
+
+    private func checkboxPrefix(in line: String) -> String? {
+        line.range(of: #"^\s*-\s*\["#, options: .regularExpression)
+            .map { String(line[$0]) }
+    }
+
+    private func trailingWhitespace(in line: String) -> String {
+        String(line.reversed().prefix { $0.isWhitespace }.reversed())
     }
 }

@@ -59,7 +59,7 @@ struct TaskEntity: AppEntity, IndexedEntity, Sendable {
             title: task.displayDescription,
             project: task.projectTitle,
             status: task.effectiveStatus.rawValue,
-            isCompleted: task.isCompletedCheckbox || task.effectiveStatus == .completed,
+            isCompleted: task.isCompleted,
             scheduledDate: task.scheduledDate,
             scheduledTimeWindow: task.scheduledTimeWindow
         )

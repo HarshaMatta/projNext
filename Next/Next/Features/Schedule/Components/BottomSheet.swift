@@ -7,6 +7,7 @@ struct BottomSheet<Content: View>: View {
     let onClose: () -> Void
     let content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var isDrawerHandleLifted = false
 
     init(
         title: String = "Unscheduled",
@@ -31,6 +32,17 @@ struct BottomSheet<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            Capsule()
+                .fill(PaperTheme.emphasisLine)
+                .frame(width: 32, height: 5)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.2, maximumDistance: TimelineGestureArbitrator.activationDistance)
+                        .updating($isDrawerHandleLifted) { _, state, _ in state = true }
+                        .onEnded { _ in HapticFeedbackEngine.shared.drawerLift() }
+                )
             HStack(alignment: .center) {
                 Text(title)
                     .font(.literarySerif(20, weight: .semibold))
@@ -38,14 +50,14 @@ struct BottomSheet<Content: View>: View {
 
                 Spacer()
 
-                Button(action: onClose) {
-                    Image(systemName: "minus")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(Color(red: 44/255, green: 42/255, blue: 41/255))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                PaperIconButton(
+                    systemName: "xmark",
+                    fill: .surfaceEditor,
+                    symbolColor: .inkPrimary,
+                    accessibilityLabel: "Close \(title)"
+                ) {
+                    onClose()
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 16)
             .frame(height: 48)
@@ -54,8 +66,10 @@ struct BottomSheet<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: activeHeight, alignment: .top)
+        .defensiveFrame(height: activeHeight, fallbackHeight: 44)
         .paperSurface()
-        .animation(PaperMotion.animation(.spring(response: 0.28, dampingFraction: 0.84), reduceMotion: reduceMotion), value: detent)
+        .offset(y: isDrawerHandleLifted ? -4 : 0)
+        .animation(PaperMotion.animation(PaperMotion.drawerLift, reduceMotion: reduceMotion), value: detent)
+        .animation(PaperMotion.animation(PaperMotion.drawerLift, reduceMotion: reduceMotion), value: isDrawerHandleLifted)
     }
 }

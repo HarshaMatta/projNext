@@ -8,52 +8,145 @@ struct AIConversationDetailView: View {
     let backAction: (() -> Void)?
     let composerFocus: FocusState<Bool>.Binding
     let draftResetSeed: UUID
+    var sourceLabel: String = "AI source"
+    var attachText: () -> Void = {}
+    var selectSource: (AIPrivacyMode) -> Void = { _ in }
+    var openSettings: () -> Void = {}
+    var stopResponding: () -> Void = {}
     let sendMessage: (String) -> Void
-    let confirmProposal: (AITaskProposal) -> Void
+    let confirmProposal: (AITaskProposal) async -> Bool
+    let discardProposal: (UUID) -> Void
+    let regenerateProposal: (UUID) async -> Bool
+    let retryMessage: (UUID) -> Void
 
     var body: some View {
-        WorkspaceScreenShell(
-            spacing: 12,
-            horizontalPadding: 16,
-            topPadding: 16,
-            bottomPadding: AIWorkspaceLayout.defaultBottomPadding
-        ) {
-            HStack(spacing: 12) {
-                if let backAction {
-                    PaperIconButton(
-                        systemName: "chevron.left",
-                        accessibilityLabel: "Back to chats",
-                        action: backAction
-                    )
-                }
+        VStack(spacing: 0) {
+            conversationContent
+                .frame(maxHeight: .infinity)
 
-                Text(conversation.title)
-                    .font(.literarySerif(20, weight: .bold))
-                    .foregroundStyle(Color.inkPrimary)
-                    .lineLimit(2)
+            composerSection
+        }
+        .background(Color.canvas)
+        .onAppear {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 200_000_000)
+                composerFocus.wrappedValue = true
             }
-            .padding(.bottom, 6)
+        }
+    }
 
+    private var conversationContent: some View {
+        WorkspaceScreenShell(
+            spacing: 0,
+            horizontalPadding: 16,
+            topPadding: 0,
+            bottomPadding: 0
+        ) {
             AIConversationThreadView(
                 conversation: conversation,
                 workspaceStore: workspaceStore,
                 isInputFocused: composerFocus.wrappedValue,
-                confirmProposal: confirmProposal
+                confirmProposal: confirmProposal,
+                discardProposal: discardProposal,
+                regenerateProposal: regenerateProposal,
+                retryMessage: retryMessage
             )
         }
-        .safeAreaInset(edge: .bottom, spacing: 12) {
+    }
+
+    private var composerSection: some View {
+        VStack(spacing: 8) {
+            AIQuickPromptRow(sendMessage: sendMessage)
+
             AIMessageComposer(
                 isResponding: isResponding,
                 isAvailable: isAvailable,
                 placeholder: "Ask for follow-up changes",
                 composerFocus: composerFocus,
                 draftResetSeed: draftResetSeed,
+                sourceLabel: sourceLabel,
+                attachText: attachText,
+                selectSource: selectSource,
+                openSettings: openSettings,
+                stopResponding: stopResponding,
                 sendMessage: sendMessage
             )
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .background(Color.surfaceOverlay)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .background(Color.surfaceOverlay)
+        .layoutPriority(2)
+        .accessibilityIdentifier("ai.composerSection")
     }
 
+}
+
+struct AIQuickPrompt: Identifiable, Equatable {
+    let title: String
+    let detail: String
+    let symbolName: String
+    let prompt: String
+
+    var id: String { title }
+
+    static let all = [
+        AIQuickPrompt(
+            title: "Plan my day",
+            detail: "Prioritize today and make a realistic plan.",
+            symbolName: "sun.max",
+            prompt: "Plan my day using my open tasks, deadlines, schedule, and available time."
+        ),
+        AIQuickPrompt(
+            title: "Plan my week",
+            detail: "Build a balanced week from open work.",
+            symbolName: "calendar",
+            prompt: "Plan my week and propose where my important unscheduled tasks should go."
+        ),
+        AIQuickPrompt(
+            title: "Capture tasks from notes",
+            detail: "Turn rough notes into reviewable tasks.",
+            symbolName: "text.badge.plus",
+            prompt: "Help me turn my notes into a clean task proposal. Ask me to paste or attach the notes."
+        ),
+        AIQuickPrompt(
+            title: "Review overdue work",
+            detail: "Find overdue items and recommend next steps.",
+            symbolName: "exclamationmark.clock",
+            prompt: "Review my overdue work, summarize what needs attention, and suggest the best next steps."
+        ),
+        AIQuickPrompt(
+            title: "Reschedule unfinished tasks",
+            detail: "Move unfinished work into open time.",
+            symbolName: "arrow.triangle.2.circlepath",
+            prompt: "Find my unfinished scheduled tasks and propose new times for them."
+        )
+    ]
+}
+
+struct AIQuickPromptRow: View {
+    let sendMessage: (String) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(AIQuickPrompt.all) { prompt in
+                    Button {
+                        sendMessage(prompt.prompt)
+                    } label: {
+                        Label(prompt.title, systemImage: prompt.symbolName)
+                            .font(.editorialSans(12, weight: .medium))
+                            .foregroundStyle(Color.inkSecondary)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .paperControlBorder(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("ai.quickPrompt.\(prompt.id)")
+                }
+            }
+        }
+        .accessibilityLabel("Quick prompts")
+    }
 }

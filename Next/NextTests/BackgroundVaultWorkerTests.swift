@@ -69,7 +69,7 @@ final class BackgroundVaultWorkerTests: XCTestCase {
         let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
         let noteURL = projectsURL.appendingPathComponent("Garden.md")
         let tasksURL = projectsURL.appendingPathComponent("Garden.tasks.md")
-        XCTAssertEqual(try String(contentsOf: noteURL, encoding: .utf8), "---\ncolor: matcha\n---\n")
+        XCTAssertEqual(try String(contentsOf: noteURL, encoding: .utf8), "---\ntitle: \"Garden\"\ncolor: matcha\n---\n")
         XCTAssertEqual(try String(contentsOf: tasksURL, encoding: .utf8), "")
     }
 
@@ -105,6 +105,96 @@ final class BackgroundVaultWorkerTests: XCTestCase {
         try await worker.createProjectFiles(named: "Garden")
 
         XCTAssertEqual(coordinator.writeURLs, [directory])
+    }
+
+    func testRenameProjectPreservesTaskIdentityAndNoteBody() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let stableID = "11111111-1111-1111-1111-111111111111"
+        let note = "---\ntitle: \"Garden\"\ncolor: matcha\n---\n\nLong-lived notes.\n"
+        let tasks = "- [ ] Plant seeds [status: active] <!-- id: \(stableID) -->\n"
+        try note.write(to: projectsURL.appendingPathComponent("Garden.md"), atomically: true, encoding: .utf8)
+        try tasks.write(to: projectsURL.appendingPathComponent("Garden.tasks.md"), atomically: true, encoding: .utf8)
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+
+        let result = try await worker.renameProjectFiles(from: "Garden", to: "Back Yard")
+        XCTAssertEqual(result, .success)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: projectsURL.appendingPathComponent("Garden.md").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: projectsURL.appendingPathComponent("Garden.tasks.md").path))
+        let renamedNote = try String(contentsOf: projectsURL.appendingPathComponent("Back Yard.md"), encoding: .utf8)
+        XCTAssertTrue(renamedNote.contains("title: \"Back Yard\""))
+        XCTAssertTrue(renamedNote.contains("Long-lived notes."))
+        XCTAssertEqual(try String(contentsOf: projectsURL.appendingPathComponent("Back Yard.tasks.md"), encoding: .utf8), tasks)
+    }
+
+    func testRenameProjectRefusesExistingDestinationWithoutChangingFiles() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let sourceURL = projectsURL.appendingPathComponent("Source.tasks.md")
+        let destinationURL = projectsURL.appendingPathComponent("Target.tasks.md")
+        try "- [ ] Source [status: active]\n".write(to: sourceURL, atomically: true, encoding: .utf8)
+        try "- [ ] Target [status: active]\n".write(to: destinationURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+
+        do {
+            _ = try await worker.renameProjectFiles(from: "Source", to: "Target")
+            XCTFail("Expected existing destination to be rejected")
+        } catch let error as ProjectMutationError {
+            XCTAssertEqual(error, .projectAlreadyExists("Target"))
+        }
+
+        XCTAssertEqual(try String(contentsOf: sourceURL, encoding: .utf8), "- [ ] Source [status: active]\n")
+        XCTAssertEqual(try String(contentsOf: destinationURL, encoding: .utf8), "- [ ] Target [status: active]\n")
+    }
+
+    func testDeleteProjectMovesTasksToGeneralAndPreservesStableIDs() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let stableID = "22222222-2222-2222-2222-222222222222"
+        let sourceNoteURL = projectsURL.appendingPathComponent("Garden.md")
+        let sourceTasksURL = projectsURL.appendingPathComponent("Garden.tasks.md")
+        let generalURL = directory.appendingPathComponent("General.tasks.md")
+        try "---\ncolor: matcha\n---\n".write(to: sourceNoteURL, atomically: true, encoding: .utf8)
+        try "- [ ] Plant seeds [status: active] <!-- id: \(stableID) -->\n".write(to: sourceTasksURL, atomically: true, encoding: .utf8)
+        try "- [ ] Existing [status: active]\n".write(to: generalURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+
+        let result = try await worker.deleteProjectFiles(named: "Garden", reassigningTasksTo: "General")
+        XCTAssertEqual(result, .success)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sourceNoteURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sourceTasksURL.path))
+        let general = try String(contentsOf: generalURL, encoding: .utf8)
+        XCTAssertTrue(general.contains("Existing"))
+        XCTAssertTrue(general.contains(stableID))
+    }
+
+    func testDeleteProjectRefusesStableIDCollisionWithoutChangingFiles() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let stableID = "33333333-3333-3333-3333-333333333333"
+        let sourceURL = projectsURL.appendingPathComponent("Garden.tasks.md")
+        let generalURL = directory.appendingPathComponent("General.tasks.md")
+        let source = "- [ ] Source [status: active] <!-- id: \(stableID) -->\n"
+        let destination = "- [ ] Existing [status: active] <!-- id: \(stableID) -->\n"
+        try source.write(to: sourceURL, atomically: true, encoding: .utf8)
+        try destination.write(to: generalURL, atomically: true, encoding: .utf8)
+        let worker = makeWorker(rootURL: directory, ubiquitousManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous]))
+
+        do {
+            _ = try await worker.deleteProjectFiles(named: "Garden", reassigningTasksTo: "General")
+            XCTFail("Expected duplicate stable ID to be rejected")
+        } catch let error as ProjectMutationError {
+            XCTAssertEqual(error, .conflictingTaskIdentity(stableID))
+        }
+
+        XCTAssertEqual(try String(contentsOf: sourceURL, encoding: .utf8), source)
+        XCTAssertEqual(try String(contentsOf: generalURL, encoding: .utf8), destination)
     }
 
     func testAtomicTaskAppendRollsBackEarlierLedgersAfterMidBatchFailure() async throws {
@@ -325,6 +415,45 @@ final class BackgroundVaultWorkerTests: XCTestCase {
         XCTAssertEqual(presenter.deletionCount, 1)
     }
 
+    func testRootScopedTransactionExcludesLinkedVaultDirectoryPresenter() async throws {
+        let directory = try makeTemporaryDirectory()
+        let projectsURL = directory.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsURL, withIntermediateDirectories: true)
+        let fileURL = directory.appendingPathComponent("General.tasks.md")
+        let original = "- [ ] Existing task [status: active]"
+        try original.write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let recorder = VaultPresentationEventRecorder()
+        let presenterManager = VaultFilePresenterManager()
+        presenterManager.present(ledgerURLs: [fileURL]) { event in
+            recorder.append(event)
+        }
+        defer { presenterManager.stopPresenting() }
+
+        let worker = BackgroundVaultWorker(
+            bookmarkResolver: StaticBookmarkResolver(result: .success(directory)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: SystemFileCoordinator(),
+            ubiquitousItemManager: SequencedUbiquitousItemManager(statuses: [.notUbiquitous])
+        )
+        let result = try await worker.applyTaskTransaction(
+            mutations: [
+                ConflictSafeLineMutation(
+                    fileURL: fileURL,
+                    lineNumber: 0,
+                    expectedLineHash: original.sha256Digest,
+                    expectedModificationDate: nil,
+                    updatedLine: "- [x] Existing task [status: completed]"
+                )
+            ],
+            appends: []
+        )
+
+        XCTAssertEqual(result, .success)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        XCTAssertFalse(recorder.containsDeletion)
+    }
+
     @MainActor
     func testWorkspaceStoreSurfacesUnavailableICloudFile() async throws {
         let directory = try makeTemporaryDirectory()
@@ -385,6 +514,30 @@ private final class DeletionRecordingFilePresenter: NSObject, NSFilePresenter {
     }
 }
 
+private final class VaultPresentationEventRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedEvents: [VaultFilePresentationEvent] = []
+
+    var events: [VaultFilePresentationEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedEvents
+    }
+
+    var containsDeletion: Bool {
+        events.contains { event in
+            if case .deleted = event { return true }
+            return false
+        }
+    }
+
+    func append(_ event: VaultFilePresentationEvent) {
+        lock.lock()
+        storedEvents.append(event)
+        lock.unlock()
+    }
+}
+
 private final class SequencedUbiquitousItemManager: UbiquitousItemManaging, @unchecked Sendable {
     private let lock = NSLock()
     private var statuses: [UbiquitousItemStatus]
@@ -416,7 +569,7 @@ private final class TrackingFileCoordinator: FileCoordinating {
         try block(url)
     }
 
-    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T {
+    func coordinateWrite<T>(at url: URL, block: @escaping (URL) throws -> T) throws -> T {
         writeURLs.append(url)
         return try block(url)
     }

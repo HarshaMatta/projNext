@@ -296,6 +296,96 @@ final class MacTodoAndScheduleTests: XCTestCase {
         await waitForAsyncStoreWork()
         
         XCTAssertEqual(store.task(for: task.id)?.effectiveStatus, .completed)
+        XCTAssertTrue(try XCTUnwrap(store.task(for: task.id)?.rawLine).contains("[x]"))
+        let mutations = await worker.mutations
+        let persistedMutation = try XCTUnwrap(mutations.last)
+        XCTAssertTrue(persistedMutation.updatedLine.contains("[x]"))
+        XCTAssertTrue(persistedMutation.updatedLine.contains("[status: completed]"))
+    }
+
+    func testMacSectionRowsKeepOneTaskIdentityAcrossCompletionMove() throws {
+        let stableID = "e01f2cbc-251e-400d-b99c-296a70c7d590"
+        let fileURL = tempDir.appendingPathComponent("General.tasks.md")
+        let active = try makeTask(
+            rawLine: "- [ ] Investor demo [status: active] <!-- id: \(stableID) -->",
+            fileURL: fileURL
+        )
+        let completed = try makeTask(
+            rawLine: "- [x] Investor demo [status: completed] <!-- id: \(stableID) -->",
+            fileURL: fileURL
+        )
+
+        let activeRows = MacTodoProjectSectionRow.rows(
+            for: ProjectTaskGroup(id: "General", title: "General", tasks: [active]),
+            showsCompletedTasks: true
+        )
+        let completedRows = MacTodoProjectSectionRow.rows(
+            for: ProjectTaskGroup(id: "General", title: "General", tasks: [completed]),
+            showsCompletedTasks: true
+        )
+
+        XCTAssertEqual(activeRows.map(\.id), ["task:\(stableID)"])
+        XCTAssertEqual(completedRows.map(\.id), ["completed-header", "task:\(stableID)"])
+        guard case .task(let renderedTask) = completedRows.last else {
+            return XCTFail("Expected completed task row")
+        }
+        XCTAssertTrue(renderedTask.isCompleted)
+    }
+
+    func testCompletingTaskChangesOnlyAffectedProjectAnimationKey() throws {
+        let projectAURL = tempDir.appendingPathComponent("Project A.tasks.md")
+        let projectBURL = tempDir.appendingPathComponent("Project B.tasks.md")
+        let projectAID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+        let activeA = try makeTask(
+            rawLine: "- [ ] Finish A [status: active] <!-- id: \(projectAID) -->",
+            fileURL: projectAURL,
+            projectTitle: "Project A"
+        )
+        let completedA = try makeTask(
+            rawLine: "- [x] Finish A [status: completed] <!-- id: \(projectAID) -->",
+            fileURL: projectAURL,
+            projectTitle: "Project A"
+        )
+        let projectBTasks = try [
+            ("- [ ] First B [status: active] <!-- id: bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1 -->", 0),
+            ("- [ ] Second B [status: active] <!-- id: bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2 -->", 1),
+            ("- [x] Third B [status: completed] <!-- id: bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb3 -->", 2)
+        ].map { line, lineNumber in
+            try makeTask(
+                rawLine: line,
+                fileURL: projectBURL,
+                lineNumber: lineNumber,
+                projectTitle: "Project B"
+            )
+        }
+        let builder = WorkspaceProjectionBuilder()
+        let before = builder.build(from: [activeA] + projectBTasks)
+        let after = builder.build(from: [completedA] + projectBTasks)
+        let beforeA = try XCTUnwrap(before.projectTaskGroups.first { $0.id == "Project A" })
+        let afterA = try XCTUnwrap(after.projectTaskGroups.first { $0.id == "Project A" })
+        let beforeB = try XCTUnwrap(before.projectTaskGroups.first { $0.id == "Project B" })
+        let afterB = try XCTUnwrap(after.projectTaskGroups.first { $0.id == "Project B" })
+
+        let beforeAKey = MacTodoProjectSectionRow.rows(
+            for: beforeA,
+            showsCompletedTasks: true
+        ).map(\.id)
+        let afterAKey = MacTodoProjectSectionRow.rows(
+            for: afterA,
+            showsCompletedTasks: true
+        ).map(\.id)
+        let beforeBKey = MacTodoProjectSectionRow.rows(
+            for: beforeB,
+            showsCompletedTasks: true
+        ).map(\.id)
+        let afterBKey = MacTodoProjectSectionRow.rows(
+            for: afterB,
+            showsCompletedTasks: true
+        ).map(\.id)
+
+        XCTAssertNotEqual(beforeAKey, afterAKey)
+        XCTAssertEqual(beforeBKey, afterBKey)
+        XCTAssertEqual(beforeB.tasks.map(\.id), afterB.tasks.map(\.id))
     }
     
     func testTodoContextMenuActions() async throws {

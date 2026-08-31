@@ -1,16 +1,16 @@
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
 @main
-struct nextWidgetBundle: WidgetBundle {
+struct NextWidgetBundle: WidgetBundle {
     var body: some Widget {
-        nextWidget()
-        if #available(iOS 18.0, macOS 15.0, *) {
-            TaskCompletionControlWidget()
-            QuickAddControlWidget()
-        }
-        #if canImport(ActivityKit) && os(iOS)
-        NextLiveActivity()
+        TodayWidget()
+        UpNextWidget()
+        QuickCaptureWidget()
+        TodayGlanceWidget()
+        #if os(iOS)
+        NextEventLockScreen()
+        TaskProgressLockScreen()
         #endif
     }
 }

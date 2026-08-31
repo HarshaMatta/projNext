@@ -22,15 +22,21 @@ struct WorkspaceProjectionBuilder: Sendable {
         self.dateProvider = dateProvider
     }
 
-    func build(from tasks: [TaskItem]) -> WorkspaceProjection {
-        let sortedTasks = tasks.sorted(by: taskSortComparator)
-        let tasksByID = Dictionary(uniqueKeysWithValues: sortedTasks.map { ($0.id, $0) })
+    func build(from tasks: [TaskItem], knownProjectTitles: [String] = []) -> WorkspaceProjection {
+        let sortedCandidates = tasks.sorted(by: taskSortComparator)
+        var seenTaskIDs = Set<TaskItem.ID>()
+        let sortedTasks = sortedCandidates.filter { seenTaskIDs.insert($0.id).inserted }
+        let tasksByID = sortedTasks.reduce(into: [TaskItem.ID: TaskItem]()) {
+            $0[$1.id] = $1
+        }
 
         let groupedTasks = Dictionary(grouping: sortedTasks, by: \.projectTitle)
-        let orderedGroupTitles = groupedTasks.keys.sorted { lhs, rhs in
+        var allTitles = Set(groupedTasks.keys)
+        allTitles.formUnion(knownProjectTitles)
+        let orderedGroupTitles = allTitles.sorted { lhs, rhs in
             if lhs == "General" { return true }
             if rhs == "General" { return false }
-            return lhs < rhs
+            return lhs.localizedCaseInsensitiveCompare(rhs) == .orderedAscending
         }
 
         let projectTaskGroups = orderedGroupTitles.map { title in
@@ -141,15 +147,25 @@ struct WorkspaceProjectionBuilder: Sendable {
             }
         }
 
-        if lhs.sourceFileURL == rhs.sourceFileURL {
+        let lhsPath = lhs.sourceFileURL.standardizedFileURL.path
+        let rhsPath = rhs.sourceFileURL.standardizedFileURL.path
+        if lhsPath != rhsPath {
+            return lhsPath < rhsPath
+        }
+
+        if lhs.sourceLineNumber != rhs.sourceLineNumber {
             return lhs.sourceLineNumber < rhs.sourceLineNumber
         }
 
-        return lhs.displayDescription < rhs.displayDescription
+        if lhs.displayDescription != rhs.displayDescription {
+            return lhs.displayDescription < rhs.displayDescription
+        }
+
+        return lhs.id < rhs.id
     }
 
     private func taskSortRank(for task: TaskItem) -> Int {
-        if task.effectiveStatus == .completed || task.isCompletedCheckbox {
+        if task.isCompleted {
             return 3
         }
 
@@ -172,7 +188,7 @@ struct WorkspaceProjectionBuilder: Sendable {
             title: scheduleTitle(for: task),
             interval: interval,
             palette: ProjectAccentCatalog.shared.palette(for: paletteKey),
-            isCompleted: task.isCompletedCheckbox || task.effectiveStatus == .completed,
+            isCompleted: task.isCompleted,
             isGhost: false
         )
     }

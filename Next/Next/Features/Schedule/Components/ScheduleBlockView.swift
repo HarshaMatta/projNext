@@ -17,8 +17,9 @@ struct ScheduleBlockView: View {
     @GestureState private var dragTranslation: CGFloat = 0.0
     @GestureState private var resizeTranslation: CGFloat = 0.0
 
-    @State private var isDragging: Bool = false
-    @State private var isResizing: Bool = false
+    @GestureState private var isDragging: Bool = false
+    @GestureState private var isResizing: Bool = false
+    @State private var lastSnapMinute: Int?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -142,7 +143,10 @@ struct ScheduleBlockView: View {
                     HStack(spacing: 4) {
                         // The project tag yields before the time label as cards narrow.
                         if width >= 62.0 {
-                            Button(action: onToggleCompletion) {
+                            Button {
+                                HapticFeedbackEngine.shared.checkboxToggle()
+                                onToggleCompletion()
+                            } label: {
                                 ZStack {
                                     Circle()
                                         .stroke(checkboxStrokeColor, lineWidth: 1.5)
@@ -159,7 +163,7 @@ struct ScheduleBlockView: View {
                                 }
                             }
                             .buttonStyle(.plain)
-                            .frame(width: 18, height: 18)
+                            .minimumTouchTarget()
                         }
 
                         Text(startTimeLabel)
@@ -230,18 +234,17 @@ struct ScheduleBlockView: View {
                     .frame(width: 24, height: 6)
                     .padding(.bottom, 4)
                     .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 0, coordinateSpace: .named("TimelineCanvas"))
+                    .highPriorityGesture(
+                        DragGesture(minimumDistance: TimelineGestureArbitrator.activationDistance, coordinateSpace: .named("TimelineCanvas"))
                             .updating($resizeTranslation) { value, state, _ in
                                 state = value.translation.height
                             }
-                            .onChanged { _ in
-                                if !isResizing {
-                                    isResizing = true
-                                }
+                            .updating($isResizing) { _, state, _ in state = true }
+                            .onChanged { value in
+                                emitSnapFeedback(for: baseHeight + value.translation.height)
                             }
                             .onEnded { value in
-                                isResizing = false
+                                lastSnapMinute = nil
                                 let finalHeight = baseHeight + value.translation.height
                                 let clampedHeight = max(ScheduleTimelineLayoutMetrics.fifteenMinPoints, finalHeight)
                                 let snappedHeight = round(clampedHeight / ScheduleTimelineLayoutMetrics.fifteenMinPoints) * ScheduleTimelineLayoutMetrics.fifteenMinPoints
@@ -268,17 +271,18 @@ struct ScheduleBlockView: View {
             }
         }
         .conditionalGesture(
-            DragGesture(minimumDistance: 0, coordinateSpace: .named("TimelineCanvas"))
+            DragGesture(minimumDistance: TimelineGestureArbitrator.activationDistance, coordinateSpace: .named("TimelineCanvas"))
                 .updating($dragTranslation) { value, state, _ in
                     state = value.translation.height
                 }
-                .onChanged { _ in
-                    if !isDragging {
-                        isDragging = true
-                    }
+                .updating($isDragging) { _, state, _ in state = true }
+                .onChanged { value in
+                    guard TimelineGestureArbitrator.isVerticalDrag(value.translation) else { return }
+                    emitSnapFeedback(for: baseOffset + value.translation.height)
                 }
                 .onEnded { value in
-                    isDragging = false
+                    lastSnapMinute = nil
+                    guard TimelineGestureArbitrator.isVerticalDrag(value.translation) else { return }
                     let finalY = baseOffset + value.translation.height
                     let snappedY = round(finalY / ScheduleTimelineLayoutMetrics.fifteenMinPoints) * ScheduleTimelineLayoutMetrics.fifteenMinPoints
                     let rawStartMinute = ScheduleTimelineLayoutMetrics.minute(forYOffset: snappedY)
@@ -288,7 +292,7 @@ struct ScheduleBlockView: View {
                 }
             , isActive: isLifted
         )
-        .frame(height: activeHeight)
+        .frame(height: activeHeight, alignment: .topLeading)
         .offset(y: blockYOffset - baseOffset)
         .animation(.none, value: activeHeight)
         .animation(.none, value: blockYOffset)
@@ -299,15 +303,26 @@ struct ScheduleBlockView: View {
         .opacity(block.isCompleted ? 0.60 : 1.0)
         .geometryGroup()
         .contentShape(Rectangle())
-        .highPriorityGesture(
-            LongPressGesture(minimumDuration: 0.3)
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging { lastSnapMinute = nil }
+        }
+        .onChange(of: isResizing) { _, resizing in
+            if !resizing { lastSnapMinute = nil }
+        }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.2, maximumDistance: TimelineGestureArbitrator.activationDistance)
                 .onEnded { _ in
-                    #if os(iOS)
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    #endif
+                    HapticFeedbackEngine.shared.drawerLift()
                     onLongPress()
                 }
         )
+    }
+
+    private func emitSnapFeedback(for yOffset: CGFloat) {
+        let minute = TimelineGestureArbitrator.snappedMinute(for: yOffset)
+        guard minute != lastSnapMinute else { return }
+        lastSnapMinute = minute
+        HapticFeedbackEngine.shared.timelineSnap()
     }
 }
 
@@ -315,7 +330,7 @@ fileprivate extension View {
     @ViewBuilder
     func conditionalGesture<T: Gesture>(_ gesture: T, isActive: Bool) -> some View {
         if isActive {
-            self.gesture(gesture)
+            self.simultaneousGesture(gesture)
         } else {
             self
         }

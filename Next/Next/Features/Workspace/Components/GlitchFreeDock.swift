@@ -10,12 +10,14 @@ struct GlitchFreeDock: View {
 
     private let spacing: CGFloat = 8
     private let inset: CGFloat = 10
+    private let tabs: [WorkspaceTab] = [.todo, .dashboard, .schedule, .ai]
 
     var body: some View {
         HStack(spacing: spacing) {
-            ForEach(WorkspaceTab.allCases) { tab in
+            ForEach(tabs) { tab in
                 Button {
-                    PaperMotion.perform(.appSoftStabilizing, reduceMotion: reduceMotion) {
+                    HapticFeedbackEngine.shared.timelineSnap(intensity: 0.35, sharpness: 0.3)
+                    PaperMotion.perform(PaperMotion.interactive, reduceMotion: reduceMotion) {
                         activeTab = tab
                     }
                 } label: {
@@ -38,6 +40,7 @@ struct GlitchFreeDock: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .minimumTouchTarget()
                 .accessibilityAddTraits(activeTab == tab ? .isSelected : [])
             }
         }
@@ -45,7 +48,6 @@ struct GlitchFreeDock: View {
         .background {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    let tabs = WorkspaceTab.allCases
                     let indicatorWidth = max(
                         0,
                         (proxy.size.width - (inset * 2) - (spacing * CGFloat(max(tabs.count - 1, 0)))) / CGFloat(max(tabs.count, 1))

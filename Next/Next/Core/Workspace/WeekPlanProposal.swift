@@ -42,45 +42,30 @@ nonisolated struct WeekPlanProposal: Identifiable, Sendable {
         existingSchedule: [String: [ScheduleBlock]],
         availability: AvailabilityModel
     ) -> [String: String] {
-        var schedule = existingSchedule
         var issues: [String: String] = [:]
-        let calendar = Calendar(identifier: .gregorian)
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-
-        for placement in placements where placement.isIncluded {
-            guard let date = formatter.date(from: placement.scheduledDate) else {
-                issues[placement.id] = "Choose a valid date"
-                continue
-            }
-            let weekday = calendar.component(.weekday, from: date)
-            guard availability.activeWeekdayIndexes.contains(weekday) else {
-                issues[placement.id] = "Outside your active working days"
-                continue
-            }
-            guard let interval = placement.request.scheduledTimeBlock else {
-                issues[placement.id] = "Choose a valid time range"
-                continue
-            }
-            let start = interval.startHour * 60 + interval.startMinute
-            let end = interval.endHour * 60 + interval.endMinute
-            let free = availability.freeTimeWindows(existingBlocks: schedule[placement.scheduledDate] ?? [])
-            guard free.contains(where: { start >= $0.start && end <= $0.end }) else {
-                issues[placement.id] = "Conflicts with busy or protected time"
-                continue
-            }
-            schedule[placement.scheduledDate, default: []].append(
-                ScheduleBlock(
-                    id: "proposal-\(placement.id)",
-                    title: placement.taskTitle,
-                    interval: interval,
-                    palette: .slate,
-                    isCompleted: false,
-                    isGhost: true
-                )
+        let selected = placements.filter(\.isIncluded)
+        for placement in selected where placement.request.scheduledTimeBlock == nil {
+            issues[placement.id] = "Choose a valid time range"
+        }
+        let schedulingPlacements = selected.compactMap { placement -> SchedulingPlacement? in
+            guard let interval = placement.request.scheduledTimeBlock else { return nil }
+            return SchedulingPlacement(
+                id: placement.id,
+                title: placement.taskTitle,
+                date: placement.scheduledDate,
+                interval: interval
             )
+        }
+        for issue in SchedulingConflictValidator.validate(
+            schedulingPlacements,
+            existingSchedule: existingSchedule,
+            availability: availability
+        ) {
+            switch issue.reason {
+            case .invalidDate: issues[issue.placement.id] = "Choose a valid date"
+            case .inactiveDay: issues[issue.placement.id] = "Outside your active working days"
+            case .busyOrProtectedTime: issues[issue.placement.id] = "Conflicts with busy or protected time"
+            }
         }
         return issues
     }

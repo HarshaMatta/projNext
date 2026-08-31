@@ -93,7 +93,7 @@ final class WorkspaceStoreTests: XCTestCase {
     func testOptimisticToggleUpdatesImmediatelyThenPersists() async throws {
         let fixture = try makeStoreFixture(mode: .success)
         fixture.store.linkWorkspaceFolder(at: fixture.rootURL)
-        await waitForAsyncStoreWork()
+        await waitForStatus(.active, taskID: fixture.task.id, in: fixture.store)
 
         fixture.store.toggleTaskCompletion(taskID: fixture.task.id)
 
@@ -104,15 +104,59 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.effectiveStatus, .completed)
     }
 
+    func testConsecutiveSessionEditsRefreshConflictMetadataWithoutFullReload() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let stableID = "AB15C53B-1AC7-49E0-BE37-3A16C41B83B1"
+        let originalLine = "- [ ] Original [status: active] <!-- id: \(stableID) -->"
+        try originalLine.write(to: fileURL, atomically: true, encoding: .utf8)
+        let modificationDate = try XCTUnwrap(
+            try FileManager.default.attributesOfItem(atPath: fileURL.path)[.modificationDate] as? Date
+        )
+        let task = try makeTask(
+            rawLine: originalLine,
+            fileURL: fileURL,
+            fileModificationDate: modificationDate
+        )
+        let worker = BackgroundVaultWorker(
+            bookmarkResolver: StaticBookmarkResolver(result: .success(rootURL)),
+            securityScopeManager: AllowingSecurityScopeManager(),
+            fileCoordinator: PassthroughFileCoordinator()
+        )
+        let store = WorkspaceStore(
+            worker: worker,
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: NoopVaultFilePresenterManager()
+        )
+        store.applyLinkedVault(rootURL: rootURL)
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: fileURL)
+
+        store.updateTaskDescription(task, newDescription: "First edit")
+        await waitForAsyncStoreWork()
+        let firstEdit = try XCTUnwrap(store.task(for: task.id))
+        XCTAssertEqual(firstEdit.displayDescription, "First edit")
+        XCTAssertEqual(firstEdit.sourceLineHash, firstEdit.rawLine.sha256Digest)
+
+        store.updateTaskDescription(firstEdit, newDescription: "Second edit")
+        await waitForAsyncStoreWork()
+
+        let secondEdit = try XCTUnwrap(store.task(for: task.id))
+        XCTAssertEqual(secondEdit.displayDescription, "Second edit")
+        XCTAssertEqual(secondEdit.sourceLineHash, secondEdit.rawLine.sha256Digest)
+        XCTAssertTrue(
+            try String(contentsOf: fileURL, encoding: .utf8).contains("- [ ] Second edit")
+        )
+    }
+
     func testWriteFailureRollsBackOptimisticToggleAndShowsBanner() async throws {
         let fixture = try makeStoreFixture(mode: .throwError)
         fixture.store.linkWorkspaceFolder(at: fixture.rootURL)
-        await waitForAsyncStoreWork()
+        await waitForStatus(.active, taskID: fixture.task.id, in: fixture.store)
 
         fixture.store.toggleTaskCompletion(taskID: fixture.task.id)
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.effectiveStatus, .completed)
 
-        await waitForAsyncStoreWork()
+        await waitForStatus(.active, taskID: fixture.task.id, in: fixture.store)
 
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.effectiveStatus, .active)
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.isCompletedCheckbox, false)
@@ -122,10 +166,11 @@ final class WorkspaceStoreTests: XCTestCase {
     func testConflictRollsBackOptimisticToggleAndShowsBanner() async throws {
         let fixture = try makeStoreFixture(mode: .conflict)
         fixture.store.linkWorkspaceFolder(at: fixture.rootURL)
-        await waitForAsyncStoreWork()
+        await waitForStatus(.active, taskID: fixture.task.id, in: fixture.store)
 
         fixture.store.toggleTaskCompletion(taskID: fixture.task.id)
-        await waitForAsyncStoreWork()
+        XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.effectiveStatus, .completed)
+        await waitForStatus(.active, taskID: fixture.task.id, in: fixture.store)
 
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.effectiveStatus, .active)
         XCTAssertEqual(fixture.store.task(for: fixture.task.id)?.isCompletedCheckbox, false)
@@ -135,7 +180,7 @@ final class WorkspaceStoreTests: XCTestCase {
     func testRapidToggleSaturationResolvesToFinalSequentialIntent() async throws {
         let fixture = try makeStoreFixture(mode: .success)
         fixture.store.linkWorkspaceFolder(at: fixture.rootURL)
-        await waitForAsyncStoreWork()
+        await waitForStatus(.active, taskID: fixture.task.id, in: fixture.store)
 
         for _ in 0..<10 {
             fixture.store.toggleTaskCompletion(taskID: fixture.task.id)
@@ -203,7 +248,7 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(store.projectTaskGroups.first?.tasks[1].id, task2.id)
         
         // Let background task complete and re-read
-        await waitForAsyncStoreWork()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
 
         XCTAssertEqual(store.projectTaskGroups.first?.tasks[0].displayDescription, task2.displayDescription)
         XCTAssertEqual(store.projectTaskGroups.first?.tasks[1].displayDescription, task1.displayDescription)
@@ -270,6 +315,32 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertFalse(presenter.presentedURLs.contains(fileURL))
     }
 
+    func testAtomicReplacementDeletionCallbackKeepsLedgerWhenFileStillExists() async throws {
+        let rootURL = try makeTemporaryDirectory()
+        let fileURL = rootURL.appendingPathComponent("General.tasks.md")
+        let rawLine = "- [ ] Still here [status: active] <!-- id: 2B85DCAC-428E-454B-872A-69AB8421CA71 -->"
+        try rawLine.write(to: fileURL, atomically: true, encoding: .utf8)
+        let task = try makeTask(rawLine: rawLine, fileURL: fileURL)
+        let presenter = RecordingVaultFilePresenterManager()
+        let store = WorkspaceStore(
+            worker: FakeVaultWorker(tasks: [task], generalTasksURL: fileURL),
+            rolloverScheduler: SpyRolloverScheduler(),
+            filePresenterManager: presenter
+        )
+        store.applyVaultSnapshot(tasks: [task], routes: [], generalTasksURL: fileURL)
+
+        presenter.send(.deleted(fileURL))
+        await waitForAsyncStoreWork()
+
+        XCTAssertNotNil(store.currentGeneralTasksURL)
+        XCTAssertEqual(store.currentTasks.count, 1)
+        XCTAssertEqual(store.vaultAvailabilityState, .available)
+        XCTAssertNotEqual(
+            store.bannerMessage,
+            "Vault file was deleted outside Next: General.tasks.md"
+        )
+    }
+
     func testReviewModeFiltersPastDueAndCompletedTasks() async throws {
         let rootURL = try makeTemporaryDirectory()
         let fileURL = rootURL.appendingPathComponent("General.tasks.md")
@@ -300,6 +371,19 @@ final class WorkspaceStoreTests: XCTestCase {
         let worker = FakeVaultWorker(tasks: [task], generalTasksURL: fileURL, mode: mode)
         let store = WorkspaceStore(worker: worker, rolloverScheduler: SpyRolloverScheduler(), filePresenterManager: RecordingVaultFilePresenterManager())
         return (rootURL, task, store)
+    }
+
+    private func waitForStatus(
+        _ status: TaskLifecycleStatus,
+        taskID: TaskItem.ID,
+        in store: WorkspaceStore,
+        timeout: TimeInterval = 3
+    ) async {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if store.task(for: taskID)?.effectiveStatus == status { return }
+            try? await Task.sleep(nanoseconds: 25_000_000)
+        }
     }
 }
 

@@ -7,7 +7,7 @@ nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
     private var _cachedURL: URL?
 
     init(
-        defaults: UserDefaults = UserDefaults(suiteName: "group.com.yourdomain.Next") ?? .standard,
+        defaults: UserDefaults = UserDefaults(suiteName: "group.com.matta.Next") ?? .standard,
         storageKey: String = "Next.vaultBookmarkData"
     ) {
         self.defaults = defaults
@@ -17,13 +17,31 @@ nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
     func resolvedVaultURL() throws -> URL {
         // Return the cached URL if available (avoids repeated kernel-level bookmark resolution)
         lock.lock()
-        if let cached = _cachedURL {
-            lock.unlock()
-            return cached
-        }
+        let cached = _cachedURL
         lock.unlock()
 
-        guard let bookmarkData = defaults.data(forKey: storageKey) else {
+        if let cached {
+            // Re-validate that the cached bookmark hasn't gone stale since it was resolved.
+            // This is inexpensive compared to full resolution and prevents silent failures.
+            if let bookmarkData = defaults.data(forKey: storageKey) ?? UserDefaults.standard.data(forKey: storageKey) {
+                var isStale = false
+                _ = try? URL(
+                    resolvingBookmarkData: bookmarkData,
+                    options: bookmarkResolutionOptions,
+                    relativeTo: nil,
+                    bookmarkDataIsStale: &isStale
+                )
+                if isStale {
+                    lock.lock()
+                    _cachedURL = nil
+                    lock.unlock()
+                    throw VaultBookmarkError.staleBookmark
+                }
+            }
+            return cached
+        }
+
+        guard let bookmarkData = defaults.data(forKey: storageKey) ?? UserDefaults.standard.data(forKey: storageKey) else {
             throw VaultBookmarkError.missingBookmark
         }
 

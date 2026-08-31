@@ -1,3 +1,4 @@
+import NextCore
 import SwiftUI
 
 struct ContentView: View {
@@ -41,11 +42,41 @@ struct ContentView: View {
             AppRootView(workspaceStore: workspaceStore, walkthroughController: walkthroughController)
             #endif
         }
+        #if os(macOS)
         .sheet(isPresented: $isQuickAddPresented) {
             QuickAddCaptureSheetView(workspaceStore: workspaceStore)
         }
+        #else
+        .overlay {
+            QuickCaptureOverlay(isPresented: $isQuickAddPresented) {
+                QuickAddCaptureSheetView(
+                    workspaceStore: workspaceStore,
+                    onDismiss: { isQuickAddPresented = false }
+                )
+            }
+        }
+        #endif
         .onReceive(NotificationCenter.default.publisher(for: .quickAddTaskTriggered)) { _ in
             isQuickAddPresented = true
+        }
+        .onOpenURL { url in
+            guard let route = WidgetDeepLink(url: url) else { return }
+            if route == .capture {
+                isQuickAddPresented = true
+            }
+            #if os(macOS)
+            switch route {
+            case .todoToday:
+                selectedTab = .todo
+            case .schedule:
+                selectedTab = .schedule
+            case .ai:
+                selectedTab = .ai
+            case .capture:
+                break
+            }
+            #endif
+            NotificationCenter.default.post(name: .widgetDeepLinkReceived, object: route)
         }
         .onReceive(NotificationCenter.default.publisher(for: .nextHandoffTaskViewed)) { note in
             guard let task = note.object as? TaskItem else { return }

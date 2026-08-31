@@ -5,7 +5,10 @@ struct AIConversationThreadView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     let isInputFocused: Bool
     var showsIndicators = false
-    let confirmProposal: (AITaskProposal) -> Void
+    let confirmProposal: (AITaskProposal) async -> Bool
+    let discardProposal: (UUID) -> Void
+    let regenerateProposal: (UUID) async -> Bool
+    let retryMessage: (UUID) -> Void
 
     @State private var shouldAutoScrollToLatest = true
     @State private var showJumpToLatest = false
@@ -17,7 +20,14 @@ struct AIConversationThreadView: View {
                 ScrollView(showsIndicators: showsIndicators) {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(conversation.messages) { message in
-                            AIChatMessageBubble(message: message, workspaceStore: workspaceStore, confirmProposal: confirmProposal)
+                            AIChatMessageBubble(
+                                message: message,
+                                workspaceStore: workspaceStore,
+                                confirmProposal: confirmProposal,
+                                discardProposal: discardProposal,
+                                regenerateProposal: regenerateProposal,
+                                retryMessage: retryMessage
+                            )
                                 // Keep all scroll targets as Strings; mixing UUID and String IDs through
                                 // AnyHashable can trigger a SwiftUI type-checker diagnostic failure.
                                 .id(message.id.uuidString)
@@ -28,15 +38,14 @@ struct AIConversationThreadView: View {
                             .id(AIWorkspaceLayout.bottomAnchorID)
                     }
                     .padding(.vertical, 8)
-                    .padding(.bottom, AIWorkspaceLayout.composerClearance)
+                    .padding(.bottom, 8)
                 }
                 .nextInteractiveKeyboardDismissal()
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 4)
-                        .onChanged { _ in
-                            shouldAutoScrollToLatest = false
-                        }
-                )
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    geometry.contentOffset.y
+                } action: { _, _ in
+                    shouldAutoScrollToLatest = false
+                }
                 .onAppear {
                     shouldAutoScrollToLatest = true
                     scrollToBottom(with: proxy, animated: false)
@@ -59,7 +68,7 @@ struct AIConversationThreadView: View {
                         shouldAutoScrollToLatest = true
                         scrollToBottom(with: proxy, animated: true)
                         showJumpToLatest = false
-                        AIWorkspaceHaptics.selection()
+                        HapticFeedbackEngine.shared.selectionChanged()
                     } label: {
                         HStack(spacing: 6) {
                             Text("Jump to latest")
@@ -82,6 +91,7 @@ struct AIConversationThreadView: View {
                 }
             }
         }
+        .background(Color.canvas)
         .id(conversation.id)
     }
 

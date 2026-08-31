@@ -180,6 +180,10 @@ struct MacScheduleView: View {
     @ObservedObject private var calendarService = SystemCalendarService.shared
     @EnvironmentObject private var handoffController: HandoffController
 
+    private var effectiveOnboardingManager: OnboardingManager? {
+        walkthroughController?.onboardingManager
+    }
+
     init(workspaceStore: WorkspaceStore, walkthroughController: WalkthroughController? = nil) {
         self.workspaceStore = workspaceStore
         self.walkthroughController = walkthroughController
@@ -257,16 +261,52 @@ struct MacScheduleView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Schedule")
-                    .font(.literarySerif(34, weight: .semibold))
-                    .foregroundStyle(Color.inkPrimary)
+            ContentHeader(title: "Schedule") {
+                ControlGroup {
+                    Button(action: { shiftDays(by: -1) }) {
+                        Image(systemName: "chevron.left")
+                    }
+                    .accessibilityLabel("Previous Day")
+                    .keyboardShortcut("[", modifiers: .command)
+                    .help("Previous Day (⌘[)")
+
+                    Button("Today") {
+                        PaperMotion.perform(.spring(response: 0.35, dampingFraction: 0.8), reduceMotion: reduceMotion) {
+                            centerDate = today
+                        }
+                    }
+                    .keyboardShortcut("t", modifiers: .command)
+                    .help("Go to Today (⌘T)")
+
+                    Button(action: { shiftDays(by: 1) }) {
+                        Image(systemName: "chevron.right")
+                    }
+                    .accessibilityLabel("Next Day")
+                    .keyboardShortcut("]", modifiers: .command)
+                    .help("Next Day (⌘])")
+                }
+
+                Picker("Span", selection: $selectedSpan) {
+                    ForEach(ScheduleSpan.allCases) { span in
+                        Text(span.pickerLabel).tag(span)
+                    }
+                }
+                .spotlightTarget(.scheduleTimelineSpan)
+                .onChange(of: selectedSpan) { _, _ in
+                    effectiveOnboardingManager?.notifySpanChanged()
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 160)
 
                 Spacer()
+
+                Button(action: createNewEvent) {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New Scheduled Task/Event")
+                .keyboardShortcut("n", modifiers: .command)
+                .help("New Scheduled Task/Event (⌘N)")
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 16)
-            .padding(.bottom, 8)
 
             ZStack(alignment: .bottom) {
             // ── Timeline Grid ───────────────────────────────────────────
@@ -332,77 +372,14 @@ struct MacScheduleView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .spotlightTarget(.scheduleDragAndStretch)
 
             // ── Bottom Unscheduled Tray ─────────────────────────────────
                 stagingRibbon
+                    .spotlightTarget(.scheduleUnscheduledRibbon)
             }
         }
         .background(canvasBackground)
-        .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                HStack(spacing: 2) {
-                    Button(action: { shiftDays(by: -1) }) {
-                        Image(systemName: "chevron.left")
-                    }
-                    .keyboardShortcut("[", modifiers: .command)
-                    .accessibilityLabel("Previous Day")
-
-                    Button("Today") {
-                        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.8), reduceMotion: reduceMotion) {
-                            centerDate = today
-                        }
-                    }
-                    .keyboardShortcut("t", modifiers: .command)
-
-                    Button(action: { shiftDays(by: 1) }) {
-                        Image(systemName: "chevron.right")
-                    }
-                    .keyboardShortcut("]", modifiers: .command)
-                    .accessibilityLabel("Next Day")
-                }
-                .buttonStyle(.bordered)
-
-                Picker("Day span", selection: $selectedSpan) {
-                    ForEach(ScheduleSpan.allCases) { span in
-                        Text(span.pickerLabel).tag(span)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .frame(width: 100)
-            }
-
-            ToolbarItem(placement: .primaryAction) {
-                HStack(spacing: 8) {
-                    Button(action: autoPlanWeek) {
-                        Label("Auto-Plan", systemImage: "sparkles")
-                    }
-                    .help("Automatically schedule staging tasks into open slots based on priority & duration")
-
-                    Button {
-                        isAvailabilitySettingsPresented = true
-                    } label: {
-                        Label("Availability", systemImage: "calendar.badge.clock")
-                    }
-                    .help("Edit working hours and protected time")
-
-                    Button {
-                        requestCalendarOverlay()
-                    } label: {
-                        Label(
-                            "Calendar",
-                            systemImage: calendarService.isAccessGranted ? "calendar.badge.checkmark" : "calendar.badge.plus"
-                        )
-                    }
-                    .help(calendarService.isAccessGranted ? "Refresh calendar busy time" : "Show calendar busy time")
-
-                    Button(action: createNewEvent) {
-                        Label("New Event", systemImage: "plus")
-                    }
-                    .keyboardShortcut("n", modifiers: .command)
-                }
-            }
-        }
         .popover(item: $editingBlock) { block in
             MacScheduleBlockEditorPopover(
                 block: block,
@@ -442,8 +419,12 @@ struct MacScheduleView: View {
                     availability: workspaceStore.availabilityModel,
                     onApply: { requests in
                         do {
-                            let result = try await workspaceStore.applyBatchAndWait(requests)
+                            let result = try await workspaceStore.applySchedulingBatchAndWait(requests)
                             guard result == .success else {
+                                if case let .schedulingConflict(message) = result {
+                                    workspaceStore.emitBanner(message)
+                                    return false
+                                }
                                 workspaceStore.emitBanner("Week plan changed outside Next — nothing was written")
                                 return false
                             }
@@ -578,6 +559,10 @@ struct MacScheduleView: View {
             return
         }
         externalCalendarBlocks = await calendarService.fetchExternalCalendarBlocks(for: visibleDays.map(\.date))
+    }
+
+    private func toggleSidebar() {
+        NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
     }
 
     private func shiftDays(by count: Int) {
@@ -773,6 +758,7 @@ struct MacScheduleView: View {
                     .zIndex(2)
             }
         }
+        .coordinateSpace(name: "MacTimelineCanvas")
         .frame(width: columnWidth, height: calendarMetrics.timelineHeight)
         .dropDestination(for: String.self) { taskIDs, location in
             guard let taskID = taskIDs.first else { return false }
@@ -975,7 +961,7 @@ private struct MacInteractiveScheduleBlock: View {
             onResizeEndChanged: { updatePreview(for: .resizeEnd, translation: $0) },
             onResizeEndEnded: { finishAdjustment(.resizeEnd, translation: $0) }
         )
-        .frame(width: width, height: liveHeight)
+        .frame(width: width, height: liveHeight, alignment: .topLeading)
         .background(alignment: .topLeading) {
             if previewInterval != nil {
                 let originalStartHour = decimalHour(
@@ -1234,19 +1220,19 @@ struct MacScheduleBlockView: View {
     }
 
     private var moveGesture: some Gesture {
-        DragGesture(minimumDistance: 4)
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("MacTimelineCanvas"))
             .onChanged { onMoveChanged($0.translation.height) }
             .onEnded { onMoveEnded($0.translation.height) }
     }
 
     private var resizeStartGesture: some Gesture {
-        DragGesture(minimumDistance: 1)
+        DragGesture(minimumDistance: 1, coordinateSpace: .named("MacTimelineCanvas"))
             .onChanged { onResizeStartChanged($0.translation.height) }
             .onEnded { onResizeStartEnded($0.translation.height) }
     }
 
     private var resizeEndGesture: some Gesture {
-        DragGesture(minimumDistance: 1)
+        DragGesture(minimumDistance: 1, coordinateSpace: .named("MacTimelineCanvas"))
             .onChanged { onResizeEndChanged($0.translation.height) }
             .onEnded { onResizeEndEnded($0.translation.height) }
     }

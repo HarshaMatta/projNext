@@ -145,16 +145,18 @@ struct MacAIInspectorView: View {
 
     // MARK: - Empty State
 
+    // MARK: - Empty State
+
     private var emptyThreadState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "bubble.left.and.bubble.right")
-                .font(.system(size: 28))
+            Image(systemName: "doc.text.magnifyingglass")
+                .font(.system(size: 24, weight: .regular))
                 .foregroundColor(.inkMuted)
-            Text("Start a conversation")
-                .font(.system(size: 12))
-                .foregroundColor(.inkSecondary)
+            Text("Nothing to inspect yet")
+                .font(.editorialSans(13, weight: .semibold))
+                .foregroundColor(.inkPrimary)
             Text(emptyStateSuggestion)
-                .font(.system(size: 11))
+                .font(.editorialSans(11))
                 .foregroundColor(.inkMuted)
                 .multilineTextAlignment(.center)
         }
@@ -165,30 +167,34 @@ struct MacAIInspectorView: View {
 
     private var emptyStateSuggestion: String {
         switch activeTab {
+        case .dashboard:
+            "Ask for a summary of today’s priorities or help planning your next task."
         case .todo:
             "Ask which task to tackle next, or have Next draft a task for you."
         case .schedule:
             "Ask Next to find time for an open task or review today's schedule."
         case .ai:
-            "Ask about your tasks, get scheduling suggestions, or have Next draft new tasks for you."
+            "Proposals, reasoning, and context engine details will appear here when generated."
         }
     }
 
-    // MARK: - Compact Inspector Activity
+    // MARK: - Inspector Activity & Details
 
     private func inspectorActivity(for conversation: Conversation) -> some View {
-        ScrollView(showsIndicators: true) {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(conversation.messages.suffix(6))) { message in
-                    AIInspectorActivityRow(message: message)
+        let proposals = conversation.messages.compactMap(\.proposal)
 
-                    if message.id != conversation.messages.last?.id {
-                        Divider()
-                            .padding(.leading, 12)
+        return ScrollView(showsIndicators: true) {
+            VStack(alignment: .leading, spacing: 12) {
+                if proposals.isEmpty {
+                    emptyThreadState
+                } else {
+                    ForEach(proposals) { proposal in
+                        AIInspectorProposalDetailCard(proposal: proposal, workspaceStore: workspaceStore)
                     }
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -226,38 +232,76 @@ struct MacAIInspectorView: View {
 
 }
 
-private struct AIInspectorActivityRow: View {
-    let message: ChatMessage
+private struct AIInspectorProposalDetailCard: View {
+    let proposal: AITaskProposal
+    @ObservedObject var workspaceStore: WorkspaceStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(message.sender == .user ? "You" : "Assistant")
-                    .font(.caption2.weight(.semibold))
+        VStack(alignment: .leading, spacing: 8) {
+            AIInspectorProposalStatus(proposal: proposal)
+
+            if let rationale = proposal.rationale, !rationale.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("REASONING")
+                        .font(.organicMono(9, weight: .bold))
+                        .foregroundStyle(Color.inkMuted)
+
+                    Text(rationale)
+                        .font(.editorialSans(11))
+                        .foregroundStyle(Color.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.surfaceMuted, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("PROPOSED METADATA & DIFFS")
+                    .font(.organicMono(9, weight: .bold))
                     .foregroundStyle(Color.inkMuted)
 
-                Spacer()
+                ForEach(proposal.items) { item in
+                    HStack(spacing: 6) {
+                        Text(item.operation.rawValue.capitalized)
+                            .font(.organicMono(9, weight: .bold))
+                            .foregroundStyle(Color.inkSecondary)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(Color.surfaceAccentSelected, in: Capsule())
 
-                Text(message.timestamp.formatted(date: .omitted, time: .shortened))
-                    .font(.caption2)
-                    .foregroundStyle(Color.inkSecondary)
+                        Text(item.displayText)
+                            .font(.editorialSans(11, weight: .medium))
+                            .foregroundStyle(Color.inkPrimary)
+                            .lineLimit(1)
+
+                        Spacer()
+
+                        Text(item.targetProject)
+                            .font(.editorialSans(10, weight: .medium))
+                            .foregroundStyle(Color.inkSecondary)
+                    }
+                }
             }
+            .padding(8)
+            .background(Color.surfaceMuted, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-            if !message.text.isEmpty {
-                Text(message.text)
-                    .font(.caption)
-                    .foregroundStyle(Color.inkPrimary)
-                    .lineLimit(message.proposal == nil ? 2 : 1)
-                    .textSelection(.enabled)
-            }
-
-            if let proposal = message.proposal {
-                AIInspectorProposalStatus(proposal: proposal)
-                    .padding(.top, 2)
+            if let provenance = proposal.provenance {
+                HStack(spacing: 4) {
+                    Image(systemName: "cpu")
+                        .font(.system(size: 9))
+                    Text("\(provenance.providerID) · \(provenance.modelName)")
+                        .font(.organicMono(9, weight: .medium))
+                }
+                .foregroundStyle(Color.inkSubtle)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(10)
+        .background(Color.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: 0.5)
+        }
     }
 }
 
@@ -268,16 +312,16 @@ private struct AIInspectorProposalStatus: View {
         HStack(alignment: .top, spacing: 7) {
             Image(systemName: "eye")
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.inkMuted)
+                .foregroundStyle(Color.accentProposed)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("Proposed task · approve in Chat")
-                    .font(.caption2.weight(.semibold))
+                    .font(.editorialSans(10, weight: .semibold))
                     .foregroundStyle(Color.inkMuted)
 
                 Text(proposal.displayText)
-                    .font(.caption.weight(.medium))
+                    .font(.editorialSans(12, weight: .medium))
                     .foregroundStyle(Color.inkPrimary)
                     .lineLimit(2)
             }

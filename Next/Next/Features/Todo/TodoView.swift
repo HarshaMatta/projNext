@@ -1,23 +1,39 @@
+import NextCore
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
 
 struct TodoView: View {
+    private static let isoDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var walkthroughController: WalkthroughController
     @ObservedObject var workspaceStore: WorkspaceStore
     let startChat: (String) -> Void
     @State private var expandedGroupIDs: Set<String> = []
-    @State private var isComposerExpanded = false
-    @State private var draftTask = ""
-
-    @State private var selectedProjectTitle = "General"
-    @State private var newProjectTitle = ""
-    @State private var includesScheduledDate = false
-    @State private var draftScheduledDate = Calendar.current.startOfDay(for: .now)
     @State private var colorEditingGroup: ProjectTaskGroup?
+    @State private var projectManagementMode: ProjectManagementMode?
+    @State private var isWidgetTodayFilterActive = false
+    @State private var widgetCategoryFilter: String?
+
+    private var visibleGroups: [ProjectTaskGroup] {
+        guard isWidgetTodayFilterActive else { return workspaceStore.projectTaskGroups }
+        let today = Self.isoDateFormatter.string(from: .now)
+        return workspaceStore.projectTaskGroups.compactMap { group in
+            let categoryID = WidgetCategoryID.make(from: group.title)
+            guard widgetCategoryFilter == nil || widgetCategoryFilter == categoryID else { return nil }
+            let tasks = group.tasks.filter { $0.scheduledDate == today }
+            guard !tasks.isEmpty else { return nil }
+            return ProjectTaskGroup(id: group.id, title: group.title, tasks: tasks)
+        }
+    }
 
     var body: some View {
         WorkspaceScreenShell(
@@ -32,60 +48,80 @@ struct TodoView: View {
                 AppearanceSettingsButton()
             }
 
+            if isWidgetTodayFilterActive {
+                HStack {
+                    Label("Showing today", systemImage: "calendar")
+                        .font(.caption.weight(.semibold))
+                    Spacer()
+                    Button("Show all") {
+                        isWidgetTodayFilterActive = false
+                        widgetCategoryFilter = nil
+                    }
+                    .font(.caption)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .paperCardStyle()
+            }
+
             ScrollView(showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 8) {
-
-                    QuickAddTaskCard(
-                        isExpanded: $isComposerExpanded,
-                        draftTask: $draftTask,
-                        selectedProjectTitle: $selectedProjectTitle,
-                        newProjectTitle: $newProjectTitle,
-                        includesScheduledDate: $includesScheduledDate,
-                        draftScheduledDate: $draftScheduledDate,
-                        availableProjectTitles: workspaceStore.projectTitles,
-                        addTask: createTask
-                    )
-
-                    ForEach(workspaceStore.projectTaskGroups, id: \.id) { group in
+                    ForEach(visibleGroups, id: \.id) { group in
                         DisclosureGroup(
                             isExpanded: binding(for: group.id),
                             content: {
-                                VStack(spacing: 0) {
-                                    ForEach(Array(group.tasks.enumerated()), id: \.element.id) { index, task in
-                                        TaskRowView(
-                                            task: task,
-                                            projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
-                                            availableProjectTitles: workspaceStore.projectTitles,
-                                            toggleCompletion: {
-                                                #if os(iOS)
-                                                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                                #endif
-                                                workspaceStore.toggleTaskCompletion(task)
-                                            },
-                                            updateDescription: { newText in
-                                                workspaceStore.updateTaskDescription(task, newDescription: newText)
-                                            },
-                                            updateScheduledDate: { newDate in
-                                                workspaceStore.updateTaskScheduledDate(task, newScheduledDate: newDate)
-                                            },
-                                            moveTask: { newProject in
-                                                workspaceStore.moveTask(task, toProject: newProject)
-                                            },
-                                            deleteTask: {
-                                                workspaceStore.deleteTask(taskID: task.id)
-                                            },
-                                            indentationLevel: hierarchyDepth(of: task, in: group.tasks),
-                                            subtaskProgress: subtaskProgress(for: task, in: group.tasks)
-                                        )
-                                        .equatable()
+                                if group.tasks.isEmpty {
+                                    Text("No tasks yet")
+                                        .font(.editorialSans(13))
+                                        .foregroundStyle(Color.inkMuted)
+                                        .padding(.vertical, 8)
+                                        .padding(.leading, 12)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                } else {
+                                    VStack(spacing: 0) {
+                                        ForEach(Array(group.tasks.enumerated()), id: \.element.id) { index, task in
+                                            TaskRowView(
+                                                task: task,
+                                                projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
+                                                availableProjectTitles: workspaceStore.projectTitles,
+                                                toggleCompletion: {
+                                                    #if os(iOS)
+                                                    HapticFeedbackEngine.shared.proposalSuccess()
+                                                    #endif
+                                                    workspaceStore.toggleTaskCompletion(taskID: task.id)
+                                                },
+                                                updateDescription: { newText in
+                                                    workspaceStore.updateTaskDescription(task, newDescription: newText)
+                                                },
+                                                updateScheduledDate: { newDate in
+                                                    workspaceStore.updateTaskScheduledDate(task, newScheduledDate: newDate)
+                                                },
+                                                moveTask: { newProject in
+                                                    workspaceStore.moveTask(task, toProject: newProject)
+                                                },
+                                                deleteTask: {
+                                                    workspaceStore.deleteTask(taskID: task.id)
+                                                },
+                                                indentationLevel: hierarchyDepth(of: task, in: group.tasks),
+                                                subtaskProgress: subtaskProgress(for: task, in: group.tasks)
+                                            )
+                                            .equatable()
 
-                                        if index < group.tasks.count - 1 {
-                                            Divider()
-                                                .padding(.leading, 44)
+                                            if index < group.tasks.count - 1 {
+                                                Divider()
+                                                    .padding(.leading, 44)
+                                            }
                                         }
                                     }
+                                    .padding(.top, 4)
+                                    .animation(
+                                        PaperMotion.animation(
+                                            .spring(response: 0.35, dampingFraction: 0.85),
+                                            reduceMotion: reduceMotion
+                                        ),
+                                        value: group.tasks.map(\.id)
+                                    )
                                 }
-                                .padding(.top, 4)
                             },
                             label: {
                                 HStack {
@@ -107,11 +143,13 @@ struct TodoView: View {
                                 .contentShape(Rectangle())
                                 .onLongPressGesture(minimumDuration: 0.5) {
                                     #if os(iOS)
-                                    let generator = UIImpactFeedbackGenerator(style: .medium)
-                                    generator.prepare()
-                                    generator.impactOccurred()
+                                    HapticFeedbackEngine.shared.composerExpansion()
                                     #endif
                                     colorEditingGroup = group
+                                }
+                                .contextMenu {
+                                    Button("Edit Project Color…") { colorEditingGroup = group }
+                                    Button("Manage Project…") { projectManagementMode = .manage(group.title) }
                                 }
                             }
                         )
@@ -119,7 +157,7 @@ struct TodoView: View {
                         .paperCardStyle()
                     }
 
-                    if workspaceStore.projectTaskGroups.isEmpty {
+                    if visibleGroups.isEmpty {
                         VStack(spacing: 14) {
                             Image(systemName: "tray")
                                 .font(.system(size: 36, weight: .light))
@@ -144,7 +182,7 @@ struct TodoView: View {
         }
         .onAppear {
             if expandedGroupIDs.isEmpty {
-                expandedGroupIDs = Set(workspaceStore.projectTaskGroups.map(\.id))
+                expandedGroupIDs = Set(visibleGroups.map(\.id))
             }
         }
         .onChange(of: workspaceStore.projectTaskGroups.map(\.id)) { _, newIDs in
@@ -152,20 +190,22 @@ struct TodoView: View {
                 expandedGroupIDs.formUnion(newIDs)
             }
         }
-        .onChange(of: workspaceStore.projectTitles) { _, newTitles in
-            if
-                selectedProjectTitle != QuickAddTaskCard.newProjectOption,
-                selectedProjectTitle != "General",
-                !newTitles.contains(selectedProjectTitle)
-            {
-                selectedProjectTitle = "General"
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .widgetDeepLinkReceived)) { note in
+            guard let route = note.object as? WidgetDeepLink,
+                  case .todoToday(let categoryID) = route
+            else { return }
+            isWidgetTodayFilterActive = true
+            widgetCategoryFilter = categoryID
+            expandedGroupIDs = Set(visibleGroups.map(\.id))
         }
         .sheet(item: $colorEditingGroup) { group in
             ProjectColorEditorSheet(group: group, workspaceStore: workspaceStore)
                 .presentationDetents([.height(240)])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Color.canvas)
+        }
+        .sheet(item: $projectManagementMode) { mode in
+            ProjectManagementSheet(mode: mode, workspaceStore: workspaceStore)
         }
     }
 
@@ -194,10 +234,13 @@ struct TodoView: View {
 
     private func subtaskProgress(for task: TaskItem, in tasks: [TaskItem]) -> (completed: Int, total: Int)? {
         guard !task.subtaskIDs.isEmpty else { return nil }
-        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let byID = Dictionary(uniqueKeysWithValues: workspaceStore.allTasks.map { ($0.id, $0) })
         let childTasks = task.subtaskIDs.flatMap { descendants(of: $0, byID: byID) }
-        let completed = childTasks.filter { $0.isCompletedCheckbox || $0.effectiveStatus == .completed }.count
-        return (completed, childTasks.count)
+        guard !childTasks.isEmpty else { return nil }
+        let completed = childTasks.filter(\.isCompleted).count
+        let total = childTasks.count
+        guard total > 0 && completed <= total else { return nil }
+        return (completed, total)
     }
 
     private func descendants(of id: String, byID: [String: TaskItem]) -> [TaskItem] {
@@ -205,43 +248,6 @@ struct TodoView: View {
         return [task] + task.subtaskIDs.flatMap { descendants(of: $0, byID: byID) }
     }
 
-    private func isoDateString(forOffset offset: Int) -> String {
-        let date = Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now
-        return TodoViewFormatters.isoDate.string(from: date)
-    }
-
-    private func isoDateString(for date: Date) -> String {
-        TodoViewFormatters.isoDate.string(from: date)
-    }
-
-    private func createTask() {
-        let normalizedDescription = draftTask.normalizedWhitespace()
-        let normalizedProjectTitle = newProjectTitle.normalizedWhitespace()
-        let resolvedProjectTitle = selectedProjectTitle == QuickAddTaskCard.newProjectOption
-            ? normalizedProjectTitle
-            : selectedProjectTitle
-
-        guard !normalizedDescription.isEmpty else { return }
-        guard selectedProjectTitle != QuickAddTaskCard.newProjectOption || !normalizedProjectTitle.isEmpty else { return }
-
-        workspaceStore.createTask(
-            description: normalizedDescription,
-            projectTitle: resolvedProjectTitle,
-            scheduledDate: includesScheduledDate ? isoDateString(for: draftScheduledDate) : nil
-        )
-
-        walkthroughController.complete(.capture)
-
-        draftTask = ""
-        newProjectTitle = ""
-        includesScheduledDate = false
-        draftScheduledDate = Calendar.current.startOfDay(for: .now)
-        selectedProjectTitle = "General"
-
-        PaperMotion.perform(.spring(response: 0.26, dampingFraction: 0.86), reduceMotion: reduceMotion) {
-            isComposerExpanded = false
-        }
-    }
 }
 
 private struct QuickAddTaskCard: View {
@@ -252,15 +258,21 @@ private struct QuickAddTaskCard: View {
     @Binding var draftTask: String
     @Binding var selectedProjectTitle: String
     @Binding var newProjectTitle: String
+    @Binding var newProjectPalette: ProjectPalette
     @Binding var includesScheduledDate: Bool
     @Binding var draftScheduledDate: Date
     let availableProjectTitles: [String]
     let addTask: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var isColorPickerPresented = false
+
     private var composerStrokeColor: Color {
         let projectTitleToLookup: String
         if selectedProjectTitle == Self.newProjectOption {
+            if newProjectPalette != .none {
+                return PaperTheme.color(for: newProjectPalette, isLight: colorScheme != .dark)
+            }
             projectTitleToLookup = newProjectTitle
         } else {
             projectTitleToLookup = selectedProjectTitle
@@ -409,13 +421,35 @@ private struct QuickAddTaskCard: View {
                     }
 
                     if selectedProjectTitle == Self.newProjectOption {
-                        TextField("New project name", text: $newProjectTitle)
-                            .font(.editorialSans(15, weight: .medium))
-                            .foregroundStyle(Color.inkPrimary)
-                            .textFieldStyle(.plain)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .paperSurface(fill: Color.surfaceMuted, stroke: composerStrokeColor, shadow: false)
+                        HStack(spacing: 10) {
+                            Button {
+                                isColorPickerPresented = true
+                            } label: {
+                                let color = newProjectPalette == .none
+                                    ? Color.inkPrimary
+                                    : PaperTheme.color(for: newProjectPalette, isLight: colorScheme != .dark)
+                                Circle()
+                                    .fill(color)
+                                    .frame(width: 22, height: 22)
+                                    .overlay(
+                                        Circle()
+                                            .stroke(PaperTheme.emphasisLine, lineWidth: 1)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Select project color")
+                            .sheet(isPresented: $isColorPickerPresented) {
+                                NewProjectColorPickerSheet(selectedPalette: $newProjectPalette)
+                            }
+
+                            TextField("New project name", text: $newProjectTitle)
+                                .font(.editorialSans(15, weight: .medium))
+                                .foregroundStyle(Color.inkPrimary)
+                                .textFieldStyle(.plain)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .paperSurface(fill: Color.surfaceMuted, stroke: composerStrokeColor, shadow: false)
                     }
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
@@ -427,6 +461,45 @@ private struct QuickAddTaskCard: View {
 
     private func shortDateLabel(for date: Date) -> String {
         TodoViewFormatters.displayDate.string(from: date)
+    }
+}
+
+private struct NewProjectColorPickerSheet: View {
+    @Binding var selectedPalette: ProjectPalette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let isLight = colorScheme != .dark
+        let currentColor = selectedPalette == .none ? Color.inkPrimary : PaperTheme.color(for: selectedPalette, isLight: isLight)
+
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(spacing: 12) {
+                Circle()
+                    .fill(currentColor)
+                    .frame(width: 18, height: 18)
+
+                Text("New Project Color")
+                    .font(.literarySerif(24, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+                Spacer()
+            }
+
+            ProjectPalettePicker(
+                projectTitle: "New Project",
+                selectedPalette: selectedPalette
+            ) { newPalette in
+                selectedPalette = newPalette
+                #if os(iOS)
+                HapticFeedbackEngine.shared.selectionChanged()
+                #endif
+                dismiss()
+            }
+
+            Spacer()
+        }
+        .padding(24)
+        .background(Color.canvas.ignoresSafeArea())
     }
 }
 
@@ -460,7 +533,7 @@ private struct ProjectColorEditorSheet: View {
             ) { newPalette in
                 workspaceStore.updateProjectColor(for: group.title, to: newPalette)
                 #if os(iOS)
-                UISelectionFeedbackGenerator().selectionChanged()
+                HapticFeedbackEngine.shared.selectionChanged()
                 #endif
                 dismiss()
             }

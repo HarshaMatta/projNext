@@ -7,8 +7,14 @@ import UIKit
 #endif
 
 enum PaperMotion {
+    static let interactive = Animation.spring(response: 0.28, dampingFraction: 0.78)
+    static let snap = Animation.spring(response: 0.32, dampingFraction: 0.82)
+    static let drawerLift = Animation.spring(response: 0.38, dampingFraction: 0.72)
+    static let cascade = Animation.spring(response: 0.42, dampingFraction: 0.85)
+    static let reducedMotionCrossDissolve = Animation.easeInOut(duration: 0.15)
+
     static func animation(_ animation: Animation, reduceMotion: Bool) -> Animation? {
-        reduceMotion ? nil : animation
+        reduceMotion ? reducedMotionCrossDissolve : animation
     }
 
     static func transition(_ transition: AnyTransition, reduceMotion: Bool) -> AnyTransition {
@@ -21,9 +27,7 @@ enum PaperMotion {
         _ updates: () -> Void
     ) {
         if reduceMotion {
-            var transaction = Transaction(animation: nil)
-            transaction.disablesAnimations = true
-            withTransaction(transaction, updates)
+            withAnimation(reducedMotionCrossDissolve, updates)
         } else {
             withAnimation(animation, updates)
         }

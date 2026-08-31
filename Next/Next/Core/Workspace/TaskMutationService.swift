@@ -1,7 +1,7 @@
 import Combine
 import Foundation
+import NextCore
 import SwiftUI
-import WidgetKit
 
 nonisolated enum TaskInjectionError: Error, Equatable, LocalizedError, Sendable {
     case workspaceUnavailable
@@ -25,83 +25,144 @@ nonisolated enum TaskInjectionError: Error, Equatable, LocalizedError, Sendable 
 
 @MainActor
 final class TaskMutationService: TaskMutating {
-    static var shared: TaskMutationService!
+    private static var _shared: TaskMutationService?
+    static var shared: TaskMutationService {
+        get {
+            guard let instance = _shared else {
+                fatalError("TaskMutationService.shared accessed before initialization. Ensure AppRootView configures it during launch.")
+            }
+            return instance
+        }
+        set { _shared = newValue }
+    }
 
     private weak var state: (any WorkspaceStateApplying)?
     private let parser: any MarkdownTaskParsing
     private let worker: any VaultWorkering
+    private let widgetCoordinator: any WidgetSnapshotCoordinating
     private var pendingAIInjectionKeys: Set<String> = []
+    /// Serializes checkbox writes while preserving the user's latest rapid-tap intent.
+    private var pendingCompletionTaskIDs: Set<TaskItem.ID> = []
+    private var queuedCompletionStates: [TaskItem.ID: Bool] = [:]
 
     init(
         state: any WorkspaceStateApplying,
         parser: any MarkdownTaskParsing = MarkdownTaskParser(),
-        worker: any VaultWorkering
+        worker: any VaultWorkering,
+        widgetCoordinator: any WidgetSnapshotCoordinating = AppWidgetSnapshotCoordinator.shared
     ) {
         self.state = state
         self.parser = parser
         self.worker = worker
+        self.widgetCoordinator = widgetCoordinator
         Self.shared = self
     }
 
     func scheduleTask(_ task: TaskItem, on date: String, timeWindow: String) {
+        guard let task = state?.task(for: task.id) else {
+            state?.emitBanner("Unable to schedule task — task is no longer available")
+            return
+        }
         var updatedLine = parser.removingToken(named: "rolled", in: task.rawLine)
         updatedLine = parser.upsertingToken(named: "status", value: "scheduled", in: updatedLine)
         updatedLine = parser.upsertingToken(named: "date", value: date, in: updatedLine)
         updatedLine = parser.upsertingToken(named: "time", value: timeWindow, in: updatedLine)
+        do {
+            updatedLine = try parser.settingCompletion(false, status: .scheduled, in: updatedLine)
+        } catch {
+            state?.emitBanner("Unable to schedule task — Markdown checkbox is malformed")
+            return
+        }
+        guard let parsedTask = parsedCompletionTask(
+            from: updatedLine,
+            matching: task,
+            expectedCompletion: false
+        ) else {
+            state?.emitBanner("Unable to schedule task — checkbox state could not be validated")
+            return
+        }
         applyOptimisticLineMutation(
             for: task,
             updatedLine: updatedLine,
-            isCompletedCheckbox: false,
-            explicitStatus: .scheduled,
-            effectiveStatus: .scheduled,
-            scheduledDate: date,
-            scheduledTimeWindow: timeWindow,
-            scheduledTimeBlock: TimeIntervalBlock(rawValue: timeWindow),
-            rolledCount: nil,
-            isRolled: false
+            isCompletedCheckbox: parsedTask.isCompletedCheckbox,
+            explicitStatus: parsedTask.explicitStatus,
+            effectiveStatus: parsedTask.effectiveStatus,
+            scheduledDate: parsedTask.scheduledDate,
+            scheduledTimeWindow: parsedTask.scheduledTimeWindow,
+            scheduledTimeBlock: parsedTask.scheduledTimeBlock,
+            rolledCount: parsedTask.rolledCount,
+            isRolled: parsedTask.isRolled,
+            preservesSourceFormatting: true
         )
     }
 
     func completeTask(_ task: TaskItem) {
-        if task.recurrence != nil {
-            completeRecurringTask(task)
-            return
-        }
-        var updatedLine = updateCheckbox(in: task.rawLine, completed: true)
-        updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
-        applyOptimisticLineMutation(
-            for: task,
-            updatedLine: updatedLine,
-            isCompletedCheckbox: true,
-            explicitStatus: .completed,
-            effectiveStatus: .completed,
-            scheduledDate: task.scheduledDate,
-            scheduledTimeWindow: task.scheduledTimeWindow,
-            scheduledTimeBlock: task.scheduledTimeBlock,
-            rolledCount: task.rolledCount,
-            isRolled: task.isRolled
-        )
+        setTaskCompletion(task, isCompleted: true)
     }
 
     func toggleTaskCompletion(_ task: TaskItem) {
-        let shouldComplete = !(task.isCompletedCheckbox || task.effectiveStatus == .completed)
-        if shouldComplete, task.recurrence != nil {
-            completeRecurringTask(task)
+        guard let task = state?.task(for: task.id) else {
+            state?.emitBanner("Unable to update task — task is no longer available")
             return
         }
-        var updatedLine = updateCheckbox(in: task.rawLine, completed: shouldComplete)
-        updatedLine = parser.upsertingToken(named: "status", value: shouldComplete ? "completed" : "active", in: updatedLine)
+        if pendingCompletionTaskIDs.contains(task.id) {
+            let desiredState = !task.isCompleted
+            queuedCompletionStates[task.id] = desiredState
+            setTaskCompletion(task, isCompleted: desiredState, persistsMutation: false)
+            return
+        }
+        pendingCompletionTaskIDs.insert(task.id)
+        setTaskCompletion(task, isCompleted: !task.isCompleted, isCompletionInteraction: true)
+    }
+
+    func setTaskCompletion(
+        _ task: TaskItem,
+        isCompleted: Bool,
+        isCompletionInteraction: Bool = false,
+        persistsMutation: Bool = true
+    ) {
+        guard let task = state?.task(for: task.id) else {
+            state?.emitBanner("Unable to update task — task is no longer available")
+            finishCompletionInteraction(for: task.id, when: isCompletionInteraction); return
+        }
+        guard task.isCompleted != isCompleted else {
+            finishCompletionInteraction(for: task.id, when: isCompletionInteraction)
+            return
+        }
+        if isCompleted, task.recurrence != nil {
+            completeRecurringTask(task, completionInteractionID: isCompletionInteraction ? task.id : nil)
+            return
+        }
+        let updatedLine: String
+        do {
+            updatedLine = try parser.settingCompletion(isCompleted, in: task.rawLine)
+        } catch {
+            state?.emitBanner("Unable to update task — Markdown checkbox is malformed")
+            finishCompletionInteraction(for: task.id, when: isCompletionInteraction); return
+        }
+        guard let parsedTask = parsedCompletionTask(
+            from: updatedLine,
+            matching: task,
+            expectedCompletion: isCompleted
+        ) else {
+            state?.emitBanner("Unable to update task — checkbox state could not be validated")
+            finishCompletionInteraction(for: task.id, when: isCompletionInteraction)
+            return
+        }
         applyOptimisticLineMutation(
             for: task,
             updatedLine: updatedLine,
-            isCompletedCheckbox: shouldComplete,
-            explicitStatus: shouldComplete ? .completed : .active,
-            effectiveStatus: shouldComplete ? .completed : .active,
-            scheduledDate: task.scheduledDate,
-            scheduledTimeWindow: task.scheduledTimeWindow,
-            scheduledTimeBlock: task.scheduledTimeBlock,
-            rolledCount: task.rolledCount,
-            isRolled: task.isRolled
+            isCompletedCheckbox: parsedTask.isCompletedCheckbox,
+            explicitStatus: parsedTask.explicitStatus,
+            effectiveStatus: parsedTask.effectiveStatus,
+            scheduledDate: parsedTask.scheduledDate,
+            scheduledTimeWindow: parsedTask.scheduledTimeWindow,
+            scheduledTimeBlock: parsedTask.scheduledTimeBlock,
+            rolledCount: parsedTask.rolledCount,
+            isRolled: parsedTask.isRolled,
+            preservesSourceFormatting: true,
+            completionInteractionID: isCompletionInteraction ? task.id : nil,
+            persistsMutation: persistsMutation
         )
     }
 
@@ -190,6 +251,9 @@ final class TaskMutationService: TaskMutating {
         for token in metadataTokens {
             updatedLine += " \(token)"
         }
+        if let stableID = task.stableID {
+            updatedLine = parser.sanitizedTaskLine(from: updatedLine, stableID: stableID) ?? updatedLine
+        }
 
         applyOptimisticLineMutation(
             for: task,
@@ -216,7 +280,7 @@ final class TaskMutationService: TaskMutating {
         if let newScheduledDate, !newScheduledDate.isEmpty {
             updatedLine = parser.upsertingToken(named: "date", value: newScheduledDate, in: updatedLine)
 
-            if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+            if task.isCompleted {
                 updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
                 explicitStatus = .completed
                 effectiveStatus = .completed
@@ -250,7 +314,7 @@ final class TaskMutationService: TaskMutating {
         }
 
         updatedLine = parser.removingToken(named: "time", in: updatedLine)
-        if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+        if task.isCompleted {
             updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
             explicitStatus = .completed
             effectiveStatus = .completed
@@ -331,8 +395,15 @@ final class TaskMutationService: TaskMutating {
                     state.reloadVaultContents()
                     return
                 }
-                state.reloadVaultContents()
-                WidgetCenter.shared.reloadAllTimelines()
+                state.ensureSessionProjectRoute(title: normalizedProject, tasksURL: resolvedURL)
+                do {
+                    try await state.reconcilePersistedAppWrites(
+                        at: [currentTask.sourceFileURL, resolvedURL]
+                    )
+                } catch {
+                    state.emitBanner("Task was moved, but persistence metadata could not be refreshed")
+                }
+                widgetCoordinator.refresh(state: state)
             } catch {
                 state.emitBanner("Unable to move task — vault was not changed")
                 state.reloadVaultContents()
@@ -341,21 +412,40 @@ final class TaskMutationService: TaskMutating {
     }
 
     func assignDate(_ task: TaskItem, date: String) {
+        guard let task = state?.task(for: task.id) else {
+            state?.emitBanner("Unable to assign date — task is no longer available")
+            return
+        }
         var updatedLine = parser.removingToken(named: "rolled", in: task.rawLine)
         updatedLine = parser.removingToken(named: "time", in: updatedLine)
         updatedLine = parser.upsertingToken(named: "status", value: "active", in: updatedLine)
         updatedLine = parser.upsertingToken(named: "date", value: date, in: updatedLine)
+        do {
+            updatedLine = try parser.settingCompletion(false, status: .active, in: updatedLine)
+        } catch {
+            state?.emitBanner("Unable to assign date — Markdown checkbox is malformed")
+            return
+        }
+        guard let parsedTask = parsedCompletionTask(
+            from: updatedLine,
+            matching: task,
+            expectedCompletion: false
+        ) else {
+            state?.emitBanner("Unable to assign date — checkbox state could not be validated")
+            return
+        }
         applyOptimisticLineMutation(
             for: task,
             updatedLine: updatedLine,
-            isCompletedCheckbox: false,
-            explicitStatus: .active,
-            effectiveStatus: .active,
-            scheduledDate: date,
-            scheduledTimeWindow: nil,
-            scheduledTimeBlock: nil,
-            rolledCount: nil,
-            isRolled: false
+            isCompletedCheckbox: parsedTask.isCompletedCheckbox,
+            explicitStatus: parsedTask.explicitStatus,
+            effectiveStatus: parsedTask.effectiveStatus,
+            scheduledDate: parsedTask.scheduledDate,
+            scheduledTimeWindow: parsedTask.scheduledTimeWindow,
+            scheduledTimeBlock: parsedTask.scheduledTimeBlock,
+            rolledCount: parsedTask.rolledCount,
+            isRolled: parsedTask.isRolled,
+            preservesSourceFormatting: true
         )
     }
 
@@ -369,25 +459,36 @@ final class TaskMutationService: TaskMutating {
         let normalizedDescription = description.normalizedWhitespace()
         guard !normalizedDescription.isEmpty else { return }
 
-        let baseLine = "- [ ] \(normalizedDescription)"
-        var taskLine = parser.sanitizedCheckboxLine(from: baseLine) ?? "\(baseLine) [status: active]"
-        if let scheduledDate, !scheduledDate.isEmpty {
-            taskLine = parser.upsertingToken(named: "date", value: scheduledDate, in: taskLine)
-        }
-        if let scheduledTimeWindow, !scheduledTimeWindow.isEmpty {
-            taskLine = parser.upsertingToken(named: "time", value: scheduledTimeWindow, in: taskLine)
-        }
-        if scheduledDate?.isEmpty == false, scheduledTimeWindow?.isEmpty == false {
-            taskLine = parser.upsertingToken(named: "status", value: "scheduled", in: taskLine)
-        }
         let targetURL = taskTargetURL(for: projectTitle, state: state) ?? generalTasksURL
+        let destination: TaskDestination = {
+            guard let projectTitle,
+                  projectTitle.caseInsensitiveCompare("General") != .orderedSame
+            else { return .inbox }
+            return .project(projectTitle)
+        }()
 
         Task(priority: .background) { @MainActor in
             do {
-                try await worker.ensureFileExists(at: targetURL)
-                // Pass nil so we don't race against iCloud between ensureFileExists and appendLine
-                let result = try await worker.appendLine(taskLine, to: targetURL, expectedModificationDate: nil)
-                handleWriteResult(result)
+                if let projectTitle,
+                   projectTitle.caseInsensitiveCompare("General") != .orderedSame,
+                   exactProjectRoute(named: projectTitle, routes: state.currentTaskRoutes) == nil {
+                    try await worker.createProjectFiles(named: projectTitle)
+                }
+                let taskWriter = NextCore.TaskWriter(
+                    ledger: VaultTaskLedgerAdapter(worker: worker, targetURL: targetURL)
+                )
+                _ = try await taskWriter.createTask(
+                    title: normalizedDescription,
+                    destination: destination,
+                    scheduledDate: scheduledDate,
+                    scheduledTimeWindow: scheduledTimeWindow
+                )
+                if let projectTitle,
+                   projectTitle.caseInsensitiveCompare("General") != .orderedSame {
+                    state.ensureSessionProjectRoute(title: projectTitle, tasksURL: targetURL)
+                }
+                try await state.reconcilePersistedAppWrites(at: [targetURL])
+                widgetCoordinator.refresh(state: state)
             } catch {
                 state.emitBanner("Unable to add task")
             }
@@ -457,7 +558,7 @@ final class TaskMutationService: TaskMutating {
 
                 if alreadyPersisted {
                     pendingAIInjectionKeys.remove(deduplicationKey)
-                    state.reloadVaultContents()
+                    try await state.reconcilePersistedAppWrites(at: [targetURL])
                     return
                 }
 
@@ -466,7 +567,7 @@ final class TaskMutationService: TaskMutating {
                 switch result {
                 case .success:
                     pendingAIInjectionKeys.remove(deduplicationKey)
-                    state.reloadVaultContents()
+                    try await state.reconcilePersistedAppWrites(at: [targetURL])
                 case .conflict:
                     pendingAIInjectionKeys.remove(deduplicationKey)
                     state.emitBanner("File updated via iCloud — layout refreshed")
@@ -510,8 +611,8 @@ final class TaskMutationService: TaskMutating {
         }
 
         try await worker.appendTaskLinesAtomically(appends)
-        state.reloadVaultContents()
-        WidgetCenter.shared.reloadAllTimelines()
+        try await state.reconcilePersistedAppWrites(at: Set(appends.map(\.fileURL)))
+        widgetCoordinator.refresh(state: state)
     }
 
     private func applyOptimisticLineMutation(
@@ -526,22 +627,30 @@ final class TaskMutationService: TaskMutating {
         rolledCount: Int?,
         isRolled: Bool,
         priority: TaskPriority?? = nil,
-        estimate: TimeInterval?? = nil
+        estimate: TimeInterval?? = nil,
+        preservesSourceFormatting: Bool = false,
+        completionInteractionID: TaskItem.ID? = nil,
+        persistsMutation: Bool = true
     ) {
-        guard let state, let existingTask = state.task(for: task.id) else { return }
+        guard let state, let existingTask = state.task(for: task.id) else {
+            finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil)
+            return
+        }
 
-        state.pushTransaction(for: [task.id])
+        if persistsMutation {
+            state.pushTransaction(for: [task.id])
+        }
 
-        let normalizedLine = updatedLine.normalizedTaskLine
+        let persistedLine = preservesSourceFormatting ? updatedLine : updatedLine.normalizedTaskLine
         let updatedTask = TaskItem(
             id: existingTask.id,
             stableID: existingTask.stableID,
-            rawLine: normalizedLine,
-            displayDescription: normalizedLine.displayLineWithoutMetadata,
+            rawLine: persistedLine,
+            displayDescription: persistedLine.displayLineWithoutMetadata,
             projectTitle: existingTask.projectTitle,
             sourceFileURL: existingTask.sourceFileURL,
             sourceLineNumber: existingTask.sourceLineNumber,
-            sourceLineHash: existingTask.sourceLineHash,
+            sourceLineHash: persistedLine.sha256Digest,
             sourceFileModificationDate: existingTask.sourceFileModificationDate,
             isCompletedCheckbox: isCompletedCheckbox,
             explicitStatus: explicitStatus,
@@ -565,19 +674,53 @@ final class TaskMutationService: TaskMutating {
         )
 
         var updatedTasks = state.currentTasks
-        guard let taskIndex = updatedTasks.firstIndex(where: { $0.id == existingTask.id }) else { return }
+        guard let taskIndex = updatedTasks.firstIndex(where: { $0.id == existingTask.id }) else {
+            finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil)
+            return
+        }
         updatedTasks[taskIndex] = updatedTask
         state.applyOptimisticTasks(updatedTasks)
+
+        guard persistsMutation else { return }
 
         let mutation = ConflictSafeLineMutation(
             fileURL: existingTask.sourceFileURL,
             lineNumber: existingTask.sourceLineNumber,
             expectedLineHash: existingTask.sourceLineHash,
             expectedModificationDate: existingTask.sourceFileModificationDate,
-            updatedLine: normalizedLine
+            updatedLine: persistedLine
         )
 
-        persistMutation(mutation, failureMessage: "Unable to update task line")
+        persistMutation(
+            mutation,
+            failureMessage: "Unable to update task line",
+            completionInteractionID: completionInteractionID
+        )
+    }
+
+    private func parsedCompletionTask(
+        from rawLine: String,
+        matching task: TaskItem,
+        expectedCompletion: Bool
+    ) -> TaskItem? {
+        guard let parsedTask = parser.parseTaskLine(
+            rawLine: rawLine,
+            fileURL: task.sourceFileURL,
+            lineNumber: task.sourceLineNumber,
+            fileModificationDate: task.sourceFileModificationDate,
+            projectTitle: task.projectTitle,
+            isGeneralTask: task.isGeneralTask
+        ) else {
+            return nil
+        }
+        guard
+            parsedTask.id == task.id,
+            parsedTask.isCompleted == expectedCompletion,
+            (parsedTask.effectiveStatus == .completed) == expectedCompletion
+        else {
+            return nil
+        }
+        return parsedTask
     }
 
     func applyBatch(_ requests: [BatchTaskMutationRequest]) {
@@ -604,16 +747,35 @@ final class TaskMutationService: TaskMutating {
             guard let existingTask = state.task(for: request.task.id) else {
                 return .conflict
             }
-            let normalizedLine = request.updatedLine.normalizedTaskLine
+            let changesCompletion =
+                request.isCompletedCheckbox != existingTask.isCompletedCheckbox
+                || (request.effectiveStatus == .completed) != (existingTask.effectiveStatus == .completed)
+            let persistedLine: String
+            if changesCompletion {
+                let requestedStatus = request.explicitStatus ?? request.effectiveStatus
+                guard
+                    request.isCompletedCheckbox == (request.effectiveStatus == .completed),
+                    request.isCompletedCheckbox == (requestedStatus == .completed)
+                else {
+                    throw MarkdownCheckboxMutationError.completionInvariantFailed
+                }
+                persistedLine = try parser.settingCompletion(
+                    request.isCompletedCheckbox,
+                    status: requestedStatus,
+                    in: request.updatedLine
+                )
+            } else {
+                persistedLine = request.updatedLine.normalizedTaskLine
+            }
             let updatedTask = TaskItem(
                 id: existingTask.id,
                 stableID: existingTask.stableID,
-                rawLine: normalizedLine,
-                displayDescription: normalizedLine.displayLineWithoutMetadata,
+                rawLine: persistedLine,
+                displayDescription: persistedLine.displayLineWithoutMetadata,
                 projectTitle: existingTask.projectTitle,
                 sourceFileURL: existingTask.sourceFileURL,
                 sourceLineNumber: existingTask.sourceLineNumber,
-                sourceLineHash: existingTask.sourceLineHash,
+                sourceLineHash: persistedLine.sha256Digest,
                 sourceFileModificationDate: existingTask.sourceFileModificationDate,
                 isCompletedCheckbox: request.isCompletedCheckbox,
                 explicitStatus: request.explicitStatus,
@@ -625,6 +787,7 @@ final class TaskMutationService: TaskMutating {
                 isRolled: request.isRolled,
                 priority: request.priority ?? existingTask.priority,
                 estimate: request.estimate ?? existingTask.estimate,
+                spent: request.spent ?? existingTask.spent,
                 warnings: [],
                 isGeneralTask: existingTask.isGeneralTask,
                 recurrence: existingTask.recurrence,
@@ -645,7 +808,7 @@ final class TaskMutationService: TaskMutating {
                     lineNumber: existingTask.sourceLineNumber,
                     expectedLineHash: existingTask.sourceLineHash,
                     expectedModificationDate: existingTask.sourceFileModificationDate,
-                    updatedLine: normalizedLine
+                    updatedLine: persistedLine
                 )
             )
         }
@@ -660,8 +823,14 @@ final class TaskMutationService: TaskMutating {
             }
             state.pruneTransactionStack()
             state.applyOptimisticTasks(updatedTasks)
-            state.reloadVaultContents()
-            WidgetCenter.shared.reloadAllTimelines()
+            do {
+                try await state.reconcilePersistedAppWrites(
+                    at: Set(mutationsToPersist.map(\.fileURL))
+                )
+            } catch {
+                state.emitBanner("Changes were saved, but persistence metadata could not be refreshed")
+            }
+            widgetCoordinator.refresh(state: state)
             return .success
         } catch {
             state.revertLatestTransaction(dueTo: error)
@@ -670,17 +839,38 @@ final class TaskMutationService: TaskMutating {
         }
     }
 
-    private func persistMutation(_ mutation: ConflictSafeLineMutation, failureMessage: String) {
+    private func persistMutation(
+        _ mutation: ConflictSafeLineMutation,
+        failureMessage: String,
+        completionInteractionID: TaskItem.ID? = nil
+    ) {
         Task(priority: .background) { @MainActor in
+            defer { finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil) }
             do {
                 let result = try await worker.writeMutation(mutation: mutation)
-                handleWriteResult(result)
+                await handleWriteResult(result, affectedURLs: [mutation.fileURL])
             } catch {
                 state?.emitBanner(failureMessage)
                 state?.revertLatestTransaction(dueTo: error)
                 state?.reloadVaultContents()
             }
         }
+    }
+
+    private func finishCompletionInteraction(for taskID: TaskItem.ID?, when shouldFinish: Bool) {
+        guard shouldFinish, let taskID else { return }
+        pendingCompletionTaskIDs.remove(taskID)
+        guard let desiredState = queuedCompletionStates.removeValue(forKey: taskID),
+              let task = state?.task(for: taskID),
+              task.isCompleted != desiredState
+        else { return }
+
+        pendingCompletionTaskIDs.insert(taskID)
+        setTaskCompletion(
+            task,
+            isCompleted: desiredState,
+            isCompletionInteraction: true
+        )
     }
 
     private func estimateToken(for estimate: TimeInterval) -> String? {
@@ -699,7 +889,7 @@ final class TaskMutationService: TaskMutating {
         Task(priority: .background) { @MainActor in
             do {
                 let result = try await worker.deleteLine(deletion: deletion)
-                handleWriteResult(result)
+                await handleWriteResult(result, affectedURLs: [deletion.fileURL])
             } catch {
                 state?.emitBanner(failureMessage)
                 state?.revertLatestTransaction(dueTo: error)
@@ -708,13 +898,20 @@ final class TaskMutationService: TaskMutating {
         }
     }
 
-    private func handleWriteResult(_ result: ConflictSafeWriteResult) {
+    private func handleWriteResult(
+        _ result: ConflictSafeWriteResult,
+        affectedURLs: Set<URL>
+    ) async {
         guard let state else { return }
         switch result {
         case .success:
             state.pruneTransactionStack()
-            state.reloadVaultContents()
-            WidgetCenter.shared.reloadAllTimelines()
+            do {
+                try await state.reconcilePersistedAppWrites(at: affectedURLs)
+            } catch {
+                state.emitBanner("Changes were saved, but persistence metadata could not be refreshed")
+            }
+            widgetCoordinator.refresh(state: state)
         case .conflict:
             state.emitBanner("File updated via iCloud — layout refreshed")
             state.revertLatestTransaction(dueTo: NSError(domain: "WorkspaceStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Conflict detected"]))
@@ -828,7 +1025,6 @@ final class TaskMutationService: TaskMutating {
 
                 await MainActor.run {
                     ProjectAccentCatalog.shared.setPalette(newPalette, for: projectTitle)
-                    state.reloadVaultContents()
                 }
             } catch {
                 await MainActor.run {
@@ -876,7 +1072,7 @@ final class TaskMutationService: TaskMutating {
         line = parser.removingToken(named: "status", in: line)
         let explicitStatus: TaskLifecycleStatus?
         let effectiveStatus: TaskLifecycleStatus
-        if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+        if task.isCompleted {
             line = parser.upsertingToken(named: "status", value: "completed", in: line)
             explicitStatus = .completed
             effectiveStatus = .completed
@@ -911,7 +1107,7 @@ final class TaskMutationService: TaskMutating {
         
         let explicitStatus: TaskLifecycleStatus?
         let effectiveStatus: TaskLifecycleStatus
-        if task.isCompletedCheckbox || task.effectiveStatus == .completed {
+        if task.isCompleted {
             updatedLine = parser.upsertingToken(named: "status", value: "completed", in: updatedLine)
             explicitStatus = .completed
             effectiveStatus = .completed
@@ -985,8 +1181,12 @@ final class TaskMutationService: TaskMutating {
                 }
 
                 state.pruneTransactionStack()
-                state.reloadVaultContents()
-                WidgetCenter.shared.reloadAllTimelines()
+                do {
+                    try await state.reconcilePersistedAppWrites(at: [fileURL])
+                } catch {
+                    state.emitBanner("Task order was saved, but persistence metadata could not be refreshed")
+                }
+                widgetCoordinator.refresh(state: state)
             } catch {
                 state.emitBanner("Unable to save task order")
                 state.revertLatestTransaction(dueTo: error)
@@ -1033,22 +1233,17 @@ final class TaskMutationService: TaskMutating {
     }
 
 
-    private func updateCheckbox(in rawLine: String, completed: Bool) -> String {
-        rawLine.replacingOccurrences(
-            of: #"- \[( |/|x|X)\]"#,
-            with: completed ? "- [x]" : "- [ ]",
-            options: .regularExpression
-        )
-    }
-
     /// Detects whether the file uses CRLF or LF line endings so that
     /// string-manipulated writes don't silently convert the line ending style.
     private func lineSeparator(in contents: String) -> String {
         contents.contains("\r\n") ? "\r\n" : "\n"
     }
 
-    private func completeRecurringTask(_ task: TaskItem) {
-        guard let recurrence = task.recurrence else { return }
+    private func completeRecurringTask(_ task: TaskItem, completionInteractionID: TaskItem.ID? = nil) {
+        guard let recurrence = task.recurrence else {
+            finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil)
+            return
+        }
 
         var calendar = Calendar(identifier: .gregorian)
         let recurrenceTimeZone = task.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? TimeZone.current
@@ -1062,7 +1257,10 @@ final class TaskMutationService: TaskMutating {
         let baseDateStr = task.recurrenceAnchor == .completion
             ? isoFormatter.string(from: .now)
             : (task.scheduledDate ?? isoFormatter.string(from: .now))
-        guard let baseDate = isoFormatter.date(from: baseDateStr) else { return }
+        guard let baseDate = isoFormatter.date(from: baseDateStr) else {
+            finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil)
+            return
+        }
 
         let nextDate: Date?
         switch recurrence {
@@ -1076,19 +1274,29 @@ final class TaskMutationService: TaskMutating {
             nextDate = calendar.date(byAdding: .year, value: 1, to: baseDate)
         }
 
-        guard let nextDate = nextDate else { return }
+        guard let nextDate = nextDate else {
+            finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil)
+            return
+        }
         let nextDateStr = isoFormatter.string(from: nextDate)
 
-        var completedLine = updateCheckbox(in: task.rawLine, completed: true)
-        completedLine = parser.upsertingToken(named: "status", value: "completed", in: completedLine)
-        completedLine = parser.upsertingToken(
+        let completedLine: String
+        var newLine: String
+        do {
+            completedLine = try parser.settingCompletion(true, in: task.rawLine)
+            newLine = try parser.settingCompletion(false, in: task.rawLine)
+        } catch {
+            state?.emitBanner("Unable to complete recurring task — Markdown checkbox is malformed")
+            finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil)
+            return
+        }
+        var completedLineWithTimestamp = completedLine
+        completedLineWithTimestamp = parser.upsertingTokenPreservingFormatting(
             named: "completed-at",
             value: ISO8601DateFormatter().string(from: Date()),
-            in: completedLine
+            in: completedLineWithTimestamp
         )
 
-        var newLine = updateCheckbox(in: task.rawLine, completed: false)
-        newLine = parser.upsertingToken(named: "status", value: "active", in: newLine)
         newLine = parser.upsertingToken(named: "date", value: nextDateStr, in: newLine)
         newLine = parser.upsertingToken(named: "repeat", value: recurrence.rawValue, in: newLine)
         newLine = parser.removingToken(named: "rolled", in: newLine)
@@ -1109,13 +1317,14 @@ final class TaskMutationService: TaskMutating {
             lineNumber: task.sourceLineNumber,
             expectedLineHash: task.sourceLineHash,
             expectedModificationDate: task.sourceFileModificationDate,
-            updatedLine: completedLine
+            updatedLine: completedLineWithTimestamp
         )
         let batchAppend = TaskLedgerBatchAppend(fileURL: targetURL, lines: [newLine])
         let worker = self.worker
         state?.pushTransaction(for: [task.id])
 
         Task(priority: .background) { @MainActor in
+            defer { self.finishCompletionInteraction(for: completionInteractionID, when: completionInteractionID != nil) }
             do {
                 let result = try await worker.applyTaskTransaction(
                     mutations: [mutation],
@@ -1124,11 +1333,18 @@ final class TaskMutationService: TaskMutating {
                 switch result {
                 case .success:
                     self.state?.pruneTransactionStack()
+                    do {
+                        try await self.state?.reconcilePersistedAppWrites(
+                            at: [task.sourceFileURL, targetURL]
+                        )
+                    } catch {
+                        self.state?.emitBanner("Recurring task was saved, but persistence metadata could not be refreshed")
+                    }
                 case .conflict:
                     self.state?.emitBanner("Recurring task changed outside Next — nothing was written")
                     self.state?.revertLatestTransaction(dueTo: NSError(domain: "RecurringTask", code: 1))
+                    self.state?.reloadVaultContents()
                 }
-                self.state?.reloadVaultContents()
             } catch {
                 self.state?.emitBanner("Unable to complete recurring task — nothing was changed")
                 self.state?.revertLatestTransaction(dueTo: error)

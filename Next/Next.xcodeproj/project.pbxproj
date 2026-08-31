@@ -10,6 +10,8 @@
 		3AE16DE23016D56D00E6A6F0 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3AE16DE13016D56D00E6A6F0 /* WidgetKit.framework */; };
 		3AE16DE43016D56D00E6A6F0 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3AE16DE33016D56D00E6A6F0 /* SwiftUI.framework */; };
 		3AE16DF13016D56F00E6A6F0 /* nextWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3AE16DDF3016D56D00E6A6F0 /* nextWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000000001 /* NextCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* NextCore */; };
+		A10000000000000000000002 /* NextCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000012 /* NextCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,100 +57,12 @@
 		3AE16DF23016D56F00E6A6F0 /* Exceptions for "nextWidget" folder in "nextWidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				AppIntent.swift,
 				Info.plist,
-			);
-			target = 3AE16DDE3016D56D00E6A6F0 /* nextWidgetExtension */;
-		};
-		3AE16DF73016D57000E6A6F0 /* Exceptions for "Next" folder in "nextWidgetExtension" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				App/AppRootView.swift,
-				App/NextMacCommands.swift,
-				Assets.xcassets,
-				ContentView.swift,
-				Core/AI/AIConversationStore.swift,
-				Core/AI/AIServiceConfiguration.swift,
-				Core/AI/AIServiceFactory.swift,
-				Core/AI/AITierRouter.swift,
-				Core/AI/AIWorkspaceStore.swift,
-				Core/AI/AppleIntelligenceProvider.swift,
-				Core/AI/HybridAIProvider.swift,
-				Core/AI/IntentRouter.swift,
-				Core/AI/KeychainManager.swift,
-				Core/AI/KeychainService.swift,
-				Core/AI/PromptBuilder.swift,
-				Core/AI/StructuredTaskProposalBuilder.swift,
-				Core/AI/TokenBudgetTracker.swift,
-				Core/Appearance/AppearanceController.swift,
-				Core/Intents/BatchScheduleTasksIntent.swift,
-				Core/Intents/CreateTaskIntent.swift,
-				Core/Intents/GetTasksForTodayIntent.swift,
-				Core/Intents/NextAppShortcuts.swift,
-				Core/Intents/NextFocusFilterIntent.swift,
-				Core/SampleData.swift,
-				Core/Vault/LocalNotificationService.swift,
-				Core/Workspace/BookmarkStorageService.swift,
-				Core/Workspace/HandoffController.swift,
-				Core/Workspace/CurrentTaskLiveActivityController.swift,
-				Core/Workspace/OptimisticTaskTransactionStack.swift,
-				Core/Workspace/ProjectAccentCatalog.swift,
-				Core/Workspace/TaskMutationService.swift,
-				Core/Workspace/WorkspaceProjectionBuilder.swift,
-				Core/WorkspaceStore.swift,
-				DesignSystem/Theme/AnimationTokens.swift,
-				DesignSystem/Theme/PaperMotion.swift,
-				DesignSystem/Theme/PaperTheme.swift,
-				Features/AI/AISettingsSheet.swift,
-				Features/AI/AIWorkspaceView.swift,
-				Features/AI/Components/AIChatMessageBubble.swift,
-				Features/AI/Components/AICommandCodeBlock.swift,
-				Features/AI/Components/AIConversationDetailView.swift,
-				Features/AI/Components/AIConversationEmptyStateView.swift,
-				Features/AI/Components/AIConversationListRow.swift,
-				Features/AI/Components/AIConversationListView.swift,
-				Features/AI/Components/AIConversationThreadView.swift,
-				Features/AI/Components/AIMessageComposer.swift,
-				Features/AI/Components/AIProposalCard.swift,
-				Features/AI/Components/AIWorkspaceSupport.swift,
-				Features/AI/MacAIInspectorView.swift,
-				Features/Onboarding/OnboardingView.swift,
-				Features/Onboarding/WalkthroughController.swift,
-				Features/Onboarding/WalkthroughViews.swift,
-				Features/Schedule/Components/BottomSheet.swift,
-				Features/Schedule/Components/EditScheduleItemView.swift,
-				Features/Schedule/Components/PhysicsStagingCard.swift,
-				Features/Schedule/Components/ScheduleBlockView.swift,
-				Features/Schedule/Components/ScheduleGridContainer.swift,
-				Features/Schedule/Components/ScheduleTimelineGrid.swift,
-				Features/Schedule/Components/StagingPoolDrawer.swift,
-				Features/Schedule/MacScheduleView.swift,
-				Features/Schedule/Models/ScheduleModels.swift,
-				Features/Schedule/Models/TimelineLayoutEngine.swift,
-				Features/Schedule/ScheduleView.swift,
-				Features/Todo/Components/BulkActionBarView.swift,
-				Features/Todo/MacTodoView.swift,
-				Features/Todo/QuickAddCaptureSheetView.swift,
-				Features/Todo/TactileTaskRow.swift,
-				Features/Todo/TaskDocumentExporter.swift,
-				Features/Todo/TaskRowView.swift,
-				Features/Todo/TodoView.swift,
-				Features/Workspace/Components/FloatingPaperDock.swift,
-				Features/Workspace/Components/GlitchFreeDock.swift,
-				Features/Workspace/MacAppRootView.swift,
-				Features/Workspace/MacSidebarView.swift,
-				Features/Workspace/MenuBarExtraContentView.swift,
-				Features/Workspace/Models/WorkspaceTab.swift,
-				Features/Workspace/WorkspaceTabContainerView.swift,
-				NextApp.swift,
-				NextIcon.icon,
-				Shared/Components/AppearanceSettingsButton.swift,
-				Shared/Components/AppearanceSettingsView.swift,
-				Shared/Components/PaperIconButton.swift,
-				Shared/Components/ProjectPalettePicker.swift,
-				Shared/Components/SettingsSheet.swift,
-				Shared/Components/TransientBannerView.swift,
-				Shared/Components/WorkspaceHeader.swift,
-				Shared/Components/WorkspaceScreenShell.swift,
+				NextLiveActivityWidget.swift,
+				nextWidget.swift,
+				QuickAddControlWidget.swift,
+				TaskCompletionControlWidget.swift,
 			);
 			target = 3AE16DDE3016D56D00E6A6F0 /* nextWidgetExtension */;
 		};
@@ -157,9 +71,6 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		3A9C00B52FDCA67C000BCF59 /* Next */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				3AE16DF73016D57000E6A6F0 /* Exceptions for "Next" folder in "nextWidgetExtension" target */,
-			);
 			path = Next;
 			sourceTree = "<group>";
 		};
@@ -183,6 +94,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000001 /* NextCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -197,6 +109,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000002 /* NextCore in Frameworks */,
 				3AE16DE43016D56D00E6A6F0 /* SwiftUI.framework in Frameworks */,
 				3AE16DE23016D56D00E6A6F0 /* WidgetKit.framework in Frameworks */,
 			);
@@ -257,6 +170,7 @@
 			);
 			name = Next;
 			packageProductDependencies = (
+				A10000000000000000000011 /* NextCore */,
 			);
 			productName = Next;
 			productReference = 3A9C00B32FDCA67C000BCF59 /* Next.app */;
@@ -298,11 +212,11 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				3A9C00B52FDCA67C000BCF59 /* Next */,
 				3AE16DE53016D56D00E6A6F0 /* nextWidget */,
 			);
 			name = nextWidgetExtension;
 			packageProductDependencies = (
+				A10000000000000000000012 /* NextCore */,
 			);
 			productName = nextWidgetExtension;
 			productReference = 3AE16DDF3016D56D00E6A6F0 /* nextWidgetExtension.appex */;
@@ -339,6 +253,9 @@
 			);
 			mainGroup = 3A9C00AA2FDCA67C000BCF59;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A10000000000000000000010 /* XCLocalSwiftPackageReference "NextCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 3A9C00B42FDCA67C000BCF59 /* Products */;
 			projectDirPath = "";
@@ -544,11 +461,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSUserActivityTypes = (
-					"com.matta.Next.viewTask",
-					"com.matta.Next.viewSchedule",
-				);
+				INFOPLIST_FILE = AppInfo.plist;
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSUserActivityTypes = "com.matta.Next.viewTask com.matta.Next.viewSchedule";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -559,10 +475,10 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.matta.Next;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -595,11 +511,10 @@
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_NSUserActivityTypes = (
-					"com.matta.Next.viewTask",
-					"com.matta.Next.viewSchedule",
-				);
+				INFOPLIST_FILE = AppInfo.plist;
 				INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone = YES;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				INFOPLIST_KEY_NSUserActivityTypes = "com.matta.Next.viewTask com.matta.Next.viewSchedule";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -610,10 +525,10 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.matta.Next;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -643,7 +558,7 @@
 					"@loader_path/../Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.matta.NextTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -672,7 +587,7 @@
 					"@loader_path/../Frameworks",
 					"@loader_path/Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.matta.NextTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -704,7 +619,7 @@
 				INFOPLIST_FILE = nextWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = nextWidget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -715,19 +630,19 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.matta.Next.nextWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 27.0;
 			};
 			name = Debug;
@@ -747,7 +662,7 @@
 				INFOPLIST_FILE = nextWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = nextWidget;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -758,19 +673,19 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 26.5;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.matta.Next.nextWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2,7";
+				TARGETED_DEVICE_FAMILY = "1,2";
 				XROS_DEPLOYMENT_TARGET = 27.0;
 			};
 			name = Release;
@@ -815,6 +730,26 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A10000000000000000000010 /* XCLocalSwiftPackageReference "NextCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = NextCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A10000000000000000000011 /* NextCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000010 /* XCLocalSwiftPackageReference "NextCore" */;
+			productName = NextCore;
+		};
+		A10000000000000000000012 /* NextCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000010 /* XCLocalSwiftPackageReference "NextCore" */;
+			productName = NextCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 3A9C00AB2FDCA67C000BCF59 /* Project object */;
 }

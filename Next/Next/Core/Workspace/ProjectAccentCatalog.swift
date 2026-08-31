@@ -22,6 +22,16 @@ final class ProjectAccentCatalog {
         catalog[Self.normalizedKey(for: projectTitle)] = palette
     }
 
+    func renameProject(from sourceTitle: String, to destinationTitle: String) {
+        let sourceKey = Self.normalizedKey(for: sourceTitle)
+        guard let palette = catalog.removeValue(forKey: sourceKey) else { return }
+        catalog[Self.normalizedKey(for: destinationTitle)] = palette
+    }
+
+    func removeProject(_ projectTitle: String) {
+        catalog.removeValue(forKey: Self.normalizedKey(for: projectTitle))
+    }
+
     func palette(for projectTitle: String) -> ProjectPalette {
         catalog[Self.normalizedKey(for: projectTitle)] ?? .none
     }

@@ -1,9 +1,9 @@
 import Foundation
 
-/// Registers one presenter per loaded task ledger so external changes identify the
-/// exact file that must be re-parsed. The store owns this manager for the linked-vault lifetime.
+/// Registers a directory presenter for each loaded vault and filters callbacks to
+/// the task ledgers currently reflected by the store.
 final class VaultFilePresenterManager: VaultFilePresentationManaging {
-    private var presenters: [URL: VaultFilePresenter] = [:]
+    private var presenter: VaultDirectoryPresenter?
 
     func present(
         ledgerURLs: Set<URL>,
@@ -11,26 +11,49 @@ final class VaultFilePresenterManager: VaultFilePresentationManaging {
     ) {
         let standardizedURLs = Set(ledgerURLs.map(\.standardizedFileURL))
 
-        for (url, presenter) in presenters where !standardizedURLs.contains(url) {
-            NSFileCoordinator.removeFilePresenter(presenter)
-            VaultFilePresenterRegistry.shared.unregister(presenter, for: url)
-            presenters[url] = nil
+        guard let rootURL = vaultRootURL(for: standardizedURLs) else {
+            stopPresenting()
+            return
         }
 
-        for url in standardizedURLs where presenters[url] == nil && FileManager.default.fileExists(atPath: url.path) {
-            let presenter = VaultFilePresenter(url: url, eventHandler: eventHandler)
-            presenters[url] = presenter
-            VaultFilePresenterRegistry.shared.register(presenter, for: url)
-            NSFileCoordinator.addFilePresenter(presenter)
+        if let presenter, presenter.presentedItemURL?.standardizedFileURL == rootURL {
+            presenter.update(ledgerURLs: standardizedURLs, eventHandler: eventHandler)
+            return
         }
+
+        stopPresenting()
+        let presenter = VaultDirectoryPresenter(
+            rootURL: rootURL,
+            ledgerURLs: standardizedURLs,
+            eventHandler: eventHandler
+        )
+        self.presenter = presenter
+        VaultFilePresenterRegistry.shared.register(presenter, forRootURL: rootURL)
+        NSFileCoordinator.addFilePresenter(presenter)
     }
 
     func stopPresenting() {
-        for (url, presenter) in presenters {
+        if let presenter {
             NSFileCoordinator.removeFilePresenter(presenter)
-            VaultFilePresenterRegistry.shared.unregister(presenter, for: url)
+            VaultFilePresenterRegistry.shared.unregister(presenter)
         }
-        presenters.removeAll()
+        presenter = nil
+    }
+
+    private func vaultRootURL(for ledgerURLs: Set<URL>) -> URL? {
+        if let generalURL = ledgerURLs.first(where: { $0.lastPathComponent == "General.tasks.md" }) {
+            return generalURL.deletingLastPathComponent().standardizedFileURL
+        }
+        guard var candidate = ledgerURLs.first?.deletingLastPathComponent().standardizedFileURL else {
+            return nil
+        }
+        for url in ledgerURLs.dropFirst() {
+            let path = url.standardizedFileURL.path
+            while !path.hasPrefix(candidate.path + "/"), candidate.path != "/" {
+                candidate.deleteLastPathComponent()
+            }
+        }
+        return candidate
     }
 }
 
@@ -42,57 +65,141 @@ nonisolated final class VaultFilePresenterRegistry: @unchecked Sendable {
 
     private let lock = NSLock()
     private var presenters: [URL: any NSFilePresenter] = [:]
+    private var activeWriteScopes: [URL: Int] = [:]
 
-    func register(_ presenter: any NSFilePresenter, for url: URL) {
+    func register(_ presenter: any NSFilePresenter, forRootURL rootURL: URL) {
         lock.lock()
-        presenters[url.standardizedFileURL] = presenter
+        presenters[rootURL.standardizedFileURL] = presenter
         lock.unlock()
     }
 
-    func unregister(_ presenter: any NSFilePresenter, for url: URL) {
+    func register(_ presenter: any NSFilePresenter, for url: URL) {
+        register(presenter, forRootURL: url)
+    }
+
+    func unregister(_ presenter: any NSFilePresenter) {
         lock.lock()
         defer { lock.unlock() }
-        let standardizedURL = url.standardizedFileURL
-        guard let registered = presenters[standardizedURL], registered === presenter else { return }
-        presenters[standardizedURL] = nil
+        let registeredRoots = presenters.compactMap { rootURL, registered in
+            registered === presenter ? rootURL : nil
+        }
+        for rootURL in registeredRoots {
+            presenters[rootURL] = nil
+        }
+    }
+
+    func unregister(_ presenter: any NSFilePresenter, for url: URL) {
+        unregister(presenter)
     }
 
     func presenter(for url: URL) -> (any NSFilePresenter)? {
         lock.lock()
         defer { lock.unlock() }
-        return presenters[url.standardizedFileURL]
+        let requestedPath = url.standardizedFileURL.path
+        return presenters
+            .filter { rootURL, _ in
+                requestedPath == rootURL.path || requestedPath.hasPrefix(rootURL.path + "/")
+            }
+            .max { lhs, rhs in lhs.key.path.count < rhs.key.path.count }?
+            .value
+    }
+
+    func beginAppWrite(at url: URL) {
+        lock.lock()
+        let standardizedURL = url.standardizedFileURL
+        activeWriteScopes[standardizedURL, default: 0] += 1
+        lock.unlock()
+    }
+
+    func endAppWrite(at url: URL) {
+        lock.lock()
+        let standardizedURL = url.standardizedFileURL
+        if let count = activeWriteScopes[standardizedURL], count > 1 {
+            activeWriteScopes[standardizedURL] = count - 1
+        } else {
+            activeWriteScopes[standardizedURL] = nil
+        }
+        lock.unlock()
+    }
+
+    func isAppWriteInFlight(for url: URL) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let path = url.standardizedFileURL.path
+        return activeWriteScopes.keys.contains { scope in
+            path == scope.path || path.hasPrefix(scope.path + "/")
+        }
     }
 }
 
-private final class VaultFilePresenter: NSObject, NSFilePresenter {
-    private var itemURL: URL
-    private let eventHandler: (VaultFilePresentationEvent) -> Void
+private final class VaultDirectoryPresenter: NSObject, NSFilePresenter {
+    private let rootURL: URL
+    private let stateLock = NSLock()
+    private var ledgerURLs: Set<URL>
+    private var eventHandler: (VaultFilePresentationEvent) -> Void
     let presentedItemOperationQueue: OperationQueue
 
-    init(url: URL, eventHandler: @escaping (VaultFilePresentationEvent) -> Void) {
-        itemURL = url
+    init(
+        rootURL: URL,
+        ledgerURLs: Set<URL>,
+        eventHandler: @escaping (VaultFilePresentationEvent) -> Void
+    ) {
+        self.rootURL = rootURL.standardizedFileURL
+        self.ledgerURLs = ledgerURLs
         self.eventHandler = eventHandler
         presentedItemOperationQueue = OperationQueue()
         presentedItemOperationQueue.maxConcurrentOperationCount = 1
-        presentedItemOperationQueue.name = "com.architecture.next.vault-file-presenter"
+        presentedItemOperationQueue.name = "com.architecture.next.vault-directory-presenter"
         super.init()
     }
 
-    var presentedItemURL: URL? { itemURL }
+    var presentedItemURL: URL? { rootURL }
 
-    func presentedItemDidChange() {
-        eventHandler(.changed(itemURL))
+    func update(
+        ledgerURLs: Set<URL>,
+        eventHandler: @escaping (VaultFilePresentationEvent) -> Void
+    ) {
+        stateLock.lock()
+        self.ledgerURLs = ledgerURLs
+        self.eventHandler = eventHandler
+        stateLock.unlock()
     }
 
-    func presentedItemDidMove(to newURL: URL) {
-        let previousURL = itemURL
-        itemURL = newURL.standardizedFileURL
-        eventHandler(.moved(from: previousURL, to: itemURL))
+    func presentedSubitemDidChange(at url: URL) {
+        emit(.changed(url.standardizedFileURL), ifHandling: url)
     }
 
-    func accommodatePresentedItemDeletion(completionHandler: @escaping (Error?) -> Void) {
-        eventHandler(.deleted(itemURL))
+    func presentedSubitem(at oldURL: URL, didMoveTo newURL: URL) {
+        let standardizedOldURL = oldURL.standardizedFileURL
+        let standardizedNewURL = newURL.standardizedFileURL
+        guard
+            !VaultFilePresenterRegistry.shared.isAppWriteInFlight(for: standardizedOldURL),
+            !VaultFilePresenterRegistry.shared.isAppWriteInFlight(for: standardizedNewURL)
+        else { return }
+        stateLock.lock()
+        let shouldEmit = ledgerURLs.contains(standardizedOldURL) || ledgerURLs.contains(standardizedNewURL)
+        let handler = eventHandler
+        stateLock.unlock()
+        guard shouldEmit else { return }
+        handler(.moved(from: standardizedOldURL, to: standardizedNewURL))
+    }
+
+    func accommodatePresentedSubitemDeletion(
+        at url: URL,
+        completionHandler: @escaping (Error?) -> Void
+    ) {
+        emit(.deleted(url.standardizedFileURL), ifHandling: url)
         completionHandler(nil)
+    }
+
+    private func emit(_ event: VaultFilePresentationEvent, ifHandling url: URL) {
+        guard !VaultFilePresenterRegistry.shared.isAppWriteInFlight(for: url) else { return }
+        stateLock.lock()
+        let shouldEmit = ledgerURLs.contains(url.standardizedFileURL)
+        let handler = eventHandler
+        stateLock.unlock()
+        guard shouldEmit else { return }
+        handler(event)
     }
 
     // Workspace mutations are persisted immediately. There is no separate dirty buffer

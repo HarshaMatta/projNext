@@ -9,7 +9,7 @@ final class LocalNotificationService: @unchecked Sendable {
     }
 
     func scheduleNotification(for task: TaskItem) {
-        guard !task.isCompletedCheckbox, task.effectiveStatus != .completed else {
+        guard !task.isCompleted else {
             removeNotification(for: task.id)
             return
         }

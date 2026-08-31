@@ -42,7 +42,7 @@ final class PassthroughFileCoordinator: FileCoordinating {
         try block(url)
     }
 
-    func coordinateWrite<T>(at url: URL, block: (URL) throws -> T) throws -> T {
+    func coordinateWrite<T>(at url: URL, block: @escaping (URL) throws -> T) throws -> T {
         try block(url)
     }
 }
@@ -67,7 +67,7 @@ final class SpyRolloverScheduler: RolloverScheduling {
     }
 }
 
-final class FlushCounter {
+nonisolated final class FlushCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var _count = 0
     var count: Int {
@@ -97,6 +97,8 @@ actor FakeVaultWorker: VaultWorkering {
     private var mode: Mode
     private(set) var mutations: [ConflictSafeLineMutation] = []
     private(set) var createdProjectNames: [String] = []
+    private(set) var renamedProjects: [(String, String)] = []
+    private(set) var deletedProjects: [(String, String)] = []
     private(set) var overwriteCallCount = 0
     private(set) var batchAppendCallCount = 0
     private(set) var batchAppends: [[TaskLedgerBatchAppend]] = []
@@ -216,6 +218,17 @@ actor FakeVaultWorker: VaultWorkering {
         let lineNumber = tasks.filter { $0.sourceFileURL == fileURL }.count
         let projectTitle = fileURL.deletingPathExtension().deletingPathExtension().lastPathComponent
         let isGeneral = fileURL.lastPathComponent.contains("General")
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let existingContents = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
+        let separator = existingContents.isEmpty || existingContents.hasSuffix("\n") ? "" : "\n"
+        try (existingContents + separator + line + "\n").write(
+            to: fileURL,
+            atomically: true,
+            encoding: .utf8
+        )
         
         if let task = parser.parseTaskLine(
             rawLine: line,
@@ -273,7 +286,13 @@ actor FakeVaultWorker: VaultWorkering {
     }
 
     func readContents(of fileURL: URL) async throws -> String {
-        try String(contentsOf: fileURL, encoding: .utf8)
+        let diskContents = try String(contentsOf: fileURL, encoding: .utf8)
+        guard diskContents.isEmpty else { return diskContents }
+        let inMemoryLines = tasks
+            .filter { $0.sourceFileURL.standardizedFileURL == fileURL.standardizedFileURL }
+            .sorted { $0.sourceLineNumber < $1.sourceLineNumber }
+            .map(\.rawLine)
+        return inMemoryLines.isEmpty ? diskContents : inMemoryLines.joined(separator: "\n")
     }
 
     func readFrontmatterPalette(for noteURL: URL) async throws -> ProjectPalette {
@@ -292,6 +311,16 @@ actor FakeVaultWorker: VaultWorkering {
 
     func createProjectFiles(named name: String) async throws {
         createdProjectNames.append(name)
+    }
+
+    func renameProjectFiles(from sourceName: String, to destinationName: String) async throws -> ConflictSafeWriteResult {
+        renamedProjects.append((sourceName, destinationName))
+        return .success
+    }
+
+    func deleteProjectFiles(named sourceName: String, reassigningTasksTo destinationName: String) async throws -> ConflictSafeWriteResult {
+        deletedProjects.append((sourceName, destinationName))
+        return .success
     }
 
     func appendTaskLinesAtomically(_ appends: [TaskLedgerBatchAppend]) async throws {

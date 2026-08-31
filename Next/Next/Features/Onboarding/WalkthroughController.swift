@@ -1,15 +1,16 @@
 import Combine
 import Foundation
+import SwiftUI
 
-/// Persists a lightweight, replayable product tour without modifying the linked Markdown vault.
+/// Compatibility controller that wraps `OnboardingManager` for lightweight call sites and unit tests.
 @MainActor
-final class WalkthroughController: ObservableObject {
-    enum Step: Int, CaseIterable, Equatable {
+public final class WalkthroughController: ObservableObject {
+    public enum Step: Int, CaseIterable, Equatable {
         case capture
         case schedule
         case ai
 
-        var title: String {
+        public var title: String {
             switch self {
             case .capture: "Capture what matters"
             case .schedule: "Give it a place in your day"
@@ -17,7 +18,7 @@ final class WalkthroughController: ObservableObject {
             }
         }
 
-        var message: String {
+        public var message: String {
             switch self {
             case .capture:
                 "Add a task in To-do. Your source Markdown stays the source of truth, so you can keep using it outside Next too."
@@ -28,7 +29,7 @@ final class WalkthroughController: ObservableObject {
             }
         }
 
-        var symbolName: String {
+        public var symbolName: String {
             switch self {
             case .capture: "square.and.pencil"
             case .schedule: "calendar.badge.clock"
@@ -44,7 +45,7 @@ final class WalkthroughController: ObservableObject {
             }
         }
 
-        var actionTitle: String {
+        public var actionTitle: String {
             switch self {
             case .capture: "Show scheduling"
             case .schedule: "Show AI"
@@ -53,58 +54,77 @@ final class WalkthroughController: ObservableObject {
         }
     }
 
-    @Published private(set) var isWelcomePresented = false
-    @Published private(set) var activeStep: Step?
+    @Published public private(set) var isWelcomePresented = false
+    @Published public private(set) var activeStep: Step?
 
-    private let defaults: UserDefaults
-    private let completionKey: String
-    private var hasCheckedForFirstRun = false
+    public let onboardingManager: OnboardingManager
+    private var cancellables = Set<AnyCancellable>()
 
-    init(defaults: UserDefaults = .standard, completionKey: String = "Next.hasCompletedWalkthrough") {
-        self.defaults = defaults
-        self.completionKey = completionKey
+    public init(
+        defaults: UserDefaults = .standard,
+        completionKey: String = "Next.hasCompletedWalkthrough"
+    ) {
+        self.onboardingManager = OnboardingManager(defaults: defaults, completionKey: completionKey)
+        
+        onboardingManager.$isWelcomePresented
+            .sink { [weak self] val in self?.isWelcomePresented = val }
+            .store(in: &cancellables)
+
+        onboardingManager.$currentStep
+            .sink { [weak self] step in
+                guard let step else {
+                    self?.activeStep = nil
+                    return
+                }
+                switch step.phase {
+                case .capture: self?.activeStep = .capture
+                case .schedule: self?.activeStep = .schedule
+                case .ai: self?.activeStep = .ai
+                default: break
+                }
+            }
+            .store(in: &cancellables)
     }
 
-    func presentWhenWorkspaceIsReady() {
-        guard !hasCheckedForFirstRun else { return }
-        hasCheckedForFirstRun = true
-        guard !defaults.bool(forKey: completionKey) else { return }
-        isWelcomePresented = true
+    public func presentWhenWorkspaceIsReady() {
+        onboardingManager.presentWhenWorkspaceIsReady()
     }
 
-    func begin() {
-        isWelcomePresented = false
-        activeStep = .capture
+    public func begin() {
+        onboardingManager.begin()
     }
 
-    func advance() {
+    public func advance() {
         guard let activeStep else { return }
-        guard let nextStep = Step(rawValue: activeStep.rawValue + 1) else {
+        switch activeStep {
+        case .capture:
+            self.activeStep = .schedule
+            onboardingManager.notifyTaskEdited()
+        case .schedule:
+            self.activeStep = .ai
+            onboardingManager.notifyTaskScheduled()
+        case .ai:
             finish()
-            return
         }
-
-        self.activeStep = nextStep
     }
 
-    /// Called by the real feature surfaces after the user performs the action being taught.
-    func complete(_ step: Step) {
+    public func complete(_ step: Step) {
         guard activeStep == step else { return }
         advance()
     }
 
-    func skip() {
+    public func skip() {
+        onboardingManager.skip()
         finish()
     }
 
-    func replay() {
-        isWelcomePresented = true
+    public func replay() {
+        onboardingManager.replay()
         activeStep = nil
     }
 
     private func finish() {
-        defaults.set(true, forKey: completionKey)
-        isWelcomePresented = false
+        onboardingManager.finish()
         activeStep = nil
     }
 }

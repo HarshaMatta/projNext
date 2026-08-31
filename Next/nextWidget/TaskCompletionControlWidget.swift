@@ -5,7 +5,7 @@ import AppIntents
 @available(iOS 18.0, macOS 15.0, *)
 struct TaskCompletionControlWidget: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "com.yourdomain.Next.TaskCompletionControl") {
+        StaticControlConfiguration(kind: "com.matta.Next.TaskCompletionControl") {
             ControlWidgetToggle(
                 "Toggle Task",
                 isOn: false,

@@ -411,6 +411,7 @@ final class E2EUpgradesTests: XCTestCase {
     func testSandboxRestoresWhenNoBookmarkStored() {
         let defaults = UserDefaults(suiteName: "E2ENoBookmarkTest")!
         defaults.removeObject(forKey: "Next.vaultBookmarkData")
+        UserDefaults.standard.removeObject(forKey: "Next.vaultBookmarkData")
         
         let service = BookmarkStorageService(defaults: defaults)
         let mockState = MockWorkspaceState()

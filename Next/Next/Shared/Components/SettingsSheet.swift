@@ -21,18 +21,34 @@ struct SettingsSheet: View {
                     }
                 }
 
+                LocationThemeCarouselPicker()
+
                 Text("AI Model & API Keys")
                     .font(.literarySerif(21, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
                 AISettingsSheet(isEmbedded: true)
 
-                Text("Walkthrough")
+                Text("Walkthrough & Feedback")
                     .font(.literarySerif(21, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
-                Button(action: walkthroughController.replay) {
+                Button(action: {
+                    dismiss()
+                    walkthroughController.onboardingManager.resetTutorial()
+                }) {
                     Label("Replay getting started tour", systemImage: "arrow.counterclockwise")
+                        .font(.editorialSans(15, weight: .semibold))
+                        .foregroundStyle(Color.inkPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 14)
+                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: false)
+                }
+                .buttonStyle(.plain)
+
+                Link(destination: URL(string: "https://form.typeform.com/to/X2cU7AYA")!) {
+                    Label("Give Feedback", systemImage: "bubble.right")
                         .font(.editorialSans(15, weight: .semibold))
                         .foregroundStyle(Color.inkPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -21,11 +21,17 @@ struct AISettingsSheet: View {
     @State private var testingProviders = Set<AIProvider>()
     @State private var failureMessage: String?
     @State private var feedbackToken = UUID()
+    @State private var privacyMode: AIPrivacyMode = .localOnly
 
     private var selectedProvider: Binding<AIProvider> {
         Binding(
             get: { AIProvider(rawValue: selectedProviderRaw) ?? .anthropic },
-            set: { selectedProviderRaw = $0.rawValue }
+            set: {
+                selectedProviderRaw = $0.rawValue
+                if case .byok = privacyMode {
+                    selectPrivacyMode(.byok($0))
+                }
+            }
         )
     }
 
@@ -67,7 +73,7 @@ struct AISettingsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             sourcePreferenceSection
 
-            if sourcePreference == .ownKey {
+            if case .byok = privacyMode {
                 activeProviderSection
 
                 VStack(spacing: 10) {
@@ -88,7 +94,7 @@ struct AISettingsSheet: View {
                     .font(.literarySerif(30, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
-                Text("Choose Apple Intelligence or securely connect your own provider key.")
+                Text("AI may make mistakes. Review every proposal before applying it. Choose Apple Intelligence or securely connect your own provider key.")
                     .font(.editorialSans(14))
                     .foregroundStyle(Color.inkSecondary)
             }
@@ -112,14 +118,20 @@ struct AISettingsSheet: View {
                 .font(.editorialSans(14, weight: .semibold))
                 .foregroundStyle(Color.inkPrimary)
 
-            sourcePreferenceOption(
-                .appleIntelligence,
-                title: "Apple Intelligence (Free)",
-                description: "Process requests on device when Apple Intelligence is available.",
+            privacyModeOption(
+                .localOnly,
+                title: "Local Only",
+                description: "Never send vault context off this device.",
                 symbolName: "apple.intelligence"
             )
-            sourcePreferenceOption(
-                .ownKey,
+            privacyModeOption(
+                .appleModels,
+                title: "Apple Models",
+                description: "Allow on-device Apple Intelligence and Private Cloud Compute.",
+                symbolName: "cloud.fill"
+            )
+            privacyModeOption(
+                .byok(selectedProvider.wrappedValue),
                 title: "My API Key",
                 description: "Send requests directly to Anthropic, OpenAI, or Google Gemini.",
                 symbolName: "key.fill"
@@ -127,15 +139,19 @@ struct AISettingsSheet: View {
         }
     }
 
-    private func sourcePreferenceOption(
-        _ preference: AISourcePreference,
+    private func privacyModeOption(
+        _ mode: AIPrivacyMode,
         title: String,
         description: String,
         symbolName: String
     ) -> some View {
-        let isSelected = sourcePreference == preference
+        let isSelected: Bool
+        switch (privacyMode, mode) {
+        case (.localOnly, .localOnly), (.appleModels, .appleModels), (.byok, .byok): isSelected = true
+        default: isSelected = false
+        }
         return Button {
-            sourcePreferenceRaw = preference.rawValue
+            selectPrivacyMode(mode)
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: symbolName)
@@ -359,10 +375,18 @@ struct AISettingsSheet: View {
     }
 
     private func prepareSettings() {
-        if AIServiceFactory.sourcePreference() == nil {
-            sourcePreferenceRaw = AISourcePreference.appleIntelligence.rawValue
-        }
+        privacyMode = AIServiceFactory.privacyMode() ?? .localOnly
+        selectPrivacyMode(privacyMode)
         loadStoredKeys()
+    }
+
+    private func selectPrivacyMode(_ mode: AIPrivacyMode) {
+        privacyMode = mode
+        AIServiceFactory.setPrivacyMode(mode)
+        sourcePreferenceRaw = switch mode {
+        case .byok: AISourcePreference.ownKey.rawValue
+        case .localOnly, .appleModels, .mock: AISourcePreference.appleIntelligence.rawValue
+        }
     }
 
     @discardableResult
@@ -422,16 +446,21 @@ struct AISettingsSheet: View {
             defer { testingProviders.remove(provider) }
 
             do {
-                let client = HybridAIProvider(provider: provider)
-                _ = try await client.generateResponse(
-                    for: [ChatMessage(sender: .user, text: "Reply with OK.")],
-                    context: MarkdownTaskParser.CompactedContext(
-                        projectTitle: "Connection Test",
-                        activeLines: [],
-                        flaggedLines: [],
-                        droppedArchiveCount: 0
-                    )
+                let client: any NextModelProvider = switch provider {
+                case .anthropic: AnthropicModelProvider()
+                case .openAI: OpenAIModelProvider()
+                case .gemini: GeminiModelProvider()
+                #if DEBUG
+                case .testOnly: MockModelProvider()
+                #endif
+                }
+                let request = ModelRequest(
+                    deduplicationHash: "connection-test",
+                    context: [ModelContextBlock(role: .user, text: "Reply with OK.")],
+                    maximumOutputTokens: 16,
+                    privacyBoundary: .byok(provider)
                 )
+                _ = try await client.respond(to: request)
                 connectionStates[provider] = .connected
                 feedbackToken = UUID()
             } catch {
