@@ -18,10 +18,18 @@
     <div class="pill-badge pill-badge-muted">404 Error</div>
     <h1>That page is not on the plan.</h1>
     <p>The page you are looking for might have been moved, renamed, or does not exist.</p>
-    <a class="btn btn-primary" href="./">
+    <a class="btn btn-primary" id="home-link" href="/">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
       Return to Home
     </a>
   </main>
+  <script>
+    // GitHub Pages preserves the missing URL when serving 404.html. Restore the
+    // project-site base path so this works for both project and custom domains.
+    const pathParts = location.pathname.split('/').filter(Boolean);
+    if (location.hostname.endsWith('.github.io') && pathParts.length > 1) {
+      document.querySelector('#home-link').href = `/${pathParts[0]}/`;
+    }
+  </script>
 </body>
 </html>
