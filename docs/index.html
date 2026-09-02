@@ -36,18 +36,22 @@
   <main id="main">
     <section class="site-shell hero hero-cross-platform">
       <div class="hero-copy">
-        <p class="eyebrow">One workspace · iPhone · iPad · Mac</p>
-        <h1>Make space for what matters.</h1>
-        <p class="lede">Next turns the Markdown files you already own into a focused workspace for tasks, schedules, and daily planning—wherever you work.</p>
+        <p class="eyebrow">A local-first planner for Apple devices</p>
+        <h1>Make a little more room for your best work.</h1>
+        <p class="lede">Next gives the Markdown files you already own a calm, tactile home for tasks, focus, and daily planning—on every screen you use.</p>
         <div class="actions">
           <span class="button button-disabled" aria-disabled="true">Coming soon on the App Store</span>
           <a class="button button-secondary" href="support/">Support &amp; documentation</a>
         </div>
         <p class="hero-note">No account required. Your workspace stays yours.</p>
       </div>
-      <div class="platform-hero" aria-label="Next running on Mac and iPhone">
+      <div class="platform-hero device-spatial-enter" aria-label="Next running on Mac and iPhone">
         <div class="screenshot platform-hero-mac"><img src="assets/mac-dashboard.png" alt="Next Dashboard on macOS." width="1440" height="900"></div>
-        <div class="screenshot platform-hero-phone"><img src="assets/dashboard.png" alt="Next Dashboard on iPhone." width="1206" height="2622"></div>
+        <div class="screenshot platform-hero-phone"><img src="assets/iphone-dashboard.png" alt="Next Dashboard in its black iPhone frame." width="1419" height="2796"></div>
+        <button class="dynamic-island" type="button" aria-label="Cloud sync active. Focus to reveal details.">
+          <span class="island-collapsed"><i></i><span>Workspace in sync</span><b>•</b></span>
+          <span class="island-expanded"><span><strong>Next workspace</strong><small>Markdown changes saved locally</small></span><em>100%</em></span>
+        </button>
       </div>
     </section>
 
@@ -62,24 +66,22 @@
         <div><p class="eyebrow">Designed for every screen</p><h2>Quick in your hand. Expansive at your desk.</h2></div>
         <p>Capture on iPhone, plan naturally on iPad, and use the full project workspace on Mac. The same Markdown files remain the source of truth across every device.</p>
       </div>
-      <div class="platform-tabs" aria-label="Supported platforms"><span>iPhone</span><span>iPad</span><span>macOS</span></div>
-      <div class="mac-grid">
-        <figure class="mac-shot mac-shot-wide">
-          <div class="screenshot"><img src="assets/mac-dashboard.png" alt="Next for macOS Dashboard with project navigation, focus metrics, and AI Inspector." width="1440" height="900" loading="lazy"></div>
-          <figcaption>See momentum, focus, and vault health at a glance.</figcaption>
-        </figure>
-        <figure class="mac-shot">
-          <div class="screenshot"><img src="assets/mac-todo.png" alt="Next for macOS To-do workspace with tasks grouped by project." width="1440" height="900" loading="lazy"></div>
-          <figcaption>Keep every project clear and actionable.</figcaption>
-        </figure>
-        <figure class="mac-shot">
-          <div class="screenshot"><img src="assets/mac-schedule.png" alt="Next for macOS Schedule showing overlapping time blocks and unscheduled tasks." width="1440" height="900" loading="lazy"></div>
-          <figcaption>Turn priorities into a realistic day.</figcaption>
-        </figure>
-        <figure class="mac-shot mac-shot-wide">
-          <div class="screenshot"><img src="assets/mac-ai-chat.png" alt="Next for macOS AI Chat with planning prompts and local workspace context." width="1440" height="900" loading="lazy"></div>
-          <figcaption>Plan with AI while keeping every change under your control.</figcaption>
-        </figure>
+      <div class="platform-stage" aria-label="Explore Next across devices">
+        <input checked id="select-mac" name="platform" type="radio">
+        <input id="select-ios" name="platform" type="radio">
+        <div class="platform-switch" role="radiogroup" aria-label="Choose a device view">
+          <label for="select-mac">Mac workspace</label><label for="select-ios">iPhone companion</label><span class="active-indicator-glider" aria-hidden="true"></span>
+        </div>
+        <div class="platform-canvas">
+          <figure class="device-stage stage-mac">
+            <img class="framed-mac-shot" src="assets/mac-dashboard.png" alt="Next on Mac, showing focus metrics, the macOS menu bar, and a day timeline." width="1440" height="900" loading="lazy">
+            <figcaption>A spacious workspace for planning the whole picture.</figcaption>
+          </figure>
+          <figure class="device-stage stage-phone">
+            <img class="framed-phone-shot" src="assets/iphone-dashboard.png" alt="Next Dashboard in its black iPhone frame, showing progress and today's plan." width="1419" height="2796" loading="lazy">
+            <figcaption>A quick, focused view for the moment in front of you.</figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -95,7 +97,7 @@
             <p>Organize work by project, capture tasks quickly, and keep due dates close without turning your workspace into a dashboard.</p>
             <ul class="feature-points"><li>Project grouping and accent colors</li><li>Quick capture and inline task editing</li><li>Plain Markdown files you can open anywhere</li></ul>
           </div>
-          <div class="feature-shot"><div class="screenshot"><img src="assets/todo.png" alt="Next To-do view grouping tasks by project with due-date labels." width="1206" height="2622" loading="lazy"></div></div>
+          <div class="feature-shot"><div class="screenshot"><img src="assets/iphone-todo.png" alt="Next To-do view in its black iPhone frame, grouping tasks by project with due-date labels." width="1419" height="2796" loading="lazy"></div></div>
         </article>
         <article class="feature reverse">
           <div class="feature-copy">
@@ -103,7 +105,7 @@
             <p>Build a practical day around the time you have. Next makes it easy to schedule, adjust, and protect the work that matters.</p>
             <ul class="feature-points"><li>Visual daily timeline</li><li>Read-only Calendar busy-time overlays</li><li>Local task reminders</li></ul>
           </div>
-          <div class="feature-shot"><div class="screenshot"><img src="assets/schedule.png" alt="Next Schedule view arranging tasks across a daily timeline." width="1206" height="2622" loading="lazy"></div></div>
+          <div class="feature-shot"><div class="screenshot"><img src="assets/iphone-schedule.png" alt="Next Schedule view in its black iPhone frame, arranging tasks across a daily timeline." width="1419" height="2796" loading="lazy"></div></div>
         </article>
         <article class="feature">
           <div class="feature-copy">
@@ -111,9 +113,15 @@
             <p>Use a simple readout of task velocity, focus time, and today’s plan to understand your momentum without surveillance or noisy charts.</p>
             <ul class="feature-points"><li>On-device progress metrics</li><li>Today’s schedule at a glance</li><li>No developer-operated analytics</li></ul>
           </div>
-          <div class="feature-shot"><div class="screenshot"><img src="assets/dashboard.png" alt="Next Dashboard with focus time, task velocity, and planned work." width="1206" height="2622" loading="lazy"></div></div>
+          <div class="feature-shot"><div class="screenshot"><img src="assets/iphone-dashboard.png" alt="Next Dashboard in its black iPhone frame, with focus time, task velocity, and planned work." width="1419" height="2796" loading="lazy"></div></div>
         </article>
       </div>
+
+      <section class="bento-grid" aria-label="Next at a glance">
+        <article class="bento-card bento-metric"><p class="eyebrow">A clearer day</p><strong>3 of 8</strong><span>important tasks completed today</span><div class="metric-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
+        <article class="bento-card bento-privacy"><p class="eyebrow">Private by default</p><h3>Your files stay your files.</h3><p>Use a local workspace without an account or developer-operated analytics.</p><span class="privacy-chip">On-device first</span></article>
+        <article class="bento-card bento-focus"><p class="eyebrow">Protect focus</p><h3>Give a good plan some air.</h3><p>Schedule the work that matters, then let the rest wait its turn.</p><div class="focus-orbit" aria-hidden="true"><i></i></div></article>
+      </section>
 
       <section class="ai-section">
         <div class="ai-grid">
@@ -123,8 +131,8 @@
             <a class="button button-secondary" href="privacy/">How AI and privacy work</a>
           </div>
           <div class="ai-shots">
-            <div class="screenshot"><img src="assets/ai-chat.png" alt="Next AI Chat view with planning prompts." width="1206" height="2622" loading="lazy"></div>
-            <div class="screenshot"><img src="assets/ai-proposal.png" alt="Next AI proposal sheet showing tasks ready for approval." width="1206" height="2622" loading="lazy"></div>
+            <div class="screenshot"><img src="assets/iphone-ai-chat.png" alt="Next AI Chat in its black iPhone frame, with planning prompts." width="1419" height="2796" loading="lazy"></div>
+            <div class="screenshot"><img src="assets/iphone-ai-proposal.png" alt="Next AI proposal sheet in its black iPhone frame, showing tasks ready for approval." width="1419" height="2796" loading="lazy"></div>
           </div>
         </div>
       </section>
