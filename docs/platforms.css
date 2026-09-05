@@ -147,10 +147,7 @@
 }
 
 .device-stage figcaption {
-  margin-top: 0.75rem;
-  color: var(--ink-secondary);
-  font-size: 0.82rem;
-  text-align: center;
+  display: none !important;
 }
 
 /* Mac Stage: Completely FLAT */
