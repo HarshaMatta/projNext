@@ -26,8 +26,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 
   <!-- Stylesheets with aggressive cache-busting -->
-  <link rel="stylesheet" href="styles.css?v=20260904_motion_v2">
-  <link rel="stylesheet" href="platforms.css?v=20260904_motion_v2">
+  <link rel="stylesheet" href="styles.css?v=20260904_features_v1">
+  <link rel="stylesheet" href="platforms.css?v=20260904_features_v1">
 
   <!-- Direct override: Absolute Zero 3D Skew / Rotation & Borderless Smooth Stage Guarantee -->
   <style>
@@ -83,6 +83,23 @@
       transform: translateX(-50%) scale(1.42) !important;
       filter: drop-shadow(0 30px 60px rgba(44, 42, 41, 0.38)) !important;
       z-index: 3 !important;
+    }
+    /* Feature Section Screenshot Width Defense */
+    .feature-shot {
+      width: min(100%, 300px) !important;
+      justify-self: center !important;
+    }
+    .feature-shot .screenshot,
+    .feature-shot .screenshot img {
+      max-width: 300px !important;
+      width: 100% !important;
+      height: auto !important;
+    }
+    .ai-shots .screenshot,
+    .ai-shots .screenshot img {
+      max-width: 230px !important;
+      width: 100% !important;
+      height: auto !important;
     }
   </style>
 </head>
