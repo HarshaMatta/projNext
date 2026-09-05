@@ -26,10 +26,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 
   <!-- Stylesheets with aggressive cache-busting -->
-  <link rel="stylesheet" href="styles.css?v=20260904_flat_v3">
-  <link rel="stylesheet" href="platforms.css?v=20260904_flat_v3">
+  <link rel="stylesheet" href="styles.css?v=20260904_flat_v5">
+  <link rel="stylesheet" href="platforms.css?v=20260904_flat_v5">
 
-  <!-- Direct override: Absolute Zero 3D Skew / Rotation Guarantee -->
+  <!-- Direct override: Absolute Zero 3D Skew / Rotation & Borderless Canvas Guarantee -->
   <style>
     .platform-hero,
     .platform-hero-mac,
@@ -45,6 +45,16 @@
       perspective: none !important;
       -webkit-transform: none !important;
       -webkit-perspective: none !important;
+    }
+    .platform-canvas {
+      border: none !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    .platform-canvas::after,
+    .platform-canvas::before {
+      display: none !important;
     }
   </style>
 </head>

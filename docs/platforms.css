@@ -119,10 +119,13 @@
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+#select-ios:checked ~ .platform-switch .active-indicator-glider,
 .platform-stage:has(#select-ios:checked) .active-indicator-glider {
   transform: translateX(100%);
 }
 
+#select-mac:checked ~ .platform-switch label[for="select-mac"],
+#select-ios:checked ~ .platform-switch label[for="select-ios"],
 .platform-stage:has(#select-mac:checked) label[for="select-mac"],
 .platform-stage:has(#select-ios:checked) label[for="select-ios"] {
   color: #fff;
@@ -130,32 +133,33 @@
 
 .platform-canvas {
   position: relative;
-  min-height: 590px;
-  padding: 3rem 2rem;
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  background: linear-gradient(145deg, #ece5dc 0%, #faf8f5 50%, #ece5dc 100%);
-  overflow: hidden;
+  display: grid;
+  place-items: center;
+  grid-template-areas: "stage";
+  min-height: 600px;
+  padding: 1.5rem 0 2rem;
+  border: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
 }
 
 .device-stage {
-  position: absolute;
+  grid-area: stage;
   margin: 0;
   transform: none !important;
   perspective: none !important;
-  transition: opacity 0.35s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .device-stage figcaption {
   display: none !important;
 }
 
-/* Mac Stage: Completely FLAT */
+/* Mac Stage: Completely FLAT, Expansive, Centered */
 .stage-mac {
-  top: 3rem;
-  left: 5%;
-  width: 78%;
-  transform: none !important;
+  width: min(100%, 960px);
 }
 
 .framed-mac-shot {
@@ -164,44 +168,57 @@
   height: auto;
   border-radius: 12px;
   border: 1px solid rgba(44, 42, 41, 0.15);
-  box-shadow: 0 24px 50px -10px rgba(44, 42, 41, 0.22);
+  box-shadow: 0 24px 60px -12px rgba(44, 42, 41, 0.22), 0 2px 8px rgba(44, 42, 41, 0.08);
   transform: none !important;
   cursor: zoom-in;
 }
 
-/* iPhone Stage: Completely FLAT and UPRIGHT */
+/* iPhone Stage: Completely FLAT, Upright, Centered */
 .stage-phone {
-  right: 7%;
-  bottom: 2.25rem;
-  width: 175px;
-  transform: none !important;
-  z-index: 2;
+  width: min(100%, 300px);
 }
 
 .framed-phone-shot {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 20px;
-  filter: drop-shadow(0 20px 40px rgba(44, 42, 41, 0.28));
+  border-radius: 24px;
+  filter: drop-shadow(0 24px 50px rgba(44, 42, 41, 0.3));
   transform: none !important;
   cursor: zoom-in;
 }
 
-/* Platform Switch transitions (Pure translation, ZERO 3D rotation) */
-.platform-stage:has(#select-ios:checked) .stage-mac {
-  opacity: 0.2;
-  transform: translateX(-8%) !important;
+/* Platform Switch transitions (Pure opacity crossfade, ZERO 3D rotation, ZERO skew) */
+#select-mac:checked ~ .platform-canvas .stage-mac,
+.platform-stage:has(#select-mac:checked) .stage-mac {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 2;
 }
 
-.platform-stage:has(#select-ios:checked) .stage-phone {
-  transform: translateX(-82%) scale(1.3) !important;
-  z-index: 3;
-}
-
+#select-mac:checked ~ .platform-canvas .stage-phone,
 .platform-stage:has(#select-mac:checked) .stage-phone {
-  opacity: 0.95;
-  transform: none !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#select-ios:checked ~ .platform-canvas .stage-mac,
+.platform-stage:has(#select-ios:checked) .stage-mac {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#select-ios:checked ~ .platform-canvas .stage-phone,
+.platform-stage:has(#select-ios:checked) .stage-phone {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 2;
 }
 
 /* Responsive */
@@ -219,16 +236,13 @@
   }
   .platform-canvas {
     min-height: 480px;
+    padding: 1rem 0;
   }
   .stage-mac {
-    width: 82%;
-    left: 4%;
+    width: 100%;
   }
   .stage-phone {
-    width: 140px;
-  }
-  .platform-stage:has(#select-ios:checked) .stage-phone {
-    transform: translateX(-78%) scale(1.25) !important;
+    width: 240px;
   }
 }
 
@@ -242,17 +256,13 @@
     bottom: -10px;
   }
   .platform-canvas {
-    min-height: 360px;
-    padding: 1.5rem 1rem;
+    min-height: 340px;
+    padding: 0.5rem 0;
   }
   .stage-mac {
-    width: 88%;
-    left: 6%;
-    top: 2rem;
+    width: 100%;
   }
   .stage-phone {
-    width: 95px;
-    right: 4%;
-    bottom: 1rem;
+    width: 170px;
   }
 }
