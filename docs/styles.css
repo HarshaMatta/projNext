@@ -218,6 +218,37 @@ a:focus-visible, button:focus-visible {
   background: var(--surface);
 }
 
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.95rem;
+  background: #1c1b1a;
+  color: #ffffff !important;
+  border: 1px solid #1c1b1a;
+  border-radius: var(--radius-full);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: all var(--duration-fast) ease;
+  box-shadow: 0 2px 6px rgba(28, 27, 26, 0.12);
+  text-decoration: none;
+}
+
+.nav-cta:hover {
+  background: #000000;
+  border-color: #000000;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+.nav-apple-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
 /* --------------------------------------------------------------------------
    Typography Standards (Apple Editorial Calm)
    -------------------------------------------------------------------------- */
@@ -337,6 +368,29 @@ h3 {
   color: var(--ink-muted);
   border: 1px solid var(--line);
   cursor: default;
+}
+
+.button-app-store {
+  background: #1c1b1a !important;
+  border-color: #1c1b1a !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(28, 27, 26, 0.16);
+  text-decoration: none;
+}
+
+.button-app-store:hover {
+  background: #000000 !important;
+  border-color: #000000 !important;
+  color: #ffffff !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+.btn-apple-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  fill: currentColor;
 }
 
 /* --------------------------------------------------------------------------
