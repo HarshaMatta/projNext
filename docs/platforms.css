@@ -133,10 +133,8 @@
 
 .platform-canvas {
   position: relative;
-  display: grid;
-  place-items: center;
-  grid-template-areas: "stage";
-  min-height: 600px;
+  min-height: 580px;
+  height: clamp(520px, 56vw, 620px);
   padding: 1.5rem 0 2rem;
   border: none !important;
   background: transparent !important;
@@ -146,20 +144,28 @@
 }
 
 .device-stage {
-  grid-area: stage;
+  position: absolute;
   margin: 0;
-  transform: none !important;
   perspective: none !important;
-  transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-perspective: none !important;
+  transform-origin: center center;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+              opacity 0.45s ease,
+              filter 0.45s ease;
 }
 
 .device-stage figcaption {
   display: none !important;
 }
 
-/* Mac Stage: Completely FLAT, Expansive, Centered */
+/* Mac Stage: Completely FLAT, Expansive, Desk Anchor */
 .stage-mac {
-  width: min(100%, 960px);
+  top: 1rem;
+  left: 50%;
+  width: min(88%, 860px);
+  transform: translateX(-54%) scale(1);
+  opacity: 1;
+  z-index: 1;
 }
 
 .framed-mac-shot {
@@ -169,13 +175,18 @@
   border-radius: 12px;
   border: 1px solid rgba(44, 42, 41, 0.15);
   box-shadow: 0 24px 60px -12px rgba(44, 42, 41, 0.22), 0 2px 8px rgba(44, 42, 41, 0.08);
-  transform: none !important;
   cursor: zoom-in;
 }
 
-/* iPhone Stage: Completely FLAT, Upright, Centered */
+/* iPhone Stage: Completely FLAT, Upright, Tactile Companion */
 .stage-phone {
-  width: min(100%, 300px);
+  bottom: 2rem;
+  left: 50%;
+  width: clamp(165px, 17vw, 195px);
+  transform-origin: center bottom;
+  transform: translateX(clamp(160px, 26vw, 320px)) scale(1);
+  opacity: 0.96;
+  z-index: 2;
 }
 
 .framed-phone-shot {
@@ -183,42 +194,44 @@
   width: 100%;
   height: auto;
   border-radius: 24px;
-  filter: drop-shadow(0 24px 50px rgba(44, 42, 41, 0.3));
-  transform: none !important;
+  filter: drop-shadow(0 20px 38px rgba(44, 42, 41, 0.28));
   cursor: zoom-in;
 }
 
-/* Platform Switch transitions (Pure opacity crossfade, ZERO 3D rotation, ZERO skew) */
+/* Platform Switch transitions:
+   When "Mac workspace" is active: Mac is prominent, iPhone sits as companion at right.
+   When "iPhone companion" is active: iPhone smoothly glides forward into spotlight center; Mac recedes gracefully.
+*/
 #select-mac:checked ~ .platform-canvas .stage-mac,
 .platform-stage:has(#select-mac:checked) .stage-mac {
   opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  z-index: 2;
+  transform: translateX(-54%) scale(1);
+  filter: none;
+  z-index: 1;
 }
 
 #select-mac:checked ~ .platform-canvas .stage-phone,
 .platform-stage:has(#select-mac:checked) .stage-phone {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  z-index: 1;
+  opacity: 0.96;
+  transform: translateX(clamp(160px, 26vw, 320px)) scale(1);
+  filter: drop-shadow(0 20px 38px rgba(44, 42, 41, 0.28));
+  z-index: 2;
 }
 
 #select-ios:checked ~ .platform-canvas .stage-mac,
 .platform-stage:has(#select-ios:checked) .stage-mac {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
+  opacity: 0.32;
+  transform: translateX(-58%) scale(0.95);
+  filter: blur(1.5px);
   z-index: 1;
 }
 
 #select-ios:checked ~ .platform-canvas .stage-phone,
 .platform-stage:has(#select-ios:checked) .stage-phone {
   opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  z-index: 2;
+  transform: translateX(-50%) scale(1.42);
+  filter: drop-shadow(0 30px 60px rgba(44, 42, 41, 0.38));
+  z-index: 3;
 }
 
 /* Responsive */
@@ -235,14 +248,34 @@
     width: 100%;
   }
   .platform-canvas {
-    min-height: 480px;
+    min-height: 500px;
+    height: 500px;
     padding: 1rem 0;
   }
   .stage-mac {
-    width: 100%;
+    width: 92%;
+    transform: translateX(-52%) scale(1);
   }
   .stage-phone {
-    width: 240px;
+    width: 155px;
+    bottom: 1.5rem;
+  }
+  #select-mac:checked ~ .platform-canvas .stage-mac,
+  .platform-stage:has(#select-mac:checked) .stage-mac {
+    transform: translateX(-52%) scale(1);
+  }
+  #select-mac:checked ~ .platform-canvas .stage-phone,
+  .platform-stage:has(#select-mac:checked) .stage-phone {
+    transform: translateX(clamp(130px, 28vw, 240px)) scale(1);
+  }
+  #select-ios:checked ~ .platform-canvas .stage-mac,
+  .platform-stage:has(#select-ios:checked) .stage-mac {
+    transform: translateX(-54%) scale(0.93);
+    opacity: 0.28;
+  }
+  #select-ios:checked ~ .platform-canvas .stage-phone,
+  .platform-stage:has(#select-ios:checked) .stage-phone {
+    transform: translateX(-50%) scale(1.36);
   }
 }
 
@@ -256,13 +289,37 @@
     bottom: -10px;
   }
   .platform-canvas {
-    min-height: 340px;
+    min-height: 380px;
+    height: 380px;
     padding: 0.5rem 0;
   }
   .stage-mac {
-    width: 100%;
+    width: 98%;
+    transform: translateX(-50%) scale(1);
+    top: 0.5rem;
   }
   .stage-phone {
-    width: 170px;
+    width: 115px;
+    bottom: 0.75rem;
+  }
+  #select-mac:checked ~ .platform-canvas .stage-mac,
+  .platform-stage:has(#select-mac:checked) .stage-mac {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+  #select-mac:checked ~ .platform-canvas .stage-phone,
+  .platform-stage:has(#select-mac:checked) .stage-phone {
+    transform: translateX(clamp(70px, 24vw, 115px)) scale(0.9);
+    opacity: 0.92;
+  }
+  #select-ios:checked ~ .platform-canvas .stage-mac,
+  .platform-stage:has(#select-ios:checked) .stage-mac {
+    transform: translateX(-50%) scale(0.9);
+    opacity: 0.15;
+  }
+  #select-ios:checked ~ .platform-canvas .stage-phone,
+  .platform-stage:has(#select-ios:checked) .stage-phone {
+    transform: translateX(-50%) scale(1.32);
+    opacity: 1;
   }
 }

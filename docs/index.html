@@ -26,25 +26,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 
   <!-- Stylesheets with aggressive cache-busting -->
-  <link rel="stylesheet" href="styles.css?v=20260904_flat_v5">
-  <link rel="stylesheet" href="platforms.css?v=20260904_flat_v5">
+  <link rel="stylesheet" href="styles.css?v=20260904_motion_v2">
+  <link rel="stylesheet" href="platforms.css?v=20260904_motion_v2">
 
-  <!-- Direct override: Absolute Zero 3D Skew / Rotation & Borderless Canvas Guarantee -->
+  <!-- Direct override: Absolute Zero 3D Skew / Rotation & Borderless Smooth Stage Guarantee -->
   <style>
     .platform-hero,
     .platform-hero-mac,
     .platform-hero-phone,
-    .device-stage,
-    .stage-mac,
-    .stage-phone,
-    .framed-mac-shot,
-    .framed-phone-shot,
     .screenshot,
     .screenshot img {
       transform: none !important;
       perspective: none !important;
       -webkit-transform: none !important;
       -webkit-perspective: none !important;
+    }
+    .device-stage,
+    .stage-mac,
+    .stage-phone,
+    .framed-mac-shot,
+    .framed-phone-shot {
+      perspective: none !important;
+      -webkit-perspective: none !important;
+      rotate: 0deg !important;
     }
     .platform-canvas {
       border: none !important;
@@ -55,6 +59,30 @@
     .platform-canvas::after,
     .platform-canvas::before {
       display: none !important;
+    }
+    #select-mac:checked ~ .platform-canvas .stage-mac {
+      opacity: 1 !important;
+      transform: translateX(-54%) scale(1) !important;
+      filter: none !important;
+      z-index: 1 !important;
+    }
+    #select-mac:checked ~ .platform-canvas .stage-phone {
+      opacity: 0.96 !important;
+      transform: translateX(clamp(160px, 26vw, 320px)) scale(1) !important;
+      filter: drop-shadow(0 20px 38px rgba(44, 42, 41, 0.28)) !important;
+      z-index: 2 !important;
+    }
+    #select-ios:checked ~ .platform-canvas .stage-mac {
+      opacity: 0.32 !important;
+      transform: translateX(-58%) scale(0.95) !important;
+      filter: blur(1.5px) !important;
+      z-index: 1 !important;
+    }
+    #select-ios:checked ~ .platform-canvas .stage-phone {
+      opacity: 1 !important;
+      transform: translateX(-50%) scale(1.42) !important;
+      filter: drop-shadow(0 30px 60px rgba(44, 42, 41, 0.38)) !important;
+      z-index: 3 !important;
     }
   </style>
 </head>
