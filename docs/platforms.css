@@ -1,8 +1,9 @@
 /* ==========================================================================
-   Next — Platforms & Device Showcase (100% FLAT, ZERO SKEW, ZERO 3D ROTATION)
+   Next — Platforms & Device Showcase
+   Updated 2026-09-28: 3D Perspective Hero + Flat Platform Stage
    ========================================================================== */
 
-/* Hero Cross Platform: 2-column layout matching user spec */
+/* Hero Cross Platform: 2-column layout */
 .hero-cross-platform {
   display: grid;
   grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
@@ -10,57 +11,77 @@
   gap: clamp(2rem, 5vw, 4.5rem);
 }
 
-.platform-hero {
+/* ── 3D Perspective Hero Stage ─────────────────────────────────────────── */
+.hero-perspective-stage {
   position: relative;
-  min-height: 480px;
+  perspective: 1200px;
+  perspective-origin: 50% 40%;
+}
+
+/* macOS Window Mockup with realistic depth */
+.hero-mac-window {
+  position: relative;
+  border-radius: 12px;
+  background: #252829;
+  border: 1px solid rgba(40, 35, 30, 0.18);
+  box-shadow:
+    0 30px 60px -12px rgba(38, 35, 33, 0.22),
+    0 8px 20px -4px rgba(38, 35, 33, 0.1);
+  overflow: hidden;
+  transform: rotateX(8deg);
+  transform-origin: 50% 100%;
+  will-change: transform;
+  cursor: zoom-in;
+  transition: box-shadow var(--duration-normal) var(--ease-apple);
+}
+
+.hero-mac-window:hover {
+  box-shadow:
+    0 40px 80px -15px rgba(38, 35, 33, 0.28),
+    0 10px 24px -4px rgba(38, 35, 33, 0.12);
+}
+
+/* macOS traffic-light titlebar */
+.mac-titlebar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  perspective: none !important;
-  transform: none !important;
+  gap: 7px;
+  padding: 10px 14px;
+  background: #2c3033;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
 }
 
-/* Mac: 100% FLAT, Square, Apple-grade elevation — NO SKEW */
-.platform-hero-mac {
-  position: relative;
-  width: min(100%, 720px);
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 20px 50px -10px rgba(44, 42, 41, 0.22), 0 2px 8px rgba(44, 42, 41, 0.08);
-  background: var(--surface);
-  transform: none !important;
-  cursor: zoom-in;
-}
-
-.platform-hero-mac img {
+.hero-mac-window img {
   display: block;
   width: 100%;
   height: auto;
-  transform: none !important;
 }
 
-/* iPhone: 100% FLAT, Upright, Standing at bottom right — NO SKEW */
-.platform-hero-phone {
+/* iPhone companion: overlaps the bottom-right corner of the Mac window */
+.hero-phone-companion {
   position: absolute;
-  right: -10px;
+  right: clamp(-8px, -1vw, 12px);
   bottom: -20px;
-  width: clamp(140px, 16vw, 175px);
-  z-index: 2;
-  filter: drop-shadow(0 20px 35px rgba(44, 42, 41, 0.3));
-  transform: none !important;
+  width: clamp(115px, 14vw, 160px);
+  z-index: 3;
+  filter: drop-shadow(0 20px 38px rgba(44, 42, 41, 0.32));
+  will-change: transform;
   cursor: zoom-in;
+  transition: transform var(--duration-normal) var(--ease-apple);
 }
 
-.platform-hero-phone img {
+.hero-phone-companion:hover {
+  transform: translateY(-5px);
+}
+
+.hero-phone-companion img {
   display: block;
   width: 100%;
-  height: auto;
   border-radius: 22px;
-  transform: none !important;
 }
 
-/* Hide the overlay dynamic-island pill to keep screenshots 100% clean */
+/* Hide dynamic-island overlay elements in screenshots */
 .dynamic-island {
   display: none !important;
 }
@@ -240,12 +261,15 @@
     grid-template-columns: 1fr;
     gap: 3rem;
   }
-  .platform-hero {
-    min-height: 400px;
-    justify-content: center;
+  /* Disable perspective tilt on tablets — perspective doesn't work well on single-column */
+  .hero-perspective-stage {
+    perspective: none;
   }
-  .platform-hero-mac {
-    width: 100%;
+  .hero-mac-window {
+    transform: none;
+  }
+  .hero-phone-companion {
+    width: clamp(105px, 15vw, 145px);
   }
   .platform-canvas {
     min-height: 500px;
@@ -280,11 +304,8 @@
 }
 
 @media (max-width: 600px) {
-  .platform-hero {
-    min-height: 280px;
-  }
-  .platform-hero-phone {
-    width: 110px;
+  .hero-phone-companion {
+    width: 105px;
     right: 0;
     bottom: -10px;
   }
@@ -323,3 +344,4 @@
     opacity: 1;
   }
 }
+

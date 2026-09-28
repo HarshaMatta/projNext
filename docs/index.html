@@ -3,106 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Next — A calmer way to plan</title>
-  <meta name="description" content="Next is a local-first Markdown workspace for organizing tasks, protecting focus, and planning your day across iPhone, iPad, and Mac.">
-  <meta name="theme-color" content="#f4efea">
+  <title>Next — A local-first planner for macOS &amp; iOS</title>
+  <meta name="description" content="Next gives the Markdown files you already own a calm, tactile home for tasks, focus, and daily planning across Mac, iPhone, and iPad.">
+  <meta name="theme-color" content="#f4efea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1a1817" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://harshamatta.github.io/projNext/">
 
-  <!-- OpenGraph / Social Metadata -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://harshamatta.github.io/projNext/">
-  <meta property="og:title" content="Next — A calmer way to plan">
-  <meta property="og:description" content="A local-first Markdown workspace for organizing tasks, protecting focus, and planning your day across iPhone, iPad, and Mac.">
+  <meta property="og:title" content="Next — Make room for your best work.">
+  <meta property="og:description" content="A local-first planner for macOS &amp; iOS. Markdown-backed tasks, scheduling, and focus across every Apple device.">
   <meta property="og:image" content="https://harshamatta.github.io/projNext/assets/mac-dashboard.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="apple-itunes-app" content="app-id=6781007283">
 
-  <!-- Favicon -->
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 
-  <!-- Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
 
-  <!-- Stylesheets with aggressive cache-busting -->
-  <link rel="stylesheet" href="styles.css?v=20260904_appstore_live">
-  <link rel="stylesheet" href="platforms.css?v=20260904_appstore_live">
-
-  <!-- Direct override: Absolute Zero 3D Skew / Rotation & Borderless Smooth Stage Guarantee -->
-  <style>
-    .platform-hero,
-    .platform-hero-mac,
-    .platform-hero-phone,
-    .screenshot,
-    .screenshot img {
-      transform: none !important;
-      perspective: none !important;
-      -webkit-transform: none !important;
-      -webkit-perspective: none !important;
-    }
-    .device-stage,
-    .stage-mac,
-    .stage-phone,
-    .framed-mac-shot,
-    .framed-phone-shot {
-      perspective: none !important;
-      -webkit-perspective: none !important;
-      rotate: 0deg !important;
-    }
-    .platform-canvas {
-      border: none !important;
-      background: transparent !important;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-    }
-    .platform-canvas::after,
-    .platform-canvas::before {
-      display: none !important;
-    }
-    #select-mac:checked ~ .platform-canvas .stage-mac {
-      opacity: 1 !important;
-      transform: translateX(-54%) scale(1) !important;
-      filter: none !important;
-      z-index: 1 !important;
-    }
-    #select-mac:checked ~ .platform-canvas .stage-phone {
-      opacity: 0.96 !important;
-      transform: translateX(clamp(160px, 26vw, 320px)) scale(1) !important;
-      filter: drop-shadow(0 20px 38px rgba(44, 42, 41, 0.28)) !important;
-      z-index: 2 !important;
-    }
-    #select-ios:checked ~ .platform-canvas .stage-mac {
-      opacity: 0.32 !important;
-      transform: translateX(-58%) scale(0.95) !important;
-      filter: blur(1.5px) !important;
-      z-index: 1 !important;
-    }
-    #select-ios:checked ~ .platform-canvas .stage-phone {
-      opacity: 1 !important;
-      transform: translateX(-50%) scale(1.42) !important;
-      filter: drop-shadow(0 30px 60px rgba(44, 42, 41, 0.38)) !important;
-      z-index: 3 !important;
-    }
-    /* Feature Section Screenshot Width Defense */
-    .feature-shot {
-      width: min(100%, 300px) !important;
-      justify-self: center !important;
-    }
-    .feature-shot .screenshot,
-    .feature-shot .screenshot img {
-      max-width: 300px !important;
-      width: 100% !important;
-      height: auto !important;
-    }
-    .ai-shots .screenshot,
-    .ai-shots .screenshot img {
-      max-width: 230px !important;
-      width: 100% !important;
-      height: auto !important;
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css?v=20260928_clean">
+  <link rel="stylesheet" href="platforms.css?v=20260928_clean">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -114,11 +37,9 @@
         <span>Next</span>
       </a>
       <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#platforms">iPhone, iPad &amp; Mac</a>
         <a href="#features">Features</a>
         <a href="support/">Support</a>
         <a href="privacy/">Privacy</a>
-        <a class="nav-contact" href="mailto:harsha.v.matta@gmail.com?subject=Next%20support">Contact</a>
         <a class="nav-cta" href="https://apps.apple.com/us/app/projectnext/id6781007283" target="_blank" rel="noopener">
           <svg class="nav-apple-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
@@ -131,70 +52,64 @@
 
   <main id="main">
 
-    <!-- ====================================================================
-         HERO SECTION: 100% FLAT, UPFRONT UI, ZERO SKEW
-         ==================================================================== -->
+    <!-- ── HERO ──────────────────────────────────────────────────────────── -->
     <section class="site-shell hero hero-cross-platform">
       <div class="hero-copy">
-        <p class="eyebrow">A local-first planner for Apple devices</p>
-        <h1>Make a little more room for your best work.</h1>
+        <p class="eyebrow">Now on Mac, iPhone &amp; iPad</p>
+        <h1>Make room for your best work.</h1>
         <p class="lede">
-          Next gives the Markdown files you already own a calm, tactile home for tasks, focus, and daily planning—on every screen you use.
+          Next gives the Markdown files you already own a calm, tactile home for tasks, focus, and daily planning.
         </p>
-        <div class="actions">
-          <a class="button button-primary button-app-store" href="https://apps.apple.com/us/app/projectnext/id6781007283" target="_blank" rel="noopener">
-            <svg class="btn-apple-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
-            </svg>
-            <span>Download on the App Store</span>
-          </a>
-          <a class="button button-secondary" href="support/">Support &amp; documentation</a>
-          <a class="button button-secondary" href="https://github.com/HarshaMatta/projNext" target="_blank" rel="noopener">GitHub ↗</a>
-        </div>
-        <p class="hero-note">Now available for iPhone &amp; iPad on the App Store · Mac companion coming soon. No account required.</p>
+        <a class="button button-primary button-app-store" href="https://apps.apple.com/us/app/projectnext/id6781007283" target="_blank" rel="noopener">
+          <svg class="btn-apple-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
+          </svg>
+          <span>Download on the App Store</span>
+        </a>
+        <p class="hero-availability">Universal purchase · No account required</p>
       </div>
 
-      <!-- Hero Screenshots: Flat, Square, Upright, Click-to-Enlarge -->
-      <div class="platform-hero" aria-label="Next running on Mac and iPhone">
-        <div class="screenshot platform-hero-mac js-lightbox-trigger" data-img="assets/mac-dashboard.png" data-caption="Next on macOS — Daily Timeline &amp; Health Dashboard">
-          <img src="assets/mac-dashboard.png" alt="Next Dashboard on macOS." width="1440" height="900">
+      <div class="hero-perspective-stage" id="hero-stage" aria-label="Next on Mac and iPhone">
+        <div class="hero-mac-window js-lightbox-trigger" id="hero-mac-window"
+             data-img="assets/mac-dashboard.png" data-caption="Next on macOS">
+          <div class="mac-titlebar">
+            <span class="mac-dot mac-dot-close" aria-hidden="true"></span>
+            <span class="mac-dot mac-dot-min" aria-hidden="true"></span>
+            <span class="mac-dot mac-dot-max" aria-hidden="true"></span>
+          </div>
+          <img src="assets/mac-dashboard.png" alt="Next on macOS — daily timeline and focus dashboard." width="1440" height="900">
         </div>
-        <div class="screenshot platform-hero-phone js-lightbox-trigger" data-img="assets/iphone-dashboard.png" data-caption="Next on iOS — Tactile Mobile Dashboard &amp; Task Velocity">
-          <img src="assets/iphone-dashboard.png" alt="Next Dashboard in its black iPhone frame." width="1419" height="2796">
+        <div class="hero-phone-companion js-lightbox-trigger"
+             data-img="assets/iphone-dashboard.png" data-caption="Next on iPhone">
+          <img src="assets/iphone-dashboard.png" alt="Next on iPhone." width="1419" height="2796">
         </div>
       </div>
     </section>
 
-    <!-- ====================================================================
-         SECTION 2: CORE PRINCIPLES
-         ==================================================================== -->
-    <section class="site-shell principles" aria-label="Next principles">
+    <!-- ── PRINCIPLES ────────────────────────────────────────────────────── -->
+    <section class="site-shell principles" aria-label="Core principles">
       <div class="principle">
         <strong>Markdown at the core</strong>
-        <span>Read and write plain-text tasks in a folder you choose.</span>
+        <span>Your tasks are plain text files you own — readable in any editor.</span>
       </div>
       <div class="principle">
         <strong>One workspace everywhere</strong>
-        <span>Move naturally between iPhone, iPad, and Mac.</span>
+        <span>iPhone, iPad, and Mac. Same files, always in sync.</span>
       </div>
       <div class="principle">
-        <strong>Privacy by choice</strong>
-        <span>Keep work local or explicitly configure an AI provider.</span>
+        <strong>No accounts. No analytics.</strong>
+        <span>Keep work local, or connect your own AI provider.</span>
       </div>
     </section>
 
-    <!-- ====================================================================
-         SECTION 3: PLATFORMS (FLAT, INTERACTIVE STAGE)
-         ==================================================================== -->
+    <!-- ── PLATFORMS ─────────────────────────────────────────────────────── -->
     <section class="site-shell section platforms" id="platforms">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Designed for every screen</p>
+          <p class="eyebrow">Every screen</p>
           <h2>Quick in your hand. Expansive at your desk.</h2>
         </div>
-        <p>
-          Capture on iPhone, plan naturally on iPad, and use the full project workspace on Mac. The same Markdown files remain the source of truth across every device.
-        </p>
+        <p>Capture on iPhone, plan on iPad, and use the full workspace on Mac. The same Markdown files are the source of truth on every device.</p>
       </div>
 
       <div class="platform-stage" aria-label="Explore Next across devices">
@@ -206,75 +121,69 @@
           <span class="active-indicator-glider" aria-hidden="true"></span>
         </div>
         <div class="platform-canvas">
-          <figure class="device-stage stage-mac js-lightbox-trigger" data-img="assets/mac-dashboard.png" data-caption="Next on Mac — Daily Timeline &amp; Metrics">
-            <img class="framed-mac-shot" src="assets/mac-dashboard.png" alt="Next on Mac, showing focus metrics, the macOS menu bar, and a day timeline." width="1440" height="900" loading="lazy">
+          <figure class="device-stage stage-mac js-lightbox-trigger" data-img="assets/mac-dashboard.png" data-caption="Next on Mac">
+            <img class="framed-mac-shot" src="assets/mac-dashboard.png" alt="Next on Mac — focus metrics and daily timeline." width="1440" height="900" loading="lazy">
           </figure>
-          <figure class="device-stage stage-phone js-lightbox-trigger" data-img="assets/iphone-dashboard.png" data-caption="Next on iPhone — Focused Daily Plan">
-            <img class="framed-phone-shot" src="assets/iphone-dashboard.png" alt="Next Dashboard in its black iPhone frame, showing progress and today's plan." width="1419" height="2796" loading="lazy">
+          <figure class="device-stage stage-phone js-lightbox-trigger" data-img="assets/iphone-dashboard.png" data-caption="Next on iPhone">
+            <img class="framed-phone-shot" src="assets/iphone-dashboard.png" alt="Next on iPhone — today's plan." width="1419" height="2796" loading="lazy">
           </figure>
         </div>
       </div>
     </section>
 
-    <!-- ====================================================================
-         SECTION 4: FEATURES (UPFRONT FLAT SCREENSHOTS)
-         ==================================================================== -->
+    <!-- ── FEATURES ──────────────────────────────────────────────────────── -->
     <section class="site-shell section" id="features">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">A quieter workspace</p>
+          <p class="eyebrow">What it does</p>
           <h2>Everything you need. Nothing in the way.</h2>
         </div>
-        <p>
-          Next keeps the work ahead tactile and legible. Your tasks live in files you control, your schedule stays visible, and every AI proposal waits for approval.
-        </p>
+        <p>Tasks in files you control. A schedule you can see. Metrics without surveillance. AI that waits for your approval.</p>
       </div>
 
       <div class="feature-list">
-        <!-- Feature: To-do -->
+
         <article class="feature">
           <div class="feature-copy">
             <p class="eyebrow">To-do</p>
             <h3>See every project clearly.</h3>
-            <p>Organize work by project, capture tasks quickly, and keep due dates close without turning your workspace into a dashboard.</p>
+            <p>Organize work by project, capture tasks fast, and keep due dates visible without burying yourself in a dashboard.</p>
             <ul class="feature-points">
-              <li>Project grouping and accent colors</li>
-              <li>Quick capture and inline task editing</li>
-              <li>Plain Markdown files you can open anywhere</li>
+              <li>Project grouping with accent colors</li>
+              <li>Quick capture and inline editing</li>
+              <li>Plain Markdown — open anywhere</li>
             </ul>
           </div>
           <div class="feature-shot">
-            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-todo.png" data-caption="Next To-do View in iPhone Frame">
-              <img src="assets/iphone-todo.png" alt="Next To-do view in its black iPhone frame, grouping tasks by project with due-date labels." width="1419" height="2796" loading="lazy">
+            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-todo.png" data-caption="Next — To-do">
+              <img src="assets/iphone-todo.png" alt="Next To-do on iPhone." width="1419" height="2796" loading="lazy">
             </div>
           </div>
         </article>
 
-        <!-- Feature: Schedule -->
         <article class="feature reverse">
           <div class="feature-copy">
             <p class="eyebrow">Schedule</p>
             <h3>Give priorities a place in time.</h3>
-            <p>Build a practical day around the time you have. Next makes it easy to schedule, adjust, and protect the work that matters.</p>
+            <p>Build a realistic day around the hours you actually have. Adjust and protect the work that matters.</p>
             <ul class="feature-points">
               <li>Visual daily timeline</li>
-              <li>Read-only Calendar busy-time overlays</li>
+              <li>Calendar busy-time overlays</li>
               <li>Local task reminders</li>
             </ul>
           </div>
           <div class="feature-shot">
-            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-schedule.png" data-caption="Next Schedule View in iPhone Frame">
-              <img src="assets/iphone-schedule.png" alt="Next Schedule view in its black iPhone frame, arranging tasks across a daily timeline." width="1419" height="2796" loading="lazy">
+            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-schedule.png" data-caption="Next — Schedule">
+              <img src="assets/iphone-schedule.png" alt="Next Schedule on iPhone." width="1419" height="2796" loading="lazy">
             </div>
           </div>
         </article>
 
-        <!-- Feature: Momentum -->
         <article class="feature">
           <div class="feature-copy">
             <p class="eyebrow">Momentum</p>
             <h3>Notice the day taking shape.</h3>
-            <p>Use a simple readout of task velocity, focus time, and today's plan to understand your momentum without surveillance or noisy charts.</p>
+            <p>A compact view of task velocity, focus time, and your day's plan — clear and honest, without noise.</p>
             <ul class="feature-points">
               <li>On-device progress metrics</li>
               <li>Today's schedule at a glance</li>
@@ -282,69 +191,133 @@
             </ul>
           </div>
           <div class="feature-shot">
-            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-dashboard.png" data-caption="Next Dashboard in iPhone Frame">
-              <img src="assets/iphone-dashboard.png" alt="Next Dashboard in its black iPhone frame, with focus time, task velocity, and planned work." width="1419" height="2796" loading="lazy">
+            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-dashboard.png" data-caption="Next — Dashboard">
+              <img src="assets/iphone-dashboard.png" alt="Next Dashboard on iPhone." width="1419" height="2796" loading="lazy">
             </div>
           </div>
         </article>
+
       </div>
 
-      <!-- Feature: AI Planning -->
+      <!-- AI sub-section -->
       <section class="ai-section" style="margin-top: 4rem;">
         <div class="ai-grid">
           <div>
             <p class="eyebrow">AI planning</p>
             <h2>Start with a thought. Review the plan.</h2>
-            <p>Ask Next to plan a week or break down a project. You review every task and schedule proposal before anything is written to your workspace.</p>
+            <p>Ask Next to plan a week or break down a project. Every proposed task and schedule change is shown to you for review — nothing writes to your files until you approve it.</p>
             <div style="margin-top: 1.25rem;">
-              <a class="button button-secondary" href="privacy/">How AI and privacy work</a>
+              <a class="button button-secondary" href="privacy/">How AI and privacy work →</a>
             </div>
           </div>
           <div class="ai-shots">
-            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-ai-chat.png" data-caption="Next AI Planning Chat">
-              <img src="assets/iphone-ai-chat.png" alt="Next AI Chat in its black iPhone frame, with planning prompts." width="1419" height="2796" loading="lazy">
+            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-ai-chat.png" data-caption="Next AI Chat">
+              <img src="assets/iphone-ai-chat.png" alt="Next AI Chat on iPhone." width="1419" height="2796" loading="lazy">
             </div>
-            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-ai-proposal.png" data-caption="Next AI Proposal Approval Sheet">
-              <img src="assets/iphone-ai-proposal.png" alt="Next AI proposal sheet in its black iPhone frame, showing tasks ready for approval." width="1419" height="2796" loading="lazy">
+            <div class="screenshot js-lightbox-trigger" data-img="assets/iphone-ai-proposal.png" data-caption="Next AI Proposal">
+              <img src="assets/iphone-ai-proposal.png" alt="Next AI proposal sheet on iPhone." width="1419" height="2796" loading="lazy">
             </div>
           </div>
         </div>
       </section>
     </section>
 
-    <!-- ====================================================================
-         SECTION 5: PRIVACY
-         ==================================================================== -->
+    <!-- ── OPEN BY DESIGN (Vault demo) ───────────────────────────────────── -->
+    <section class="site-shell section">
+      <div class="vault-section-split">
+        <div class="vault-section-copy">
+          <p class="eyebrow">Open by design</p>
+          <h2>Your files. Any editor. Forever.</h2>
+          <p>Every task you create in Next is a line in a plain <code class="code-tag">.tasks.md</code> file that lives in a folder you choose. Open it in Finder, Obsidian, VS Code — it just works.</p>
+          <p style="margin-top: 0.85rem; color: var(--ink-muted); font-size: 0.9375rem;">No proprietary database. No lock-in. Your data is always exactly where you left it.</p>
+        </div>
+        <div id="vault-demo">
+          <div class="vault-toggle" role="tablist" aria-label="Toggle between raw markdown and rendered view">
+            <button class="vault-tab active" data-target="vault-raw" role="tab" aria-selected="true">Raw .md</button>
+            <button class="vault-tab" data-target="vault-visual" role="tab" aria-selected="false">In Next</button>
+          </div>
+          <div class="vault-view" id="vault-raw" role="tabpanel">
+            <div class="vault-window">
+              <div class="vault-window-bar">
+                <div class="window-dots">
+                  <span class="window-dot"></span>
+                  <span class="window-dot"></span>
+                  <span class="window-dot"></span>
+                </div>
+                <span>General.tasks.md</span>
+              </div>
+              <pre class="vault-code"><code>---
+<span class="c-prop">title</span>: <span class="c-val">Today&apos;s Work</span>
+<span class="c-prop">date</span>:  <span class="c-val">2026-09-28</span>
+<span class="c-prop">tags</span>:  <span class="c-val">[focus, deep-work]</span>
+---
+
+<span class="c-comment">## Morning Block</span>
+
+- [x] <span class="c-done">Review design proposals</span> <span class="c-tag">@09:00</span>
+- [ ] Write release notes <span class="c-tag">@10:30</span>
+- [ ] Ship macOS build <span class="c-tag">@14:00</span></code></pre>
+            </div>
+          </div>
+          <div class="vault-view hidden" id="vault-visual" role="tabpanel" aria-hidden="true">
+            <div class="next-task-card">
+              <div class="task-card-header">
+                <div class="task-tag-pills">
+                  <span class="task-tag-pill">focus</span>
+                  <span class="task-tag-pill">deep-work</span>
+                </div>
+                <span class="task-date-badge">Sep 28, 2026</span>
+              </div>
+              <h4 class="task-card-title">Today's Work</h4>
+              <ul class="task-card-list" aria-label="Tasks">
+                <li class="task-item done">
+                  <span class="task-check checked" aria-label="Complete">
+                    <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true"><path d="M1 4L3.5 6.5L9 1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </span>
+                  <span class="task-label">Review design proposals</span>
+                  <span class="task-time">09:00</span>
+                </li>
+                <li class="task-item">
+                  <span class="task-check" aria-label="Incomplete"></span>
+                  <span class="task-label">Write release notes</span>
+                  <span class="task-time">10:30</span>
+                </li>
+                <li class="task-item">
+                  <span class="task-check" aria-label="Incomplete"></span>
+                  <span class="task-label">Ship macOS build</span>
+                  <span class="task-time">14:00</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── PRIVACY ────────────────────────────────────────────────────────── -->
     <section class="site-shell section">
       <div class="privacy-callout">
         <div class="privacy-mark" aria-hidden="true">✓</div>
         <div>
           <h3>Designed around your data, not a platform.</h3>
-          <p>
-            Next uses the folder you choose as its source of truth. It does not require an account, run ads, or use developer-operated analytics. Cloud AI is optional and only runs when you explicitly select a provider.
-          </p>
-          <p style="margin-top: 0.5rem;"><a href="privacy/">Read the privacy policy</a></p>
+          <p>Next uses the folder you choose as its source of truth. No account required. No ads. No developer-operated analytics. Cloud AI is optional and only runs when you explicitly choose a provider.</p>
+          <p style="margin-top: 0.5rem;"><a href="privacy/">Privacy policy →</a></p>
         </div>
       </div>
     </section>
 
-    <!-- ====================================================================
-         SECTION 6: CLOSING CTA
-         ==================================================================== -->
+    <!-- ── CLOSING ────────────────────────────────────────────────────────── -->
     <section class="site-shell closing">
       <img class="closing-logo" src="assets/next-logo.png" alt="Next logo" width="64" height="64">
       <p class="eyebrow">Available Now</p>
       <h2>Keep your work close. Move it forward.</h2>
-      <p>projectNext is available now on iPhone and iPad. Download on the App Store to start planning with your own Markdown files. Mac workspace coming soon.</p>
-      <div class="actions" style="justify-content: center; margin-top: 1.5rem;">
-        <a class="button button-primary button-app-store" href="https://apps.apple.com/us/app/projectnext/id6781007283" target="_blank" rel="noopener">
-          <svg class="btn-apple-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
-          </svg>
-          <span>Download on the App Store</span>
-        </a>
-        <a class="button button-secondary" href="mailto:harsha.v.matta@gmail.com?subject=Next%20support">Email Harsha</a>
-      </div>
+      <p>On the Mac App Store and iOS App Store. Universal purchase — one download for every Apple device you own.</p>
+      <a class="button button-primary button-app-store" href="https://apps.apple.com/us/app/projectnext/id6781007283" target="_blank" rel="noopener" style="margin-top: 1.5rem;">
+        <svg class="btn-apple-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
+        </svg>
+        <span>Download on the App Store</span>
+      </a>
     </section>
 
   </main>
@@ -356,7 +329,6 @@
         <span>© 2026 Harsha Matta · Next</span>
       </div>
       <div class="footer-links">
-        <a href="#platforms">Platforms</a>
         <a href="#features">Features</a>
         <a href="support/">Support</a>
         <a href="privacy/">Privacy</a>
@@ -366,7 +338,7 @@
     </div>
   </footer>
 
-  <!-- Lightbox Modal -->
+  <!-- Lightbox -->
   <div class="lightbox-overlay" id="lightbox-modal" role="dialog" aria-modal="true" aria-hidden="true">
     <div class="lightbox-modal-body">
       <button class="lightbox-dismiss" id="lightbox-close" aria-label="Close image">&times;</button>
@@ -377,7 +349,8 @@
 
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // Lightbox
+
+      // ── Lightbox ──────────────────────────────────────────────────────
       const modal = document.getElementById('lightbox-modal');
       const modalImg = document.getElementById('lightbox-img');
       const modalCaption = document.getElementById('lightbox-caption');
@@ -391,7 +364,6 @@
         modal.setAttribute('aria-hidden', 'false');
         document.body.style.overflow = 'hidden';
       }
-
       function closeLightbox() {
         if (!modal) return;
         modal.classList.remove('active');
@@ -399,25 +371,50 @@
         document.body.style.overflow = '';
       }
 
-      document.querySelectorAll('.js-lightbox-trigger').forEach(trigger => {
-        trigger.addEventListener('click', () => {
-          const src = trigger.getAttribute('data-img') || trigger.querySelector('img')?.src;
-          const caption = trigger.getAttribute('data-caption') || trigger.querySelector('img')?.alt;
-          if (src) openLightbox(src, caption);
+      document.querySelectorAll('.js-lightbox-trigger').forEach(el => {
+        el.addEventListener('click', () => {
+          const src = el.getAttribute('data-img') || el.querySelector('img')?.src;
+          const cap = el.getAttribute('data-caption') || el.querySelector('img')?.alt;
+          if (src) openLightbox(src, cap);
         });
       });
 
       if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
-      if (modal) {
-        modal.addEventListener('click', (e) => {
-          if (e.target === modal) closeLightbox();
-        });
-      }
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal?.classList.contains('active')) {
-          closeLightbox();
-        }
+      if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeLightbox(); });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && modal?.classList.contains('active')) closeLightbox();
       });
+
+      // ── Hero 3D scroll flattening ─────────────────────────────────────
+      const macWindow = document.getElementById('hero-mac-window');
+      const heroStage = document.getElementById('hero-stage');
+
+      function updateHeroTilt() {
+        if (!macWindow || !heroStage) return;
+        const rect = heroStage.getBoundingClientRect();
+        const progress = Math.min(1, Math.max(0, -rect.top / (Math.max(1, rect.height) * 0.6)));
+        macWindow.style.transform = `rotateX(${(8 * (1 - progress)).toFixed(2)}deg)`;
+      }
+
+      window.addEventListener('scroll', updateHeroTilt, { passive: true });
+      updateHeroTilt();
+
+      // ── Vault demo toggle ─────────────────────────────────────────────
+      document.querySelectorAll('.vault-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.target;
+          document.querySelectorAll('.vault-tab').forEach(b => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          document.querySelectorAll('.vault-view').forEach(v => {
+            const show = v.id === target;
+            v.classList.toggle('hidden', !show);
+            v.setAttribute('aria-hidden', show ? 'false' : 'true');
+          });
+        });
+      });
+
     });
   </script>
 </body>
