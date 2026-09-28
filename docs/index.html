@@ -293,50 +293,54 @@
     </section>
 
     <!-- ── TRUST BAND ─────────────────────────────────────────────────────── -->
-    <section class="section" aria-label="Privacy and trust">
+    <section class="trust-section" id="trust" aria-label="Privacy and trust">
       <div class="wrap">
-        <div class="trust-band" role="list">
+        <div class="trust-grid" role="list">
 
-          <div class="trust-item" role="listitem">
-            <div class="trust-check" aria-hidden="true">
-              <svg viewBox="0 0 12 12"><polyline points="1.5,6 4.5,9 10.5,3"/></svg>
+          <div class="trust-col" role="listitem">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4.5,10.5 8.5,14.5 15.5,6.5" />
+              </svg>
             </div>
-            <div>
-              <strong>Plain Markdown files you own</strong>
-              <p>Every task is a line in a <code>.tasks.md</code> file in a folder you choose.</p>
-            </div>
+            <h3 class="trust-title">Plain Markdown</h3>
+            <p class="trust-text">Every task is a line in a <code class="trust-code">.tasks.md</code> file, in a folder you choose.</p>
           </div>
 
-          <div class="trust-item" role="listitem">
-            <div class="trust-check" aria-hidden="true">
-              <svg viewBox="0 0 12 12"><polyline points="1.5,6 4.5,9 10.5,3"/></svg>
+          <div class="trust-col" role="listitem">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4.5,10.5 8.5,14.5 15.5,6.5" />
+              </svg>
             </div>
-            <div>
-              <strong>No account, no analytics</strong>
-              <p>Next doesn't require sign-in and runs no developer-operated tracking.</p>
-            </div>
+            <h3 class="trust-title">No account</h3>
+            <p class="trust-text">No sign-in. No developer-run analytics.</p>
           </div>
 
-          <div class="trust-item" role="listitem">
-            <div class="trust-check" aria-hidden="true">
-              <svg viewBox="0 0 12 12"><polyline points="1.5,6 4.5,9 10.5,3"/></svg>
+          <div class="trust-col" role="listitem">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4.5,10.5 8.5,14.5 15.5,6.5" />
+              </svg>
             </div>
-            <div>
-              <strong>Bring your own AI or run on-device</strong>
-              <p>Connect OpenAI, Anthropic, or Gemini — or use on-device Apple Intelligence. <a href="privacy/">Privacy policy →</a></p>
-            </div>
+            <h3 class="trust-title">Your choice of AI</h3>
+            <p class="trust-text">Use OpenAI, Anthropic, or Gemini, or on-device Apple Intelligence.</p>
           </div>
 
-          <div class="trust-item" role="listitem">
-            <div class="trust-check" aria-hidden="true">
-              <svg viewBox="0 0 12 12"><polyline points="1.5,6 4.5,9 10.5,3"/></svg>
+          <div class="trust-col" role="listitem">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4.5,10.5 8.5,14.5 15.5,6.5" />
+              </svg>
             </div>
-            <div>
-              <strong>Approve before anything is written</strong>
-              <p>AI proposals are reviewed task by task. <a href="#ai-demo">See how it works →</a></p>
-            </div>
+            <h3 class="trust-title">You approve first</h3>
+            <p class="trust-text">Nothing is written to your files until you approve the proposal.</p>
           </div>
 
+        </div>
+
+        <div class="trust-footer">
+          <a class="trust-link" href="privacy/">How AI and privacy work →</a>
         </div>
       </div>
     </section>

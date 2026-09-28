@@ -1,1 +1,34 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found — Next</title><meta name="theme-color" content="#f4efea"><link rel="icon" href="assets/favicon.png" type="image/png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><link rel="stylesheet" href="styles.css"></head><body><main class="site-shell not-found"><div><img class="closing-logo" src="assets/next-logo.png" alt="Next logo" width="64" height="64"><p class="eyebrow">404</p><h1>That page is not on today’s plan.</h1><p>It may have moved, or the link may be incomplete.</p><a class="button" id="home-link" href="/">Return to Next</a></div></main><script>const parts=location.pathname.split('/').filter(Boolean);if(location.hostname.endsWith('.github.io')&&parts.length>1)document.querySelector('#home-link').href=`/${parts[0]}/`;</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found — Next</title>
+  <meta name="theme-color" content="#F4EFEA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E2018" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <!-- Fonts: Newsreader -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css?v=20260928">
+</head>
+<body>
+  <main class="wrap not-found">
+    <div>
+      <img class="cta-logo" src="assets/logo-128.webp" alt="Next logo" width="72" height="72">
+      <p class="eyebrow" style="margin-bottom: .75rem;">404</p>
+      <h1 style="margin-bottom: 1rem;">That page is not on today’s plan.</h1>
+      <p style="color: var(--ink-2); margin-bottom: 2rem;">It may have moved, or the link may be incomplete.</p>
+      <a class="btn btn-primary" id="home-link" href="./">Return to Next</a>
+    </div>
+  </main>
+  <script>
+    const parts = location.pathname.split('/').filter(Boolean);
+    if (location.hostname.endsWith('.github.io') && parts.length > 1) {
+      document.querySelector('#home-link').href = `/${parts[0]}/`;
+    }
+  </script>
+</body>
+</html>
