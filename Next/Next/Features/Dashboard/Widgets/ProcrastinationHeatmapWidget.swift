@@ -11,6 +11,9 @@ struct ProcrastinationHeatmapWidget: View {
                 Label("Procrastination Heatmap", systemImage: "flame.fill")
                     .font(.headline)
                     .foregroundStyle(Color.red)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .layoutPriority(1)
                 
                 Spacer()
 

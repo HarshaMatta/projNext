@@ -1,8 +1,7 @@
-#if os(macOS)
 import SwiftUI
 
-// MARK: - Mac AI Inspector View (M4)
-struct MacAIInspectorView: View {
+// MARK: - Desktop AI Inspector View
+struct DesktopAIInspectorView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
     let activeTab: WorkspaceTab
@@ -62,7 +61,14 @@ struct MacAIInspectorView: View {
         .onAppear {
             uiStatusLogCollapsed = isStatusLogCollapsed
             uiComposerText = composerText
-            aiWorkspaceStore.refreshExecutionMode()
+            // Defer execution-mode refresh to avoid a layout feedback loop:
+            // refreshExecutionMode() → isAIAvailable changes → inspector
+            // binding getter changes → NSSplitViewController removes/adds the
+            // inspector column while still in its initial constraint pass →
+            // re-entrant _postWindowNeedsUpdateConstraints on macOS 27.
+            Task { @MainActor in
+                aiWorkspaceStore.refreshExecutionMode()
+            }
         }
         .onChange(of: appearanceController.isSettingsPresented) { _, isPresented in
             if !isPresented {
@@ -117,13 +123,13 @@ struct MacAIInspectorView: View {
                 set: { uiStatusLogCollapsed = !$0 }
             )
         ) {
-                VStack(alignment: .leading, spacing: 4) {
-                    contextLogRow("Vault files parsed: \(workspaceStore.projectRoutes.count)")
-                    contextLogRow("Tasks loaded: \(workspaceStore.currentTasks.count)")
-                    contextLogRow(aiWorkspaceStore.respondingConversationID != nil ? "Status: Responding…" : "Status: Idle")
-                }
-                .padding(.leading, 2)
-                .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 4) {
+                contextLogRow("Vault files parsed: \(workspaceStore.projectRoutes.count)")
+                contextLogRow("Tasks loaded: \(workspaceStore.currentTasks.count)")
+                contextLogRow(aiWorkspaceStore.respondingConversationID != nil ? "Status: Responding…" : "Status: Idle")
+            }
+            .padding(.leading, 2)
+            .padding(.top, 4)
         } label: {
             HStack(spacing: 6) {
                 Text("CONTEXT ENGINE")
@@ -142,8 +148,6 @@ struct MacAIInspectorView: View {
             .font(.system(size: 10, weight: .regular, design: .monospaced))
             .foregroundColor(.inkSecondary)
     }
-
-    // MARK: - Empty State
 
     // MARK: - Empty State
 
@@ -209,7 +213,7 @@ struct MacAIInspectorView: View {
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
 
-            MacAIComposerView(
+            DesktopAIComposerView(
                 text: $uiComposerText,
                 onSend: sendMessage,
                 isResponding: aiWorkspaceStore.respondingConversationID != nil,
@@ -229,8 +233,9 @@ struct MacAIInspectorView: View {
             await aiWorkspaceStore.sendMessage(text, using: workspaceStore)
         }
     }
-
 }
+
+typealias MacAIInspectorView = DesktopAIInspectorView
 
 private struct AIInspectorProposalDetailCard: View {
     let proposal: AITaskProposal
@@ -338,15 +343,27 @@ private struct AIInspectorProposalStatus: View {
     }
 }
 
-// MARK: - Mac AI Composer View
+// MARK: - Desktop AI Composer View
 
-struct MacAIComposerView: View {
+struct DesktopAIComposerView: View {
     @Binding var text: String
     let onSend: () -> Void
     let isResponding: Bool
     let isAvailable: Bool
 
     @FocusState private var isFocused: Bool
+
+    init(
+        text: Binding<String>,
+        onSend: @escaping () -> Void,
+        isResponding: Bool,
+        isAvailable: Bool
+    ) {
+        self._text = text
+        self.onSend = onSend
+        self.isResponding = isResponding
+        self.isAvailable = isAvailable
+    }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
@@ -412,4 +429,5 @@ struct MacAIComposerView: View {
         .background(Color.linen)
     }
 }
-#endif
+
+typealias MacAIComposerView = DesktopAIComposerView

@@ -1,0 +1,13 @@
+# Build Debug from the repository root:
+# rtk proxy xcodebuild -project Next/Next.xcodeproj -scheme Next -configuration Debug -destination 'platform=macOS' -derivedDataPath /tmp/NextLayoutDiagnostics DEBUG_INFORMATION_FORMAT=dwarf-with-dsym ENABLE_DEBUG_DYLIB=NO build
+# Then launch the debugger:
+# rtk proxy xcrun lldb -s Scripts/capture-layout-exception.lldb -- /tmp/NextLayoutDiagnostics/Build/Products/Debug/Next.app/Contents/MacOS/Next
+# Uses only the disposable QA workspace and local mock AI provider.
+settings set -- target.run-args --qa-state populated --qa-ai-available --qa-layout-trace --qa-layout-variant baseline
+breakpoint set --name objc_exception_throw
+breakpoint command add 1
+expression -l objc -O -- (id)$arg1
+thread backtrace all
+expression -l objc -O -- [(id)NSClassFromString(@"NextLayoutTrace") recentEvents]
+DONE
+run

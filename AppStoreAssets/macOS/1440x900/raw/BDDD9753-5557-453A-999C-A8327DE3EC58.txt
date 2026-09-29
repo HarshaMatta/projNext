@@ -1,0 +1,230 @@
+Application, 0x7a5975680, pid: 4663, title: 'Next', Disabled <App element pid: 4663>
+  MenuBar, 0x7a59757c0, {{0.0, 0.0}, {1800.0, 39.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAA=>
+    MenuBarItem, 0x7a5975900, {{10.0, 0.0}, {34.0, 39.0}}, title: 'Apple' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAAAAAAAAAAAA==>
+      Menu, 0x7a5975a40, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAA=>
+        MenuItem, 0x7a5975b80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_aboutThisMacRequested:', title: 'About This Mac' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a5975cc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_systemInformationRequested:', title: 'System Information' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a5975e00, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a5975f40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_systemSettingsRequested:', title: 'System Settings…, 2 updates' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a5976080, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_appStoreRequested:', title: 'App Store' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAEAAAAAAAAAA==>
+        MenuItem, 0x7a59761c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a5976300, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentsRequested:', title: 'Recent Items' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAGAAAAAAAAAA==>
+          Menu, 0x7a5976440, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAA=>
+            MenuItem, 0x7a5976580, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Applications', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAAAAAAAAAAAA==>
+            MenuItem, 0x7a59766c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Brave Browser' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAABAAAAAAAAAA==>
+            MenuItem, 0x7a5976800, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Brave Browser” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAACAAAAAAAAAA==>
+            MenuItem, 0x7a5976940, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'ChatGPT' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAADAAAAAAAAAA==>
+            MenuItem, 0x7a5976a80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “ChatGPT” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAEAAAAAAAAAA==>
+            MenuItem, 0x7a5976bc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAFAAAAAAAAAA==>
+            MenuItem, 0x7a5976d00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Next” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAGAAAAAAAAAA==>
+            MenuItem, 0x7a5976e40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAHAAAAAAAAAA==>
+            MenuItem, 0x7a5976f80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Next” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAIAAAAAAAAAA==>
+            MenuItem, 0x7a59770c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Orca' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAJAAAAAAAAAA==>
+            MenuItem, 0x7a5977200, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Orca” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAKAAAAAAAAAA==>
+            MenuItem, 0x7a5977340, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Safari' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAALAAAAAAAAAA==>
+            MenuItem, 0x7a5977480, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Safari” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAMAAAAAAAAAA==>
+            MenuItem, 0x7a59775c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Slack' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAANAAAAAAAAAA==>
+            MenuItem, 0x7a5977700, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Slack” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAOAAAAAAAAAA==>
+            MenuItem, 0x7a5977840, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Spotify' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAPAAAAAAAAAA==>
+            MenuItem, 0x7a5977980, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Spotify” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAQAAAAAAAAAA==>
+            MenuItem, 0x7a5977ac0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Xcode' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAARAAAAAAAAAA==>
+            MenuItem, 0x7a5977c00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Xcode” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAASAAAAAAAAAA==>
+            MenuItem, 0x7a5977d40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Xcode-beta' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAATAAAAAAAAAA==>
+            MenuItem, 0x7a5977e80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Xcode-beta” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAUAAAAAAAAAA==>
+            MenuItem, 0x7a5580000, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAVAAAAAAAAAA==>
+            MenuItem, 0x7a5580140, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Documents', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAWAAAAAAAAAA==>
+            MenuItem, 0x7a5580280, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: '311fa26-wa1.pdf' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAXAAAAAAAAAA==>
+            MenuItem, 0x7a55803c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “311fa26-wa1.pdf” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAYAAAAAAAAAA==>
+            MenuItem, 0x7a5580500, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'ACFrOgBiYYqpNRqIBQ1i3R_MgyEuVl0G-H3xfinV-WVK_LM66Ow-0RFxGXcwiuz_xNLAn1x3DOkvNshsYQyHmr4u-HiI9SuNges0Z6s0qG76_0Q5r2u5Vh3wIO8RwSsue2BLmC8J9cEJrhjV1jW0.pdf' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAZAAAAAAAAAA==>
+            MenuItem, 0x7a5580640, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “ACFrOgBiYYqpNRqIBQ1i3R_MgyEuVl0G-H3xfinV-WVK_LM66Ow-0RFxGXcwiuz_xNLAn1x3DOkvNshsYQyHmr4u-HiI9SuNges0Z6s0qG76_0Q5r2u5Vh3wIO8RwSsue2BLmC8J9cEJrhjV1jW0.pdf” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAaAAAAAAAAAA==>
+            MenuItem, 0x7a5580780, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'ACFrOgBiYYqpNRqIBQ1i3R_MgyEuVl0G-H3xfinV-WVK_LM66Ow-0RFxGXcwiuz_xNLAn1x3DOkvNshsYQyHmr4u-HiI9SuNges0Z6s0qG76_0Q5r2u5Vh3wIO8RwSsue2BLmC8J9cEJrhjV1jW0.pdf' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAbAAAAAAAAAA==>
+            MenuItem, 0x7a55808c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “ACFrOgBiYYqpNRqIBQ1i3R_MgyEuVl0G-H3xfinV-WVK_LM66Ow-0RFxGXcwiuz_xNLAn1x3DOkvNshsYQyHmr4u-HiI9SuNges0Z6s0qG76_0Q5r2u5Vh3wIO8RwSsue2BLmC8J9cEJrhjV1jW0.pdf” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAcAAAAAAAAAA==>
+            MenuItem, 0x7a5580a00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'C49EC31D-9210-4735-BE18-0952BB733979.rtfd' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAdAAAAAAAAAA==>
+            MenuItem, 0x7a5580b40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “C49EC31D-9210-4735-BE18-0952BB733979.rtfd” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAeAAAAAAAAAA==>
+            MenuItem, 0x7a5580c80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'COMP311-practice-compiled.pdf' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAfAAAAAAAAAA==>
+            MenuItem, 0x7a5580dc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “COMP311-practice-compiled.pdf” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAgAAAAAAAAAA==>
+            MenuItem, 0x7a5580f00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'DesktopAppRootView.swift' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAhAAAAAAAAAA==>
+            MenuItem, 0x7a5581040, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “DesktopAppRootView.swift” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAiAAAAAAAAAA==>
+            MenuItem, 0x7a5581180, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'DesktopSidebarView.swift' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAjAAAAAAAAAA==>
+            MenuItem, 0x7a55812c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “DesktopSidebarView.swift” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAkAAAAAAAAAA==>
+            MenuItem, 0x7a5581400, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Join a Course _ Pearson.pdf' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAlAAAAAAAAAA==>
+            MenuItem, 0x7a5581540, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Join a Course _ Pearson.pdf” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAmAAAAAAAAAA==>
+            MenuItem, 0x7a5581680, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Next.xcodeproj' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAnAAAAAAAAAA==>
+            MenuItem, 0x7a55817c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “Next.xcodeproj” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAoAAAAAAAAAA==>
+            MenuItem, 0x7a5581900, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'quiz1-ref.pdf' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAApAAAAAAAAAA==>
+            MenuItem, 0x7a5581a40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Show “quiz1-ref.pdf” in Finder' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAqAAAAAAAAAA==>
+            MenuItem, 0x7a5581b80, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAArAAAAAAAAAA==>
+            MenuItem, 0x7a5581cc0, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Servers', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAsAAAAAAAAAA==>
+            MenuItem, 0x7a5581e00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_recentItemRequested:', title: 'Macintosh HD' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAtAAAAAAAAAA==>
+            MenuItem, 0x7a5581f40, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAuAAAAAAAAAA==>
+            MenuItem, 0x7a5582080, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_clearRecentItemsRequested:', title: 'Clear Menu' <AX element pid: 4663, token: NxIAAAAAAABvY29jPQAAAAAAAAAvAAAAAAAAAA==>
+        MenuItem, 0x7a55821c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAHAAAAAAAAAA==>
+        MenuItem, 0x7a5582300, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_forceQuitPanelRequested:', title: 'Force Quit…' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAIAAAAAAAAAA==>
+        MenuItem, 0x7a5582440, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_forceQuitRequested:', title: 'Force Quit Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAJAAAAAAAAAA==>
+        MenuItem, 0x7a5582580, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAKAAAAAAAAAA==>
+        MenuItem, 0x7a55826c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_sleepRequested:', title: 'Sleep' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAALAAAAAAAAAA==>
+        MenuItem, 0x7a5582800, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_restartRequested:', title: 'Restart…' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAMAAAAAAAAAA==>
+        MenuItem, 0x7a5582940, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_restartNowRequested:', title: 'Restart' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAANAAAAAAAAAA==>
+        MenuItem, 0x7a5582a80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_shutDownRequested:', title: 'Shut Down…' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAOAAAAAAAAAA==>
+        MenuItem, 0x7a5582bc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_shutDownNowRequested:', title: 'Shut Down' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAPAAAAAAAAAA==>
+        MenuItem, 0x7a5582d00, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAQAAAAAAAAAA==>
+        MenuItem, 0x7a5582e40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_lockScreenRequested:', title: 'Lock Screen' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAARAAAAAAAAAA==>
+        MenuItem, 0x7a5582f80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_logOutRequested:', title: 'Log Out Harsha Matta…' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAASAAAAAAAAAA==>
+        MenuItem, 0x7a55830c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_logOutNowRequested:', title: 'Log Out Harsha Matta' <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAATAAAAAAAAAA==>
+        MenuItem, 0x7a5583200, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMgAAAAAAAAAUAAAAAAAAAA==>
+    MenuBarItem, 0x7a5583340, {{44.0, 0.0}, {51.0, 39.0}}, title: 'Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAABAAAAAAAAAA==>
+      Menu, 0x7a5583480, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAA=>
+        MenuItem, 0x7a55835c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'orderFrontStandardAboutPanel:', title: 'About Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a5583700, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a5583840, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Settings…' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a5583980, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a5583ac0, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Services' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAEAAAAAAAAAA==>
+          Menu, 0x7a5583c00, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAA=>
+            MenuItem, 0x7a5583d40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'Activity Monitor' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAAAAAAAAAAAAA==>
+            MenuItem, 0x7a5583e80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'Allocations & Leaks' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAABAAAAAAAAAA==>
+            MenuItem, 0x7a5584000, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'File Activity' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAACAAAAAAAAAA==>
+            MenuItem, 0x7a5584140, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'System Trace' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAADAAAAAAAAAA==>
+            MenuItem, 0x7a5584280, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'Time Profile Active Application' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAAEAAAAAAAAAA==>
+            MenuItem, 0x7a55843c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'Time Profile App Under Mouse' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAAFAAAAAAAAAA==>
+            MenuItem, 0x7a5584500, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'Time Profile Entire System' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAAGAAAAAAAAAA==>
+            MenuItem, 0x7a5584640, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_processRequest:', title: 'Toggle Instruments Recording' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAAHAAAAAAAAAA==>
+            MenuItem, 0x7a5584780, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_configureServicesMenu:', title: 'Services Settings…' <AX element pid: 4663, token: NxIAAAAAAABvY29jPgAAAAAAAAAIAAAAAAAAAA==>
+        MenuItem, 0x7a55848c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a5584a00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'hide:', title: 'Hide Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAGAAAAAAAAAA==>
+        MenuItem, 0x7a5584b40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'hideOtherApplications:', title: 'Hide Others' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAHAAAAAAAAAA==>
+        MenuItem, 0x7a5584c80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'unhideAllApplications:', title: 'Show All', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAIAAAAAAAAAA==>
+        MenuItem, 0x7a5584dc0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAJAAAAAAAAAA==>
+        MenuItem, 0x7a5584f00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'terminate:', title: 'Quit Next' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAAKAAAAAAAAAA==>
+        MenuItem, 0x7a5585040, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'NSAlternateQuitMenuItem', title: 'Quit and Keep Windows' <AX element pid: 4663, token: NxIAAAAAAABvY29jLgAAAAAAAAALAAAAAAAAAA==>
+    MenuBarItem, 0x7a5585180, {{95.0, 0.0}, {42.0, 39.0}}, title: 'File' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAACAAAAAAAAAA==>
+      Menu, 0x7a55852c0, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAA=>
+        MenuItem, 0x7a5585400, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'New Event' <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a5585540, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'New Task' <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a5585680, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a55857c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Open Vault…' <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a5585900, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Reveal Vault in Finder', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAAEAAAAAAAAAA==>
+        MenuItem, 0x7a5585a40, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a5585b80, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAAGAAAAAAAAAA==>
+        MenuItem, 0x7a5585cc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'performClose:', title: 'Close', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAAHAAAAAAAAAA==>
+        MenuItem, 0x7a5585e00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'closeAll:', title: 'Close All' <AX element pid: 4663, token: NxIAAAAAAABvY29jNgAAAAAAAAAIAAAAAAAAAA==>
+    MenuBarItem, 0x7a5585f40, {{137.0, 0.0}, {44.0, 39.0}}, title: 'Edit' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAADAAAAAAAAAA==>
+      Menu, 0x7a5586080, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAA=>
+        MenuItem, 0x7a55861c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'undo:', title: 'Undo', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a5586300, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'redo:', title: 'Redo', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a5586440, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a5586580, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'cut:', title: 'Cut', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a55866c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'copy:', title: 'Copy', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAEAAAAAAAAAA==>
+        MenuItem, 0x7a5586800, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'paste:', title: 'Paste', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a5586940, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'delete:', title: 'Delete', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAGAAAAAAAAAA==>
+        MenuItem, 0x7a5586a80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'selectAll:', title: 'Select All', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAHAAAAAAAAAA==>
+        MenuItem, 0x7a5586bc0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAIAAAAAAAAAA==>
+        MenuItem, 0x7a5586d00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '__NSTextViewContextSubmenuIdentifierWritingTools', title: 'Writing Tools' <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAJAAAAAAAAAA==>
+          Menu, 0x7a5586e40, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAA=>
+            MenuItem, 0x7a5586f80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Show Writing Tools', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAAAAAAAAAAAA==>
+            MenuItem, 0x7a55870c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAABAAAAAAAAAA==>
+            MenuItem, 0x7a5587200, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Proofread', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAACAAAAAAAAAA==>
+            MenuItem, 0x7a5587340, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Rewrite', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAADAAAAAAAAAA==>
+            MenuItem, 0x7a5587480, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAEAAAAAAAAAA==>
+            MenuItem, 0x7a55875c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Make Friendly', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAFAAAAAAAAAA==>
+            MenuItem, 0x7a5587700, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Make Professional', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAGAAAAAAAAAA==>
+            MenuItem, 0x7a5587840, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Make Concise', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAHAAAAAAAAAA==>
+            MenuItem, 0x7a5587980, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAIAAAAAAAAAA==>
+            MenuItem, 0x7a5587ac0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Summarize', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAJAAAAAAAAAA==>
+            MenuItem, 0x7a5587c00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Create Key Points', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAKAAAAAAAAAA==>
+            MenuItem, 0x7a5587d40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Make List', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAALAAAAAAAAAA==>
+            MenuItem, 0x7a5587e80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Make Table', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAMAAAAAAAAAA==>
+            MenuItem, 0x7a558c000, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAANAAAAAAAAAA==>
+            MenuItem, 0x7a558c140, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showWritingTools:', title: 'Compose…', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOwAAAAAAAAAOAAAAAAAAAA==>
+        MenuItem, 0x7a558c280, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_NSMenuItemAutoFillIdentifier', title: 'AutoFill' <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAKAAAAAAAAAA==>
+          Menu, 0x7a558c3c0, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jPAAAAAAAAAA=>
+            MenuItem, 0x7a558c500, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_handleInsertFromContactsCommand:', title: 'Contact…', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPAAAAAAAAAAAAAAAAAAAAA==>
+            MenuItem, 0x7a558c640, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_handleInsertFromPasswordsCommand:', title: 'Passwords…', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPAAAAAAAAAABAAAAAAAAAA==>
+            MenuItem, 0x7a558c780, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_handleInsertFromCreditCardsCommand:', title: 'Credit Card…', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jPAAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a558c8c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'startDictation:', title: 'Start Dictation…' <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAALAAAAAAAAAA==>
+        MenuItem, 0x7a558ca00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'orderFrontCharacterPalette:', title: 'Emoji & Symbols' <AX element pid: 4663, token: NxIAAAAAAABvY29jMwAAAAAAAAAMAAAAAAAAAA==>
+    MenuBarItem, 0x7a558cb40, {{181.0, 0.0}, {50.0, 39.0}}, title: 'View' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAEAAAAAAAAAA==>
+      Menu, 0x7a558cc80, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jLwAAAAAAAAA=>
+        MenuItem, 0x7a558cdc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'toggleFullScreen:', title: 'Enter Full Screen', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLwAAAAAAAAAAAAAAAAAAAA==>
+    MenuBarItem, 0x7a558cf00, {{231.0, 0.0}, {50.0, 39.0}}, title: 'View' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAFAAAAAAAAAA==>
+      Menu, 0x7a558d040, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAA=>
+        MenuItem, 0x7a558d180, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Toggle Sidebar' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a558d2c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Toggle AI Inspector' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a558d400, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a558d540, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Start Review Mode' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a558d680, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Jump to Today' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAEAAAAAAAAAA==>
+        MenuItem, 0x7a558d7c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a558d900, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Show 1 Day' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAGAAAAAAAAAA==>
+        MenuItem, 0x7a558da40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Show 2 Days' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAHAAAAAAAAAA==>
+        MenuItem, 0x7a558db80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Show 3 Days' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAIAAAAAAAAAA==>
+        MenuItem, 0x7a558dcc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Show Week (7 Days)' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAJAAAAAAAAAA==>
+        MenuItem, 0x7a558de00, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAAKAAAAAAAAAA==>
+        MenuItem, 0x7a558df40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Focus Search' <AX element pid: 4663, token: NxIAAAAAAABvY29jNwAAAAAAAAALAAAAAAAAAA==>
+    MenuBarItem, 0x7a558e080, {{281.0, 0.0}, {93.0, 39.0}}, title: 'Appearance' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAGAAAAAAAAAA==>
+      Menu, 0x7a558e1c0, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jNAAAAAAAAAA=>
+        MenuItem, 0x7a558e300, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'ID(id: 4180)', title: 'Appearance' <AX element pid: 4663, token: NxIAAAAAAABvY29jNAAAAAAAAAAAAAAAAAAAAA==>
+          Menu, 0x7a558e440, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jOQAAAAAAAAA=>
+            MenuItem, 0x7a558e580, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'System' <AX element pid: 4663, token: NxIAAAAAAABvY29jOQAAAAAAAAAAAAAAAAAAAA==>
+            MenuItem, 0x7a558e6c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Light' <AX element pid: 4663, token: NxIAAAAAAABvY29jOQAAAAAAAAABAAAAAAAAAA==>
+            MenuItem, 0x7a558e800, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Dark' <AX element pid: 4663, token: NxIAAAAAAABvY29jOQAAAAAAAAACAAAAAAAAAA==>
+    MenuBarItem, 0x7a558e940, {{374.0, 0.0}, {38.0, 39.0}}, title: 'Go' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAHAAAAAAAAAA==>
+      Menu, 0x7a558ea80, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAA=>
+        MenuItem, 0x7a558ebc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Dashboard' <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a558ed00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'To-do' <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a558ee40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Schedule' <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a558ef80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'AI Chat' <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a558f0c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAAEAAAAAAAAAA==>
+        MenuItem, 0x7a558f200, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Previous Day' <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a558f340, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Next Day' <AX element pid: 4663, token: NxIAAAAAAABvY29jMAAAAAAAAAAGAAAAAAAAAA==>
+    MenuBarItem, 0x7a558f480, {{412.0, 0.0}, {33.0, 39.0}}, title: 'AI' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAIAAAAAAAAAA==>
+      Menu, 0x7a558f5c0, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jOAAAAAAAAAA=>
+        MenuItem, 0x7a558f700, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'New Conversation' <AX element pid: 4663, token: NxIAAAAAAABvY29jOAAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a558f840, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Ask About Today's Tasks' <AX element pid: 4663, token: NxIAAAAAAABvY29jOAAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a558f980, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOAAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a558fac0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'menuAction:', title: 'Clear Context Engine Log' <AX element pid: 4663, token: NxIAAAAAAABvY29jOAAAAAAAAAADAAAAAAAAAA==>
+    MenuBarItem, 0x7a558fc00, {{445.0, 0.0}, {69.0, 39.0}}, title: 'Window' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAJAAAAAAAAAA==>
+      Menu, 0x7a558fd40, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAA=>
+        MenuItem, 0x7a558fe80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'performMiniaturize:', title: 'Minimize', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAAAAAAAAAAAA==>
+        MenuItem, 0x7a55c0000, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'miniaturizeAll:', title: 'Minimize All', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAABAAAAAAAAAA==>
+        MenuItem, 0x7a55c0140, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'performZoom:', title: 'Zoom', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAACAAAAAAAAAA==>
+        MenuItem, 0x7a55c0280, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'zoomAll:', title: 'Zoom All', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAADAAAAAAAAAA==>
+        MenuItem, 0x7a55c03c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomFill:', title: 'Fill', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAEAAAAAAAAAA==>
+        MenuItem, 0x7a55c0500, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomCenter:', title: 'Center', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAFAAAAAAAAAA==>
+        MenuItem, 0x7a55c0640, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAGAAAAAAAAAA==>
+        MenuItem, 0x7a55c0780, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Move & Resize' <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAHAAAAAAAAAA==>
+          Menu, 0x7a55c08c0, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAA=>
+            MenuItem, 0x7a55c0a00, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Halves', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAAAAAAAAAAAA==>
+            MenuItem, 0x7a55c0b40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomLeft:', title: 'Left', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAABAAAAAAAAAA==>
+            MenuItem, 0x7a55c0c80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomRight:', title: 'Right', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAACAAAAAAAAAA==>
+            MenuItem, 0x7a55c0dc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomTop:', title: 'Top', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAADAAAAAAAAAA==>
+            MenuItem, 0x7a55c0f00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomBottom:', title: 'Bottom', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAEAAAAAAAAAA==>
+            MenuItem, 0x7a55c1040, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAFAAAAAAAAAA==>
+            MenuItem, 0x7a55c1180, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Quarters', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAGAAAAAAAAAA==>
+            MenuItem, 0x7a55c12c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomTopLeft:', title: 'Top Left', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAHAAAAAAAAAA==>
+            MenuItem, 0x7a55c1400, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomTopRight:', title: 'Top Right', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAIAAAAAAAAAA==>
+            MenuItem, 0x7a55c1540, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomBottomLeft:', title: 'Bottom Left', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAJAAAAAAAAAA==>
+            MenuItem, 0x7a55c1680, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomBottomRight:', title: 'Bottom Right', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAKAAAAAAAAAA==>
+            MenuItem, 0x7a55c17c0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAALAAAAAAAAAA==>
+            MenuItem, 0x7a55c1900, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Arrange', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAMAAAAAAAAAA==>
+            MenuItem, 0x7a55c1a40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomLeftAndRight:', title: 'Left & Right', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAANAAAAAAAAAA==>
+            MenuItem, 0x7a55c1b80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomLeftThreeUp:', title: 'Left & Quarters', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAOAAAAAAAAAA==>
+            MenuItem, 0x7a55c1cc0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomRightAndLeft:', title: 'Right & Left', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAPAAAAAAAAAA==>
+            MenuItem, 0x7a55c1e00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomRightThreeUp:', title: 'Right & Quarters', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAQAAAAAAAAAA==>
+            MenuItem, 0x7a55c1f40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomTopAndBottom:', title: 'Top & Bottom', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAARAAAAAAAAAA==>
+            MenuItem, 0x7a55c2080, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomTopThreeUp:', title: 'Top & Quarters', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAASAAAAAAAAAA==>
+            MenuItem, 0x7a55c21c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomBottomAndTop:', title: 'Bottom & Top', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAATAAAAAAAAAA==>
+            MenuItem, 0x7a55c2300, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomBottomThreeUp:', title: 'Bottom & Quarters', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAUAAAAAAAAAA==>
+            MenuItem, 0x7a55c2440, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomQuarters:', title: 'Quarters', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAVAAAAAAAAAA==>
+            MenuItem, 0x7a55c2580, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAWAAAAAAAAAA==>
+            MenuItem, 0x7a55c26c0, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_zoomUntile:', title: 'Return to Previous Size', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jOgAAAAAAAAAXAAAAAAAAAA==>
+        MenuItem, 0x7a55c2800, {{0.0, 1169.0}, {0.0, 0.0}}, title: 'Full Screen Tile', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAIAAAAAAAAAA==>
+        MenuItem, 0x7a55c2940, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAJAAAAAAAAAA==>
+        MenuItem, 0x7a55c2a80, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: '_removeWindowFromStageManagerSet:', title: 'Remove Window from Set', Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAKAAAAAAAAAA==>
+        MenuItem, 0x7a55c2bc0, {{0.0, 1169.0}, {0.0, 0.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAALAAAAAAAAAA==>
+        MenuItem, 0x7a55c2d00, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'arrangeInFront:', title: 'Bring All to Front' <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAAMAAAAAAAAAA==>
+        MenuItem, 0x7a55c2e40, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'alternateArrangeInFront:', title: 'Arrange in Front' <AX element pid: 4663, token: NxIAAAAAAABvY29jNQAAAAAAAAANAAAAAAAAAA==>
+    MenuBarItem, 0x7a55c2f80, {{514.0, 0.0}, {48.0, 39.0}}, title: 'Help' <AX element pid: 4663, token: NxIAAAAAAABvY29jAgAAAAAAAAAKAAAAAAAAAA==>
+      Menu, 0x7a55c30c0, {{0.0, 1169.0}, {0.0, 0.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jMQAAAAAAAAA=>
+        MenuItem, 0x7a55c3200, {{0.0, 1169.0}, {0.0, 0.0}}, identifier: 'showHelp:', title: 'Next Help' <AX element pid: 4663, token: NxIAAAAAAABvY29jMQAAAAAAAAAAAAAAAAAAAA==>
+  TouchBar, 0x7a55c3340, {{80.0, 0.0}, {685.0, 30.0}}, Disabled <AX element pid: 4663, token: NxIAAAAAAABvY29jLAAAAAAAAAA=>
+  MenuBar, 0x7a55c3480, {{1147.0, 7.5}, {33.5, 24.0}} <AX element pid: 4663, token: NxIAAAAAAABvY29jLQAAAAAAAAA=>
+    StatusItem, 0x7a55c35c0, {{1147.0, 7.5}, {33.5, 24.0}}, title: 'Selected' <AX element pid: 4663, token: NxIAAAAAAABvY29jLQAAAAAAAAAAAAAAAAAAAA==>

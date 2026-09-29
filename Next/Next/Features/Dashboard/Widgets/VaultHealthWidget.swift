@@ -80,5 +80,10 @@ struct VaultHealthWidget: View {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(Color.line.opacity(0.6), lineWidth: 1)
         )
+        .accessibilityIdentifier(
+            summary.totalWarnings > 0
+                ? "dashboard.vaultHealth.warnings"
+                : "dashboard.vaultHealth.clean"
+        )
     }
 }

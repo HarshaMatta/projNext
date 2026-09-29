@@ -1,7 +1,11 @@
-#if os(macOS)
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
-nonisolated struct CalendarMetrics: Equatable, Sendable {
+struct CalendarMetrics: Equatable, Sendable {
     let hourHeight: CGFloat
     let startHour: Int
     let endHour: Int
@@ -54,7 +58,7 @@ nonisolated struct CalendarMetrics: Equatable, Sendable {
     }
 }
 
-nonisolated enum CalendarEventAdjustment {
+enum CalendarEventAdjustment {
     static func moved(
         _ interval: TimeIntervalBlock,
         by translation: CGFloat,
@@ -127,8 +131,8 @@ nonisolated enum CalendarEventAdjustment {
     }
 }
 
-// MARK: - Mac Schedule View (M3)
-struct MacScheduleView: View {
+// MARK: - Desktop Schedule View
+struct DesktopScheduleView: View {
     private enum CalendarScrollTarget: Hashable {
         case hour(Int)
     }
@@ -136,6 +140,7 @@ struct MacScheduleView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     let walkthroughController: WalkthroughController?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.workspaceLayoutMode) private var layoutMode
 
     private static let isoDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -177,6 +182,7 @@ struct MacScheduleView: View {
     @State private var weekPlanProposal: WeekPlanProposal? = nil
     @State private var isAvailabilitySettingsPresented = false
     @State private var externalCalendarBlocks: [String: [ScheduleBlock]] = [:]
+    @State private var isCalendarAccessAlertPresented = false
     @ObservedObject private var calendarService = SystemCalendarService.shared
     @EnvironmentObject private var handoffController: HandoffController
 
@@ -300,6 +306,18 @@ struct MacScheduleView: View {
 
                 Spacer()
 
+                Button {
+                    if calendarService.isAccessGranted {
+                        Task { await refreshCalendarOverlay() }
+                    } else {
+                        requestCalendarOverlay()
+                    }
+                } label: {
+                    Image(systemName: calendarService.isAccessGranted ? "calendar.badge.checkmark" : "calendar")
+                }
+                .accessibilityLabel(calendarService.isAccessGranted ? "Refresh Calendar Events" : "Show Calendar Events")
+                .help(calendarService.isAccessGranted ? "Refresh Calendar Events" : "Show Calendar Events")
+
                 Button(action: createNewEvent) {
                     Image(systemName: "plus")
                 }
@@ -309,86 +327,97 @@ struct MacScheduleView: View {
             }
 
             ZStack(alignment: .bottom) {
-            // ── Timeline Grid ───────────────────────────────────────────
-            GeometryReader { geo in
-                let columnWidth = max(
-                    0,
-                    (geo.size.width - timeGutterWidth) / CGFloat(selectedSpan.columnCount)
-                )
+                // ── Timeline Grid ───────────────────────────────────────────
+                GeometryReader { geo in
+                    let minimumColumnWidth: CGFloat = layoutMode.usesTouchMetrics ? 132 : 112
+                    let fittedColumnWidth = max(
+                        0,
+                        (geo.size.width - timeGutterWidth) / CGFloat(selectedSpan.columnCount)
+                    )
+                    let columnWidth = max(minimumColumnWidth, fittedColumnWidth)
+                    let contentWidth = max(
+                        geo.size.width,
+                        timeGutterWidth + columnWidth * CGFloat(selectedSpan.columnCount)
+                    )
 
-                VStack(spacing: 0) {
-                    dateHeaderBar(columnWidth: columnWidth)
-                        .frame(height: dateHeaderHeight)
+                    ScrollView(.horizontal, showsIndicators: selectedSpan.columnCount > 3) {
+                        VStack(spacing: 0) {
+                            dateHeaderBar(columnWidth: columnWidth)
+                                .frame(height: dateHeaderHeight)
 
-                    ScrollViewReader { scrollProxy in
-                        ZStack(alignment: .bottomTrailing) {
-                            ScrollView(.vertical, showsIndicators: true) {
-                                ZStack(alignment: .topLeading) {
-                                    HStack(alignment: .top, spacing: 0) {
-                                        timeGutter
+                            ScrollViewReader { scrollProxy in
+                                ZStack(alignment: .bottomTrailing) {
+                                ScrollView(.vertical, showsIndicators: true) {
+                                    ZStack(alignment: .topLeading) {
+                                        HStack(alignment: .top, spacing: 0) {
+                                            timeGutter
 
-                                        ForEach(visibleDays) { day in
-                                            dayTimeline(day: day, columnWidth: columnWidth)
+                                            ForEach(visibleDays) { day in
+                                                dayTimeline(day: day, columnWidth: columnWidth)
+                                            }
                                         }
                                     }
+                                    .frame(width: contentWidth, alignment: .leading)
+                                    .frame(height: calendarMetrics.timelineHeight, alignment: .top)
+                                    .padding(.bottom, stagingTrayHeight)
                                 }
-                                .frame(width: geo.size.width, alignment: .leading)
-                                .frame(height: calendarMetrics.timelineHeight, alignment: .top)
-                                .padding(.bottom, stagingTrayHeight)
-                            }
-                            .onAppear {
-                                scrollToInitialPosition(using: scrollProxy)
-                            }
-                            .onChange(of: centerDate) { _, _ in
-                                hasAppliedInitialScroll = false
-                                scrollToInitialPosition(using: scrollProxy)
-                            }
-                            .onScrollGeometryChange(for: Bool.self) { geometry in
-                                guard isTodayVisible else { return true }
-                                let nowY = calendarMetrics.yPosition(for: currentTimeHour)
-                                return nowY >= geometry.visibleRect.minY && nowY <= geometry.visibleRect.maxY
-                            } action: { _, isVisible in
-                                isNowIndicatorVisible = isVisible
-                            }
+                                .onAppear {
+                                    scrollToInitialPosition(using: scrollProxy)
+                                }
+                                .onChange(of: centerDate) { _, _ in
+                                    hasAppliedInitialScroll = false
+                                    scrollToInitialPosition(using: scrollProxy)
+                                }
+                                .onScrollGeometryChange(for: Bool.self) { geometry in
+                                    guard isTodayVisible else { return true }
+                                    let nowY = calendarMetrics.yPosition(for: currentTimeHour)
+                                    return nowY >= geometry.visibleRect.minY && nowY <= geometry.visibleRect.maxY
+                                } action: { _, isVisible in
+                                    isNowIndicatorVisible = isVisible
+                                }
 
-                            if hasAppliedInitialScroll && isTodayVisible && !isNowIndicatorVisible {
-                                Button {
-                                    PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
-                                        scrollProxy.scrollTo(
-                                            CalendarScrollTarget.hour(Calendar.current.component(.hour, from: Date())),
-                                            anchor: .center
-                                        )
+                                if hasAppliedInitialScroll && isTodayVisible && !isNowIndicatorVisible {
+                                    Button {
+                                        PaperMotion.perform(.spring(response: 0.3, dampingFraction: 0.86), reduceMotion: reduceMotion) {
+                                            scrollProxy.scrollTo(
+                                                CalendarScrollTarget.hour(Calendar.current.component(.hour, from: Date())),
+                                                anchor: .center
+                                            )
+                                        }
+                                    } label: {
+                                        Label("Jump to Now", systemImage: "clock.arrow.circlepath")
                                     }
-                                } label: {
-                                    Label("Jump to Now", systemImage: "clock.arrow.circlepath")
+                                    .buttonStyle(.borderedProminent)
+                                    .padding(12)
+                                    .padding(.bottom, stagingTrayHeight)
+                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
                                 }
-                                .buttonStyle(.borderedProminent)
-                                .padding(12)
-                                .padding(.bottom, stagingTrayHeight)
-                                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                                }
                             }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
+                        .frame(width: contentWidth)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            }
-            .spotlightTarget(.scheduleDragAndStretch)
+                .spotlightTarget(.scheduleDragAndStretch)
+                .accessibilityIdentifier("schedule.timeline")
 
-            // ── Bottom Unscheduled Tray ─────────────────────────────────
+                // ── Bottom Unscheduled Tray ─────────────────────────────────
                 stagingRibbon
                     .spotlightTarget(.scheduleUnscheduledRibbon)
             }
         }
         .background(canvasBackground)
+        .accessibilityIdentifier("schedule.workspace")
         .popover(item: $editingBlock) { block in
-            MacScheduleBlockEditorPopover(
+            DesktopScheduleBlockEditorPopover(
                 block: block,
                 workspaceStore: workspaceStore
             )
             .frame(width: 320)
         }
         .sheet(isPresented: $isCreatingEvent) {
-            MacNewScheduleEventSheet(
+            DesktopNewScheduleEventSheet(
                 defaultDate: centerDate,
                 projectTitles: workspaceStore.projectTitles
             ) { title, projectTitle, date, timeWindow in
@@ -404,6 +433,14 @@ struct MacScheduleView: View {
             AvailabilitySettingsSheet(model: workspaceStore.availabilityModel) { model in
                 workspaceStore.saveAvailabilitySettings(model)
             }
+        }
+        .alert("Calendar Access Needed", isPresented: $isCalendarAccessAlertPresented) {
+            Button("Open System Settings") {
+                openCalendarPrivacySettings()
+            }
+            Button("Not Now", role: .cancel) {}
+        } message: {
+            Text("Next can keep scheduling your tasks without Calendar access. Enable access in System Settings to display Calendar events as busy time.")
         }
         .sheet(isPresented: Binding(
             get: { weekPlanProposal != nil },
@@ -547,10 +584,21 @@ struct MacScheduleView: View {
         Task {
             guard await calendarService.requestCalendarAccess() else {
                 workspaceStore.emitBanner("Calendar access was not granted")
+                isCalendarAccessAlertPresented = true
                 return
             }
             await refreshCalendarOverlay()
         }
+    }
+
+    private func openCalendarPrivacySettings() {
+        #if os(macOS)
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") else { return }
+        NSWorkspace.shared.open(url)
+        #else
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
+        #endif
     }
 
     private func refreshCalendarOverlay() async {
@@ -559,10 +607,6 @@ struct MacScheduleView: View {
             return
         }
         externalCalendarBlocks = await calendarService.fetchExternalCalendarBlocks(for: visibleDays.map(\.date))
-    }
-
-    private func toggleSidebar() {
-        NSApp.sendAction(#selector(NSSplitViewController.toggleSidebar(_:)), to: nil, from: nil)
     }
 
     private func shiftDays(by count: Int) {
@@ -575,7 +619,9 @@ struct MacScheduleView: View {
     private func scrollToInitialPosition(using proxy: ScrollViewProxy) {
         guard !hasAppliedInitialScroll else { return }
         hasAppliedInitialScroll = true
-        let target = CalendarScrollTarget.hour(initialScrollHour)
+        // Keep the first useful hour below the clipped top edge of the scroll view.
+        let targetHour = max(calendarMetrics.startHour, initialScrollHour - 1)
+        let target = CalendarScrollTarget.hour(targetHour)
         DispatchQueue.main.async {
             proxy.scrollTo(target, anchor: .top)
         }
@@ -594,9 +640,9 @@ struct MacScheduleView: View {
                             .padding(.horizontal, 16)
                     } else {
                         ForEach(unstagingTasks) { task in
-                            MacStagingChip(task: task)
+                            DesktopStagingChip(task: task)
                                 .draggable(task.id) {
-                                    MacStagingChip(task: task)
+                                    DesktopStagingChip(task: task)
                                 }
                         }
                     }
@@ -670,7 +716,7 @@ struct MacScheduleView: View {
                 .frame(width: timeGutterWidth)
 
             ForEach(visibleDays) { day in
-                MacScheduleDayHeader(
+                DesktopScheduleDayHeader(
                     title: day.title,
                     isToday: day.date == isoToday()
                 )
@@ -731,7 +777,7 @@ struct MacScheduleView: View {
                     let width = layout.width(in: availableWidth)
                     let x = layout.xOffset(in: availableWidth)
 
-                    MacInteractiveScheduleBlock(
+                    DesktopInteractiveScheduleBlock(
                         block: block,
                         metrics: calendarMetrics,
                         snapIntervalMinutes: snapMinutes,
@@ -758,7 +804,7 @@ struct MacScheduleView: View {
                     .zIndex(2)
             }
         }
-        .coordinateSpace(name: "MacTimelineCanvas")
+        .coordinateSpace(name: "DesktopTimelineCanvas")
         .frame(width: columnWidth, height: calendarMetrics.timelineHeight)
         .dropDestination(for: String.self) { taskIDs, location in
             guard let taskID = taskIDs.first else { return false }
@@ -834,13 +880,20 @@ struct MacScheduleView: View {
     }
 }
 
+typealias MacScheduleView = DesktopScheduleView
+
 // MARK: - Day Header
 
-struct MacScheduleDayHeader: View {
+struct DesktopScheduleDayHeader: View {
     let title: String
     let isToday: Bool
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(title: String, isToday: Bool) {
+        self.title = title
+        self.isToday = isToday
+    }
 
     var body: some View {
         Text(title)
@@ -854,11 +907,17 @@ struct MacScheduleDayHeader: View {
     }
 }
 
+typealias MacScheduleDayHeader = DesktopScheduleDayHeader
+
 // MARK: - Staging Chip
 
-struct MacStagingChip: View {
+struct DesktopStagingChip: View {
     let task: TaskItem
     @Environment(\.colorScheme) private var colorScheme
+
+    init(task: TaskItem) {
+        self.task = task
+    }
 
     private var isLightMode: Bool {
         colorScheme != .dark
@@ -904,9 +963,11 @@ struct MacStagingChip: View {
     }
 }
 
+typealias MacStagingChip = DesktopStagingChip
+
 // MARK: - Interactive Schedule Block
 
-private struct MacInteractiveScheduleBlock: View {
+private struct DesktopInteractiveScheduleBlock: View {
     private enum AdjustmentMode {
         case move
         case resizeStart
@@ -947,7 +1008,7 @@ private struct MacInteractiveScheduleBlock: View {
         let liveY = metrics.yPosition(for: liveStartHour)
         let liveHeight = renderedHeight(from: liveStartHour, to: liveEndHour)
 
-        MacScheduleBlockView(
+        DesktopScheduleBlockView(
             block: liveBlock,
             onDoubleClick: onDoubleClick,
             onComplete: onComplete,
@@ -1041,9 +1102,9 @@ private struct MacInteractiveScheduleBlock: View {
     }
 }
 
-// MARK: - Mac Schedule Block View
+// MARK: - Desktop Schedule Block View
 
-struct MacScheduleBlockView: View {
+struct DesktopScheduleBlockView: View {
     let block: ScheduleBlock
     let onDoubleClick: () -> Void
     let onComplete: () -> Void
@@ -1059,6 +1120,34 @@ struct MacScheduleBlockView: View {
 
     @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
+
+    init(
+        block: ScheduleBlock,
+        onDoubleClick: @escaping () -> Void,
+        onComplete: @escaping () -> Void,
+        onUnschedule: @escaping () -> Void,
+        onDelete: @escaping () -> Void,
+        isAdjusting: Bool = false,
+        onMoveChanged: @escaping (CGFloat) -> Void = { _ in },
+        onMoveEnded: @escaping (CGFloat) -> Void = { _ in },
+        onResizeStartChanged: @escaping (CGFloat) -> Void = { _ in },
+        onResizeStartEnded: @escaping (CGFloat) -> Void = { _ in },
+        onResizeEndChanged: @escaping (CGFloat) -> Void = { _ in },
+        onResizeEndEnded: @escaping (CGFloat) -> Void = { _ in }
+    ) {
+        self.block = block
+        self.onDoubleClick = onDoubleClick
+        self.onComplete = onComplete
+        self.onUnschedule = onUnschedule
+        self.onDelete = onDelete
+        self.isAdjusting = isAdjusting
+        self.onMoveChanged = onMoveChanged
+        self.onMoveEnded = onMoveEnded
+        self.onResizeStartChanged = onResizeStartChanged
+        self.onResizeStartEnded = onResizeStartEnded
+        self.onResizeEndChanged = onResizeEndChanged
+        self.onResizeEndEnded = onResizeEndEnded
+    }
 
     private var isLightMode: Bool {
         colorScheme != .dark
@@ -1220,19 +1309,19 @@ struct MacScheduleBlockView: View {
     }
 
     private var moveGesture: some Gesture {
-        DragGesture(minimumDistance: 4, coordinateSpace: .named("MacTimelineCanvas"))
+        DragGesture(minimumDistance: 4, coordinateSpace: .named("DesktopTimelineCanvas"))
             .onChanged { onMoveChanged($0.translation.height) }
             .onEnded { onMoveEnded($0.translation.height) }
     }
 
     private var resizeStartGesture: some Gesture {
-        DragGesture(minimumDistance: 1, coordinateSpace: .named("MacTimelineCanvas"))
+        DragGesture(minimumDistance: 1, coordinateSpace: .named("DesktopTimelineCanvas"))
             .onChanged { onResizeStartChanged($0.translation.height) }
             .onEnded { onResizeStartEnded($0.translation.height) }
     }
 
     private var resizeEndGesture: some Gesture {
-        DragGesture(minimumDistance: 1, coordinateSpace: .named("MacTimelineCanvas"))
+        DragGesture(minimumDistance: 1, coordinateSpace: .named("DesktopTimelineCanvas"))
             .onChanged { onResizeEndChanged($0.translation.height) }
             .onEnded { onResizeEndEnded($0.translation.height) }
     }
@@ -1253,9 +1342,11 @@ struct MacScheduleBlockView: View {
     }
 }
 
+typealias MacScheduleBlockView = DesktopScheduleBlockView
+
 // MARK: - Schedule Block Editor Popover
 
-struct MacScheduleBlockEditorPopover: View {
+struct DesktopScheduleBlockEditorPopover: View {
     let block: ScheduleBlock
     @ObservedObject var workspaceStore: WorkspaceStore
     @Environment(\.dismiss) private var dismiss
@@ -1264,6 +1355,11 @@ struct MacScheduleBlockEditorPopover: View {
     @State private var startHour: Int = 9
     @State private var startMinute: Int = 0
     @State private var durationMinutes: Int = 60
+
+    init(block: ScheduleBlock, workspaceStore: WorkspaceStore) {
+        self.block = block
+        self.workspaceStore = workspaceStore
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -1323,6 +1419,8 @@ struct MacScheduleBlockEditorPopover: View {
     }
 }
 
+typealias MacScheduleBlockEditorPopover = DesktopScheduleBlockEditorPopover
+
 // MARK: - Helpers
 
 private extension TaskItem {
@@ -1332,7 +1430,7 @@ private extension TaskItem {
     }
 }
 
-private struct MacNewScheduleEventSheet: View {
+struct DesktopNewScheduleEventSheet: View {
     private static let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -1433,4 +1531,4 @@ private struct MacNewScheduleEventSheet: View {
     }
 }
 
-#endif
+typealias MacNewScheduleEventSheet = DesktopNewScheduleEventSheet

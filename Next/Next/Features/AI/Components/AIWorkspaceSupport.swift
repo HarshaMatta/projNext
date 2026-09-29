@@ -192,8 +192,8 @@ extension View {
     }
 }
 
-private enum ChatFormatters {
-    static let relativeDateTimeFormatter: RelativeDateTimeFormatter = {
+nonisolated private enum ChatFormatters {
+    nonisolated(unsafe) static let relativeDateTimeFormatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         return formatter

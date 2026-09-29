@@ -140,7 +140,7 @@ enum ScheduleSpan: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum ScheduleTimelineLayoutMetrics {
+nonisolated enum ScheduleTimelineLayoutMetrics {
     static let rowHeight: CGFloat = 72
     static let timeGutterWidth: CGFloat = 45 // 45pt
     static let rulerGap: CGFloat = 12       // Spacing between time ruler and grid columns (12pt)

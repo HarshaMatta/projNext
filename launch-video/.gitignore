@@ -1,0 +1,16 @@
+# Generated recordings and renders
+capture/*
+out/*
+
+# Keep directory documentation tracked
+!capture/README.md
+!out/README.md
+
+# Local build artifacts
+driver/.build/
+remotion/node_modules/
+remotion/.remotion/
+remotion/build/
+
+# macOS
+.DS_Store

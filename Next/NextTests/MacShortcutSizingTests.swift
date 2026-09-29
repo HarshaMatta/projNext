@@ -1,3 +1,4 @@
+#if os(macOS)
 import XCTest
 import SwiftUI
 @testable import Next
@@ -39,6 +40,10 @@ final class MacShortcutSizingTests: XCTestCase {
             backing: .buffered,
             defer: false
         )
+        // Swift owns this window; NSWindow's legacy close-time release would
+        // otherwise race with ARC and pending split-view animations.
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
         let hostingController = NSHostingController(rootView: contentView)
         window.contentViewController = hostingController
         window.setContentSize(NSSize(width: 1200, height: 800))
@@ -49,7 +54,6 @@ final class MacShortcutSizingTests: XCTestCase {
         
         XCTAssertLessThan(window.contentMinSize.width, 1000, "The legacy 1000pt minimum width should be removed")
         XCTAssertLessThan(window.contentMinSize.height, 650, "The legacy 650pt minimum height should be removed")
-        window.close()
     }
     
     @MainActor
@@ -65,6 +69,8 @@ final class MacShortcutSizingTests: XCTestCase {
             backing: .buffered,
             defer: false
         )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
         let hostingController = NSHostingController(rootView: view)
         window.contentViewController = hostingController
         window.makeKeyAndOrderFront(nil)
@@ -116,6 +122,8 @@ final class MacShortcutSizingTests: XCTestCase {
             backing: .buffered,
             defer: false
         )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
         let hostingController = NSHostingController(rootView: view)
         window.contentViewController = hostingController
         window.setContentSize(NSSize(width: 1100, height: 760))
@@ -133,7 +141,6 @@ final class MacShortcutSizingTests: XCTestCase {
         XCTAssertTrue(regionContainsInk(NSRect(x: 0, y: 120, width: 340, height: 400), in: bitmap, viewBounds: renderedView.bounds), "Conversation sidebar did not render")
         XCTAssertTrue(regionContainsInk(NSRect(x: 340, y: 150, width: 760, height: 370), in: bitmap, viewBounds: renderedView.bounds), "AI empty state did not render")
         XCTAssertTrue(regionContainsInk(NSRect(x: 340, y: 0, width: 760, height: 170), in: bitmap, viewBounds: renderedView.bounds), "AI composer did not render")
-        window.close()
     }
 
     @MainActor
@@ -256,3 +263,4 @@ final class MacShortcutSizingTests: XCTestCase {
         return false
     }
 }
+#endif

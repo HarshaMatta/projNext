@@ -37,8 +37,7 @@ struct DashboardStatCard: View {
             }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .aspectRatio(1.0, contentMode: .fit)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
         .background(Color.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(

@@ -34,6 +34,7 @@ struct ToggleTaskIntent: SetValueIntent, Sendable {
         self.parser = parser
     }
 
+    @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
         let rootURL: URL
         do {

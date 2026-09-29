@@ -10,6 +10,9 @@ struct DeadlineRadarWidget: View {
                 Label("Deadline Radar", systemImage: "clock.badge.exclamationmark")
                     .font(.headline)
                     .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .layoutPriority(1)
                 
                 Spacer()
 

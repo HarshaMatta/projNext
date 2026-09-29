@@ -1,9 +1,8 @@
-#if os(macOS)
 import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-struct MacAppRootView: View {
+struct DesktopAppRootView: View {
     nonisolated static let sidebarMinimumWidth: CGFloat = 200
     nonisolated static let sidebarIdealWidth: CGFloat = 240
     nonisolated static let sidebarMaximumWidth: CGFloat = 320
@@ -13,12 +12,13 @@ struct MacAppRootView: View {
 
     @ObservedObject var store: WorkspaceStore
     @ObservedObject var walkthroughController: WalkthroughController
-    @StateObject private var aiWorkspaceStore: AIWorkspaceStore
+    @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
+    @EnvironmentObject private var appearanceController: AppearanceController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.workspaceLayoutMode) private var layoutMode
     
     var isSidebarCollapsed: Bool = false
     var isInspectorCollapsed: Bool = false
-    
     var activePane: Int = 1
     
     @Binding var selectedTab: WorkspaceTab
@@ -27,11 +27,12 @@ struct MacAppRootView: View {
     @State private var uiSidebarCollapsed: Bool = false
     @State private var uiInspectorCollapsed: Bool = false
     @State private var uiActivePane: Int = 1
+    @State private var selectedProjectTitle: String?
 
     init() {
         self.store = WorkspaceStore()
         self.walkthroughController = WalkthroughController()
-        self._aiWorkspaceStore = StateObject(wrappedValue: AIWorkspaceStore())
+        self.aiWorkspaceStore = AIWorkspaceStore()
         self._selectedTab = .constant(.dashboard)
         self.isSidebarCollapsed = false
         self.isInspectorCollapsed = false
@@ -49,7 +50,7 @@ struct MacAppRootView: View {
     ) {
         self.store = store
         self.walkthroughController = walkthroughController ?? WalkthroughController()
-        self._aiWorkspaceStore = StateObject(wrappedValue: aiWorkspaceStore ?? AIWorkspaceStore())
+        self.aiWorkspaceStore = aiWorkspaceStore ?? AIWorkspaceStore()
         self._selectedTab = selectedTab
         self.isSidebarCollapsed = false
         self.isInspectorCollapsed = false
@@ -65,6 +66,9 @@ struct MacAppRootView: View {
                 uiSidebarCollapsed ? .detailOnly : .all
             },
             set: { val in
+                #if DEBUG && os(macOS)
+                traceLayout("sidebar binding request=\(val)")
+                #endif
                 uiSidebarCollapsed = (val == .detailOnly)
             }
         )
@@ -73,16 +77,31 @@ struct MacAppRootView: View {
     private var computedInspectorPresented: Binding<Bool> {
         Binding(
             get: {
-                !uiInspectorCollapsed && selectedTab != .ai
+                aiWorkspaceStore.isAIAvailable && !uiInspectorCollapsed && selectedTab != .ai
             },
             set: { val in
-                uiInspectorCollapsed = !val
+                #if DEBUG && os(macOS)
+                traceLayout("inspector binding request=\(val)")
+                #endif
+                if val && !aiWorkspaceStore.isAIAvailable {
+                    uiInspectorCollapsed = true
+                    // Defer .sheet presentation to avoid triggering a state
+                    // change during a NSSplitViewController constraint update
+                    // pass — which would cause re-entrant
+                    // _postWindowNeedsUpdateConstraints on macOS 27.
+                    Task { @MainActor in
+                        appearanceController.presentSettings()
+                    }
+                } else {
+                    uiInspectorCollapsed = !val
+                }
             }
         )
     }
 
     @State private var isReviewModePresented = false
     @State private var isContextLogPresented = false
+    @State private var workspaceSelectionMessage: String? = nil
 
     var welcomePresentation: Binding<Bool> {
         Binding(
@@ -99,7 +118,11 @@ struct MacAppRootView: View {
         ZStack {
             if store.isInitialized {
                 NavigationSplitView(columnVisibility: computedColumnVisibility) {
-                    MacSidebarView(workspaceStore: store, selectedTab: $selectedTab)
+                    DesktopSidebarView(
+                        workspaceStore: store,
+                        selectedTab: $selectedTab,
+                        selectedProjectTitle: $selectedProjectTitle
+                    )
                         .navigationSplitViewColumnWidth(
                             min: Self.sidebarMinimumWidth,
                             ideal: Self.sidebarIdealWidth,
@@ -115,13 +138,14 @@ struct MacAppRootView: View {
                                 onOpenAIChat: { selectedTab = .ai }
                             )
                         case .todo:
-                            MacTodoView(
+                            DesktopTodoView(
                                 store: store,
                                 startChat: startChatFromTodo(_:),
-                                walkthroughController: walkthroughController
+                                walkthroughController: walkthroughController,
+                                focusedProjectTitle: $selectedProjectTitle
                             )
                         case .schedule:
-                            MacScheduleView(
+                            DesktopScheduleView(
                                 workspaceStore: store,
                                 walkthroughController: walkthroughController
                             )
@@ -134,8 +158,8 @@ struct MacAppRootView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .inspector(isPresented: computedInspectorPresented) {
-                        MacAIInspectorView(
+                    .diagnosticInspector(isPresented: computedInspectorPresented) {
+                        DesktopAIInspectorView(
                             store: store,
                             aiWorkspaceStore: aiWorkspaceStore,
                             activeTab: selectedTab
@@ -147,8 +171,9 @@ struct MacAppRootView: View {
                             )
                     }
                 }
+                .navigationSplitViewStyle(.balanced)
             } else {
-                OnboardingView {
+                OnboardingView(selectionMessage: workspaceSelectionMessage) {
                     isImportingVault = true
                 }
                 .spotlightTarget(.setupFolderLink)
@@ -172,12 +197,30 @@ struct MacAppRootView: View {
             allowedContentTypes: [.folder],
             allowsMultipleSelection: false
         ) { result in
-            guard case let .success(urls) = result, let selectedURL = urls.first else { return }
-            store.linkWorkspaceFolder(at: selectedURL)
-            walkthroughController.onboardingManager.notifyFolderLinked()
+            switch result {
+            case .success(let urls):
+                guard let selectedURL = urls.first else {
+                    workspaceSelectionMessage = "No folder was selected. Choose a workspace folder when you’re ready."
+                    return
+                }
+                workspaceSelectionMessage = nil
+                store.linkWorkspaceFolder(at: selectedURL)
+                walkthroughController.onboardingManager.notifyFolderLinked()
+            case .failure:
+                workspaceSelectionMessage = "No folder was selected. Choose a workspace folder when you’re ready."
+            }
         }
         .task {
+            guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
+            #if DEBUG
+            if LaunchQAHarness.prepareWorkspaceIfRequested(store: store) {
+                walkthroughController.skip()
+            } else {
+                store.restoreBookmarkedVaultIfAvailable()
+            }
+            #else
             store.restoreBookmarkedVaultIfAvailable()
+            #endif
         }
         .onChange(of: store.isInitialized) { _, isInitialized in
             guard isInitialized else { return }
@@ -196,13 +239,52 @@ struct MacAppRootView: View {
             ContextEngineLogSheet(workspaceStore: store)
         }
         .onAppear {
-            uiSidebarCollapsed = isSidebarCollapsed
-            uiInspectorCollapsed = isInspectorCollapsed
-            uiActivePane = activePane
-            if store.isInitialized {
-                walkthroughController.presentWhenWorkspaceIsReady()
+            // Defer state mutations that affect NavigationSplitView column
+            // visibility and inspector presentation. Firing these synchronously
+            // during .onAppear (which is called mid-layout-pass on macOS 27)
+            // causes re-entrant _postWindowNeedsUpdateConstraints exceptions.
+            Task { @MainActor in
+                uiSidebarCollapsed = isSidebarCollapsed || !layoutMode.keepsSidebarVisible
+                uiInspectorCollapsed = isInspectorCollapsed || !layoutMode.keepsInspectorVisible
+                uiActivePane = activePane
+                if store.isInitialized {
+                    walkthroughController.presentWhenWorkspaceIsReady()
+                }
             }
         }
+        .onChange(of: layoutMode) { _, newMode in
+            #if DEBUG && os(macOS)
+            traceLayout("applying mode=\(newMode)")
+            #endif
+            // Defer split-view and inspector state mutations. When these fire
+            // during an AppKit constraint/layout pass, synchronous mutations to
+            // uiSidebarCollapsed / uiInspectorCollapsed cause re-entrant
+            // _postWindowNeedsUpdateConstraints exceptions on macOS 27.
+            Task { @MainActor in
+                if !newMode.keepsSidebarVisible {
+                    uiSidebarCollapsed = true
+                } else if newMode == .tabletRegular || newMode == .tabletWide || newMode == .macDesktop {
+                    uiSidebarCollapsed = false
+                }
+
+                if !newMode.keepsInspectorVisible {
+                    uiInspectorCollapsed = true
+                }
+            }
+        }
+        #if DEBUG && os(macOS)
+        .modifier(DebugLayoutTraceModifier(
+            selectedTab: selectedTab,
+            layoutMode: layoutMode,
+            uiSidebarCollapsed: uiSidebarCollapsed,
+            uiInspectorCollapsed: uiInspectorCollapsed,
+            inspectorPresented: computedInspectorPresented.wrappedValue,
+            isAIAvailable: aiWorkspaceStore.isAIAvailable,
+            themeRefreshID: appearanceController.themeRefreshID,
+            isSettingsPresented: appearanceController.isSettingsPresented,
+            traceLayout: traceLayout
+        ))
+        #endif
         // ── Menu bar / keyboard shortcut notifications ─────────────
         .onReceive(NotificationCenter.default.publisher(for: .macToggleInspector)) { _ in
             uiInspectorCollapsed.toggle()
@@ -241,6 +323,7 @@ struct MacAppRootView: View {
                     Image(systemName: "sidebar.right")
                 }
                 .accessibilityLabel("Toggle AI Inspector")
+                .accessibilityIdentifier("workspace.inspector.toggle")
                 .spotlightTarget(.aiInspectorSidebar)
                 .keyboardShortcut("i", modifiers: [.command, .option])
                 .help("Toggle AI Inspector Panel (⌥⌘I)")
@@ -250,12 +333,49 @@ struct MacAppRootView: View {
         }
     }
 
+    #if DEBUG && os(macOS)
+    private func traceLayout(_ event: String) {
+        NextLayoutTrace.record("\(event) mode=\(layoutMode) tab=\(selectedTab) sidebarCollapsed=\(uiSidebarCollapsed) inspectorCollapsed=\(uiInspectorCollapsed) inspectorPresented=\(computedInspectorPresented.wrappedValue) AI=\(aiWorkspaceStore.isAIAvailable)")
+    }
+    #endif
+
     func startChatFromTodo(_ prompt: String) {
         uiInspectorCollapsed = false
         Task {
             _ = await aiWorkspaceStore.startConversation(initialPrompt: prompt, using: store)
             uiInspectorCollapsed = false
         }
+    }
+}
+
+typealias MacAppRootView = DesktopAppRootView
+
+#if DEBUG && os(macOS)
+/// Consolidates the 10 DEBUG-only layout trace modifiers into one struct so the
+/// Swift type-checker doesn't time out on a deeply nested modifier chain.
+private struct DebugLayoutTraceModifier: ViewModifier {
+    let selectedTab: WorkspaceTab
+    let layoutMode: WorkspaceLayoutMode
+    let uiSidebarCollapsed: Bool
+    let uiInspectorCollapsed: Bool
+    let inspectorPresented: Bool
+    let isAIAvailable: Bool
+    let themeRefreshID: UUID
+    let isSettingsPresented: Bool
+    let traceLayout: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { traceLayout("workspace appear identity=\(themeRefreshID)") }
+            .onDisappear { traceLayout("workspace disappear identity=\(themeRefreshID)") }
+            .onChange(of: selectedTab) { old, _ in traceLayout("tab from=\(old)") }
+            .onChange(of: layoutMode) { old, _ in traceLayout("mode from=\(old)") }
+            .onChange(of: uiSidebarCollapsed) { _, _ in traceLayout("sidebar") }
+            .onChange(of: uiInspectorCollapsed) { _, _ in traceLayout("inspector collapsed") }
+            .onChange(of: inspectorPresented) { _, _ in traceLayout("inspector presentation") }
+            .onChange(of: isAIAvailable) { _, _ in traceLayout("AI availability") }
+            .onChange(of: themeRefreshID) { old, _ in traceLayout("theme reconstruction from=\(old)") }
+            .onChange(of: isSettingsPresented) { _, value in traceLayout("settings=\(value)") }
     }
 }
 #endif

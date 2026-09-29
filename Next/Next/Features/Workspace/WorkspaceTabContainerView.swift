@@ -9,7 +9,7 @@ struct WorkspaceTabContainerView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     @ObservedObject var aiWorkspaceStore: AIWorkspaceStore
     @ObservedObject var walkthroughController: WalkthroughController
-    @State private var activeTab: WorkspaceTab = .dashboard
+    @Binding var activeTab: WorkspaceTab
     @State private var scheduleSpan: ScheduleSpan = .oneDay
     @State private var isScheduleSheetPresented = false
     @State private var scheduleSheetDetent: BottomSheetDetent = .collapsed

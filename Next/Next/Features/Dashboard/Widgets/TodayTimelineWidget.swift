@@ -33,6 +33,9 @@ struct TodayTimelineWidget: View {
                 Label("Today's Timeline", systemImage: "calendar.day.timeline.left")
                     .font(.headline)
                     .foregroundStyle(Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .layoutPriority(1)
                 
                 Spacer()
 

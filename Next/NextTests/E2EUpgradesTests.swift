@@ -308,6 +308,7 @@ final class E2EUpgradesTests: XCTestCase {
         XCTAssertEqual(mockState.bannerMessage, "Vault access expired. Please link the folder again.")
     }
     
+    #if os(macOS)
     func testSandboxFlushesToDiskOnAppBackground() {
         XCTAssertEqual(worker.flushCalledCount, 0)
         
@@ -323,6 +324,7 @@ final class E2EUpgradesTests: XCTestCase {
         
         XCTAssertGreaterThan(worker.flushCalledCount, 0)
     }
+    #endif
     
     func testBookmarkStorageSavesDataOnLink() {
         let service = MockBookmarkStorageService()
@@ -398,6 +400,7 @@ final class E2EUpgradesTests: XCTestCase {
         XCTAssertNil(mockState.currentRootFolderURL)
     }
     
+    #if os(macOS)
     func testSandboxFlushesMultipleTimesRapidly() {
         XCTAssertEqual(worker.flushCalledCount, 0)
         
@@ -407,6 +410,7 @@ final class E2EUpgradesTests: XCTestCase {
         
         XCTAssertEqual(worker.flushCalledCount, 5)
     }
+    #endif
     
     func testSandboxRestoresWhenNoBookmarkStored() {
         let defaults = UserDefaults(suiteName: "E2ENoBookmarkTest")!
@@ -976,6 +980,7 @@ final class E2EUpgradesTests: XCTestCase {
         session.endDrag()
     }
     
+    #if os(macOS)
     func testRealWorldWorkspaceSandboxInterruption() {
         let service = MockBookmarkStorageService()
         service.isStale = true
@@ -994,4 +999,5 @@ final class E2EUpgradesTests: XCTestCase {
         XCTAssertTrue(resignFlushed)
         NotificationCenter.default.removeObserver(expectation)
     }
+    #endif
 }

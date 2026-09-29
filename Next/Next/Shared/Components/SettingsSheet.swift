@@ -2,9 +2,11 @@ import SwiftUI
 
 /// The single settings surface for appearance preferences and on-device AI provider credentials.
 struct SettingsSheet: View {
+    var onAIConfigurationChanged: () -> Void = {}
     @EnvironmentObject private var appearanceController: AppearanceController
     @EnvironmentObject private var walkthroughController: WalkthroughController
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var aiConnectionCoordinator = AIConnectionCoordinator()
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -27,7 +29,7 @@ struct SettingsSheet: View {
                     .font(.literarySerif(21, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
 
-                AISettingsSheet(isEmbedded: true)
+                AIConnectionAssistantView(coordinator: aiConnectionCoordinator)
 
                 Text("Walkthrough & Feedback")
                     .font(.literarySerif(21, weight: .semibold))
@@ -57,10 +59,42 @@ struct SettingsSheet: View {
                         .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: false)
                 }
                 .buttonStyle(.plain)
+
+                Text("Privacy & Support")
+                    .font(.literarySerif(21, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                Link(destination: URL(string: "https://harshamatta.github.io/projNext/privacy/")!) {
+                    settingsLinkLabel("Privacy Policy", systemImage: "hand.raised")
+                }
+                .buttonStyle(.plain)
+
+                Link(destination: URL(string: "https://harshamatta.github.io/projNext/support/")!) {
+                    settingsLinkLabel("Support", systemImage: "questionmark.circle")
+                }
+                .buttonStyle(.plain)
             }
             .padding(20)
         }
         .background(Color.canvas)
+        .onChange(of: aiConnectionCoordinator.state) { _, state in
+            switch state {
+            case .connected, .notConfigured, .enteringKey, .failed:
+                onAIConfigurationChanged()
+            case .checkingAppleIntelligence, .validating:
+                break
+            }
+        }
+    }
+
+    private func settingsLinkLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.editorialSans(15, weight: .semibold))
+            .foregroundStyle(Color.inkPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 14)
+            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.emphasisLine, shadow: false)
     }
 
     private var header: some View {

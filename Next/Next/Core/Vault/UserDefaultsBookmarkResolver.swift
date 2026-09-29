@@ -1,6 +1,6 @@
 import Foundation
 
-nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
+nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving, @unchecked Sendable {
     private let defaults: UserDefaults
     private let storageKey: String
     private let lock = NSLock()

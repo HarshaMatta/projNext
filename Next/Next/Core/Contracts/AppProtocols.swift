@@ -374,7 +374,7 @@ nonisolated enum VaultBookmarkError: Error, LocalizedError, Sendable {
     }
 }
 
-nonisolated protocol BookmarkResolving: AnyObject {
+nonisolated protocol BookmarkResolving: AnyObject, Sendable {
     func resolvedVaultURL() throws -> URL
 }
 
@@ -486,7 +486,7 @@ nonisolated final class SystemFileCoordinator: FileCoordinating {
     }
 }
 
-nonisolated protocol VaultWorkering: AnyObject {
+nonisolated protocol VaultWorkering: AnyObject, Sendable {
     func loadSnapshotAndParse(rootURL: URL) async throws -> (tasks: [TaskItem], routes: [ProjectVaultRoute], generalTasksURL: URL)
     func writeMutation(mutation: ConflictSafeLineMutation) async throws -> ConflictSafeWriteResult
     func writeMutationsAtomically(_ mutations: [ConflictSafeLineMutation]) async throws -> ConflictSafeWriteResult
@@ -540,7 +540,7 @@ extension VaultWorkering {
     }
 }
 
-protocol VaultFilePresentationManaging: AnyObject {
+nonisolated protocol VaultFilePresentationManaging: AnyObject {
     func present(ledgerURLs: Set<URL>, eventHandler: @escaping (VaultFilePresentationEvent) -> Void)
     func stopPresenting()
 }

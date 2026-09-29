@@ -1,0 +1,16 @@
+MACOS SCREENSHOT SUBMISSION ORDER
+
+1. Dashboard — populated workspace with actionable overview
+2. To-do — populated tasks with visible project and completion controls
+3. Schedule — populated, readable day plan
+4. Project filter — focused project workflow
+5. Schedule overlap — conflict visualization and resolution
+6. Onboarding — clean first-launch workspace selection
+
+Do not submit:
+- The unconfigured AI screenshot
+- Screenshots containing duplicate View menus
+- Screenshots with an empty AI inspector
+- The mostly empty Schedule screenshot
+
+Capture every replacement from the final build-2 candidate after Scripts/review-ready.sh passes.

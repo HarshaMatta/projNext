@@ -1,0 +1,15 @@
+{
+  "overlays": [
+    { "id": "o1", "scene": "01_quick_capture", "text": "Capture it.", "sub": null, "start": 0.4, "duration": 2.4 },
+    { "id": "o2", "scene": "02_drag_to_schedule", "text": "Schedule it.", "sub": null, "start": 0.6, "duration": 2.4 },
+    { "id": "o3", "scene": "03_ai_plan", "text": "AI proposes. You approve.", "sub": "Nothing touches your files until you say so.", "start": 8.0, "duration": 4.0 },
+    { "id": "o4", "scene": "04_markdown_reveal", "text": "Plain Markdown. Yours.", "sub": null, "start": 3.0, "duration": 3.0 }
+  ],
+  "endcard": {
+    "title": "Next",
+    "tagline": "Your tasks, scheduled.",
+    "line": "Local Markdown vault · No account required",
+    "cta": "Now on the App Store",
+    "duration": 4.0
+  }
+}

@@ -198,7 +198,7 @@ final class WorkspaceStore: ObservableObject, VaultAccessing, WorkspaceStateAppl
                 - [ ] Prepare demo [date: \(todayString)]
                 - [ ] Break down my product launch into 3 subtasks
                 """
-                try await worker.appendLine(sampleContent, to: tasksURL, expectedModificationDate: nil)
+                _ = try await worker.appendLine(sampleContent, to: tasksURL, expectedModificationDate: nil)
                 self.reloadVaultContents()
             } catch {
                 // Ignore seeding failures silently

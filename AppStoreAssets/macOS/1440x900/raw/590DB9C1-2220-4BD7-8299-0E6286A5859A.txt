@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'com.matta.Next'
+  ↪︎Find: Descendants matching type StaticText
+    ↪︎Find: Elements matching predicate '"Malformed launch task" IN identifiers'

@@ -1,4 +1,3 @@
 import SwiftUI
-#if os(macOS)
-// Implementation provided in MacTodoView.swift
-#endif
+
+// Implementation provided in DesktopTodoView.swift

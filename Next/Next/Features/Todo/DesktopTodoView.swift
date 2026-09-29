@@ -1,9 +1,38 @@
-#if os(macOS)
 import NextCore
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(macOS)
+import AppKit
+#endif
 
-enum MacTodoProjectSectionRow: Identifiable, Hashable {
+enum DesktopInteractionMetrics {
+    #if os(macOS)
+    static let todoRowHeight: CGFloat = 30
+    static let minimumControlTarget: CGFloat = 20
+    #else
+    static let todoRowHeight: CGFloat = 44
+    static let minimumControlTarget: CGFloat = 44
+    #endif
+}
+
+enum DesktopTaskSelection {
+    static func updated(
+        current: Set<TaskItem.ID>,
+        selecting taskID: TaskItem.ID,
+        extending: Bool
+    ) -> Set<TaskItem.ID> {
+        guard extending else { return [taskID] }
+        var updated = current
+        if updated.contains(taskID) {
+            updated.remove(taskID)
+        } else {
+            updated.insert(taskID)
+        }
+        return updated
+    }
+}
+
+enum DesktopTodoProjectSectionRow: Identifiable, Hashable, Sendable {
     case task(TaskItem)
     case completedHeader(count: Int)
 
@@ -29,7 +58,9 @@ enum MacTodoProjectSectionRow: Identifiable, Hashable {
     }
 }
 
-struct MacTodoView: View {
+typealias MacTodoProjectSectionRow = DesktopTodoProjectSectionRow
+
+struct DesktopTodoView: View {
     private static let widgetDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -40,10 +71,13 @@ struct MacTodoView: View {
     @ObservedObject var workspaceStore: WorkspaceStore
     let startChat: (String) -> Void
     let walkthroughController: WalkthroughController?
+    @Binding var focusedProjectTitle: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
-    var denseRowHeight: CGFloat = 30
+
+    var denseRowHeight: CGFloat = DesktopInteractionMetrics.todoRowHeight
+
     var expandedProjectGroups: Set<String> = []
 
     @State private var uiExpandedProjectGroups: Set<String> = []
@@ -70,11 +104,13 @@ struct MacTodoView: View {
     init(
         store: WorkspaceStore,
         startChat: @escaping (String) -> Void = { _ in },
-        walkthroughController: WalkthroughController? = nil
+        walkthroughController: WalkthroughController? = nil,
+        focusedProjectTitle: Binding<String?> = .constant(nil)
     ) {
         self.workspaceStore = store
         self.startChat = startChat
         self.walkthroughController = walkthroughController
+        self._focusedProjectTitle = focusedProjectTitle
     }
 
     var availableProjects: [String] {
@@ -82,13 +118,20 @@ struct MacTodoView: View {
     }
 
     private var effectiveRowHeight: CGFloat {
-        dynamicTypeSize.isAccessibilitySize ? max(denseRowHeight, 40) : denseRowHeight
+        dynamicTypeSize.isAccessibilitySize ? max(denseRowHeight, 44) : denseRowHeight
     }
 
     private var visibleProjectGroups: [ProjectTaskGroup] {
-        guard isWidgetTodayFilterActive else { return workspaceStore.projectTaskGroups }
+        let groups: [ProjectTaskGroup]
+        if let focusedProjectTitle {
+            groups = workspaceStore.projectTaskGroups.filter { $0.title == focusedProjectTitle }
+        } else {
+            groups = workspaceStore.projectTaskGroups
+        }
+
+        guard isWidgetTodayFilterActive else { return groups }
         let today = Self.widgetDateFormatter.string(from: .now)
-        return workspaceStore.projectTaskGroups.compactMap { group in
+        return groups.compactMap { group in
             let categoryID = WidgetCategoryID.make(from: group.title)
             guard widgetCategoryFilter == nil || widgetCategoryFilter == categoryID else { return nil }
             let tasks = group.tasks.filter { $0.scheduledDate == today }
@@ -117,6 +160,19 @@ struct MacTodoView: View {
                         }
                         .padding(10)
                         .paperCardStyle()
+                    }
+
+                    if let focusedProjectTitle {
+                        HStack {
+                            Label("Showing \(focusedProjectTitle)", systemImage: "line.3.horizontal.decrease.circle")
+                            Spacer()
+                            Button("Show all") {
+                                self.focusedProjectTitle = nil
+                            }
+                        }
+                        .padding(10)
+                        .paperCardStyle()
+                        .accessibilityIdentifier("todo.projectFilter")
                     }
 
                     if visibleProjectGroups.isEmpty {
@@ -148,6 +204,7 @@ struct MacTodoView: View {
             }
         }
         .background(Color.canvas)
+        .accessibilityIdentifier("todo.workspace")
         .fileExporter(
             isPresented: $isExportingTasks,
             document: exportDocument,
@@ -158,15 +215,19 @@ struct MacTodoView: View {
                 workspaceStore.emitBanner("Unable to export tasks")
             }
         }
+        #if os(macOS)
         .sheet(item: $previewURL) { url in
             MacQuickLookPreview(url: url)
                 .frame(minWidth: 640, minHeight: 480)
         }
+        #else
+        .modifier(QuickLookPreviewModifier(previewURL: $previewURL))
+        #endif
         .sheet(item: $projectManagementMode) { mode in
             ProjectManagementSheet(mode: mode, workspaceStore: workspaceStore)
         }
         .popover(item: $editingTask) { task in
-            MacTaskEditorPopover(
+            DesktopTaskEditorPopover(
                 task: task,
                 workspaceStore: workspaceStore,
                 availableProjectTitles: availableProjects
@@ -174,7 +235,7 @@ struct MacTodoView: View {
             .frame(width: 320)
         }
         .popover(item: $colorEditingGroup) { group in
-            MacProjectColorPopover(group: group, workspaceStore: workspaceStore)
+            DesktopProjectColorPopover(group: group, workspaceStore: workspaceStore)
                 .frame(minWidth: 320)
         }
         .onReceive(NotificationCenter.default.publisher(for: .macFocusQuickAdd)) { _ in
@@ -194,8 +255,8 @@ struct MacTodoView: View {
             } else {
                 uiExpandedProjectGroups = expandedProjectGroups
             }
-            if let firstProject = workspaceStore.projectTitles.first {
-                quickAddProject = firstProject
+            if !availableProjects.contains(quickAddProject) {
+                quickAddProject = "General"
             }
         }
         .onChange(of: workspaceStore.projectTaskGroups.map(\.title)) { oldTitles, newTitles in
@@ -207,7 +268,7 @@ struct MacTodoView: View {
     }
 
     private func isoDateString(for date: Date) -> String {
-        MacTodoFormatters.isoDate.string(from: date)
+        DesktopTodoFormatters.isoDate.string(from: date)
     }
 
     @ViewBuilder
@@ -328,7 +389,7 @@ struct MacTodoView: View {
     @ViewBuilder
     private func projectGroupSection(_ group: ProjectTaskGroup) -> some View {
         let openTasks = group.tasks.filter { !$0.isCompleted }
-        let sectionRows = MacTodoProjectSectionRow.rows(
+        let sectionRows = DesktopTodoProjectSectionRow.rows(
             for: group,
             showsCompletedTasks: uiExpandedCompletedGroups.contains(group.title)
         )
@@ -447,7 +508,8 @@ struct MacTodoView: View {
     @ViewBuilder
     private func taskRow(_ taskSnapshot: TaskItem, in group: ProjectTaskGroup) -> some View {
         let task = workspaceStore.task(for: taskSnapshot.id) ?? taskSnapshot
-        MacTaskRow(
+        let isSelected = selectedTaskIDs.contains(task.id)
+        DesktopTaskRow(
             task: task,
             projectPalette: ProjectAccentCatalog.shared.palette(for: task.projectTitle),
             availableProjectTitles: availableProjects,
@@ -457,12 +519,24 @@ struct MacTodoView: View {
         )
         .frame(minHeight: effectiveRowHeight)
         .padding(.horizontal, 8)
-        .background(Color.surfaceMuted)
+        .background(isSelected ? Color.surfaceAccentSelected : Color.surfaceMuted)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(isSelected ? Color.selectionAccent : Color.clear, lineWidth: 1)
+        }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             editingTask = task
         }
+        .onTapGesture {
+            #if os(macOS)
+            updateSelection(for: task.id, extending: NSEvent.modifierFlags.contains(.command))
+            #else
+            updateSelection(for: task.id, extending: false)
+            #endif
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu {
             Button("Edit Task...") {
                 editingTask = task
@@ -502,7 +576,7 @@ struct MacTodoView: View {
         }
         .onDrag {
             draggedTask = task
-            return NSItemProvider(object: task.id as NSString)
+            return NSItemProvider(object: NSString(string: task.id))
         }
         .onDrop(of: [.text], delegate: TaskDropDelegate(
             item: task,
@@ -512,6 +586,14 @@ struct MacTodoView: View {
                 reorderTasks(in: group, fromOffsets: fromOffsets, toOffset: toOffset)
             }
         ))
+    }
+
+    func updateSelection(for taskID: TaskItem.ID, extending: Bool) {
+        selectedTaskIDs = DesktopTaskSelection.updated(
+            current: selectedTaskIDs,
+            selecting: taskID,
+            extending: extending
+        )
     }
 
     private func hierarchyDepth(of task: TaskItem, in tasks: [TaskItem]) -> Int {
@@ -572,6 +654,8 @@ struct MacTodoView: View {
     }
 }
 
+typealias MacTodoView = DesktopTodoView
+
 enum TodoAIHandoffPrompt {
     static func task(_ task: TaskItem) -> String {
         "Help me plan this task: \"\(task.displayDescription)\" in the \"\(task.projectTitle)\" project."
@@ -582,12 +666,22 @@ enum TodoAIHandoffPrompt {
     }
 }
 
-private struct MacProjectColorPopover: View {
+struct DesktopProjectColorPopover: View {
     let group: ProjectTaskGroup
     @ObservedObject var workspaceStore: WorkspaceStore
     var onboardingManager: OnboardingManager? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+
+    init(
+        group: ProjectTaskGroup,
+        workspaceStore: WorkspaceStore,
+        onboardingManager: OnboardingManager? = nil
+    ) {
+        self.group = group
+        self.workspaceStore = workspaceStore
+        self.onboardingManager = onboardingManager
+    }
 
     var body: some View {
         let palette = ProjectAccentCatalog.shared.palette(for: group.title)
@@ -613,11 +707,25 @@ private struct MacProjectColorPopover: View {
     }
 }
 
+typealias MacProjectColorPopover = DesktopProjectColorPopover
+
 struct TaskDropDelegate: DropDelegate {
     let item: TaskItem
     let group: ProjectTaskGroup
     @Binding var draggedItem: TaskItem?
     let onMove: (IndexSet, Int) -> Void
+
+    init(
+        item: TaskItem,
+        group: ProjectTaskGroup,
+        draggedItem: Binding<TaskItem?>,
+        onMove: @escaping (IndexSet, Int) -> Void
+    ) {
+        self.item = item
+        self.group = group
+        self._draggedItem = draggedItem
+        self.onMove = onMove
+    }
 
     func performDrop(info: DropInfo) -> Bool {
         draggedItem = nil
@@ -638,8 +746,8 @@ struct TaskDropDelegate: DropDelegate {
     }
 }
 
-// MARK: - Mac Task Row
-struct MacTaskRow: View {
+// MARK: - Desktop Task Row
+struct DesktopTaskRow: View {
     let task: TaskItem
     let projectPalette: ProjectPalette
     let availableProjectTitles: [String]
@@ -649,6 +757,24 @@ struct MacTaskRow: View {
     var onboardingManager: OnboardingManager? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        task: TaskItem,
+        projectPalette: ProjectPalette,
+        availableProjectTitles: [String],
+        workspaceStore: WorkspaceStore,
+        indentationLevel: Int = 0,
+        subtaskProgress: (completed: Int, total: Int)? = nil,
+        onboardingManager: OnboardingManager? = nil
+    ) {
+        self.task = task
+        self.projectPalette = projectPalette
+        self.availableProjectTitles = availableProjectTitles
+        self.workspaceStore = workspaceStore
+        self.indentationLevel = indentationLevel
+        self.subtaskProgress = subtaskProgress
+        self.onboardingManager = onboardingManager
+    }
     
     var projectColor: Color {
         if projectPalette == .none {
@@ -661,7 +787,7 @@ struct MacTaskRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Color.clear.frame(width: CGFloat(indentationLevel) * 18)
-            // Circular checkbox
+            // Circular checkbox with accessibility touch target
             Button(action: {
                 workspaceStore.toggleTaskCompletion(taskID: task.id)
                 onboardingManager?.notifyTaskCompleted()
@@ -680,8 +806,11 @@ struct MacTaskRow: View {
                             .frame(width: 14, height: 14)
                     }
                 }
-                .frame(width: 20, height: 20)
-                .contentShape(Circle())
+                .frame(
+                    minWidth: DesktopInteractionMetrics.minimumControlTarget,
+                    minHeight: DesktopInteractionMetrics.minimumControlTarget
+                )
+                .contentShape(Rectangle())
                 .animation(
                     PaperMotion.animation(
                         .spring(response: 0.25, dampingFraction: 0.8),
@@ -692,10 +821,13 @@ struct MacTaskRow: View {
             }
             .spotlightTarget(.captureTaskCompletion)
             .buttonStyle(.plain)
+            .accessibilityLabel(task.isCompleted ? "Mark \(task.displayDescription) incomplete" : "Mark \(task.displayDescription) complete")
+            .accessibilityIdentifier("todo.task.checkbox.\(task.stableID ?? task.id)")
             
             // Task description
             Text(task.displayDescription)
                 .spotlightTarget(.captureTaskEditor)
+                .accessibilityIdentifier("todo.task.\(task.stableID ?? task.id)")
                 .font(.editorialSans(13, weight: .medium))
                 .strikethrough(task.isCompleted, color: Color.inkMuted)
                 .foregroundColor(task.isCompleted ? Color.inkMuted : Color.inkPrimary)
@@ -796,8 +928,10 @@ struct MacTaskRow: View {
     }
 }
 
-// MARK: - Mac Task Editor Popover
-struct MacTaskEditorPopover: View {
+typealias MacTaskRow = DesktopTaskRow
+
+// MARK: - Desktop Task Editor Popover
+struct DesktopTaskEditorPopover: View {
     let task: TaskItem
     @ObservedObject var workspaceStore: WorkspaceStore
     let availableProjectTitles: [String]
@@ -808,6 +942,18 @@ struct MacTaskEditorPopover: View {
     @State private var selectedProjectTitle: String = "General"
     @State private var includesScheduledDate: Bool = false
     @State private var draftScheduledDate: Date = Date()
+
+    init(
+        task: TaskItem,
+        workspaceStore: WorkspaceStore,
+        availableProjectTitles: [String],
+        onboardingManager: OnboardingManager? = nil
+    ) {
+        self.task = task
+        self.workspaceStore = workspaceStore
+        self.availableProjectTitles = availableProjectTitles
+        self.onboardingManager = onboardingManager
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -867,17 +1013,18 @@ struct MacTaskEditorPopover: View {
     }
 
     private func isoDateString(for date: Date) -> String {
-        MacTodoFormatters.isoDate.string(from: date)
+        DesktopTodoFormatters.isoDate.string(from: date)
     }
 
     private func dateFromString(_ string: String) -> Date? {
-        MacTodoFormatters.isoDate.date(from: string)
+        DesktopTodoFormatters.isoDate.date(from: string)
     }
 }
-/// Cached DateFormatter singletons for MacTodoView and MacTaskEditorPopover.
-/// DateFormatter allocation costs ~170µs per call, causing jank at 60/120 Hz if
-/// initialised inside view bodies or non-static functions.
-private enum MacTodoFormatters {
+
+typealias MacTaskEditorPopover = DesktopTaskEditorPopover
+
+/// Cached DateFormatter singletons for DesktopTodoView and DesktopTaskEditorPopover.
+enum DesktopTodoFormatters {
     static let isoDate: DateFormatter = {
         let f = DateFormatter()
         f.calendar = .current
@@ -887,15 +1034,27 @@ private enum MacTodoFormatters {
     }()
 }
 
-// MARK: - Pass 7: Multi-Select Bulk Action Bar & Review Mode
+typealias MacTodoFormatters = DesktopTodoFormatters
+
+// MARK: - Multi-Select Bulk Action Bar & Review Mode
 
 struct BulkActionBarView: View {
     let selectedTasks: [TaskItem]
     let onApplyBatch: ([BatchTaskMutationRequest]) -> Void
     let onDeselectAll: () -> Void
 
+    init(
+        selectedTasks: [TaskItem],
+        onApplyBatch: @escaping ([BatchTaskMutationRequest]) -> Void,
+        onDeselectAll: @escaping () -> Void
+    ) {
+        self.selectedTasks = selectedTasks
+        self.onApplyBatch = onApplyBatch
+        self.onDeselectAll = onDeselectAll
+    }
+
     private var todayString: String {
-        MacTodoFormatters.isoDate.string(from: .now)
+        DesktopTodoFormatters.isoDate.string(from: .now)
     }
 
     var body: some View {
@@ -1032,6 +1191,10 @@ struct ReviewModeView: View {
     @State private var currentStep: ReviewStep = .accomplishments
     @State private var pastDueReschedules: [TaskItem.ID: String] = [:]
 
+    init(workspaceStore: WorkspaceStore) {
+        self.workspaceStore = workspaceStore
+    }
+
     enum ReviewStep: Int, CaseIterable, Identifiable {
         case accomplishments = 1
         case pastDue = 2
@@ -1049,7 +1212,7 @@ struct ReviewModeView: View {
     }
 
     private var todayString: String {
-        MacTodoFormatters.isoDate.string(from: .now)
+        DesktopTodoFormatters.isoDate.string(from: .now)
     }
 
     private var completedTasks: [TaskItem] {
@@ -1315,7 +1478,6 @@ struct ReviewModeView: View {
     }
 }
 
-extension URL: Identifiable {
+extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
 }
-#endif

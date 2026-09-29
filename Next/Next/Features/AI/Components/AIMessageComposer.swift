@@ -102,12 +102,12 @@ struct AIMessageComposer: View {
             }
         }
         .padding(12)
-        .background(Color.surfaceEditor, in: RoundedRectangle(cornerRadius: PaperTheme.proposalCornerRadius, style: .continuous))
+        .background(Color.surfaceElevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: PaperTheme.proposalCornerRadius, style: .continuous)
-                .stroke(PaperTheme.emphasisLine, lineWidth: PaperTheme.borderWidth)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
         }
-        .shadow(color: PaperTheme.shadow, radius: 3, x: 0, y: 1)
+        .shadow(color: PaperTheme.shadow.opacity(0.4), radius: 2, x: 0, y: 1)
         .onChange(of: draftResetSeed) { _, _ in
             localDraft = ""
         }

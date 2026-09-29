@@ -138,6 +138,11 @@ final class BookmarkStorageService: BookmarkStoring {
                     state?.reloadVaultContents()
                 }
             } catch {
+                #if DEBUG && os(iOS)
+                if LaunchQAHarness.isActive {
+                    print("[NextQA] Vault preparation failed: \(error)")
+                }
+                #endif
                 state.emitBanner(failureMessage)
             }
         }

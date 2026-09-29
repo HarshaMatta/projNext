@@ -1,0 +1,2 @@
+- [ ] Try Next Walkthrough - [ ] Prepare demo [date: 2026-09-14] - [ ] Break down my product launch into 3 subtasks [status: active] <!-- id: 3c5b6447-3487-4ecd-95ca-b251107c8ac5 -->
+- [x] Release verification task [status: completed] <!-- id: 29812556-0e08-4c81-bf10-2aa6fd548886 -->

@@ -66,7 +66,7 @@ nonisolated final class AppleOnDeviceModelProvider: NextModelProvider, @unchecke
 }
 
 @available(iOS 27.0, macOS 27.0, *)
-struct PrivateCloudComputeLanguageModel: Sendable {
+nonisolated struct PrivateCloudComputeLanguageModel: Sendable {
     struct QuotaUsage: Sendable { var isLimitReached: Bool = false }
     enum Availability: Sendable {
         case available

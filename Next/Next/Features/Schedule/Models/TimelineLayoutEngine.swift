@@ -173,32 +173,32 @@ nonisolated struct TimelineLayoutEngine: Sendable {
 
 extension ScheduleTimelineLayoutMetrics {
     /// The scaling factor representing points allocated per single minute.
-    static var pointsPerMinute: CGFloat { 
+    nonisolated static var pointsPerMinute: CGFloat {
         rowHeight / 60.0 
     }
     
     /// The layout height equivalent to a standard 15-minute time block.
-    static var fifteenMinPoints: CGFloat { 
+    nonisolated static var fifteenMinPoints: CGFloat {
         15.0 * pointsPerMinute 
     }
     
     /// The total height of the vertical scrollable canvas (24-hour span).
-    static var totalCanvasHeight: CGFloat { 
+    nonisolated static var totalCanvasHeight: CGFloat {
         24.0 * rowHeight 
     }
     
     /// Computes the vertical position offset for a given starting minute.
-    static func yOffset(forStartMinute minute: Int) -> CGFloat { 
+    nonisolated static func yOffset(forStartMinute minute: Int) -> CGFloat {
         CGFloat(minute) * pointsPerMinute 
     }
     
     /// Computes the layout height for a specific duration in minutes.
-    static func height(forDurationMinutes duration: Int) -> CGFloat { 
+    nonisolated static func height(forDurationMinutes duration: Int) -> CGFloat {
         CGFloat(duration) * pointsPerMinute 
     }
     
     /// Translates a vertical position offset back into canvas minute space.
-    static func minute(forYOffset y: CGFloat) -> Int { 
+    nonisolated static func minute(forYOffset y: CGFloat) -> Int {
         guard pointsPerMinute > 0 else { return 0 }
         let result = round(y / pointsPerMinute)
         guard result.isFinite else { return 0 }

@@ -142,7 +142,7 @@ struct ScheduleBlockView: View {
 
                     HStack(spacing: 4) {
                         // The project tag yields before the time label as cards narrow.
-                        if width >= 62.0 {
+                        if width >= 120.0 {
                             Button {
                                 HapticFeedbackEngine.shared.checkboxToggle()
                                 onToggleCompletion()
@@ -173,7 +173,7 @@ struct ScheduleBlockView: View {
                             .fixedSize(horizontal: true, vertical: false)
                             .layoutPriority(1)
 
-                        if width >= 104.0 {
+                        if width >= 160.0 {
                             Text(groupName)
                                 .font(.editorialSans(12))
                                 .foregroundStyle(secondaryInk)

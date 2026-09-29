@@ -1,0 +1,299 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "BDDD9753-5557-453A-999C-A8327DE3EC58.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.matta_0_1BDC4248-B63C-4DA8-BC2C-7C6276FF4B56.Next",
+        "timestamp" : 1788355900.259
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "5DDF360E-20AD-403A-951A-AC10ADA802A9",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-09-02 at 09.31.40 AM",
+        "timestamp" : 1788355900.259
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "D40779B8-1144-4593-9184-10E4DCA7E214.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_1F4DB2CC-823A-4A04-AF1A-BF51CC4182A1.txt",
+        "timestamp" : 1788355900.11
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "D1750EB5-EB18-483B-8803-60A17D5CFF28.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_F957A092-BAF3-4056-88ED-D5BB4ECE2348.txt",
+        "timestamp" : 1788355899.117
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "8DF1C60D-FAFF-4840-8E03-DBB00287876E.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_7C903679-C24C-4230-A49E-B291240BF070.txt",
+        "timestamp" : 1788355898.144
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "699B7D19-6248-4EEE-9317-6B05A03DC871.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_3ADA5028-46CA-4B45-9786-DA981CB7EED4.txt",
+        "timestamp" : 1788355897.171
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "998BC1F5-F17F-45B3-A400-A42D05C92703.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_E8DD5C13-52FA-46C1-95E9-C58FC9DFCCE4.txt",
+        "timestamp" : 1788355896.186
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "717FB284-CDD7-42AE-BA6E-8028752F86F8.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_E1AB749D-24A0-4329-868F-FEE2D3C9C97D.txt",
+        "timestamp" : 1788355895.199
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "7FF47C6C-6F38-4AFA-AC97-7F1B5B5601F7.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_F95221D3-9F4E-4876-8E3D-D77A5ACA0E61.txt",
+        "timestamp" : 1788355894.107
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "1494476B-82EB-4B9C-AF57-9715E7D0689B.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"No tasks found.\" StaticText`_0_4C192DDB-ED70-43CF-A96C-FB3C09E559BA.txt",
+        "timestamp" : 1788355893.22
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "70921F2F-CE13-4F08-AE01-FE08FAD4DE94.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-09-02 at 09.31.30 AM.mp4",
+        "timestamp" : 1788355890.394
+      }
+    ],
+    "testIdentifier" : "NextLaunchStateUITests/testEmptyStateIsLaunchReady()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextUITests/NextLaunchStateUITests/testEmptyStateIsLaunchReady"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "F1E64482-7993-4E89-A599-AD82369FDB09.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "ai-unconfigured_0_260C7283-7ACF-4A30-BC67-F1253B3E296B.png",
+        "timestamp" : 1788355919.014
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "FD6AEB22-6D83-4574-AB22-7BEEC511BF60.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "schedule-populated_0_CCB237E7-417B-4EA6-9F04-BA7BB49DF546.png",
+        "timestamp" : 1788355915.239
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "EF07DCDF-18F8-46C7-A429-95FC2C32D7B8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "todo-populated_0_B6C316F5-AD3B-438F-BA14-D8531F4CAF7D.png",
+        "timestamp" : 1788355911.475
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "05E3A050-1F01-4512-A731-649406F5152A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "dashboard-populated_0_6D66555C-920B-4964-8CA7-48A2604C286D.png",
+        "timestamp" : 1788355907.955
+      }
+    ],
+    "testIdentifier" : "NextLaunchStateUITests/testPopulatedStateNavigatesEveryPrimaryWorkspace()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextUITests/NextLaunchStateUITests/testPopulatedStateNavigatesEveryPrimaryWorkspace"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "8F55DD0B-C039-483C-BEAC-DC8CD21C618F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "todo-project-filter_0_3EBBFB6E-9ACB-44EF-95C3-30746AD171B6.png",
+        "timestamp" : 1788355924.994
+      }
+    ],
+    "testIdentifier" : "NextLaunchStateUITests/testProjectSidebarFiltersTodo()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextUITests/NextLaunchStateUITests/testProjectSidebarFiltersTodo"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "AE0203B6-570B-4B4C-85EE-9BCC030BF0BA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "schedule-overlap_0_47DD175F-D633-419B-BDCE-2984EDBB07CA.png",
+        "timestamp" : 1788355931.431
+      }
+    ],
+    "testIdentifier" : "NextLaunchStateUITests/testScheduleFixtureShowsReadableTimeline()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextUITests/NextLaunchStateUITests/testScheduleFixtureShowsReadableTimeline"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "52E65D51-3D4B-4458-AD65-ADB975AAF112.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "unlinked_0_142F3BAD-38C0-427E-8FF0-D1A8436EC83B.png",
+        "timestamp" : 1788355935.278
+      }
+    ],
+    "testIdentifier" : "NextLaunchStateUITests/testUnlinkedStateShowsOnboarding()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextUITests/NextLaunchStateUITests/testUnlinkedStateShowsOnboarding"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "8C1F441D-F90D-42B2-AB98-18352EC2BC71.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "App UI hierarchy for com.matta_0_506F7ACD-1C78-42D9-A2A1-D1A6963A3ACE.Next",
+        "timestamp" : 1788355945.798
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "5E0B8BA8-2165-4DA6-BF2E-E72D12043E95",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "UI Snapshot 2026-09-02 at 09.32.25 AM",
+        "timestamp" : 1788355945.798
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "2E68CA7D-1509-484A-BFD2-615668F9A672.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_65345DCA-2070-44E7-A58C-991BBADD01CF.txt",
+        "timestamp" : 1788355945.658
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "BB4830F2-7436-4CB7-89C4-B4D8A4464E6D.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_F3974BED-E50D-4C6E-86C0-660121323083.txt",
+        "timestamp" : 1788355944.713
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "7F8281AC-1EA1-4685-AC44-36F765325C52.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_936A474B-CA80-43F7-8DCA-0CDC10632021.txt",
+        "timestamp" : 1788355943.721
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "57C2E800-62EE-43AD-AC89-7570BACD119D.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_9429711B-3680-4436-BC1C-00103E820C5D.txt",
+        "timestamp" : 1788355942.75
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "2F581839-0F19-4C3E-BC6F-EC8B5747346B.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_E2112F62-DBEE-41E2-AB4C-F6C23465D0C9.txt",
+        "timestamp" : 1788355941.673
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "590DB9C1-2220-4BD7-8299-0E6286A5859A.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_BA3BD2AB-714E-4E21-9C2F-652989498989.txt",
+        "timestamp" : 1788355940.704
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "0828EBFF-67F5-4A14-8D0D-C23D865A5B46.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_364CE247-41DF-4BE7-AA3D-B63DA6A8378D.txt",
+        "timestamp" : 1788355939.72
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "96408D65-5956-4A7D-888A-4EE2C3EAB6B9.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"Malformed launch task\" StaticText`_0_DCD91FBF-50F9-4792-B8B4-629BF8F2B0B1.txt",
+        "timestamp" : 1788355938.736
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "exportedFileName" : "2D5850FE-7837-43DB-A8CA-871A65CADD7A.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-09-02 at 09.32.15 AM.mp4",
+        "timestamp" : 1788355935.958
+      }
+    ],
+    "testIdentifier" : "NextLaunchStateUITests/testWarningStateIsLaunchReady()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextUITests/NextLaunchStateUITests/testWarningStateIsLaunchReady"
+  }
+]

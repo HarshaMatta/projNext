@@ -8,6 +8,7 @@ struct DashboardView: View {
     @StateObject private var widgetSettings = DashboardWidgetSettings()
     @StateObject private var focusTimerState = LiveFocusTimerState()
     @State private var isCustomizeSheetPresented = false
+    @Environment(\.workspaceLayoutMode) private var layoutMode
 
     init(
         workspaceStore: WorkspaceStore,
@@ -27,24 +28,19 @@ struct DashboardView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 20) {
-                // Header Bar
-                headerView
-
-                // Summary Stat Cards Grid
-                statCardsGrid
-
-                // Multi-Column Grid Layout
-                #if os(macOS)
-                macOSMultiColumnLayout
-                #else
-                iOSSingleColumnLayout
-                #endif
+        GeometryReader { geometry in
+            ScrollView(.vertical, showsIndicators: true) {
+                VStack(alignment: .leading, spacing: 20) {
+                    headerView
+                    statCardsGrid(availableWidth: geometry.size.width)
+                    dashboardContent(availableWidth: geometry.size.width)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(20)
         }
         .background(Color.canvas)
+        .accessibilityIdentifier("dashboard.workspace")
         .sheet(isPresented: $isCustomizeSheetPresented) {
             WidgetCustomizeSheet(settings: widgetSettings)
         }
@@ -79,8 +75,8 @@ struct DashboardView: View {
     }
 
     // MARK: - Summary Stat Cards
-    private var statCardsGrid: some View {
-        LazyVGrid(columns: statCardColumns, spacing: 12) {
+    private func statCardsGrid(availableWidth: CGFloat) -> some View {
+        LazyVGrid(columns: statCardColumns(availableWidth: availableWidth), spacing: 12) {
             if widgetSettings.isEnabled(.executionPulse) {
                 DashboardStatCard(
                     title: "Velocity",
@@ -121,17 +117,31 @@ struct DashboardView: View {
         }
     }
 
-    private var statCardColumns: [GridItem] {
-        #if os(macOS)
-        return Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
-        #else
-        return Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
-        #endif
+    private func statCardColumns(availableWidth: CGFloat) -> [GridItem] {
+        let count: Int
+        if availableWidth >= 1_050 {
+            count = 4
+        } else if availableWidth >= 560 {
+            count = 2
+        } else {
+            count = 1
+        }
+        return Array(repeating: GridItem(.flexible(), spacing: 12), count: count)
     }
 
-    // MARK: - macOS Multi-Column Grid
-    #if os(macOS)
-    private var macOSMultiColumnLayout: some View {
+    @ViewBuilder
+    private func dashboardContent(availableWidth: CGFloat) -> some View {
+        if !layoutMode.usesDesktopWorkspace || availableWidth < 560 {
+            singleColumnLayout
+        } else if availableWidth < 900 {
+            twoColumnLayout
+        } else {
+            wideDesktopLayout
+        }
+    }
+
+    // MARK: - Wide Desktop Grid
+    private var wideDesktopLayout: some View {
         HStack(alignment: .top, spacing: 20) {
             // Column 1: Today Timeline (Tall Left Column)
             if widgetSettings.isEnabled(.todayTimeline) {
@@ -198,10 +208,66 @@ struct DashboardView: View {
             .frame(maxWidth: .infinity)
         }
     }
-    #endif
 
-    // MARK: - iOS Single Column Stack
-    private var iOSSingleColumnLayout: some View {
+    // MARK: - Tablet / Compact Desktop Grid
+    private var twoColumnLayout: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 16) {
+                if widgetSettings.isEnabled(.todayTimeline) {
+                    TodayTimelineWidget(workspaceStore: workspaceStore)
+                }
+                if widgetSettings.isEnabled(.nextUp) {
+                    NextUpWidget(
+                        nextUpTask: snapshot.nextUpTask,
+                        onStartFocus: focusTimerState.start(task:),
+                        onComplete: { task in workspaceStore.completeTask(task) }
+                    )
+                }
+                if widgetSettings.isEnabled(.deadlineRadar) {
+                    DeadlineRadarWidget(
+                        deadlineTasks: snapshot.deadlineTasks,
+                        onComplete: { task in workspaceStore.completeTask(task) }
+                    )
+                }
+                if widgetSettings.isEnabled(.capacityGauge) {
+                    capacityFillWidget
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            VStack(spacing: 16) {
+                if widgetSettings.isEnabled(.focusTimer) {
+                    LiveFocusTimerWidget(store: workspaceStore, timerState: focusTimerState)
+                }
+                if widgetSettings.isEnabled(.procrastinationHeatmap) {
+                    ProcrastinationHeatmapWidget(
+                        highFrictionTasks: snapshot.highFrictionTasks,
+                        onBatchRollover: handleBatchRollover,
+                        onComplete: { task in workspaceStore.completeTask(task) }
+                    )
+                }
+                if widgetSettings.isEnabled(.vaultHealth) {
+                    VaultHealthWidget(
+                        summary: snapshot.vaultHealth,
+                        onCleanVault: handleCleanVault
+                    )
+                }
+                if widgetSettings.isEnabled(.aiHub) {
+                    AILayerWidget(
+                        tokenUsage: snapshot.dailyTokenUsage,
+                        tokenLimit: snapshot.dailyTokenLimit,
+                        usagePercentage: snapshot.tokenUsagePercentage,
+                        pendingProposalCount: pendingProposalCount,
+                        onOpenAIChat: onOpenAIChat
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    // MARK: - Single Column Stack
+    private var singleColumnLayout: some View {
         VStack(spacing: 16) {
             if widgetSettings.isEnabled(.todayTimeline) {
                 TodayTimelineWidget(workspaceStore: workspaceStore)

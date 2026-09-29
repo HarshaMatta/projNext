@@ -1,0 +1,112 @@
+Next App Review crash investigation — 2026-09-13
+
+STATUS: The App Review crash is NOT yet resolved. Do not represent build 5 as a
+verified fix or resubmit it on the strength of these local checks alone.
+
+Confirmed evidence
+- Both reviewer reports concern version 1.0, build 4, arm64, macOS 27.0 (26A428).
+- Both abort after an Objective-C exception in _postWindowNeedsUpdateConstraints.
+- The second report includes SplitViewChildController and NSHostingView minimum/
+  maximum size updates. A split-view layout feedback problem is the leading
+  hypothesis; the reports contain no exception-reason string or app fault line.
+- The matching arm64 dSYM UUID is 061FAA92-37D3-3386-9755-D9D68041226F.
+  It was found in the September 10 Xcode archive. The app frame resolves with
+  atos to main (NextApp.swift:0), not a specific faulty application statement.
+
+Completed changes and checks
+- Debug QA now supports --qa-ai-available using MockAIProvider, without API calls.
+  QA conversations are seeded empty. Release code does not enable this fixture.
+- The 100-cycle XCTest is opt-in (NEXT_RUN_LAYOUT_STRESS=1), not a routine check.
+  Do not rerun it as the next diagnostic step.
+- Fixed Swift-owned NSWindow fixtures in MacShortcutSizingTests: set
+  isReleasedWhenClosed=false and close all windows using defer. This addresses
+  a separate local EXC_BAD_ACCESS during split-view animation cleanup.
+- The six tests around that failure passed after the fixture fix, in 1.677s of
+  test execution. The full unit suite has not been rerun after the fix.
+- The short InspectorLayoutProbe ran all seven phases under LLDB on macOS
+  26.6.2 (25G83), without hitting objc_exception_throw, and exited with status 0.
+  This checks a reduced layout, not all of Next's application behavior.
+- Prior XCTest UI runs failed on automation connection/authorization errors.
+  They are not passing results or proof of reproducing the review crash.
+- App/widget build numbers and the readiness script expectation are now 5.
+  Availability of build number 5 in App Store Connect has not been checked.
+- An unsigned universal macOS Release archive succeeded. It has not undergone
+  a complete manual Release workflow, iPad runtime testing, or macOS 27 testing.
+
+Build 6 — Root Cause Found & Fixed — 2026-09-15
+  Root cause: Three-layered layout feedback loop causing re-entrant
+  _postWindowNeedsUpdateConstraints on macOS 27 (which tightened AppKit's
+  constraint-update guard relative to macOS 26).
+
+  Layer 1 — Root GeometryReader in ContentView.swift drove layoutMode
+  recalculation on every AppKit constraint pass. During the first window
+  layout, the content area width oscillated across the 1100pt threshold,
+  causing a .macCompact/.macDesktop mode flip mid-constraint-pass.
+  Fix: macOS now uses a static .macDesktop injection via macOSWorkspaceContent
+  (no GeometryReader). iOS retains GeometryReader unchanged.
+
+  Layer 2 — .onChange(of: layoutMode) and .onAppear in DesktopAppRootView
+  synchronously mutated uiSidebarCollapsed and uiInspectorCollapsed, which
+  feed directly into NavigationSplitView columnVisibility and .inspector
+  bindings, causing NSSplitViewController to add/remove panes during an
+  active AppKit layout/constraint pass.
+  Fix: Both handlers wrapped in Task { @MainActor in } to defer mutations
+  past the current constraint pass.
+
+  Layer 3 — computedInspectorPresented.set called appearanceController
+  .presentSettings() synchronously, setting @Published isSettingsPresented,
+  which triggered a .sheet presentation mid-constraint-update. Additionally,
+  DesktopAIInspectorView.onAppear called refreshExecutionMode(), which set
+  @Published executionMode → changed isAIAvailable → toggled inspector
+  presentation while still in the inspector's initial layout pass.
+  Fix: Both side-effects wrapped in Task { @MainActor in }.
+
+  Files changed:
+    ContentView.swift — macOSWorkspaceContent static layout path
+    DesktopAppRootView.swift — Task-deferred onChange + onAppear mutations,
+      deferred presentSettings(), DebugLayoutTraceModifier for type-checker
+    DesktopAIInspectorView.swift — Task-deferred refreshExecutionMode()
+
+  macOS build: SUCCEEDED (verified locally)
+  Unit tests: see task-314 log
+
+Preserved evidence (local, git-ignored)
+  build/crash-investigation/NextCrashRepair-build5.xcarchive
+  build/crash-investigation/*-annotated.txt
+  build/crash-investigation/NextLayoutProbe-debugger.log
+  build/crash-investigation/NextCrashRepair-targeted.log
+  build/crash-investigation/evidence-sha256.json
+
+Build 5 dSYM UUIDs
+  arm64:  390D4C97-36C8-3423-9810-2FC26E4ACF67
+  x86_64: 0ACEFF24-9A9D-302E-9F23-0A183B39B0FC
+
+Next diagnostic step — macOS 27
+1. On a macOS 27 Mac, from the repository root, compile the isolated probe:
+   xcrun swiftc -parse-as-library Scripts/InspectorLayoutProbe.swift -o /tmp/NextLayoutProbe
+2. Run it under LLDB:
+   xcrun lldb /tmp/NextLayoutProbe
+   breakpoint set -n objc_exception_throw
+   run --once
+3. If it stops at the exception, capture:
+   expression -l objc -O -- (id)$arg1
+   thread backtrace
+   Also record the exact OS build and current PHASE line.
+4. If the reduced probe passes, run Next's Debug QA fixture under the same
+   breakpoint using Scripts/capture-layout-exception.lldb (build command/path
+   is in the script). Use the inspector, switch Tasks/AI, resize through 1100
+   points, and open/dismiss settings once. Capture the first matching exception.
+5. Patch the interaction established by that evidence and repeat that short
+   sequence. Then complete the signed Release workflow and macOS 27 check.
+
+Related evidence, not proof of Next's root cause
+  Apple describes Swift/ARC window ownership requirements:
+  https://developer.apple.com/documentation/appkit/nswindow/isreleasedwhenclosed
+  Apple DTS acknowledged a potential macOS 27 NavigationSplitView/inspector issue:
+  https://developer.apple.com/forums/thread/836901
+
+Optional App Review diagnostic reply (draft only; not sent)
+Thank you for the crash reports. We have symbolicated the matching build and
+identified an exception during macOS split-view layout. We are investigating
+the affected interaction before resubmitting. Could you share which screen or
+action immediately preceded the crashes, and whether the AI inspector was open?

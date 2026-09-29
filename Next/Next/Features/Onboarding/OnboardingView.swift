@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingView: View {
+    var selectionMessage: String? = nil
     let linkWorkspace: () -> Void
 
     var body: some View {
@@ -37,6 +38,14 @@ struct OnboardingView: View {
                     .paperSurface(stroke: PaperTheme.emphasisLine)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("onboarding.chooseWorkspace")
+
+            if let selectionMessage {
+                Label(selectionMessage, systemImage: "info.circle")
+                    .font(.editorialSans(12, weight: .medium))
+                    .foregroundStyle(Color.inkSecondary)
+                    .accessibilityIdentifier("onboarding.workspaceSelectionMessage")
+            }
         }
         .padding(20)
         .frame(maxWidth: 420)

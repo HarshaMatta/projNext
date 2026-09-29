@@ -18,7 +18,7 @@ struct AIConversationThreadView: View {
         ScrollViewReader { proxy in
             ZStack(alignment: .bottomTrailing) {
                 ScrollView(showsIndicators: showsIndicators) {
-                    LazyVStack(alignment: .leading, spacing: 2) {
+                    LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(conversation.messages) { message in
                             AIChatMessageBubble(
                                 message: message,
@@ -37,8 +37,8 @@ struct AIConversationThreadView: View {
                             .frame(height: 1)
                             .id(AIWorkspaceLayout.bottomAnchorID)
                     }
-                    .padding(.vertical, 8)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 16)
                 }
                 .nextInteractiveKeyboardDismissal()
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -91,7 +91,7 @@ struct AIConversationThreadView: View {
                 }
             }
         }
-        .background(Color.canvas)
+        .background(Color.surfaceMuted)
         .id(conversation.id)
     }
 

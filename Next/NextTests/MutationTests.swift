@@ -105,7 +105,7 @@ final class MutationTests: XCTestCase {
     }
 }
 
-final class FailureTargetedFakeVaultWorker: VaultWorkering {
+final class FailureTargetedFakeVaultWorker: VaultWorkering, @unchecked Sendable {
     private var failTaskID: String?
     private var tasks: [TaskItem] = []
     

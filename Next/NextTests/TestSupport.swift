@@ -10,7 +10,7 @@ struct FixedCalendarProvider: CalendarProviding {
     let calendar: Calendar
 }
 
-final class StaticBookmarkResolver: BookmarkResolving {
+final class StaticBookmarkResolver: BookmarkResolving, @unchecked Sendable {
     let result: Result<URL, Error>
 
     init(result: Result<URL, Error>) {

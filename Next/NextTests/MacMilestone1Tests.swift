@@ -76,23 +76,87 @@ final class MacMilestone1Tests: XCTestCase {
             XCTAssertLessThanOrEqual(abs(darkB - Float(expected["dark"]!.b)), eps, "\(name) Dark Blue mismatch")
         }
     }
+    #endif
 
     @MainActor
-    func testMacViewsCompile() {
+    func testDesktopAndMacViewsCompile() {
         let store = WorkspaceStore()
         let aiStore = AIWorkspaceStore()
         
-        let sidebar = MacSidebarView(workspaceStore: store, selectedTab: .constant(.todo))
-        let todo = MacTodoView(store: store)
-        let schedule = MacScheduleView(workspaceStore: store)
-        let inspector = MacAIInspectorView(store: store, aiWorkspaceStore: aiStore)
-        let root = MacAppRootView()
+        let sidebar = DesktopSidebarView(workspaceStore: store, selectedTab: .constant(.todo))
+        let todo = DesktopTodoView(store: store)
+        let schedule = DesktopScheduleView(workspaceStore: store)
+        let inspector = DesktopAIInspectorView(store: store, aiWorkspaceStore: aiStore)
+        let root = DesktopAppRootView()
+        let mobileRoot = MobileAppRootView(workspaceStore: store, walkthroughController: WalkthroughController())
 
         XCTAssertNotNil(sidebar)
         XCTAssertNotNil(todo)
         XCTAssertNotNil(schedule)
         XCTAssertNotNil(inspector)
         XCTAssertNotNil(root)
+        XCTAssertNotNil(mobileRoot)
     }
-    #endif
+
+    func testAdaptiveLayoutPolicy() {
+        #if os(macOS)
+        XCTAssertTrue(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: nil))
+        XCTAssertTrue(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: .compact))
+        XCTAssertTrue(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: .regular))
+        #elseif os(iOS)
+        XCTAssertFalse(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: nil))
+        XCTAssertFalse(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: .compact))
+        XCTAssertTrue(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: .regular))
+        #else
+        XCTAssertFalse(AdaptiveLayoutPolicy.usesDesktopLayout(horizontalSizeClass: nil))
+        #endif
+    }
+
+    func testAdaptiveDesktopInteractionMetrics() {
+        #if os(macOS)
+        XCTAssertEqual(DesktopInteractionMetrics.todoRowHeight, 30)
+        XCTAssertEqual(DesktopInteractionMetrics.minimumControlTarget, 20)
+        #else
+        XCTAssertEqual(DesktopInteractionMetrics.todoRowHeight, 44)
+        XCTAssertEqual(DesktopInteractionMetrics.minimumControlTarget, 44)
+        #endif
+    }
+
+    func testAdaptiveRootsShareNavigationAndAIState() {
+        let store = WorkspaceStore()
+        let walkthroughController = WalkthroughController()
+        let aiWorkspaceStore = AIWorkspaceStore()
+        var selectedTab = WorkspaceTab.todo
+        let selectedTabBinding = Binding(
+            get: { selectedTab },
+            set: { selectedTab = $0 }
+        )
+
+        let desktopRoot = DesktopAppRootView(
+            store: store,
+            selectedTab: selectedTabBinding,
+            walkthroughController: walkthroughController,
+            aiWorkspaceStore: aiWorkspaceStore
+        )
+        let mobileRoot = MobileAppRootView(
+            workspaceStore: store,
+            walkthroughController: walkthroughController,
+            aiWorkspaceStore: aiWorkspaceStore,
+            selectedTab: selectedTabBinding
+        )
+        let contentView = ContentView(
+            workspaceStore: store,
+            aiWorkspaceStore: aiWorkspaceStore,
+            selectedTab: selectedTabBinding
+        )
+
+        XCTAssertTrue(desktopRoot.aiWorkspaceStore === aiWorkspaceStore)
+        XCTAssertTrue(mobileRoot.aiWorkspaceStore === aiWorkspaceStore)
+        XCTAssertTrue(contentView.aiWorkspaceStore === aiWorkspaceStore)
+
+        selectedTabBinding.wrappedValue = .ai
+        XCTAssertEqual(desktopRoot.selectedTab, .ai)
+        XCTAssertEqual(mobileRoot.selectedTab, .ai)
+        XCTAssertEqual(contentView.selectedTab, .ai)
+    }
 }

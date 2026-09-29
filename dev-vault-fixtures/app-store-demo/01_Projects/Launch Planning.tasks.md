@@ -1,5 +1,6 @@
-- [ ] Finalize release notes [priority: P1] [date: 2026-08-31] [time: 09:00-10:00] [estimate: 1h] [status: scheduled] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000001 -->
-- [ ] Review App Store metadata [priority: P1] [date: 2026-08-31] [time: 10:15-11:00] [estimate: 45m] [status: scheduled] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000002 -->
-- [ ] Coordinate launch announcement [priority: P2] [date: 2026-08-31] [time: 13:00-13:45] [estimate: 45m] [status: scheduled] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000003 -->
+- [x] Finalize release notes [priority: P1] [time: 09:00-10:00] [estimate: 1h] [status: completed] [date: 2026-09-06] [rolled: 6] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000001 -->
+- [x] Review App Store metadata [priority: P1] [time: 10:15-11:00] [estimate: 45m] [status: completed] [date: 2026-09-06] [rolled: 6] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000002 -->
+- [x] Coordinate launch announcement [priority: P2] [time: 13:00-13:45] [estimate: 45m] [status: completed] [date: 2026-09-06] [rolled: 6] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000003 -->
 - [ ] Verify release checklist [priority: P1] [estimate: 20m] [status: active] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000004 -->
 - [x] Confirm build number [status: completed] <!-- id: 5d67dc9d-0e58-48c4-930e-000000000005 -->
+- [ ] Send Video to apple [status: scheduled] [date: 2026-09-07] [time: 08:45-09:45] <!-- id: e3236001-963b-487a-b51e-6e6f19ba2ce3 -->

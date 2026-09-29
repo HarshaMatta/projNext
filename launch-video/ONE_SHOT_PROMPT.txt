@@ -1,0 +1,14 @@
+Read launch-video/AGENTS.md and launch-video/PLAN.md thoroughly.
+
+You are executing the Next Launch Video project end-to-end in this session. Do not pause between phases or wait for manual confirmation on minor questions—proceed autonomously through all phases until the final video assets are rendered in launch-video/out/.
+
+Execute in order:
+1. Phase 1 (Fix on-camera bugs): Investigate and fix the 3 bugs in Section 5 (iOS overlap time labels, macOS duplicate approve controls, raw prompt task title). Keep fixes minimal.
+2. Phase 2 (Deterministic demo mode): Wire up --demo-mode, --demo-vault, fixed Tuesday 9 AM date provider, mock calendar meetings, and mock AI proposal per Sections 3 & 4. Verify scripts/verify-demo.sh passes with 0 pixel diffs.
+3. Phase 3 (Swift Driver + ScreenCaptureKit): Build launch-video/driver, calibrate window placement (1400x900), AX element resolution, and smooth 120Hz curved cursor interpolation. Capture Scene 01 and write scene_01.events.json.
+4. Phase 4 & 5 (Remotion Pipeline & Scenes 2–4): Scaffold launch-video/remotion, implement the virtual camera, spring easing, speed ramps, synthetic cursor ripple, depth-of-field, and text overlays from copy.json. Script and capture Scenes 02, 03, and 04.
+5. Phase 6 (Master Assembly): Build the master sequence (01 -> 02 -> 03 -> 04 -> end card) at 1920x1080 60fps (~40s).
+6. Phase 7 (Synthesized Audio & SFX): Run sfx/synthesize.py to generate WAVs, map SFX to events.json through each scene's timeMap, duck audio, and normalize loudness to -14 LUFS with ffmpeg loudnorm.
+7. Phase 8 (QA & Variants): Extract frames every 0.5s, verify text legibility and cursor alignment, and render the 9:16 and 1:1 cuts into launch-video/out/.
+
+Follow all contracts in PLAN.md Section 4 (events.json, copy.json, timeMap). Update checkboxes in PLAN.md as you complete milestones.

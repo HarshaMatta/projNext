@@ -21,6 +21,8 @@ struct AIConversationDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            threadHeader
+
             conversationContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .layoutPriority(1)
@@ -28,7 +30,7 @@ struct AIConversationDetailView: View {
             composerSection
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.canvas)
+        .background(Color.surfaceMuted)
         .onAppear {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 200_000_000)
@@ -37,23 +39,53 @@ struct AIConversationDetailView: View {
         }
     }
 
-    private var conversationContent: some View {
-        WorkspaceScreenShell(
-            spacing: 0,
-            horizontalPadding: 16,
-            topPadding: 0,
-            bottomPadding: 0
-        ) {
-            AIConversationThreadView(
-                conversation: conversation,
-                workspaceStore: workspaceStore,
-                isInputFocused: composerFocus.wrappedValue,
-                confirmProposal: confirmProposal,
-                discardProposal: discardProposal,
-                regenerateProposal: regenerateProposal,
-                retryMessage: retryMessage
+    private var threadHeader: some View {
+        HStack(spacing: 12) {
+            Text(conversation.title.isEmpty ? "New Conversation" : conversation.title)
+                .font(.editorialSans(14, weight: .semibold))
+                .foregroundStyle(Color.inkPrimary)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(isAvailable ? Color.green : Color.inkFaint)
+                    .frame(width: 6, height: 6)
+
+                Text(sourceLabel)
+                    .font(.organicMono(11))
+                    .foregroundStyle(Color.inkSecondary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.surfaceElevated, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
             )
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(Color.surfaceMuted)
+        .overlay(
+            Rectangle()
+                .fill(PaperTheme.softLine)
+                .frame(height: PaperTheme.borderWidth),
+            alignment: .bottom
+        )
+    }
+
+    private var conversationContent: some View {
+        AIConversationThreadView(
+            conversation: conversation,
+            workspaceStore: workspaceStore,
+            isInputFocused: composerFocus.wrappedValue,
+            confirmProposal: confirmProposal,
+            discardProposal: discardProposal,
+            regenerateProposal: regenerateProposal,
+            retryMessage: retryMessage
+        )
     }
 
     private var composerSection: some View {
@@ -74,10 +106,16 @@ struct AIConversationDetailView: View {
                 sendMessage: sendMessage
             )
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
         .padding(.bottom, 14)
-        .background(Color.surfaceOverlay)
+        .background(Color.surfaceMuted)
+        .overlay(
+            Rectangle()
+                .fill(PaperTheme.softLine)
+                .frame(height: PaperTheme.borderWidth),
+            alignment: .top
+        )
         .layoutPriority(2)
         .accessibilityIdentifier("ai.composerSection")
     }
@@ -141,8 +179,12 @@ struct AIQuickPromptRow: View {
                             .foregroundStyle(Color.inkSecondary)
                             .lineLimit(1)
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .paperControlBorder(Capsule())
+                            .padding(.vertical, 6)
+                            .background(Color.surfaceElevated, in: Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
+                            )
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("ai.quickPrompt.\(prompt.id)")

@@ -1,4 +1,4 @@
-- [ ] Outline September campaign [priority: P2] [date: 2026-08-31] [time: 15:00-16:00] [estimate: 1h] [status: scheduled] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000001 -->
-- [ ] Review acquisition dashboard [priority: P2] [date: 2026-08-31] [time: 16:15-16:45] [estimate: 30m] [status: scheduled] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000002 -->
-- [ ] Draft partner newsletter [priority: P3] [estimate: 45m] [status: active] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000003 -->
+- [ ] Outline September campaign [priority: P2] [time: 15:00-16:00] [estimate: 1h] [status: scheduled] [date: 2026-09-06] [rolled: 6] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000001 -->
+- [ ] Review acquisition dashboard [priority: P2] [time: 16:15-16:45] [estimate: 30m] [status: scheduled] [date: 2026-09-06] [rolled: 6] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000002 -->
+- [x] Draft partner newsletter [priority: P3] [estimate: 45m] [status: completed] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000003 -->
 - [ ] Refresh launch FAQ [priority: P2] [estimate: 30m] [status: active] <!-- id: 6dc4baa2-df85-46c6-bc40-000000000004 -->

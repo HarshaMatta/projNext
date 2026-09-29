@@ -36,8 +36,17 @@ struct AIChatMessageBubble: View {
 
     private var userMessage: some View {
         messageBody
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.selectionAccent.opacity(0.14))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(Color.selectionAccent.opacity(0.28), lineWidth: PaperTheme.borderWidth)
+            )
             .frame(maxWidth: AIWorkspaceLayout.messageMaximumWidth, alignment: .trailing)
-            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var assistantMessage: some View {
@@ -45,16 +54,34 @@ struct AIChatMessageBubble: View {
             messageBody
 
             if let failure = message.failure, failure.allowsRetry {
-                Button("Retry") {
+                Button {
                     retryMessage(message.id)
+                } label: {
+                    Text("Retry")
+                        .font(.editorialSans(11, weight: .medium))
+                        .foregroundStyle(Color.selectionAccent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.selectionAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .stroke(Color.selectionAccent.opacity(0.3), lineWidth: PaperTheme.borderWidth)
+                        )
                 }
-                .font(.editorialSans(12, weight: .semibold))
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
             }
         }
-        .padding(12)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color.surfaceElevated)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
+        )
         .frame(maxWidth: AIWorkspaceLayout.messageMaximumWidth, alignment: .leading)
-        .paperCardStyle()
     }
 
     private func proposalMessage(_ proposal: AITaskProposal) -> some View {
@@ -65,7 +92,6 @@ struct AIChatMessageBubble: View {
             discard: { discardProposal(proposal.id) }
         )
         .frame(maxWidth: AIWorkspaceLayout.messageMaximumWidth, alignment: .leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var messageBody: some View {
@@ -76,8 +102,7 @@ struct AIChatMessageBubble: View {
                 Text(message.text)
                     .font(.editorialSans(14, weight: .regular))
                     .foregroundStyle(Color.inkPrimary)
-                    .multilineTextAlignment(message.sender == .user ? .trailing : .leading)
-                    .frame(maxWidth: .infinity, alignment: message.sender == .user ? .trailing : .leading)
+                    .multilineTextAlignment(.leading)
                     .textSelection(.enabled)
             }
 
@@ -87,7 +112,7 @@ struct AIChatMessageBubble: View {
 
             Text(message.timestamp.relativeTimestampLabel)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.inkMuted)
         }
     }
 }

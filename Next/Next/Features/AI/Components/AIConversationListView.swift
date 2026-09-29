@@ -28,19 +28,28 @@ struct AIConversationListView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text("Chats")
-                    .font(.literarySerif(18, weight: .semibold))
+                Text("AI Chat")
+                    .font(.literarySerif(20, weight: .semibold))
                     .foregroundStyle(Color.inkPrimary)
+                    .accessibilityIdentifier("ai.header.title")
 
                 Spacer()
 
                 Button(action: startNewConversation) {
-                    Label("New chat", systemImage: "square.and.pencil")
-                        .labelStyle(.iconOnly)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.inkPrimary)
-                        .frame(width: 28, height: 28)
-                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("New")
+                            .font(.editorialSans(12, weight: .medium))
+                    }
+                    .foregroundStyle(Color.inkPrimary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.surfaceElevated, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
+                    )
                 }
                 .buttonStyle(.plain)
                 .disabled(!isAvailable)
@@ -51,20 +60,27 @@ struct AIConversationListView: View {
             .padding(.horizontal, 16)
             .padding(.top, 14)
             .padding(.bottom, 10)
+            .accessibilityIdentifier("ai.header")
 
-            TextField("Search chats", text: $searchText)
-                .textFieldStyle(.plain)
-                .font(.editorialSans(12))
-                .padding(.horizontal, 10)
-                .frame(height: 30)
-                .background(Color.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-                .accessibilityIdentifier("ai.sidebar.search")
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.inkMuted)
+
+                TextField("Search chats…", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .font(.editorialSans(12))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Color.surfaceElevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
+            .accessibilityIdentifier("ai.sidebar.search")
 
             Divider().overlay(PaperTheme.softLine)
 
@@ -98,11 +114,11 @@ struct AIConversationListView: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                 }
-                .background(Color.sidebarShade)
+                .background(Color.surfaceMuted)
                 .nextInteractiveKeyboardDismissal()
             }
         }
-        .background(Color.sidebarShade)
+        .background(Color.surfaceMuted)
         .modifier(CompactComposerInset(
             isCompact: isCompact,
             isResponding: isResponding,
@@ -132,15 +148,15 @@ struct AIConversationListView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            isSelected ? Color.surfaceElevated : Color.surface,
+            isSelected ? Color.surfaceAccentSelected.opacity(0.35) : Color.surfaceElevated,
             in: RoundedRectangle(cornerRadius: PaperTheme.cornerRadius, style: .continuous)
         )
         .overlay {
             RoundedRectangle(cornerRadius: PaperTheme.cornerRadius, style: .continuous)
-                .stroke(isSelected ? PaperTheme.emphasisLine : PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
+                .stroke(isSelected ? Color.selectionAccent.opacity(0.35) : PaperTheme.softLine, lineWidth: PaperTheme.borderWidth)
                 .allowsHitTesting(false)
         }
-        .shadow(color: isSelected ? PaperTheme.shadow.opacity(0.5) : PaperTheme.shadow, radius: 2, x: 0, y: 1)
+        .shadow(color: isSelected ? PaperTheme.shadow.opacity(0.4) : PaperTheme.shadow, radius: 2, x: 0, y: 1)
         .contentShape(RoundedRectangle(cornerRadius: PaperTheme.cornerRadius, style: .continuous))
     }
 

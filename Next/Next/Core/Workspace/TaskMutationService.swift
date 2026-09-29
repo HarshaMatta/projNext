@@ -49,12 +49,12 @@ final class TaskMutationService: TaskMutating {
         state: any WorkspaceStateApplying,
         parser: any MarkdownTaskParsing = MarkdownTaskParser(),
         worker: any VaultWorkering,
-        widgetCoordinator: any WidgetSnapshotCoordinating = AppWidgetSnapshotCoordinator.shared
+        widgetCoordinator: (any WidgetSnapshotCoordinating)? = nil
     ) {
         self.state = state
         self.parser = parser
         self.worker = worker
-        self.widgetCoordinator = widgetCoordinator
+        self.widgetCoordinator = widgetCoordinator ?? AppWidgetSnapshotCoordinator.shared
         Self.shared = self
     }
 

@@ -57,6 +57,13 @@ final class DashboardWidgetSettings: ObservableObject {
     private static let userDefaultsKey = "NextDashboardEnabledWidgets_v1"
 
     init() {
+        #if DEBUG
+        if LaunchQAHarness.isActive {
+            self.enabledWidgets = Set(DashboardWidgetType.allCases)
+            return
+        }
+        #endif
+
         if let data = UserDefaults.standard.data(forKey: Self.userDefaultsKey),
            let decoded = try? JSONDecoder().decode(Set<DashboardWidgetType>.self, from: data) {
             self.enabledWidgets = decoded

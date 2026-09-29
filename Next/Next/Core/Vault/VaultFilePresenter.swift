@@ -2,7 +2,7 @@ import Foundation
 
 /// Registers a directory presenter for each loaded vault and filters callbacks to
 /// the task ledgers currently reflected by the store.
-final class VaultFilePresenterManager: VaultFilePresentationManaging {
+nonisolated final class VaultFilePresenterManager: VaultFilePresentationManaging {
     private var presenter: VaultDirectoryPresenter?
 
     func present(
@@ -132,7 +132,7 @@ nonisolated final class VaultFilePresenterRegistry: @unchecked Sendable {
     }
 }
 
-private final class VaultDirectoryPresenter: NSObject, NSFilePresenter {
+nonisolated private final class VaultDirectoryPresenter: NSObject, NSFilePresenter, @unchecked Sendable {
     private let rootURL: URL
     private let stateLock = NSLock()
     private var ledgerURLs: Set<URL>

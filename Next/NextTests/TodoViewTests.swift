@@ -281,7 +281,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
     
     func testTodoViewDenseRowHeight() {
         let todoView = MacTodoView(store: store)
-        XCTAssertEqual(todoView.denseRowHeight, 30)
+        XCTAssertEqual(todoView.denseRowHeight, DesktopInteractionMetrics.todoRowHeight)
     }
     
     func testCheckboxTogglesCompletion() async throws {
@@ -410,6 +410,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
         }
     }
     
+    #if os(macOS)
     func testTodoProjectAccordionExpandCollapse() async throws {
         let fileURL = tempDir.appendingPathComponent("General.tasks.md")
         let task = try makeTask(rawLine: "- [ ] Task A", fileURL: fileURL)
@@ -427,6 +428,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
         
         XCTAssertTrue(todoView.expandedProjectGroups.contains("General"))
     }
+    #endif
     
     func testTodoQuickAddRowPresence() {
         let todoView = MacTodoView(store: store)
@@ -492,7 +494,7 @@ final class MacTodoAndScheduleTests: XCTestCase {
     
     func testDenseRowHeightMultiLineClamping() {
         let todoView = MacTodoView(store: store)
-        XCTAssertEqual(todoView.denseRowHeight, 30)
+        XCTAssertEqual(todoView.denseRowHeight, DesktopInteractionMetrics.todoRowHeight)
     }
     
     // MARK: - R3 Schedule Canvas (Tier 1: Feature Coverage)
@@ -619,7 +621,11 @@ final class MacTodoAndScheduleTests: XCTestCase {
                 .dynamicTypeSize(dynamicTypeSize)
         )
         renderer.scale = 1
+        #if os(macOS)
         return try XCTUnwrap(renderer.nsImage).size.height
+        #else
+        return try XCTUnwrap(renderer.uiImage).size.height
+        #endif
     }
 }
 
@@ -798,5 +804,17 @@ final class MacCrossFeatureAndScenariosTests: XCTestCase {
     func testScenario5VaultSynchronicityAndErrorTolerance() {
         let todo = MacTodoView(store: store)
         XCTAssertNotNil(todo)
+    }
+
+    func testDesktopAndMobileRootViewInstantiation() {
+        let desktopRoot = DesktopAppRootView(store: store)
+        let mobileRoot = MobileAppRootView(workspaceStore: store, walkthroughController: WalkthroughController())
+        let contentView = ContentView(workspaceStore: store, selectedTab: .constant(.todo))
+
+        XCTAssertNotNil(desktopRoot)
+        XCTAssertNotNil(mobileRoot)
+        XCTAssertNotNil(contentView)
+        XCTAssertEqual(DesktopAppRootView.sidebarMinimumWidth, 200)
+        XCTAssertEqual(DesktopAppRootView.inspectorIdealWidth, 340)
     }
 }

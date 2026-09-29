@@ -8,13 +8,14 @@ struct AIWorkspaceView: View {
     @Binding var isInConversation: Bool
     @EnvironmentObject private var appearanceController: AppearanceController
     @EnvironmentObject private var walkthroughController: WalkthroughController
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.workspaceLayoutMode) private var layoutMode
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var isInputFocused: Bool
     @State private var draftResetSeed = UUID()
     @State private var isImportingText = false
     @State private var compactNavigationPath: [UUID] = []
     @State private var responseTask: Task<Void, Never>?
+    @StateObject private var connectionCoordinator = AIConnectionCoordinator()
 
     init(
         aiWorkspaceStore: AIWorkspaceStore,
@@ -29,11 +30,7 @@ struct AIWorkspaceView: View {
     }
 
     private var isCompact: Bool {
-        #if os(macOS)
-        false
-        #else
-        horizontalSizeClass == .compact
-        #endif
+        layoutMode == .phone || layoutMode == .tabletNarrow || layoutMode == .tabletRegular
     }
 
     private var selectedConversation: Conversation? {
@@ -44,7 +41,6 @@ struct AIWorkspaceView: View {
         workspaceContent
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.canvas)
-        .accessibilityIdentifier("ai.workspace")
         .onChange(of: isInputFocused) { _, isFocused in
             isChatInputFocused = isFocused
         }
@@ -60,8 +56,17 @@ struct AIWorkspaceView: View {
                 aiWorkspaceStore.refreshExecutionMode()
             }
         }
+        .onChange(of: connectionCoordinator.state) { _, state in
+            switch state {
+            case .connected, .notConfigured, .enteringKey, .failed:
+                aiWorkspaceStore.refreshExecutionMode()
+            case .checkingAppleIntelligence, .validating:
+                break
+            }
+        }
         .onAppear {
             aiWorkspaceStore.refreshExecutionMode()
+            connectionCoordinator.prepare()
             if isCompact {
                 compactNavigationPath = []
                 isInConversation = false
@@ -87,47 +92,57 @@ struct AIWorkspaceView: View {
 
     private var workspaceContent: some View {
         VStack(spacing: 0) {
-            if !isCompact || compactNavigationPath.isEmpty {
-                WorkspaceHeader(
-                    title: "AI Chat",
-                    detail: isCompact ? nil : "Plan, review, and make changes with your approval."
-                ) {
-                    HeaderActionButton(
-                        systemName: "square.and.pencil",
-                        accessibilityLabel: "New Chat",
-                        isDisabled: !aiWorkspaceStore.isAIAvailable,
-                        action: startNewConversation
-                    )
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
-                    .help("New Chat (⇧⌘N)")
+            if isCompact || !aiWorkspaceStore.isAIAvailable {
+                if !isCompact || compactNavigationPath.isEmpty {
+                    WorkspaceHeader(
+                        title: "AI Chat",
+                        detail: nil
+                    ) {
+                        if aiWorkspaceStore.isAIAvailable {
+                            HeaderActionButton(
+                                systemName: "square.and.pencil",
+                                accessibilityLabel: "New Chat",
+                                action: startNewConversation
+                            )
+                            .keyboardShortcut("n", modifiers: [.command, .shift])
+                            .help("New Chat (⇧⌘N)")
 
-                    HeaderActionButton(
-                        systemName: "doc.badge.plus",
-                        accessibilityLabel: "Attach text or Markdown",
-                        isDisabled: !aiWorkspaceStore.isAIAvailable,
-                        action: { isImportingText = true }
-                    )
-                    .help("Attach text or Markdown (.txt or .md)")
+                            HeaderActionButton(
+                                systemName: "doc.badge.plus",
+                                accessibilityLabel: "Attach text or Markdown",
+                                action: { isImportingText = true }
+                            )
+                            .help("Attach text or Markdown (.txt or .md)")
+                        }
 
-                    AppearanceSettingsButton()
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, isCompact ? 14 : 16)
-                .padding(.bottom, isCompact ? 8 : 10)
-                .fixedSize(horizontal: false, vertical: true)
-                .layoutPriority(3)
-                .accessibilityIdentifier("ai.header")
-            }
-
-            if !isCompact || compactNavigationPath.isEmpty {
-                privacyBanner
-                    .padding(.bottom, 8)
+                        AppearanceSettingsButton()
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, isCompact ? 14 : 16)
+                    .padding(.bottom, isCompact ? 8 : 10)
                     .fixedSize(horizontal: false, vertical: true)
                     .layoutPriority(3)
+                    .accessibilityIdentifier("ai.header")
+                }
+
+                if !aiWorkspaceStore.isAIAvailable {
+                    privacyBanner
+                        .padding(.bottom, 8)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .layoutPriority(3)
+                }
             }
 
             Group {
-                if isCompact {
+                if !aiWorkspaceStore.isAIAvailable {
+                    ScrollView {
+                        AIConnectionAssistantView(coordinator: connectionCoordinator)
+                            .frame(maxWidth: .infinity, alignment: .top)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 20)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if isCompact {
                     compactBody
                 } else {
                     regularBody
@@ -161,7 +176,7 @@ struct AIWorkspaceView: View {
                 .font(.system(size: 11, weight: .medium))
             Text(privacyBannerText)
                 .font(.editorialSans(11, weight: .medium))
-                .lineLimit(1)
+                .lineLimit(isCompact ? 2 : 1)
         }
         .foregroundStyle(privacyBannerColor)
         .padding(.horizontal, 12)
@@ -198,7 +213,7 @@ struct AIWorkspaceView: View {
     }
 
     private var regularBody: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 16) {
             AIConversationListView(
                 conversations: aiWorkspaceStore.conversations,
                 workspaceStore: workspaceStore,
@@ -215,29 +230,18 @@ struct AIWorkspaceView: View {
             )
             .frame(
                 minWidth: AIWorkspaceLayout.minimumSidebarWidth,
-                idealWidth: 320,
-                maxWidth: AIWorkspaceLayout.maximumSidebarWidth
+                idealWidth: 290,
+                maxWidth: 340
             )
-            .background(Color.sidebarShade)
-            .overlay(
-                Rectangle()
-                    .fill(PaperTheme.softLine)
-                    .frame(width: 0.5),
-                alignment: .trailing
-            )
-            .overlay(alignment: .trailing) {
-                LinearGradient(
-                    colors: [Color.clear, PaperTheme.shadow.opacity(0.55)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-                .frame(width: PaperTheme.sidebarInsetShadowRadius)
-                .allowsHitTesting(false)
-            }
+            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine, shadow: false)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             detailPanel
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.softLine, shadow: false)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .padding(16)
     }
 
     private var compactBody: some View {

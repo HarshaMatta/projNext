@@ -1,0 +1,35 @@
+NEXT FOR macOS — APP REVIEW NOTES
+
+Next is a local-first task and planning app. No account is required.
+
+FIRST LAUNCH
+1. Launch Next. A visible main window opens with “Choose workspace folder.”
+2. Select any writable local folder. An empty folder is supported; Next creates its Markdown workspace files there.
+3. If the folder picker is cancelled, the app remains responsive and explains that a workspace folder is still required.
+
+MENU BAR TOOL
+The checkmark-circle status item opens a transient task popover without bringing Next’s document window forward.
+
+Task rows and their circular checkboxes are interactive. Selecting a task provides visible feedback; clicking its checkbox immediately toggles completion.
+
+“Open Next” closes the popover, activates Next, opens Today, and supports all of these states:
+- Main window already visible
+- Main window behind another application
+- Main window minimized
+- Main window previously closed with Command-W
+
+CALENDAR
+Calendar access is optional and read-only. Select the Calendar button in Schedule to display existing events as busy time. If access is denied, Next continues scheduling tasks normally and offers a button to open the Calendar privacy pane in System Settings.
+
+OPTIONAL AI
+AI is not required to use task, dashboard, schedule, menu-bar, widget, or workspace features.
+
+On first opening AI Chat, Next checks whether Apple Intelligence is available. A compatible configured Mac can select “Use Apple Intelligence.” Otherwise, the user may connect Anthropic, OpenAI, or Google Gemini with their own API key. Keys are validated directly with the selected provider and stored in the system Keychain only after successful validation.
+
+When no AI source is available, Next presents this connection assistant instead of displaying nonfunctional prompt controls.
+
+PRIVACY AND SUPPORT
+Privacy Policy: https://harshamatta.github.io/projNext/privacy/
+Support: https://harshamatta.github.io/projNext/support/
+
+These links are also available from Next Settings.
