@@ -25,12 +25,24 @@ The clean demo Markdown vault is included in this repository at:
 * Direct directory: [`dev-vault-fixtures/app-store-demo/`](../dev-vault-fixtures/app-store-demo/)
 * Zipped bundle: [`launch-video/demo-workspace.zip`](./demo-workspace.zip)
 
-### 4. Running with Claude Code (One-Shot)
-To run the automated pipeline end-to-end, start Claude Code in the repository root:
+---
+
+## Running with Claude Code
+
+Start Claude Code in the project root:
 ```bash
 claude
 ```
-Then copy and paste the prompt in [`ONE_SHOT_PROMPT.txt`](./ONE_SHOT_PROMPT.txt) (or run `cat launch-video/ONE_SHOT_PROMPT.txt | pbcopy`).
+
+### Step 1: Pre-Flight Check (Inspect first, no edits)
+To inspect the environment, check permissions, verify the macOS build, and see where the project currently stands:
+👉 Copy the prompt from [`INITIAL_CHECK_PROMPT.txt`](./INITIAL_CHECK_PROMPT.txt)  
+*(or run `cat launch-video/INITIAL_CHECK_PROMPT.txt | pbcopy`)*
+
+### Step 2: Full Autonomous Execution (One-Shot)
+Once pre-flight passes, trigger the autonomous build, recording, and Remotion rendering pipeline:
+👉 Copy the prompt from [`ONE_SHOT_PROMPT.txt`](./ONE_SHOT_PROMPT.txt)  
+*(or run `cat launch-video/ONE_SHOT_PROMPT.txt | pbcopy`)*
 
 ---
 
@@ -38,7 +50,8 @@ Then copy and paste the prompt in [`ONE_SHOT_PROMPT.txt`](./ONE_SHOT_PROMPT.txt)
 
 * [`PLAN.md`](./PLAN.md) — The master specification: goals, constraints, storyboard, contracts, and phased execution steps.
 * [`AGENTS.md`](./AGENTS.md) — Agent operating rules and constraints.
-* [`ONE_SHOT_PROMPT.txt`](./ONE_SHOT_PROMPT.txt) — Ready-to-use prompt for Claude Code.
+* [`INITIAL_CHECK_PROMPT.txt`](./INITIAL_CHECK_PROMPT.txt) — Read-only environment, permission, and build sanity check.
+* [`ONE_SHOT_PROMPT.txt`](./ONE_SHOT_PROMPT.txt) — Full autonomous execution prompt.
 * [`copy.json`](./copy.json) — On-screen overlay copy, timing, and end-card text.
 * [`driver/`](./driver/) — Swift automation package driving the real app via accessibility APIs and capturing via ScreenCaptureKit.
 * [`scenes/`](./scenes/) — JSON driver scripts for each shot (01_quick_capture, 02_drag_to_schedule, 03_ai_plan, 04_markdown_reveal).

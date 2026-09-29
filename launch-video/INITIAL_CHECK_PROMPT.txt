@@ -1,0 +1,21 @@
+Read launch-video/AGENTS.md and launch-video/PLAN.md thoroughly.
+
+Perform an initial pre-flight check and codebase inspection for the Next Launch Video project. Do not make any code changes, edits, or begin phase execution yet.
+
+Inspect and report on the following:
+1. Environment & Tools:
+   - Check Xcode, Command Line Tools, and Swift compiler versions.
+   - Check Node.js version (verify Node 20+) and npm.
+   - Check if ffmpeg and ffprobe are available.
+   - Check Python 3 and verify if numpy and scipy are installed.
+2. System Permissions:
+   - Verify whether this process has macOS Accessibility and Screen Recording permissions. Provide specific System Settings instructions if anything is missing.
+3. Build Sanity:
+   - Run a test build for macOS:
+     `xcodebuild -project Next/Next.xcodeproj -scheme Next -destination "platform=macOS" CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build`
+   - Confirm it compiles cleanly.
+4. Current Pipeline Status:
+   - Read launch-video/notes/phase-0-setup.md and inspect launch-video/notes/phase-1/.
+   - State what has been verified, what is currently in progress, and what Phase 1 will do when executed.
+
+Provide a concise summary report with a clear [READY TO EXECUTE] or [ACTION NEEDED] status.
