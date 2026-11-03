@@ -1,0 +1,26 @@
+name: Next V2 coordination checks
+on:
+  pull_request:
+    paths:
+      - 'planning/next-v2/**'
+      - 'tools/next_progress.py'
+      - 'tools/tests/**'
+      - '.github/workflows/next-v2-coordination.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'planning/next-v2/**'
+      - 'tools/next_progress.py'
+      - 'tools/tests/**'
+      - '.github/workflows/next-v2-coordination.yml'
+permissions:
+  contents: read
+jobs:
+  coordination:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tools/tests -v

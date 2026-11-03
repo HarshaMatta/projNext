@@ -1,3 +1,5 @@
+> **V2 planning update (2026-11-03):** For the structured-storage and assistant-integration rebuild, start at [the Next V2 delivery hub](planning/next-v2/README.md). This document is retained as historical context; its checkboxes are not the live V2 progress tracker.
+
 # Start Here: Next’s 2–3 Hour Test-and-Capture Session
 
 This is the working document. Do not begin with `TEST_CHECKLIST.md`; that file is the exhaustive reference.
@@ -176,3 +178,4 @@ Then create the first deck draft in this order:
 8. Technical depth and transparent preview roadmap.
 
 Do not wait for every feature to work before drafting. Build the deck from `Showcase` items and use carefully labeled `Preview` items to communicate ambition.
+

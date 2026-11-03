@@ -1,0 +1,775 @@
+{
+  "schema_version": 1,
+  "project": "Next V2",
+  "created": "2026-11-03",
+  "tasks": [
+    {
+      "id": "NX-000",
+      "phase": "P0",
+      "title": "Approve delivery plan and coordination system",
+      "lane": "integration",
+      "depends_on": [],
+      "resources": [
+        "planning-contract"
+      ],
+      "steps": [
+        "Review scope, state machine, and coordinator tests",
+        "Approve architecture decisions or record amendments",
+        "Merge the planning PR and record the resulting main SHA"
+      ],
+      "acceptance": [
+        "Plan and collaboration commands are reviewed",
+        "Coordination tests pass",
+        "Planning PR merged; reviewer records main commit evidence"
+      ]
+    },
+    {
+      "id": "NX-001",
+      "phase": "P0",
+      "title": "Capture V1 baseline and migration fixtures",
+      "lane": "native",
+      "depends_on": [
+        "NX-000"
+      ],
+      "resources": [
+        "native-baseline"
+      ],
+      "steps": [
+        "Inventory current feature entry points and identify direct vault writes",
+        "Create synthetic vault fixtures including duplicates, Unicode, recurrence, nested tasks, malformed metadata and multiple projects",
+        "Record build commands and existing failures on a Mac"
+      ],
+      "acceptance": [
+        "No personal vault contents in fixtures",
+        "iOS and macOS baseline results include exact commit/toolchain",
+        "Mapping covers tasks, projects, notes and scheduling fields"
+      ]
+    },
+    {
+      "id": "NX-002",
+      "phase": "P0",
+      "title": "Verify ChatGPT connector and automation capabilities",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-000"
+      ],
+      "resources": [
+        "chatgpt-spike"
+      ],
+      "steps": [
+        "Use a disposable Next-compatible test endpoint",
+        "Test interactive reads/writes, recurring chat execution, permission persistence and context boundaries",
+        "Record exact account/plan/surface and dated results"
+      ],
+      "acceptance": [
+        "Interactive create/update receipts captured",
+        "Scheduled run tested with native Next closed",
+        "Approval-blocked and inaccessible-context cases documented",
+        "No claim of account-wide chat access without direct evidence"
+      ]
+    },
+    {
+      "id": "NX-003",
+      "phase": "P0",
+      "title": "Verify Meta Muse connector route",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-000"
+      ],
+      "resources": [
+        "muse-spike"
+      ],
+      "steps": [
+        "Review developer submission requirements",
+        "Request testing access where necessary and use synthetic tracker data",
+        "Test persistent ordinary-write permission and a background run"
+      ],
+      "acceptance": [
+        "Consumer Muse distinguished from Muse Code",
+        "Connector review/access status recorded",
+        "Scheduled run either evidenced or explicitly blocked",
+        "No invented API for invoking personal chats"
+      ]
+    },
+    {
+      "id": "NX-004",
+      "phase": "P0",
+      "title": "Verify Gemini and Apple capability boundaries",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-000"
+      ],
+      "resources": [
+        "gemini-spike",
+        "apple-spike"
+      ],
+      "steps": [
+        "Test Gemini custom MCP write confirmation and scheduled behavior",
+        "Prototype a time-triggered Shortcut using explicit source data and a test App Intent",
+        "Test locked-device and unavailable-model outcomes"
+      ],
+      "acceptance": [
+        "Gemini manual-confirmation behavior recorded",
+        "Apple inputs and device requirements listed",
+        "Each claimed mode has dated receipts or remains unverified",
+        "Account/OS/region limitations documented"
+      ]
+    },
+    {
+      "id": "NX-005",
+      "phase": "P0",
+      "title": "Freeze domain, API and sync contracts",
+      "lane": "architecture",
+      "depends_on": [
+        "NX-000",
+        "NX-001"
+      ],
+      "resources": [
+        "domain-contract",
+        "api-contract",
+        "sync-contract"
+      ],
+      "steps": [
+        "Write ADRs for authority, database, auth and native persistence choices",
+        "Specify task/session/project/source/change/proposal/connection records",
+        "Define versions, cursors, request keys, errors, dates, recurrence and deletion semantics"
+      ],
+      "acceptance": [
+        "OpenAPI or equivalent contract checked in",
+        "Contract examples cover duplicate requests and stale edits",
+        "Task deadline separate from work sessions",
+        "Server authority and offline conflict policy accepted"
+      ]
+    },
+    {
+      "id": "NX-006",
+      "phase": "P0",
+      "title": "Establish native, backend and contract CI",
+      "lane": "quality",
+      "depends_on": [
+        "NX-000",
+        "NX-001"
+      ],
+      "resources": [
+        "ci-config"
+      ],
+      "steps": [
+        "Add macOS and simulator jobs using supported pinned toolchains",
+        "Add backend/contract checks after stack choice with deterministic fixtures",
+        "Keep provider experiments separate from normal CI"
+      ],
+      "acceptance": [
+        "Fresh checkout build instructions verified",
+        "Actual production code tested, not test-only stand-ins",
+        "Secret-free unit jobs and explicit integration-test requirements",
+        "Required-check configuration instructions recorded"
+      ]
+    },
+    {
+      "id": "NX-010",
+      "phase": "P1",
+      "title": "Implement relational schema and migrations",
+      "lane": "backend",
+      "depends_on": [
+        "NX-005"
+      ],
+      "resources": [
+        "backend-schema"
+      ],
+      "steps": [
+        "Implement accounts/projects/tasks/work_sessions/source_refs/change_events/proposals/connections/sync_runs",
+        "Add foreign keys, per-account uniqueness and version counters",
+        "Add forward migrations and backup/restore rehearsal"
+      ],
+      "acceptance": [
+        "Schema matches frozen contract",
+        "Cross-account references rejected",
+        "Migration and restore tests pass",
+        "Dates and recurrence round-trip without string-format dependence"
+      ]
+    },
+    {
+      "id": "NX-011",
+      "phase": "P1",
+      "title": "Implement identity and connection authorization",
+      "lane": "backend",
+      "depends_on": [
+        "NX-005"
+      ],
+      "resources": [
+        "backend-auth"
+      ],
+      "steps": [
+        "Implement account sign-in and scoped connector authorization",
+        "Support token expiration/revocation and per-project scopes",
+        "Derive tenant identity on server; exclude tokens from logs"
+      ],
+      "acceptance": [
+        "Two-user isolation tests pass",
+        "Revoked/expired credentials cannot read or write",
+        "OAuth flow tested against first host",
+        "User-supplied account IDs cannot cross authorization boundary"
+      ]
+    },
+    {
+      "id": "NX-012",
+      "phase": "P1",
+      "title": "Implement transactional task mutation service",
+      "lane": "backend",
+      "depends_on": [
+        "NX-010",
+        "NX-011"
+      ],
+      "resources": [
+        "backend-task-service"
+      ],
+      "steps": [
+        "Implement batch create and explicit-field updates",
+        "Atomically store mutations, idempotency receipts and change events",
+        "Reject stale expected versions; enforce recurrence and completion invariants"
+      ],
+      "acceptance": [
+        "Repeated identical request returns same receipt and IDs",
+        "Same request key with different payload rejected",
+        "Partial batch failures leave no partial commit",
+        "Concurrent version race yields one success and one conflict"
+      ]
+    },
+    {
+      "id": "NX-013",
+      "phase": "P1",
+      "title": "Implement incremental sync and offline protocol",
+      "lane": "backend",
+      "depends_on": [
+        "NX-012"
+      ],
+      "resources": [
+        "backend-sync"
+      ],
+      "steps": [
+        "Implement ordered per-account change cursor and tombstones",
+        "Specify paging/high-water mark and expired-cursor resync",
+        "Support client operation IDs, acknowledgments and retry receipts"
+      ],
+      "acceptance": [
+        "Pagination loses no changes during concurrent writes",
+        "Offline creates retain identity after acknowledgment",
+        "Delete-versus-update conflict defined and tested",
+        "Resync cannot resurrect deleted tasks"
+      ]
+    },
+    {
+      "id": "NX-014",
+      "phase": "P1",
+      "title": "Implement provenance, proposals and sync-run receipts",
+      "lane": "backend",
+      "depends_on": [
+        "NX-012"
+      ],
+      "resources": [
+        "backend-proposals"
+      ],
+      "steps": [
+        "Store source identifiers and user-visible change history",
+        "Separate proposals from accepted tasks",
+        "Track success/no-change/partial/blocked/error runs"
+      ],
+      "acceptance": [
+        "Sources never grant authority outside connection scope",
+        "Absence from summary never means delete",
+        "Undo uses version checks and preserves later edits",
+        "Last successful run distinguished from last attempt"
+      ]
+    },
+    {
+      "id": "NX-020",
+      "phase": "P2",
+      "title": "Introduce native repository boundary and local database",
+      "lane": "native",
+      "depends_on": [
+        "NX-005"
+      ],
+      "resources": [
+        "native-repository"
+      ],
+      "steps": [
+        "Define repository protocols independent of Markdown",
+        "Implement local task/project/session persistence and schema versions",
+        "Provide in-memory repository for actual domain tests"
+      ],
+      "acceptance": [
+        "UI does not depend on line numbers or line hashes",
+        "Local restart preserves tasks and pending operations",
+        "Local migration tests pass",
+        "Synthetic repository supports schedule and task projections"
+      ]
+    },
+    {
+      "id": "NX-021",
+      "phase": "P2",
+      "title": "Build one-time vault importer",
+      "lane": "migration",
+      "depends_on": [
+        "NX-001",
+        "NX-020"
+      ],
+      "resources": [
+        "native-importer"
+      ],
+      "steps": [
+        "Map V1 fields and preserve opaque notes/unknown metadata in import report",
+        "Resolve duplicate IDs with deterministic per-import mapping",
+        "Implement preview, resumable import session and rollback of imported records"
+      ],
+      "acceptance": [
+        "Source files remain untouched",
+        "Counts and metadata reconciliation verified on fixtures",
+        "Rerun does not duplicate imported records",
+        "Malformed records reported individually; original data retained"
+      ]
+    },
+    {
+      "id": "NX-022",
+      "phase": "P2",
+      "title": "Connect native outbox and incremental sync",
+      "lane": "native",
+      "depends_on": [
+        "NX-013",
+        "NX-020"
+      ],
+      "resources": [
+        "native-sync"
+      ],
+      "steps": [
+        "Persist local operations before optimistic UI updates",
+        "Implement retry/backoff, version conflict handling and per-account cursors",
+        "Handle logout/account switching without mixing caches"
+      ],
+      "acceptance": [
+        "Edits survive app termination before upload",
+        "Offline edits reconcile deterministically",
+        "Account switching leaks no prior account tasks",
+        "Server failures remain visible with recoverable outbox entries"
+      ]
+    },
+    {
+      "id": "NX-023",
+      "phase": "P2",
+      "title": "Migrate task and project UI operations",
+      "lane": "native",
+      "depends_on": [
+        "NX-020",
+        "NX-021"
+      ],
+      "resources": [
+        "native-task-ui"
+      ],
+      "steps": [
+        "Route capture/edit/move/reorder/delete through repository",
+        "Replace persistence-specific model fields at UI boundary",
+        "Retain accessibility, keyboard navigation and hierarchy"
+      ],
+      "acceptance": [
+        "Task workflows persist across relaunch",
+        "No V2 task UI path writes Markdown",
+        "Reordering uses stable explicit order",
+        "Optimistic failure reverses only affected operation"
+      ]
+    },
+    {
+      "id": "NX-024",
+      "phase": "P2",
+      "title": "Migrate scheduling and recurrence",
+      "lane": "native",
+      "depends_on": [
+        "NX-005",
+        "NX-020",
+        "NX-012"
+      ],
+      "resources": [
+        "native-schedule"
+      ],
+      "steps": [
+        "Model separate work sessions and task deadlines",
+        "Adapt solver, availability and conflict validation",
+        "Share recurring-completion rules across UI, API and intents"
+      ],
+      "acceptance": [
+        "One task supports multiple sessions",
+        "Moving a session never changes deadline",
+        "Recurring completion creates exactly one next occurrence",
+        "DST, timezone, overdue and midnight scenarios tested"
+      ]
+    },
+    {
+      "id": "NX-025",
+      "phase": "P2",
+      "title": "Migrate widgets, intents and projections",
+      "lane": "native",
+      "depends_on": [
+        "NX-022",
+        "NX-023",
+        "NX-024"
+      ],
+      "resources": [
+        "native-integrations"
+      ],
+      "steps": [
+        "Replace vault-reading intents and snapshots with repository interfaces",
+        "Correct set-completed versus toggle semantics",
+        "Register only supported widgets and test shipped targets"
+      ],
+      "acceptance": [
+        "Widget state refreshes after connector and intent edits",
+        "Intent completion shares recurrence behavior",
+        "Read/write permissions work from extension contexts",
+        "Unsupported integrations are labeled, not advertised as complete"
+      ]
+    },
+    {
+      "id": "NX-026",
+      "phase": "P2",
+      "title": "Remove Markdown runtime dependencies",
+      "lane": "native",
+      "depends_on": [
+        "NX-021",
+        "NX-023",
+        "NX-024",
+        "NX-025"
+      ],
+      "resources": [
+        "native-vault-removal"
+      ],
+      "steps": [
+        "Remove task-write engines and bookmark-only onboarding from V2 paths",
+        "Retain importer in isolated legacy module",
+        "Update user documentation and persistence tests"
+      ],
+      "acceptance": [
+        "Static scan finds no V2 task writes to .md",
+        "New install works without selecting a folder",
+        "Existing-user import and rollback rehearsal passes",
+        "V1 archive preserved in git; no user files deleted"
+      ]
+    },
+    {
+      "id": "NX-030",
+      "phase": "P3",
+      "title": "Build hosted MCP adapter",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-011",
+        "NX-012",
+        "NX-014"
+      ],
+      "resources": [
+        "mcp-core"
+      ],
+      "steps": [
+        "Expose list_tasks/get_changes/create_tasks/update_task/record_sync_result",
+        "Implement host-compatible OAuth and truthful read/write annotations",
+        "Return stable receipts and structured conflict errors"
+      ],
+      "acceptance": [
+        "MCP Inspector contract checks pass",
+        "Adapter uses shared service, not direct database bypass",
+        "Two-user tool isolation and revocation tested",
+        "Batch size/time limits and schema validation enforced"
+      ]
+    },
+    {
+      "id": "NX-031",
+      "phase": "P3",
+      "title": "Ship ChatGPT interactive connector",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-002",
+        "NX-030"
+      ],
+      "resources": [
+        "chatgpt-connector"
+      ],
+      "steps": [
+        "Connect Next in eligible account environment",
+        "Test capture, update, completion and read-after-write",
+        "Provide setup instructions and fallback for unavailable accounts"
+      ],
+      "acceptance": [
+        "Real tool receipts map to tasks in native Next",
+        "Repeated conversation request deduplicates",
+        "Approval and scope behavior documented",
+        "No success message before persisted receipt"
+      ]
+    },
+    {
+      "id": "NX-032",
+      "phase": "P3",
+      "title": "Ship Muse connector integration",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-003",
+        "NX-030"
+      ],
+      "resources": [
+        "muse-connector"
+      ],
+      "steps": [
+        "Prepare review submission and test account",
+        "Implement requirements discovered in spike",
+        "Connect tracker-based task updates with explicit source IDs"
+      ],
+      "acceptance": [
+        "Review status and distribution limits visible",
+        "Interactive updates verified against backend",
+        "Permission revocation and repeat requests tested",
+        "Blocked review keeps task blocked, never marked done"
+      ]
+    },
+    {
+      "id": "NX-033",
+      "phase": "P3",
+      "title": "Ship Gemini confirmation-aware integration",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-004",
+        "NX-030"
+      ],
+      "resources": [
+        "gemini-connector"
+      ],
+      "steps": [
+        "Connect hosted MCP endpoint",
+        "Implement setup and explicit confirmation-aware UX",
+        "Test scheduled proposal behavior without hiding writes as reads"
+      ],
+      "acceptance": [
+        "Confirmed writes reach native app",
+        "Declined writes make no changes",
+        "No unattended-autofill promise without new evidence",
+        "Eligibility restrictions appear in setup"
+      ]
+    },
+    {
+      "id": "NX-034",
+      "phase": "P3",
+      "title": "Ship Apple Shortcuts integration",
+      "lane": "native",
+      "depends_on": [
+        "NX-004",
+        "NX-025"
+      ],
+      "resources": [
+        "apple-connector"
+      ],
+      "steps": [
+        "Expose batch update and change-read App Intents",
+        "Provide shortcut recipe with explicit inputs and model output validation",
+        "Test foreground, time-triggered and locked-device execution"
+      ],
+      "acceptance": [
+        "Malformed model results rejected safely",
+        "Three daily triggers either tested or limitations documented",
+        "No assumed access to global Siri/chat history",
+        "Device/model permission failures have clear recovery"
+      ]
+    },
+    {
+      "id": "NX-040",
+      "phase": "P4",
+      "title": "Build run scheduling and connector health UX",
+      "lane": "backend",
+      "depends_on": [
+        "NX-014",
+        "NX-030"
+      ],
+      "resources": [
+        "backend-runs"
+      ],
+      "steps": [
+        "Represent cadence, timezone, next attempt and last successful result",
+        "Distinguish host-managed schedules from Next-managed jobs",
+        "Implement retry/timeout state and stale-connection alerts"
+      ],
+      "acceptance": [
+        "Three local-time daily slots survive DST policy",
+        "Failed run is not reported as no changes",
+        "Host-managed schedules never falsely shown as installed",
+        "Run IDs correlate connector receipts and app display"
+      ]
+    },
+    {
+      "id": "NX-041",
+      "phase": "P4",
+      "title": "Validate ChatGPT scheduled and event-triggered updates",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-031",
+        "NX-040"
+      ],
+      "resources": [
+        "chatgpt-automation"
+      ],
+      "steps": [
+        "Test scheduled chat with Next closed across multiple runs",
+        "Test permissions after refresh/re-authentication",
+        "Prototype subscribed review_requested event only on supported surfaces"
+      ],
+      "acceptance": [
+        "At least 9 scheduled attempts have recorded outcomes",
+        "Context coverage and approval behavior explicit",
+        "Event retry does not duplicate changes",
+        "Unsupported mode disabled without blocking interactive mode"
+      ]
+    },
+    {
+      "id": "NX-042",
+      "phase": "P4",
+      "title": "Validate Muse scheduled tracker updates",
+      "lane": "connectors",
+      "depends_on": [
+        "NX-032",
+        "NX-040"
+      ],
+      "resources": [
+        "muse-automation"
+      ],
+      "steps": [
+        "Authorize ordinary writes in approved scope",
+        "Schedule tracker reconciliation and run while app closed",
+        "Test credential revocation and incomplete source coverage"
+      ],
+      "acceptance": [
+        "At least 9 attempts logged with receipts or failures",
+        "Tracker IDs map to stable Next IDs",
+        "No unsupported consumer API assumptions",
+        "Unattended claim requires observed approval-free runs"
+      ]
+    },
+    {
+      "id": "NX-043",
+      "phase": "P4",
+      "title": "Implement reconciliation and user correction",
+      "lane": "product",
+      "depends_on": [
+        "NX-014",
+        "NX-022",
+        "NX-040"
+      ],
+      "resources": [
+        "native-review-ui"
+      ],
+      "steps": [
+        "Build change summary, source links and conflict inbox",
+        "Offer per-connection auto-add versus proposal preference",
+        "Keep user edits authoritative unless explicitly changed with current version"
+      ],
+      "acceptance": [
+        "Conflicting deadlines remain visible for resolution",
+        "Undo preserves newer changes",
+        "User sees source and last successful sync",
+        "Deletion and completion never inferred from omission"
+      ]
+    },
+    {
+      "id": "NX-050",
+      "phase": "P5",
+      "title": "Exercise data integrity and security integration matrix",
+      "lane": "quality",
+      "depends_on": [
+        "NX-006",
+        "NX-022",
+        "NX-030",
+        "NX-043"
+      ],
+      "resources": [
+        "integration-tests"
+      ],
+      "steps": [
+        "Run two-client/two-assistant race and retry matrix",
+        "Inject write failure, offline restart, stale cursor, revoked token and malformed tool args",
+        "Run real service tests with isolated disposable accounts"
+      ],
+      "acceptance": [
+        "No cross-account read/write",
+        "Zero duplicates across repeated operation IDs",
+        "No lost acknowledged writes in crash/reconnect tests",
+        "Reports include commit IDs and reproducible commands"
+      ]
+    },
+    {
+      "id": "NX-051",
+      "phase": "P5",
+      "title": "Prepare operations and incident recovery",
+      "lane": "operations",
+      "depends_on": [
+        "NX-010",
+        "NX-040"
+      ],
+      "resources": [
+        "operations"
+      ],
+      "steps": [
+        "Document backup retention/restore and connection revocation",
+        "Add redacted structured logs and run metrics",
+        "Rehearse backend outage and rollback; establish pilot cost ceiling"
+      ],
+      "acceptance": [
+        "Restore rehearsal records actual recovery time/data gap",
+        "No credentials or full chat transcripts in logs",
+        "Alert and owner routing documented",
+        "API model usage distinguished from host subscription usage"
+      ]
+    },
+    {
+      "id": "NX-052",
+      "phase": "P5",
+      "title": "Run small closed pilot",
+      "lane": "product",
+      "depends_on": [
+        "NX-026",
+        "NX-031",
+        "NX-041",
+        "NX-043",
+        "NX-050",
+        "NX-051"
+      ],
+      "resources": [
+        "pilot"
+      ],
+      "steps": [
+        "Recruit consenting testers and disclose verified capability matrix",
+        "Observe capture quality and repeated daily reconciliation",
+        "Record missed/duplicate tasks, corrections, latency and onboarding friction"
+      ],
+      "acceptance": [
+        "One connector meets release gate with native app closed",
+        "No unresolved critical data-loss or isolation bugs",
+        "Pilot outcomes recorded without fabricated adoption metrics",
+        "Other providers may remain explicitly beta/blocked"
+      ]
+    },
+    {
+      "id": "NX-053",
+      "phase": "P5",
+      "title": "Release V2 and archive V1 operating instructions",
+      "lane": "integration",
+      "depends_on": [
+        "NX-052"
+      ],
+      "resources": [
+        "release"
+      ],
+      "steps": [
+        "Finalize migration guide, release notes and support instructions",
+        "Verify distribution requirements and approved provider claims",
+        "Tag release and record deployment/build identities"
+      ],
+      "acceptance": [
+        "Release checklist signed by human release owner",
+        "Migration and restore instructions available",
+        "Public claims match tested provider modes",
+        "All critical blockers closed or release stopped"
+      ]
+    }
+  ]
+}

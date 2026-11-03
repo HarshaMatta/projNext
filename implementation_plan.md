@@ -1,3 +1,5 @@
+> **V2 planning update (2026-11-03):** For the structured-storage and assistant-integration rebuild, start at [the Next V2 delivery hub](planning/next-v2/README.md). This document is retained as historical context; its checkboxes are not the live V2 progress tracker.
+
 # Local-First Vault Calendar Refactor Plan
 
 ## Scope
@@ -86,3 +88,4 @@
 - Build output still emits environment warnings around CoreSimulator, provisioning, and AppIntents metadata, but the final generic macOS, iOS, and visionOS builds succeed.
 - The AI layer is scaffold-only in this pass. It supports proposal gating and local persistence, but not a real remote model runtime.
 - Manual UI testing was not completed in this pass; verification is compile-based plus code-path review.
+
