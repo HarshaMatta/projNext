@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
+  "revision": 2,
+  "event_ids": [
+    "b2158d7f-4020-45d0-8307-0ad763061d62",
+    "db76d9d3-2bf3-4b07-8123-1c43c18aada8"
+  ],
+  "tasks": {
+    "NX-000": {
+      "status": "in_review",
+      "owner": "HarshaMatta:codex-plan",
+      "lease_until": null,
+      "branch": "plan/next-v2-delivery",
+      "next_action": "Review plan and coordination protocol; record remote smoke test and merge PR before acceptance",
+      "blocker": "",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/1",
+        "https://github.com/HarshaMatta/projNext/commit/d5a3e10c057da62a4a3f364b6b414225ea052153"
+      ],
+      "updated_at": "2026-11-03T19:52:18.136471Z",
+      "reviewer": null
+    },
+    "NX-001": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-002": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-003": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-004": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-005": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-006": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-010": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-011": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-012": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-013": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-014": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-020": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-021": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-022": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-023": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-024": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-025": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-026": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-030": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-031": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-032": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-033": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-034": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-040": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-041": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-042": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-043": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-050": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-051": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-052": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-053": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    }
+  }
+}
