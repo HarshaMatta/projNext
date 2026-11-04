@@ -1,0 +1,43 @@
+name: Next V2 selected native checks (manual draft)
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_full:
+        description: Also run the full macOS suite (known runner crashes remain failures)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-v2-native
+  cancel-in-progress: false
+
+jobs:
+  selected-native-checks:
+    # Prerequisite: a maintainer-configured runner carrying all these labels.
+    # Repository runners API reported zero self-hosted runners on 2026-11-04.
+    # No hosted-image availability of Xcode 27.1 is assumed or verified.
+    runs-on: [self-hosted, macOS, ARM64, next-v2-xcode-27-1]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run selected checks with retained failure evidence
+        shell: bash
+        env:
+          INCLUDE_FULL: ${{ inputs.include_full }}
+        run: |
+          arguments=(--output-dir "$RUNNER_TEMP/next-v2-native-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
+          if [[ "$INCLUDE_FULL" == "true" ]]; then arguments+=(--include-full); fi
+          python3 tools/native_checks.py "${arguments[@]}"
+      - name: Retain logs, reports and xcresults even when checks fail
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-v2-selected-native-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/next-v2-native-${{ github.run_id }}-${{ github.run_attempt }}/artifacts
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
