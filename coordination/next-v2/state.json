@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 16,
+  "revision": 17,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -18,7 +18,8 @@
     "aac3150f-74e1-428c-95e0-22c41a32b00e",
     "f3db2c93-2805-42f3-86bf-95072553f9e2",
     "9df2c6e8-8985-4116-b1f6-a340b8008ec8",
-    "ecb237fd-bcad-4f3e-b7b0-bc1795e69810"
+    "ecb237fd-bcad-4f3e-b7b0-bc1795e69810",
+    "c2b815be-c124-4178-8c28-b5eb4d1095a0"
   ],
   "tasks": {
     "NX-000": {
@@ -102,12 +103,15 @@
     "NX-006": {
       "status": "in_progress",
       "owner": "HarshaMatta:overnight-ci-20261104",
-      "lease_until": "2026-11-04T16:47:52.192930Z",
+      "lease_until": "2026-11-04T17:58:04.987033Z",
       "branch": "codex/next-v2-native-ci-draft",
-      "next_action": "Prepare reproducible native checks and draft CI from verified baseline; preserve full mac runner crashes and unsupported iOS tests",
+      "next_action": "Review draft PR5; maintainer selects/configures native runner and agrees required-check rollout after actual CI evidence; complete backend/contract checks after NX005 stack/contracts.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-04T13:47:52.192930Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/5",
+        "https://github.com/HarshaMatta/projNext/commit/564e12a816a490a8a1e20670750ed063115e5c6e"
+      ],
+      "updated_at": "2026-11-04T13:58:04.987033Z",
       "reviewer": null
     },
     "NX-010": {

@@ -1,0 +1,16 @@
+{
+  "id": "c2b815be-c124-4178-8c28-b5eb4d1095a0",
+  "task": "NX-006",
+  "action": "note",
+  "actor": "HarshaMatta:overnight-ci-20261104",
+  "branch": null,
+  "next_action": "Review draft PR5; maintainer selects/configures native runner and agrees required-check rollout after actual CI evidence; complete backend/contract checks after NX005 stack/contracts.",
+  "note": "Draft PR5: local bounded native runner verified at564e12a, focused8/Core4/iOScompile passed.23 Python tests pass. Manual CI proposal only; zero configured native runners, no native Actions dispatch, full mac crashes and unsupported iOS tests remain explicit; backend/contract CI pendingNX005.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/5",
+    "https://github.com/HarshaMatta/projNext/commit/564e12a816a490a8a1e20670750ed063115e5c6e"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T13:58:04.987033Z",
+  "revision": 17
+}
