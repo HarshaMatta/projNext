@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 8,
+  "revision": 9,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -10,7 +10,8 @@
     "8aea032b-9867-4113-9eae-25fcc533788f",
     "467b4bec-2102-4c6f-ace6-63ec3ac06b9f",
     "6ab4999f-fd79-456a-8f96-9e332a834b82",
-    "ced4e229-5427-4cd6-b09d-e92fad196d30"
+    "ced4e229-5427-4cd6-b09d-e92fad196d30",
+    "a0b08dfb-ee44-4743-ac48-c23f08713b04"
   ],
   "tasks": {
     "NX-000": {
@@ -41,16 +42,16 @@
       "reviewer": null
     },
     "NX-002": {
-      "status": "blocked",
-      "owner": "HarshaMatta:overnight-integration-20261104",
-      "lease_until": "2026-11-04T12:46:49.281656Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-v2-chatgpt-spike",
-      "next_action": "Review PR 3 investigation; resume experiment after authorized endpoint and target-account connection are available",
-      "blocker": "No disposable Next MCP endpoint or target-account Next plugin connection available; live write and scheduled receipts remain unverified",
+      "next_action": "Partial evidence and exact synthetic experiment are in PR 3, commit 1c4a0e674ec9bc4fd4ceb8c48ac3c847c7c1c4e4; provide an authorized disposable endpoint and ChatGPT Work web Next connection, then run interactive and scheduled cases with receipts",
+      "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/3"
       ],
-      "updated_at": "2026-11-04T08:46:49.281656Z",
+      "updated_at": "2026-11-04T08:46:52.456164Z",
       "reviewer": null
     },
     "NX-003": {
