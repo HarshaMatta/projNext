@@ -1,0 +1,15 @@
+{
+  "id": "1ef80385-1680-4c25-b3b5-f1b63de7ec9c",
+  "task": "NX-001",
+  "action": "note",
+  "actor": "HarshaMatta:overnight-native-20261104",
+  "branch": null,
+  "next_action": "Run targeted and full macOS baselines, then iOS app build and test-support baseline; attach exact logs and xcresults.",
+  "note": "V1 field/writer inventory and synthetic fixtures committed at f5deb20. Hosted startup migration/bookmark isolation reviewed; targeted macOS test preflight confirmed hosted detection. Final committed-SHA native validation now running.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/f5deb20"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T08:53:59.208561Z",
+  "revision": 10
+}
