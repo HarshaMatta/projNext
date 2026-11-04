@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 19,
+  "revision": 20,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -21,7 +21,8 @@
     "ecb237fd-bcad-4f3e-b7b0-bc1795e69810",
     "c2b815be-c124-4178-8c28-b5eb4d1095a0",
     "7636d0cc-636d-44ff-b527-87710a718583",
-    "a202a688-1daa-4bc6-bf59-5ef9aebfd362"
+    "a202a688-1daa-4bc6-bf59-5ef9aebfd362",
+    "81caaeea-b08c-4701-bdb8-a31441580f5e"
   ],
   "tasks": {
     "NX-000": {
@@ -105,17 +106,17 @@
       "reviewer": null
     },
     "NX-006": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:overnight-ci-20261104",
-      "lease_until": "2026-11-04T17:58:04.987033Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-v2-native-ci-draft",
-      "next_action": "Review draft PR5; maintainer selects/configures native runner and agrees required-check rollout after actual CI evidence; complete backend/contract checks after NX005 stack/contracts.",
+      "next_action": "Continue from draft PR5 branch codex/next-v2-native-ci-draft headb7a2e9b. Local focused8/Core4/iOScompile verified at564e12a. Native CI runner not configured, full mac2runnercrashes/iOStestsunsupported remain; agree runner/required checks and NX005 backend stack before completing task.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
         "https://github.com/HarshaMatta/projNext/commit/564e12a816a490a8a1e20670750ed063115e5c6e"
       ],
-      "updated_at": "2026-11-04T13:58:04.987033Z",
+      "updated_at": "2026-11-04T13:58:14.878310Z",
       "reviewer": null
     },
     "NX-010": {
