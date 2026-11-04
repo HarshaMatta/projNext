@@ -1,0 +1,28 @@
+name: Next V2 authentication checks
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/next-v2-auth.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/next-v2-auth.yml'
+permissions:
+  contents: read
+jobs:
+  auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: '2.9.6'
+      - run: deno check --frozen _shared/auth.ts tests/auth_test.ts
+      - run: deno lint _shared/auth.ts tests/auth_test.ts
+      - run: deno test --frozen tests/auth_test.ts
