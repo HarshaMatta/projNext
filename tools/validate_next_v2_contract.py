@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Validate unaccepted NX-005 schemas and example consistency; never calls a service.
+"""Validate NX-005 contract schemas, examples and reference policy vectors; no service calls.
 
 Install planning/next-v2/contracts/requirements-validation.txt in an isolated environment.
-These checks prove schema shape and example coherence, not server behavior or acceptance.
+These checks prove schema shape and reference-vector coherence, not server behavior or acceptance.
 """
 import hashlib
+import calendar
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import json
 from pathlib import Path
 import sys
@@ -24,11 +27,157 @@ def require(condition, message):
         raise ValueError(message)
 
 
+
+def authorization_vector(facts):
+    """Reference decision oracle over verified facts; this is not a JWT verifier or service."""
+    def result(outcome, *reasons):
+        return {'outcome': outcome, 'reasons': list(reasons)}
+    identity_flags = ('jwtVerified', 'sessionActive', 'issuerMatches', 'audienceMatches', 'clientMatches')
+    if not all(facts[k] for k in identity_flags):
+        return result('deny', 'invalid_identity')
+    if not facts['workspaceOwned']:
+        return result('deny', 'workspace_denied')
+    if facts['directDomainTableAccess']:
+        return result('deny', 'gateway_required')
+    connector = facts['actor'] == 'connector'
+    if connector:
+        if not facts['grantActive']:
+            return result('deny', 'grant_revoked')
+        if 'read' not in facts['capabilities']:
+            return result('deny', 'read_not_granted')
+        for project in facts['affectedProjectIds']:
+            if (project is None and not facts['includeInbox']) or (project is not None and project not in facts['grantedProjectIds']):
+                return result('deny', 'project_scope_denied')
+    if facts['operation'].startswith('read_'):
+        return result('allow')
+    if facts['ownerReenable']:
+        return result('deny', 'owner_required') if connector else result('allow')
+    if facts['replayApplied']:
+        if not facts['replayPayloadMatches']:
+            return result('conflict', 'idempotency_payload_mismatch')
+        return result('receipt_only')  # Never reapply old content after a user correction.
+    if connector and not facts['sealedPlanValid']:
+        return result('deny', 'invalid_effect_plan')
+    if facts.get('entityIdCollision', False):
+        return result('conflict', 'entity_id_conflict')
+    if not facts['preconditionsMatch']:
+        return result('conflict', 'revision_conflict')
+    if not facts['projectImpactMatches']:
+        return result('conflict', 'impact_conflict')
+    reasons = []
+    if facts['operation'].startswith('delete_'):
+        reasons.append('deletion')
+    if max(facts['taskCount'], facts['knownRunTaskCount']) > 1:
+        reasons.append('multi_task')
+    if connector and set(facts['changedFields']).intersection(facts['protectedFields']):
+        reasons.append('protected_field')
+    if connector and facts['operation'] in {'create_project', 'update_project'}:
+        reasons.append('project_change')
+    if facts['operation'] == 'update_recurrence':
+        reasons.append('series_change')
+    if not reasons and connector and 'routine_write' not in facts['capabilities']:
+        if 'submit_proposals' not in facts['capabilities']:
+            return result('deny', 'write_not_granted')
+        reasons.append('proposal_only_grant')
+    if reasons:
+        if connector and 'submit_proposals' not in facts['capabilities']:
+            return result('deny', 'proposal_not_granted')
+        return result('proposal', *reasons)
+    return result('allow')
+
+
+def instant(value):
+    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+
+
+def recurrence_vector(facts):
+    mode = facts['mode']
+    if mode == 'legacy_mapping':
+        return 'legacy_unlinked'
+    if mode == 'series_targets':
+        if facts['scope'] == 'one_occurrence':
+            return [facts['targetId']]
+        return [t['id'] for t in facts['materialized'] if t['future'] and not t['completed'] and not t['protected']]
+    if mode == 'resolve_local':
+        wanted = datetime.fromisoformat(facts['local'])
+        zone = ZoneInfo(facts['timeZoneId'])
+        # Minute-resolution domain; includes historical skipped-day gaps without assuming one hour.
+        for offset in range(3 * 24 * 60 + 1):
+            local = wanted + timedelta(minutes=offset)
+            candidates = []
+            for fold in (0, 1):
+                utc = local.replace(tzinfo=zone, fold=fold).astimezone(timezone.utc)
+                if utc.astimezone(zone).replace(tzinfo=None) == local:
+                    candidates.append(utc)
+            if candidates:
+                return min(candidates).strftime('%Y-%m-%dT%H:%M:%SZ')
+        raise ValueError('Unresolved local interval in reference vector')
+    base = date.fromisoformat(facts['completionDate'] if facts['anchor'] == 'completion' else facts['scheduledDate'])
+    frequency = facts['frequency']
+    if frequency in {'daily', 'weekly'}:
+        return (base + timedelta(days=1 if frequency == 'daily' else 7)).isoformat()
+    year, month = base.year, base.month
+    if frequency == 'monthly':
+        year, month = year + (month == 12), month % 12 + 1
+    elif frequency == 'yearly':
+        year += 1
+    else:
+        raise ValueError('Unknown recurrence frequency')
+    desired_day = base.day if facts['anchor'] == 'completion' else facts['anchorDay']
+    return date(year, month, min(desired_day, calendar.monthrange(year, month)[1])).isoformat()
+
+
+def policy_vector(group, facts, policy):
+    if group == 'authorization':
+        return authorization_vector(facts)
+    if group == 'field_protection':
+        before = facts['before']
+        protected, writer, allowed = before['protected'], before['lastWriterKind'], True
+        if facts['transition'] == 'reenable':
+            allowed = facts['actor'] == 'owner'
+            if allowed:
+                protected = False
+        elif facts['transition'] == 'owner_correction':
+            require(facts['actor'] == 'owner', 'Correction vector must be owner-derived')
+            protected = protected or writer == 'assistant'
+            writer = 'owner'
+        elif facts['transition'] == 'proposal_accept':
+            require(facts['actor'] == 'owner', 'Only owner reviews proposals')
+            writer = 'assistant'
+        return {'protected': protected, 'lastWriterKind': writer, 'allowed': allowed}
+    if group == 'retention':
+        now = instant(facts['now'])
+        if facts['mode'] == 'cursor':
+            return 'snapshot_required' if now >= instant(facts['issuedAt']) + timedelta(days=policy['cursorMaxAgeDays']) else 'allow'
+        if not facts['sameId']:
+            return 'identity_conflict'
+        if facts['expectedRevision'] != facts['currentRevision']:
+            return 'revision_conflict'
+        if now >= instant(facts['deletedAt']) + timedelta(days=policy['trashDays']):
+            return 'content_purged'
+        return 'allow' if facts['parentLive'] else 'parent_deleted'
+    if group == 'recurrence':
+        return recurrence_vector(facts)
+    if group == 'purge':
+        output = json.dumps(facts['after'], sort_keys=True)
+        return facts['deletedContent'] not in output and set(facts['scrubbedSurfaces']) == set(policy['plaintextPurgeScope'])
+    if group == 'batch_run':
+        if facts['committedInPlan'] not in {0, facts['atomicPlanEffects']}:
+            return 'invalid_partial_plan'
+        statuses = {r['status'] for r in facts['runGroups']}
+        if 'awaiting_approval' in statuses:
+            return 'awaiting_approval'
+        if 'succeeded' in statuses and 'failed' in statuses:
+            return 'partial'
+        return 'succeeded' if statuses == {'succeeded'} else 'failed'
+    raise ValueError('Unknown policy group: ' + group)
+
+
 def main():
     spec = json.loads((CONTRACTS / 'openapi.draft.json').read_text())
     examples = json.loads((CONTRACTS / 'examples.draft.json').read_text())
-    require(spec.get('x-status') == 'unaccepted-partial-draft' and spec.get('x-not-deployable') is True,
-            'Draft must not be mistaken for an accepted deployable service contract')
+    require(spec.get('x-status') in {'freeze-candidate-awaiting-independent-review', 'frozen'} and spec.get('x-not-deployable') is True,
+            'Contract must be a reviewed candidate/frozen description, never a deployed-service claim')
     # All references must resolve locally. Validation needs no network or credentials.
     def inspect_refs(value):
         if isinstance(value, dict):
@@ -126,8 +275,43 @@ def main():
                 require((page['resumeCursor'] is not None) == last, 'Only final page establishes resume cursor')
         else:
             raise ValueError('Unknown scenario: ' + kind)
+    policy = spec['x-policy']
+    required_policy = {
+        'directClientDomainTableReads': False, 'directClientDomainTableWrites': False,
+        'grantsApplicationEnforced': True, 'checkActiveGrantOnEveryCallAndReplay': True,
+        'ownerCorrectionProtectsAssistantField': True, 'onlyOwnerMayReenable': True,
+        'proposalApprovalUnprotectsField': False, 'trashDays': 30, 'syncDays': 90,
+        'activeHistoryDays': 90, 'cursorMaxAgeDays': 90, 'reviewedBatchAtomic': True,
+        'projectMoveRequiresBothScopes': True,
+    }
+    require(all(policy.get(k) == v for k, v in required_policy.items()), 'Selected policy metadata drifted')
+    require(spec.get('security') == [{'SessionBearer': []}], 'Every operation needs verified bearer identity')
+    required_operations = {
+        'getProfile', 'listTasks', 'getTask', 'applyMutation', 'listChanges', 'readSnapshot',
+        'createProject', 'updateProject', 'deleteProject', 'previewProjectDeletion',
+        'createTaskSession', 'updateSession', 'deleteSession', 'listTaskSources', 'addTaskSource',
+        'setTaskFieldProtection', 'createRecurrenceRule', 'updateFutureSeries',
+        'prepareEffectPlan', 'applyEffectPlan', 'submitProposal', 'decideProposal',
+        'authorizeConnection', 'updateConnectionGrant', 'revokeConnection', 'getConsentDetails',
+        'startRun', 'reportRunOutcome', 'prepareRunEffects', 'configureRunSchedule',
+        'listTrash', 'restoreTask', 'restoreProject', 'restoreSession', 'listTaskHistory',
+        'previewLegacyImport', 'commitLegacyImport',
+    }
+    operation_ids = [o['operationId'] for path in spec['paths'].values() for o in path.values()]
+    require(len(set(operation_ids)) == len(operation_ids), 'Duplicate operation IDs')
+    require(required_operations.issubset(operation_ids), 'Required API surfaces missing')
+    for path in spec['paths'].values():
+        for operation in path.values():
+            require(operation.get('security', spec['security']) == spec['security'], 'Operation bypasses verified identity')
+    vectors = json.loads((CONTRACTS / 'policy-cases.json').read_text())
+    policy_cases = vectors['cases']
+    require(len({v['id'] for v in policy_cases}) == len(policy_cases), 'Duplicate policy vector IDs')
+    require(set(vectors['requiredGroups']) == {v['group'] for v in policy_cases}, 'Policy group coverage incomplete')
+    for case in policy_cases:
+        actual = policy_vector(case['group'], case['input'], policy)
+        require(actual == case['expected'], f"Policy vector mismatch: {case['id']}: {actual!r}")
     print(f'OpenAPI 3.1 valid; {len(schemas)} schemas; {len(cases)} positive/negative cases; '
-          f'{len(scenarios)} scenario consistency checks passed.')
+          f'{len(scenarios)} scenario checks; {len(policy_cases)} reference policy vectors passed.')
     print('No service, native sync, authorization, or provider behavior was executed or accepted.')
 
 
