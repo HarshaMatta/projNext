@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 23,
+  "revision": 24,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -25,7 +25,8 @@
     "81caaeea-b08c-4701-bdb8-a31441580f5e",
     "1496b91b-0d33-49a6-afff-9e772e832c25",
     "611b8b37-e6fc-4a94-bbbe-56fd8ebaa142",
-    "ca437783-5c13-4d95-8b10-9ef22b20eed8"
+    "ca437783-5c13-4d95-8b10-9ef22b20eed8",
+    "af33a958-7350-4394-9d97-17afe48ff526"
   ],
   "tasks": {
     "NX-000": {
@@ -109,18 +110,18 @@
       "reviewer": null
     },
     "NX-006": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
+      "status": "claimed",
+      "owner": "HarshaMatta:ci-progress-20261104",
+      "lease_until": "2026-11-04T20:14:10.611574Z",
       "branch": "codex/next-v2-native-ci-draft",
-      "next_action": "Draft PR5 head3cf46a0 ready for follow-up;23Python checks pass with1s timeout-test startup allowance. Native runner/app unchanged from564e12a where focused8/Core4/iOScompile passed. Configure/verify native runner and decide PR required checks; preserve full2runnercrashes and unavailable iOStests; backend/contract checks awaitNX005. Task incomplete, do not accept based on local selectedchecks.",
+      "next_action": "Progress separate CI proposal against selected stack and preserve native crashes/iOS limits without provisioning",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
         "https://github.com/HarshaMatta/projNext/commit/564e12a816a490a8a1e20670750ed063115e5c6e",
         "https://github.com/HarshaMatta/projNext/commit/3cf46a0"
       ],
-      "updated_at": "2026-11-04T14:00:26.812636Z",
+      "updated_at": "2026-11-04T16:14:10.611574Z",
       "reviewer": null
     },
     "NX-010": {
