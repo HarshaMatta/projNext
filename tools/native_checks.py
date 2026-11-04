@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run selected Next native checks with exact toolchain, logs, and honest exit status.
 
-The default selection is focused production-parser/runtime tests, NextCore tests,
-and an iOS Simulator app/widget compile. --include-full additionally runs the
-currently failing complete macOS suite. It never converts failures into passes.
+The default selection is the complete macOS suite, NextCore tests, and an iOS
+Simulator app/widget compile. Use --checks focused for a narrower diagnostic.
+--include-full adds the complete macOS suite to an explicitly narrowed selection.
+Failed commands never become passes.
 """
 import argparse
 from datetime import datetime, timezone
@@ -20,8 +21,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_XCODE = 'Xcode 27.1\nBuild version 27A9275'
-DEFAULT_CHECKS = ['focused', 'core', 'ios-build']
-CHECKS = DEFAULT_CHECKS + ['macos-full']
+DEFAULT_CHECKS = ['macos-full', 'core', 'ios-build']
+CHECKS = DEFAULT_CHECKS + ['focused']
 
 
 def stamp():
@@ -129,7 +130,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, help='New directory outside the checkout; default is a unique temp directory')
     parser.add_argument('--checks', nargs='+', choices=CHECKS, default=DEFAULT_CHECKS)
-    parser.add_argument('--include-full', action='store_true', help='Also run the complete macOS suite; known crashes remain failures')
+    parser.add_argument('--include-full', action='store_true', help='Also run the complete macOS suite; failures retain nonzero status')
     parser.add_argument('--timeout-seconds', type=int, default=1200, help='Maximum time per check (default 20 minutes)')
     args = parser.parse_args()
     if platform.system() != 'Darwin':

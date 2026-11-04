@@ -1,10 +1,10 @@
-name: Next V2 selected native checks (manual draft)
+name: Next V2 native checks (manual)
 
 on:
   workflow_dispatch:
     inputs:
-      include_full:
-        description: Also run the full macOS suite (known runner crashes remain failures)
+      focused_only:
+        description: Use focused native suites instead of the default full macOS suite
         type: boolean
         default: false
 
@@ -27,10 +27,10 @@ jobs:
       - name: Run selected checks with retained failure evidence
         shell: bash
         env:
-          INCLUDE_FULL: ${{ inputs.include_full }}
+          FOCUSED_ONLY: ${{ inputs.focused_only }}
         run: |
           arguments=(--output-dir "$RUNNER_TEMP/next-v2-native-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
-          if [[ "$INCLUDE_FULL" == "true" ]]; then arguments+=(--include-full); fi
+          if [[ "$FOCUSED_ONLY" == "true" ]]; then arguments+=(--checks focused core ios-build); fi
           python3 tools/native_checks.py "${arguments[@]}"
       - name: Retain logs, reports and xcresults even when checks fail
         if: always()
