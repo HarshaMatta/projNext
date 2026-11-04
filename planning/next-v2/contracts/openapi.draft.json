@@ -1,0 +1,1932 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "Next V2 core contract — UNACCEPTED DRAFT",
+    "version": "0.0.0-draft.1",
+    "description": "Schema and core API proposal for NX-005 review only. No service exists. Security/tenant/approval/retention policy and several APIs remain unresolved; absent OpenAPI security is NOT an unauthenticated-service decision. Do not deploy or generate production clients from this draft."
+  },
+  "x-status": "unaccepted-partial-draft",
+  "x-not-deployable": true,
+  "x-security-design-status": "UNRESOLVED: D-008/D-009; every future operation must enforce reviewed identity, workspace/object authorization and approval policy. No authentication mechanism is selected here.",
+  "x-open-decisions": [
+    "D-003/D-004 database, persistence adapter and hosting",
+    "D-008 identity provider, tenant policy, scopes, token lifecycle",
+    "D-009 auto-apply/destructive approval and user correction precedence",
+    "D-011 retention, tombstones, backup/export/account deletion",
+    "Recurrence series exceptions, edit scope and DST folds/gaps",
+    "Proposal/connection/run schemas and endpoints, project CRUD, session updates and bulk partial success"
+  ],
+  "paths": {
+    "/v2/tasks/{taskId}": {
+      "get": {
+        "operationId": "getTask",
+        "summary": "Read a task or visible tombstone",
+        "responses": {
+          "200": {
+            "description": "Current task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Selection is not authorization. The service must authorize the caller before exposing this workspace."
+          }
+        ]
+      }
+    },
+    "/v2/mutations": {
+      "post": {
+        "operationId": "applyMutation",
+        "summary": "Apply one authorized logical mutation atomically",
+        "responses": {
+          "200": {
+            "description": "Applied or identical replay; original durable receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict, payload mismatch, or deleted entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationConflict"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporary failure; retry only identical logical mutation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MutationRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v2/changes": {
+      "get": {
+        "operationId": "listChanges",
+        "summary": "Read an ordered authorized change page",
+        "responses": {
+          "200": {
+            "description": "Ordered changes and continuation cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Cursor expired; obtain fresh stable snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorExpired"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Selection is not authorization. The service must authorize the caller before exposing this workspace."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/v2/snapshot": {
+      "get": {
+        "operationId": "readSnapshot",
+        "summary": "Bootstrap or recover sync through a stable paginated snapshot",
+        "responses": {
+          "200": {
+            "description": "One page from a stable snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Snapshot expired; restart snapshot without discarding outbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorExpired"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "description": "Selection is not authorization. The service must authorize the caller before exposing this workspace."
+          },
+          {
+            "name": "pageToken",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Opaque token carries snapshot identity and next page position."
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Opaque stable identifier. Never a title, filesystem path, line number, or line hash."
+      },
+      "DateOnly": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "Instant": {
+        "type": "string",
+        "format": "date-time",
+        "description": "RFC3339 instant with an explicit offset; canonical responses use UTC."
+      },
+      "Revision": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "Cursor": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Opaque server cursor bound to authorized workspace and feed shape; clients do not construct or compare it."
+      },
+      "DateDue": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "date"
+          },
+          "date": {
+            "$ref": "#/components/schemas/DateOnly"
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ],
+        "additionalProperties": false
+      },
+      "InstantDue": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "instant"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "kind",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "Due": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/DateDue"
+          },
+          {
+            "$ref": "#/components/schemas/InstantDue"
+          }
+        ]
+      },
+      "LinkedRecurrence": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "linked"
+          },
+          "ruleId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "occurrenceKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "ruleId",
+          "occurrenceKey"
+        ],
+        "additionalProperties": false
+      },
+      "UnlinkedLegacyRecurrence": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "legacy_unlinked"
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          "anchor": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "completion"
+            ]
+          },
+          "timeZoneId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "frequency",
+          "anchor",
+          "timeZoneId"
+        ],
+        "additionalProperties": false,
+        "description": "Import-only preserved recurrence. No series or occurrence relationship is inferred from matching titles."
+      },
+      "RecurrenceMembership": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/LinkedRecurrence"
+          },
+          {
+            "$ref": "#/components/schemas/UnlinkedLegacyRecurrence"
+          }
+        ]
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projectId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sortKey": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "descriptionMarkdown": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed"
+            ]
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Due"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimateSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spentSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecurrenceMembership"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "projectId",
+          "parentId",
+          "sortKey",
+          "title",
+          "descriptionMarkdown",
+          "status",
+          "completedAt",
+          "due",
+          "priority",
+          "estimateSeconds",
+          "spentSeconds",
+          "tags",
+          "links",
+          "recurrence"
+        ],
+        "additionalProperties": false,
+        "description": "Canonical task draft. Scheduling is represented separately by WorkSession. Unknown historical completion timestamp remains null; status is authoritative."
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "notesMarkdown": {
+            "type": "string"
+          },
+          "palette": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "title",
+          "notesMarkdown",
+          "palette"
+        ],
+        "additionalProperties": false,
+        "description": "Project has a stable ID independent of title/note/ledger filename. Orphan ledgers become explicit import associations."
+      },
+      "ResolvedInterval": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "resolved"
+          },
+          "startAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "endAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "timeZoneId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "startAt",
+          "endAt",
+          "timeZoneId"
+        ],
+        "additionalProperties": false,
+        "description": "Server must validate endAt > startAt and a recognized time zone; JSON Schema does not compare instants."
+      },
+      "LegacyLocalInterval": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "legacy_local_unresolved"
+          },
+          "localDate": {
+            "$ref": "#/components/schemas/DateOnly"
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "timeZoneId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "localDate",
+          "startMinute",
+          "endMinute",
+          "timeZoneId"
+        ],
+        "additionalProperties": false,
+        "description": "Import-only interval awaiting explicit zone/DST resolution. It is not an execution-ready scheduled instant; raw invalid times stay in import evidence instead."
+      },
+      "SessionTiming": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ResolvedInterval"
+          },
+          {
+            "$ref": "#/components/schemas/LegacyLocalInterval"
+          }
+        ]
+      },
+      "WorkSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taskId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/SessionTiming"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "taskId",
+          "timing"
+        ],
+        "additionalProperties": false,
+        "description": "Work interval with its own identity and revision. A task can retain its due date while sessions move; deleting a session does not delete the task."
+      },
+      "SourceReference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "task",
+              "project",
+              "work_session"
+            ]
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "provider": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceAccountId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourceContainerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sourceItemId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedAt": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "entityType",
+          "entityId",
+          "provider",
+          "sourceAccountId",
+          "sourceContainerId",
+          "sourceItemId",
+          "url",
+          "observedAt"
+        ],
+        "additionalProperties": false,
+        "description": "Source mapping scoped to workspace/provider/account/container/item. Legacy import uses a persisted source-record key, never a duplicated raw V1 task UUID alone. Secrets and conversation bodies are excluded."
+      },
+      "RecurrenceRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          "interval": {
+            "const": 1
+          },
+          "anchor": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "completion"
+            ]
+          },
+          "timeZoneId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "frequency",
+          "interval",
+          "anchor",
+          "timeZoneId"
+        ],
+        "additionalProperties": false,
+        "description": "Minimal draft from observed V1 behavior. Full recurrence exceptions, edit-series policy and DST resolution must be reviewed before freeze."
+      },
+      "ImportRecordEvidence": {
+        "type": "object",
+        "properties": {
+          "importSessionId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sourceContainerId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sourceRecordId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sourceRelativePath": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sourceLineNumber": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sourceFileSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "sourceLineSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "rawArtifactRef": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "rawLine": {
+            "type": "string"
+          },
+          "originalStableId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checkboxCompleted": {
+            "type": "boolean"
+          },
+          "explicitStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "scheduled",
+                  "completed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "observedFileModifiedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "importSessionId",
+          "sourceContainerId",
+          "sourceRecordId",
+          "entityId",
+          "sourceRelativePath",
+          "sourceLineNumber",
+          "sourceFileSha256",
+          "sourceLineSha256",
+          "rawArtifactRef",
+          "rawLine",
+          "originalStableId",
+          "checkboxCompleted",
+          "explicitStatus",
+          "warnings",
+          "observedFileModifiedAt"
+        ],
+        "additionalProperties": false,
+        "description": "Importer-local evidence, not part of normal task read responses. Keep original bytes/artifact plus malformed/unknown metadata and mapping; source paths never become runtime IDs."
+      },
+      "EntityRecord": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Task"
+          },
+          {
+            "$ref": "#/components/schemas/Project"
+          },
+          {
+            "$ref": "#/components/schemas/WorkSession"
+          },
+          {
+            "$ref": "#/components/schemas/SourceReference"
+          },
+          {
+            "$ref": "#/components/schemas/RecurrenceRule"
+          }
+        ]
+      },
+      "MutationReceipt": {
+        "type": "object",
+        "properties": {
+          "receiptId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "actorId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create_task",
+              "update_task",
+              "complete_task",
+              "reopen_task",
+              "delete_task",
+              "create_session",
+              "delete_session"
+            ]
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "task",
+              "work_session"
+            ]
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "beforeRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "afterRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "changeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "committedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "outcome": {
+            "const": "applied"
+          }
+        },
+        "required": [
+          "receiptId",
+          "mutationId",
+          "workspaceId",
+          "actorId",
+          "action",
+          "entityType",
+          "entityId",
+          "beforeRevision",
+          "afterRevision",
+          "changeId",
+          "sequence",
+          "committedAt",
+          "outcome"
+        ],
+        "additionalProperties": false,
+        "description": "Durable result stored atomically with entity revision and change event. Replaying an identical mutation returns the original receipt; it does not create another revision or sequence."
+      },
+      "RevisionConflict": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "const": "revision_conflict"
+          },
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "currentRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "const": false
+          }
+        },
+        "required": [
+          "code",
+          "mutationId",
+          "entityId",
+          "expectedRevision",
+          "currentRevision",
+          "message",
+          "retryable"
+        ],
+        "additionalProperties": false,
+        "description": "Client retains its draft and fetches current state; explicit rebase/correction creates a new logical mutation ID."
+      },
+      "PayloadMismatch": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "const": "idempotency_payload_mismatch"
+          },
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "const": false
+          }
+        },
+        "required": [
+          "code",
+          "mutationId",
+          "message",
+          "retryable"
+        ],
+        "additionalProperties": false
+      },
+      "EntityDeleted": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "const": "entity_deleted"
+          },
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "deletedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "const": false
+          }
+        },
+        "required": [
+          "code",
+          "mutationId",
+          "entityId",
+          "deletedRevision",
+          "message",
+          "retryable"
+        ],
+        "additionalProperties": false
+      },
+      "MutationConflict": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RevisionConflict"
+          },
+          {
+            "$ref": "#/components/schemas/PayloadMismatch"
+          },
+          {
+            "$ref": "#/components/schemas/EntityDeleted"
+          }
+        ]
+      },
+      "RequestError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_request",
+              "unauthenticated",
+              "forbidden",
+              "temporarily_unavailable"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "additionalProperties": false,
+        "description": "No credentials, private payloads, or cross-user entity existence in error output."
+      },
+      "CursorExpired": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "const": "cursor_expired"
+          },
+          "snapshotRequired": {
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "snapshotRequired",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "CreateTaskData": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "descriptionMarkdown": {
+            "type": "string"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Due"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimateSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "TaskPatch": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "descriptionMarkdown": {
+            "type": "string"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Due"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimateSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            }
+          },
+          "spentSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sortKey": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "minProperties": 1,
+        "description": "Only supplied fields change; explicit null clears nullable fields. Status changes use explicit complete/reopen commands. Revision, source evidence, and timestamps are server-controlled."
+      },
+      "CreateTask": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "create_task"
+          },
+          "expectedRevision": {
+            "const": 0
+          },
+          "data": {
+            "$ref": "#/components/schemas/CreateTaskData"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "UpdateTask": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "update_task"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TaskPatch"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "CompleteTask": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "complete_task"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "ReopenTask": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "reopen_task"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteTask": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "delete_task"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "DeleteSession": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "delete_session"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision"
+        ],
+        "additionalProperties": false
+      },
+      "CreateSessionData": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "timing": {
+            "$ref": "#/components/schemas/ResolvedInterval"
+          }
+        },
+        "required": [
+          "taskId",
+          "timing"
+        ],
+        "additionalProperties": false,
+        "description": "Task must exist, be visible in the same authorized workspace, and not be tombstoned. Server rejects invalid local-zone/instant combinations."
+      },
+      "CreateSession": {
+        "type": "object",
+        "properties": {
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "action": {
+            "const": "create_session"
+          },
+          "expectedRevision": {
+            "const": 0
+          },
+          "data": {
+            "$ref": "#/components/schemas/CreateSessionData"
+          }
+        },
+        "required": [
+          "mutationId",
+          "workspaceId",
+          "entityId",
+          "action",
+          "expectedRevision",
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "MutationRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CreateTask"
+          },
+          {
+            "$ref": "#/components/schemas/UpdateTask"
+          },
+          {
+            "$ref": "#/components/schemas/CompleteTask"
+          },
+          {
+            "$ref": "#/components/schemas/ReopenTask"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteTask"
+          },
+          {
+            "$ref": "#/components/schemas/CreateSession"
+          },
+          {
+            "$ref": "#/components/schemas/DeleteSession"
+          }
+        ]
+      },
+      "OutboxEntry": {
+        "type": "object",
+        "properties": {
+          "clientEntryId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "request": {
+            "$ref": "#/components/schemas/MutationRequest"
+          },
+          "clientCreatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_flight",
+              "conflict",
+              "permission_required"
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastError": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MutationConflict"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RequestError"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "clientEntryId",
+          "request",
+          "clientCreatedAt",
+          "state",
+          "attempts",
+          "lastError"
+        ],
+        "additionalProperties": false,
+        "description": "Native-local durable entry. Persist request before optimistic UI acknowledgement; retries keep exact mutation ID and payload, including after restart. This schema does not implement the state machine."
+      },
+      "ChangeEvent": {
+        "type": "object",
+        "properties": {
+          "changeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "task",
+              "project",
+              "work_session",
+              "source_reference",
+              "recurrence_rule"
+            ]
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "upsert",
+              "tombstone"
+            ]
+          },
+          "record": {
+            "$ref": "#/components/schemas/EntityRecord"
+          }
+        },
+        "required": [
+          "changeId",
+          "workspaceId",
+          "sequence",
+          "entityType",
+          "entityId",
+          "revision",
+          "kind",
+          "record"
+        ],
+        "additionalProperties": false,
+        "description": "Ordered within the authorized workspace; record ID/workspace/revision must match envelope. Tombstone records carry non-null deletedAt. Relational invariants require implementation tests."
+      },
+      "ChangePage": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeEvent"
+            }
+          },
+          "nextCursor": {
+            "$ref": "#/components/schemas/Cursor"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false,
+        "description": "Cursor advances after the returned page. Persist page application and cursor atomically. Empty tail pages still return a valid continuation cursor."
+      },
+      "SnapshotPage": {
+        "type": "object",
+        "properties": {
+          "snapshotId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntityRecord"
+            }
+          },
+          "nextPageToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resumeCursor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cursor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "snapshotId",
+          "records",
+          "nextPageToken",
+          "resumeCursor"
+        ],
+        "additionalProperties": false,
+        "description": "Stable snapshot across pages. Intermediate pages return nextPageToken and null resumeCursor; final page returns null nextPageToken and a cursor for changes after that snapshot. Clients buffer/apply all pages before swapping state; pending outbox is retained."
+      }
+    }
+  }
+}
