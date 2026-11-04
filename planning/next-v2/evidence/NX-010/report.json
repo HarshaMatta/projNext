@@ -1,5 +1,5 @@
 {
-  "source_sha": "fb6664d890b597b654a85b37a66d6d06c35eecc1",
+  "source_sha": "e06803a8e3647f44944d422520b8e9486985ac1d",
   "source_dirty": false,
   "image": "postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d",
   "network": "none",
@@ -20,8 +20,8 @@
   "fixture_sha256": "7d56e929310b04a723584f7c4606c5527014bfb0b3f28c6eb27ff3c9ce8fce59",
   "assertions_sha256": "a440f5b96822ca82ff12396517999af0ed3520c6f9f125d95bd0f1a9faf7982a",
   "assertion_calls": 51,
-  "backup_sha256": "f5356ae5d74937612d92e9903736f03803f77813d2e0762701f348b46a932330",
-  "restored_state_sha256": "3aeb4187598c51b7a40c0378ba657228fab55ddd810208d6397f7870925b6439",
+  "backup_sha256": "24a5105accdf55cb69491af7b72c45ef7399220b4ec4dd739d7b13c9ada9c517",
+  "restored_state_sha256": "d816eec3b445f4175dda4357decf2c3f481aa2367ddc98b3efe283a90073f370",
   "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
   "restore_exact": true,
   "container_removed": true,
