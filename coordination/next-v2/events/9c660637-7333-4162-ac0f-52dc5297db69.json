@@ -1,0 +1,13 @@
+{
+  "id": "9c660637-7333-4162-ac0f-52dc5297db69",
+  "task": "NX-010",
+  "action": "claim",
+  "actor": "HarshaMatta:schema-20261104",
+  "branch": "codex/next-v2-schema",
+  "next_action": "Implement frozen contract relational schema, tenant constraints and isolated PostgreSQL migration/restore evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T20:02:23.170532Z",
+  "revision": 30
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 29,
+  "revision": 30,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -31,7 +31,8 @@
     "1624fe3b-e3ad-4815-abb2-df6d580d454a",
     "f9327633-7d96-425e-a7fd-1ab4308d9ab9",
     "67e87f4b-f054-4354-b26c-e21a49695c35",
-    "65fc4073-3f4f-4f5e-866c-f5c9ae035246"
+    "65fc4073-3f4f-4f5e-866c-f5c9ae035246",
+    "9c660637-7333-4162-ac0f-52dc5297db69"
   ],
   "tasks": {
     "NX-000": {
@@ -133,14 +134,14 @@
       "reviewer": null
     },
     "NX-010": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:schema-20261104",
+      "lease_until": "2026-11-05T00:02:23.170532Z",
+      "branch": "codex/next-v2-schema",
+      "next_action": "Implement frozen contract relational schema, tenant constraints and isolated PostgreSQL migration/restore evidence",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-04T20:02:23.170532Z",
       "reviewer": null
     },
     "NX-011": {
