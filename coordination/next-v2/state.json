@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 33,
+  "revision": 34,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -35,7 +35,8 @@
     "9c660637-7333-4162-ac0f-52dc5297db69",
     "9e91c6c9-e76e-46f0-b348-b38c81b25a90",
     "3140f495-e233-468b-9dfa-5b14c4ba8229",
-    "a4e1503f-e5dd-470e-a7c6-5350c5a277bf"
+    "a4e1503f-e5dd-470e-a7c6-5350c5a277bf",
+    "f10a20a6-50a7-41ab-95eb-352512b798e4"
   ],
   "tasks": {
     "NX-000": {
@@ -148,14 +149,14 @@
       "reviewer": null
     },
     "NX-011": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:auth-20261104",
-      "lease_until": "2026-11-05T00:03:23.996960Z",
+      "lease_until": "2026-11-05T00:03:27.495308Z",
       "branch": "codex/next-v2-auth",
       "next_action": "Implement local trusted JWT/session/client verification and application grant/project authorization with generated-key two-user tests; document hosted Apple/OAuth blockers",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-04T20:03:23.996960Z",
+      "updated_at": "2026-11-04T20:03:27.495308Z",
       "reviewer": null
     },
     "NX-012": {
