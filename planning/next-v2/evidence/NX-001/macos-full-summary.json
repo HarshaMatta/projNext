@@ -1,0 +1,81 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "arm64",
+        "deviceId" : "00006000-001428943606801E",
+        "deviceName" : "My Mac",
+        "modelName" : "MacBook Pro",
+        "osBuildNumber" : "26A434",
+        "osVersion" : "27.0.1",
+        "platform" : "macOS"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 2,
+      "passedTests" : 439,
+      "skippedTests" : 2,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "Next · Built with macOS 27.0.1",
+  "expectedFailures" : 0,
+  "failedTests" : 2,
+  "finishTime" : 1793782694.62,
+  "passedTests" : 439,
+  "result" : "Failed",
+  "runtimeWarnings" : [
+    {
+      "issueType" : "Runtime Warning",
+      "message" : "Accessing State<String>'s value without being installed on a View. This will create a new String instance each time.",
+      "sourceURL" : "file:///Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextTests/TodoViewTests.swift"
+    },
+    {
+      "issueType" : "Runtime Warning",
+      "message" : "Accessing State<String>'s value without being installed on a View. This will create a new String instance each time.",
+      "sourceURL" : "file:///Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextTests/TodoViewTests.swift"
+    }
+  ],
+  "skippedTests" : 2,
+  "startTime" : 1793782657.135,
+  "statistics" : [
+    {
+      "subtitle" : "1 test run",
+      "title" : "1 test collected performance metrics"
+    }
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "Crash: Next at -[XCTMemoryChecker _assertInvalidObjectsDeallocatedAfterScope:]",
+      "targetName" : "NextTests",
+      "testIdentifier" : 71,
+      "testIdentifierString" : "MacShortcutSizingTests/testAIWorkspaceRendersHeaderPrivacyEmptyStateAndComposer()",
+      "testIdentifierURL" : "test://com.apple.xcode/Next/NextTests/MacShortcutSizingTests/testAIWorkspaceRendersHeaderPrivacyEmptyStateAndComposer",
+      "testName" : "testAIWorkspaceRendersHeaderPrivacyEmptyStateAndComposer()"
+    },
+    {
+      "failureText" : "Crash: Next at -[XCTMemoryChecker _assertInvalidObjectsDeallocatedAfterScope:]",
+      "targetName" : "NextTests",
+      "testIdentifier" : 72,
+      "testIdentifierString" : "MacShortcutSizingTests/testAppDoesNotEnforceLegacyMinimumWindowDimensions()",
+      "testIdentifierURL" : "test://com.apple.xcode/Next/NextTests/MacShortcutSizingTests/testAppDoesNotEnforceLegacyMinimumWindowDimensions",
+      "testName" : "testAppDoesNotEnforceLegacyMinimumWindowDimensions()"
+    }
+  ],
+  "title" : "Test - Next",
+  "topInsights" : [
+    {
+      "category" : "Common Failures",
+      "impact" : "100% of failures",
+      "text" : "2 runs of 2 tests failed with Crash: Next at -[XCTMemoryChecker _assertInvalidObjectsDeallocatedAfterScope:]"
+    },
+    {
+      "category" : "Longest Test Runs",
+      "impact" : "22% of duration",
+      "text" : "1 longest test run with outlier durations exceeding 1.79s (three standard deviations)"
+    }
+  ],
+  "totalTestCount" : 443
+}

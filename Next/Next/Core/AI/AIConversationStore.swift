@@ -5,8 +5,10 @@ final class AIConversationStore {
     private let storageKey = "Next.aiConversations"
     private let legacyStorageKey = "Next.aiConversationEntries"
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults ?? (AppRuntimeEnvironment.isHostedUnitTest
+            ? UserDefaults(suiteName: "Next.hosted-conversations.\(UUID().uuidString)")!
+            : .standard)
     }
 
     func loadConversations() -> [Conversation] {

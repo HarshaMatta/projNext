@@ -1,0 +1,73 @@
+{
+  "source_sha": "7515666714b7a541f8225bef841228b1fd8b0def",
+  "base_main_sha": "69ad48b",
+  "environment": {
+    "macOS": "27.0.1 (26A434)",
+    "xcode": "27.1 (27A9275)",
+    "architecture": "arm64"
+  },
+  "macos_full": {
+    "exit_code": 65,
+    "total": 443,
+    "passed": 439,
+    "failed": 2,
+    "skipped": 2,
+    "new_baseline_checks_passed": 8,
+    "xcresult": "/private/tmp/next-v2-macos-full.xcresult"
+  },
+  "macos_serial_crash_repro": {
+    "exit_code": 65,
+    "total": 2,
+    "passed": 0,
+    "failed": 2,
+    "xcresult": "/private/tmp/next-v2-macos-crash-repro.xcresult"
+  },
+  "ios_simulator_build": {
+    "exit_code": 0,
+    "result": "passed",
+    "xcresult": "/private/tmp/next-v2-ios-build.xcresult"
+  },
+  "ios_simulator_test": {
+    "exit_code": 70,
+    "result": "unavailable: NextTests supports macOS only",
+    "xcresult": "/private/tmp/next-v2-ios-test-support.xcresult"
+  },
+  "nextcore": {
+    "source_sha": "3ea8c3b81061befd763af5707e9515d6772a1c62",
+    "passed": 4,
+    "framework": "Swift Testing",
+    "note": "No Next/NextCore changes between that commit and current tested source."
+  },
+  "logs": {
+    "macos-full.log": {
+      "local_path": "/private/tmp/next-v2-macos-full.log",
+      "retained_log": "macos-full.log.gz",
+      "sha256_uncompressed": "843a732c1047aed8f44c7429657bbb6b93a7444220d4a1e7a9fa572c20b23add",
+      "bytes_uncompressed": 145671
+    },
+    "macos-crash-repro.log": {
+      "local_path": "/private/tmp/next-v2-macos-crash-repro.log",
+      "retained_log": "macos-crash-repro.log.gz",
+      "sha256_uncompressed": "fe26de24a4cf3aa95326ce2299f8634cf1710566d99cd0c8bce0084218482756",
+      "bytes_uncompressed": 20594
+    },
+    "ios-build.log": {
+      "local_path": "/private/tmp/next-v2-ios-build.log",
+      "retained_log": "ios-build.log.gz",
+      "sha256_uncompressed": "f86d7dea9d9138bc85ea0dfc497896f854d76e476ee10b9b3847edd860906a93",
+      "bytes_uncompressed": 534452
+    },
+    "ios-test-support.log": {
+      "local_path": "/private/tmp/next-v2-ios-test-support.log",
+      "retained_log": "ios-test-support.log.gz",
+      "sha256_uncompressed": "623e85a48e9ffc8a6b1dc2638819b63df9a7bf8d96d7faedb13f47159f1ffda2",
+      "bytes_uncompressed": 879
+    },
+    "nextcore-baseline.log": {
+      "local_path": "/private/tmp/next-v2-core-baseline.log",
+      "retained_log": "nextcore-baseline.log.gz",
+      "sha256_uncompressed": "1d861cdc523b905fe28580ed998965f2cf6b0478d271c248e7dbfc349c41520a",
+      "bytes_uncompressed": 1420
+    }
+  }
+}
