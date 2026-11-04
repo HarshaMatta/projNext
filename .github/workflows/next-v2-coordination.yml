@@ -4,6 +4,7 @@ on:
     paths:
       - 'planning/next-v2/**'
       - 'tools/next_progress.py'
+      - 'tools/smoke_next_progress.py'
       - 'tools/tests/**'
       - '.github/workflows/next-v2-coordination.yml'
   push:
@@ -11,6 +12,7 @@ on:
     paths:
       - 'planning/next-v2/**'
       - 'tools/next_progress.py'
+      - 'tools/smoke_next_progress.py'
       - 'tools/tests/**'
       - '.github/workflows/next-v2-coordination.yml'
 permissions:

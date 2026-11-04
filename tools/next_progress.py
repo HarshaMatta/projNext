@@ -134,7 +134,7 @@ def transition(state, catalog, event, now):
         elif action == 'release':
             if not event.get('next_action'):
                 raise ValueError('Release requires --next handoff instructions')
-            record.update(status='planned', lease_until=None, owner=None)
+            record.update(status='planned', lease_until=None, owner=None, blocker='')
         elif action not in {'heartbeat', 'note'}:
             raise ValueError('Unknown action')
     if action in {'claim', 'start', 'heartbeat', 'note', 'block'}:
