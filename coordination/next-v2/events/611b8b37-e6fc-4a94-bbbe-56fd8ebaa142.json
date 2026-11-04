@@ -1,0 +1,16 @@
+{
+  "id": "611b8b37-e6fc-4a94-bbbe-56fd8ebaa142",
+  "task": "NX-006",
+  "action": "release",
+  "actor": "HarshaMatta:overnight-ci-20261104",
+  "branch": null,
+  "next_action": "Draft PR5 head3cf46a0 ready for follow-up;23Python checks pass with1s timeout-test startup allowance. Native runner/app unchanged from564e12a where focused8/Core4/iOScompile passed. Configure/verify native runner and decide PR required checks; preserve full2runnercrashes and unavailable iOStests; backend/contract checks awaitNX005. Task incomplete, do not accept based on local selectedchecks.",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/5",
+    "https://github.com/HarshaMatta/projNext/commit/3cf46a0"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T14:00:26.812636Z",
+  "revision": 22
+}
