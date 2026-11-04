@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 28,
+  "revision": 29,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -30,7 +30,8 @@
     "3c98c877-f70c-4080-b054-4e3d224b179e",
     "1624fe3b-e3ad-4815-abb2-df6d580d454a",
     "f9327633-7d96-425e-a7fd-1ab4308d9ab9",
-    "67e87f4b-f054-4354-b26c-e21a49695c35"
+    "67e87f4b-f054-4354-b26c-e21a49695c35",
+    "65fc4073-3f4f-4f5e-866c-f5c9ae035246"
   ],
   "tasks": {
     "NX-000": {
@@ -101,7 +102,7 @@
       "reviewer": null
     },
     "NX-005": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:contracts-finalize-20261104",
       "lease_until": null,
       "branch": "codex/next-v2-contract-draft",
@@ -109,10 +110,11 @@
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/6",
-        "https://github.com/HarshaMatta/projNext/commit/465b99cda73f23957343c4a59dd337038e5d4ad6"
+        "https://github.com/HarshaMatta/projNext/commit/465b99cda73f23957343c4a59dd337038e5d4ad6",
+        "https://github.com/HarshaMatta/projNext/commit/d83813abe67f2dbef66690645b242937b3c163a1"
       ],
-      "updated_at": "2026-11-04T20:00:55.158206Z",
-      "reviewer": null
+      "updated_at": "2026-11-04T20:02:09.030411Z",
+      "reviewer": "HarshaMatta:v2-contract-reviewer-20261104"
     },
     "NX-006": {
       "status": "in_progress",
