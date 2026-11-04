@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 2,
+  "revision": 3,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
-    "db76d9d3-2bf3-4b07-8123-1c43c18aada8"
+    "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
+    "398f4b5e-845c-46d4-bc55-8b13e057a70a"
   ],
   "tasks": {
     "NX-000": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:codex-plan",
       "lease_until": null,
       "branch": "plan/next-v2-delivery",
@@ -16,10 +17,12 @@
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/1",
-        "https://github.com/HarshaMatta/projNext/commit/d5a3e10c057da62a4a3f364b6b414225ea052153"
+        "https://github.com/HarshaMatta/projNext/commit/d5a3e10c057da62a4a3f364b6b414225ea052153",
+        "https://github.com/HarshaMatta/projNext/commit/60bb904b85e0bc3cf4b6e09b5e19ac91b806bb9f",
+        "https://github.com/HarshaMatta/projNext/commit/3335cefdc6bb61a19d1969b00675cecb7e1468b4"
       ],
-      "updated_at": "2026-11-03T19:52:18.136471Z",
-      "reviewer": null
+      "updated_at": "2026-11-04T08:42:35.725841Z",
+      "reviewer": "HarshaMatta:overnight-reviewer-20261104"
     },
     "NX-001": {
       "status": "planned",
