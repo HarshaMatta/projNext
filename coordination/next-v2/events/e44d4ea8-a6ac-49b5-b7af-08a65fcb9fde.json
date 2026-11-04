@@ -1,0 +1,15 @@
+{
+  "id": "e44d4ea8-a6ac-49b5-b7af-08a65fcb9fde",
+  "task": "NX-006",
+  "action": "note",
+  "actor": "HarshaMatta:schema-ci-20261104",
+  "branch": null,
+  "next_action": "Merge reviewed passing database CI; preserve unfinished native/service gates",
+  "note": "Contract CI mergedPR8 and actuallypassesUbuntu. PostgreSQLschemaCI PR10 executesactualSQLchecks; bootstrap readinessfix testedlocally and CIretry pending. NativeCIrunner/iOStests remain unavailable.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/10"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T20:27:54.898214Z",
+  "revision": 43
+}

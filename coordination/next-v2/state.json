@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 42,
+  "revision": 43,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -44,7 +44,8 @@
     "3d3e1075-7049-45e7-913c-670bcec13ab5",
     "03b8bb66-a8b2-4a7b-9bf5-dacca2450641",
     "93fe3554-e3a8-49b8-ac3a-7a3b9c0bd2a3",
-    "e9bb3948-1d13-400c-a409-cd070a92addf"
+    "e9bb3948-1d13-400c-a409-cd070a92addf",
+    "e44d4ea8-a6ac-49b5-b7af-08a65fcb9fde"
   ],
   "tasks": {
     "NX-000": {
@@ -132,9 +133,9 @@
     "NX-006": {
       "status": "in_progress",
       "owner": "HarshaMatta:schema-ci-20261104",
-      "lease_until": "2026-11-05T00:15:13.942947Z",
+      "lease_until": "2026-11-05T00:27:54.898214Z",
       "branch": "codex/next-v2-schema",
-      "next_action": "Add actual isolated PostgreSQL migration/restore CI now that the backend stack is frozen; preserve native runner and iOS limits",
+      "next_action": "Merge reviewed passing database CI; preserve unfinished native/service gates",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
@@ -142,9 +143,10 @@
         "https://github.com/HarshaMatta/projNext/commit/3cf46a0",
         "https://github.com/HarshaMatta/projNext/commit/d7022c06e2705411947c0aa7c4d2a28969343cfe",
         "https://github.com/HarshaMatta/projNext/pull/8",
-        "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308"
+        "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308",
+        "https://github.com/HarshaMatta/projNext/pull/10"
       ],
-      "updated_at": "2026-11-04T20:15:13.942947Z",
+      "updated_at": "2026-11-04T20:27:54.898214Z",
       "reviewer": null
     },
     "NX-010": {
