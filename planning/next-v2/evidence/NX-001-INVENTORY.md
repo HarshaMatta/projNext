@@ -57,7 +57,7 @@ The source scan includes direct `.write`, `createFile`, `removeItem`, transactio
 
 Hosted tests are detected by `XCTestConfigurationFilePath`. App initialization skips credential/bookmark migrations; app scenes and startup tasks skip normal workspace launch. Default bookmark services use a process-unique test suite, with no real app-group/standard fallback. Explicitly injected defaults suites do not read/write legacy standard defaults. Default widget projections use a process-unique temporary file in hosted tests while retaining read/build/write logic; system widget timeline reloads are skipped. A pre-existing test that removed the real standard bookmark now uses a UUID suite.
 
-Normal launches keep existing app-group/legacy fallback behavior. Tests that explicitly inject synthetic suites/resolvers remain able to exercise real bookmark and vault code. The baseline uses unsigned local build products and never launches an installed user's Next application.
+Default conversation storage uses a fresh hosted-test suite, avoiding legacy personal-history migration in view-construction tests. Default AI audit writes use a temporary hosted path. Explicitly injected stores remain active. Normal launches keep existing app-group/legacy fallback behavior. Tests that explicitly inject synthetic suites/resolvers remain able to exercise real bookmark and vault code. The baseline uses unsigned local build products and never launches an installed user's Next application.
 
 ## Additional observed compatibility risks
 
