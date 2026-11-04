@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 12,
+  "revision": 13,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -14,7 +14,8 @@
     "a0b08dfb-ee44-4743-ac48-c23f08713b04",
     "1ef80385-1680-4c25-b3b5-f1b63de7ec9c",
     "62efa881-c072-42b9-90e9-6a901133af45",
-    "5dc957d4-4083-440c-b306-c7448d5fdcec"
+    "5dc957d4-4083-440c-b306-c7448d5fdcec",
+    "aac3150f-74e1-428c-95e0-22c41a32b00e"
   ],
   "tasks": {
     "NX-000": {
@@ -85,14 +86,14 @@
       "reviewer": null
     },
     "NX-005": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:overnight-contracts-20261104",
+      "lease_until": "2026-11-04T16:47:42.529597Z",
+      "branch": "codex/next-v2-contract-draft",
+      "next_action": "Draft domain/API/sync contracts from accepted baseline; preserve proposed PostgreSQL/SQLite and open hosting/auth/approval decisions",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-04T13:47:42.529597Z",
       "reviewer": null
     },
     "NX-006": {

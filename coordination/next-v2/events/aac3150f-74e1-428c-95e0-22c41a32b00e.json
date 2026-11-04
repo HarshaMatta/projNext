@@ -1,0 +1,13 @@
+{
+  "id": "aac3150f-74e1-428c-95e0-22c41a32b00e",
+  "task": "NX-005",
+  "action": "claim",
+  "actor": "HarshaMatta:overnight-contracts-20261104",
+  "branch": "codex/next-v2-contract-draft",
+  "next_action": "Draft domain/API/sync contracts from accepted baseline; preserve proposed PostgreSQL/SQLite and open hosting/auth/approval decisions",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 3.0,
+  "timestamp": "2026-11-04T13:47:42.529597Z",
+  "revision": 13
+}
