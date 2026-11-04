@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 24,
+  "revision": 25,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -26,7 +26,8 @@
     "1496b91b-0d33-49a6-afff-9e772e832c25",
     "611b8b37-e6fc-4a94-bbbe-56fd8ebaa142",
     "ca437783-5c13-4d95-8b10-9ef22b20eed8",
-    "af33a958-7350-4394-9d97-17afe48ff526"
+    "af33a958-7350-4394-9d97-17afe48ff526",
+    "3c98c877-f70c-4080-b054-4e3d224b179e"
   ],
   "tasks": {
     "NX-000": {
@@ -97,16 +98,16 @@
       "reviewer": null
     },
     "NX-005": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:contracts-finalize-20261104",
-      "lease_until": "2026-11-04T20:14:07.271203Z",
+      "lease_until": "2026-11-04T20:14:13.963172Z",
       "branch": "codex/next-v2-contract-draft",
       "next_action": "Complete agreed personal-workspace Supabase Apple-auth GRDB contracts, protected corrections, review policy, retention, recurrence and all API surfaces",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/6"
       ],
-      "updated_at": "2026-11-04T16:14:07.271203Z",
+      "updated_at": "2026-11-04T16:14:13.963172Z",
       "reviewer": null
     },
     "NX-006": {
