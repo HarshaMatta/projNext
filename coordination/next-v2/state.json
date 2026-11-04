@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 37,
+  "revision": 38,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -39,7 +39,8 @@
     "f10a20a6-50a7-41ab-95eb-352512b798e4",
     "1d2040cd-2667-4144-8f43-f1401f481c72",
     "feedda91-5dde-4211-ae66-c3da2ceb5d64",
-    "bfb247d6-9d25-4f27-a9f5-bebf7ea4204c"
+    "bfb247d6-9d25-4f27-a9f5-bebf7ea4204c",
+    "e4515c69-5e61-45d0-a9bd-277c0d99248d"
   ],
   "tasks": {
     "NX-000": {
@@ -198,14 +199,14 @@
       "reviewer": null
     },
     "NX-020": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:repository-20261104",
-      "lease_until": "2026-11-05T00:07:40.028545Z",
+      "lease_until": "2026-11-05T00:07:43.424489Z",
       "branch": "codex/next-v2-repository",
       "next_action": "Implement frozen-domain NextDomain + GRDB NextStorage package with explicitDBURL/workspacebinding, atomicentity/outbox anddurablerestart/rollbacktests; noUIcutover/networkdispatcher.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-04T20:07:40.028545Z",
+      "updated_at": "2026-11-04T20:07:43.424489Z",
       "reviewer": null
     },
     "NX-021": {
