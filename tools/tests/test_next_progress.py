@@ -112,6 +112,16 @@ class Transitions(unittest.TestCase):
         with self.assertRaises(ValueError): self.apply(actor='other:agent', id='takeover')
         with self.assertRaises(ValueError): self.apply('accept', evidence=['https://example.org/commit/1'])
 
+    def test_releasing_blocked_task_reports_ready_without_obsolete_blocker(self):
+        self.apply()
+        self.apply('block', note='Runner unavailable')
+        self.apply('release', next_action='Continue on the recorded branch')
+        output = p.report(self.state, self.catalog)
+        self.assertIn('A [planned] READY', output)
+        self.assertNotIn('blocker: Runner unavailable', output)
+        self.assertEqual(self.state['tasks']['A']['blocker'], '')
+        self.assertEqual(self.state['tasks']['A']['next_action'], 'Continue on the recorded branch')
+
     def test_accept_unblocks_dependent(self):
         self.apply()
         self.apply('start')
