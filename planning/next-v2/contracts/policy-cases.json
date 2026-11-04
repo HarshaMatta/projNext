@@ -1,0 +1,1993 @@
+{
+  "status": "contract-reference-vectors-not-service-verification",
+  "policyVersion": "1",
+  "requiredGroups": [
+    "authorization",
+    "field_protection",
+    "retention",
+    "recurrence",
+    "purge",
+    "batch_run"
+  ],
+  "cases": [
+    {
+      "id": "routine-single-task",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "allow",
+        "reasons": []
+      }
+    },
+    {
+      "id": "bad-signature",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": false,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "invalid_identity"
+        ]
+      }
+    },
+    {
+      "id": "wrong-audience",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": false,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "invalid_identity"
+        ]
+      }
+    },
+    {
+      "id": "wrong-oauth-client",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": false,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "invalid_identity"
+        ]
+      }
+    },
+    {
+      "id": "expired-session",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": false,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "invalid_identity"
+        ]
+      }
+    },
+    {
+      "id": "cross-owner-workspace",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": false,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "workspace_denied"
+        ]
+      }
+    },
+    {
+      "id": "revoked-before-new-effect",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": false,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "grant_revoked"
+        ]
+      }
+    },
+    {
+      "id": "revoked-before-receipt-replay",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": false,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": true,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "grant_revoked"
+        ]
+      }
+    },
+    {
+      "id": "no-direct-owner-table-access",
+      "group": "authorization",
+      "input": {
+        "actor": "owner",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": true,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "gateway_required"
+        ]
+      }
+    },
+    {
+      "id": "no-direct-connector-table-access",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": true,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "gateway_required"
+        ]
+      }
+    },
+    {
+      "id": "move-needs-destination-project",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo",
+          "project-outside"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "project_scope_denied"
+        ]
+      }
+    },
+    {
+      "id": "move-needs-source-project",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-destination"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo",
+          "project-destination"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "project_scope_denied"
+        ]
+      }
+    },
+    {
+      "id": "inbox-not-implicitly-granted",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          null
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "project_scope_denied"
+        ]
+      }
+    },
+    {
+      "id": "inbox-explicitly-granted",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": true,
+        "affectedProjectIds": [
+          null
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "allow",
+        "reasons": []
+      }
+    },
+    {
+      "id": "read-only-cannot-write",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "write_not_granted"
+        ]
+      }
+    },
+    {
+      "id": "read-grant-can-read",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "read_tasks",
+        "changedFields": [],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": false,
+        "preconditionsMatch": false,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "allow",
+        "reasons": []
+      }
+    },
+    {
+      "id": "proposal-only-grant",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "proposal_only_grant"
+        ]
+      }
+    },
+    {
+      "id": "deletion-requires-review",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "delete_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "deletion"
+        ]
+      }
+    },
+    {
+      "id": "owner-deletion-still-reviewed",
+      "group": "authorization",
+      "input": {
+        "actor": "owner",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "delete_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "deletion"
+        ]
+      }
+    },
+    {
+      "id": "multi-task-batch-review",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 2,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "multi_task"
+        ]
+      }
+    },
+    {
+      "id": "known-run-review-cannot-be-hidden",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 2,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false,
+        "callerReviewRequired": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "multi_task"
+        ]
+      }
+    },
+    {
+      "id": "protected-field-review",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [
+          "title"
+        ],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "protected_field"
+        ]
+      }
+    },
+    {
+      "id": "protected-field-no-proposal-right",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [
+          "title"
+        ],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "proposal_not_granted"
+        ]
+      }
+    },
+    {
+      "id": "owner-direct-correction-allowed",
+      "group": "authorization",
+      "input": {
+        "actor": "owner",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [
+          "title"
+        ],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "allow",
+        "reasons": []
+      }
+    },
+    {
+      "id": "assistant-cannot-reenable",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": true
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "owner_required"
+        ]
+      }
+    },
+    {
+      "id": "owner-explicit-reenable",
+      "group": "authorization",
+      "input": {
+        "actor": "owner",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": true
+      },
+      "expected": {
+        "outcome": "allow",
+        "reasons": []
+      }
+    },
+    {
+      "id": "unsealed-connector-write-denied",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": false,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "deny",
+        "reasons": [
+          "invalid_effect_plan"
+        ]
+      }
+    },
+    {
+      "id": "stale-write-precondition",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": false,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "conflict",
+        "reasons": [
+          "revision_conflict"
+        ]
+      }
+    },
+    {
+      "id": "changed-project-delete-impact",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "delete_project",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": false,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "conflict",
+        "reasons": [
+          "impact_conflict"
+        ]
+      }
+    },
+    {
+      "id": "replay-after-owner-correction-no-effect",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [
+          "title"
+        ],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": false,
+        "projectImpactMatches": true,
+        "replayApplied": true,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "receipt_only",
+        "reasons": []
+      }
+    },
+    {
+      "id": "replay-payload-change-conflicts",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": true,
+        "replayPayloadMatches": false,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "conflict",
+        "reasons": [
+          "idempotency_payload_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "read-scoped-original-receipt-only",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": true,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "receipt_only",
+        "reasons": []
+      }
+    },
+    {
+      "id": "future-series-explicit-review",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_recurrence",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false
+      },
+      "expected": {
+        "outcome": "proposal",
+        "reasons": [
+          "series_change"
+        ]
+      }
+    },
+    {
+      "id": "owner-correction-protects",
+      "group": "field_protection",
+      "input": {
+        "transition": "owner_correction",
+        "actor": "owner",
+        "before": {
+          "lastWriterKind": "assistant",
+          "protected": false
+        }
+      },
+      "expected": {
+        "protected": true,
+        "lastWriterKind": "owner",
+        "allowed": true
+      }
+    },
+    {
+      "id": "protection-survives-history-expiry",
+      "group": "field_protection",
+      "input": {
+        "transition": "owner_correction",
+        "actor": "owner",
+        "before": {
+          "lastWriterKind": "assistant",
+          "protected": false,
+          "historyAgeDays": 120
+        }
+      },
+      "expected": {
+        "protected": true,
+        "lastWriterKind": "owner",
+        "allowed": true
+      }
+    },
+    {
+      "id": "approval-does-not-unprotect",
+      "group": "field_protection",
+      "input": {
+        "transition": "proposal_accept",
+        "actor": "owner",
+        "before": {
+          "lastWriterKind": "owner",
+          "protected": true
+        }
+      },
+      "expected": {
+        "protected": true,
+        "lastWriterKind": "assistant",
+        "allowed": true
+      }
+    },
+    {
+      "id": "only-explicit-owner-reenable",
+      "group": "field_protection",
+      "input": {
+        "transition": "reenable",
+        "actor": "owner",
+        "before": {
+          "lastWriterKind": "owner",
+          "protected": true
+        }
+      },
+      "expected": {
+        "protected": false,
+        "lastWriterKind": "owner",
+        "allowed": true
+      }
+    },
+    {
+      "id": "assistant-reenable-blocked",
+      "group": "field_protection",
+      "input": {
+        "transition": "reenable",
+        "actor": "connector",
+        "before": {
+          "lastWriterKind": "owner",
+          "protected": true
+        }
+      },
+      "expected": {
+        "protected": true,
+        "lastWriterKind": "owner",
+        "allowed": false
+      }
+    },
+    {
+      "id": "restore-before30days",
+      "group": "retention",
+      "input": {
+        "mode": "restore",
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "now": "2026-12-04T12:59:59Z",
+        "sameId": true,
+        "expectedRevision": 9,
+        "currentRevision": 9,
+        "parentLive": true
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "restore-at30days-denied",
+      "group": "retention",
+      "input": {
+        "mode": "restore",
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "now": "2026-12-04T13:00:00Z",
+        "sameId": true,
+        "expectedRevision": 9,
+        "currentRevision": 9,
+        "parentLive": true
+      },
+      "expected": "content_purged"
+    },
+    {
+      "id": "restore-after30days-denied",
+      "group": "retention",
+      "input": {
+        "mode": "restore",
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "now": "2026-12-05T13:00:00Z",
+        "sameId": true,
+        "expectedRevision": 9,
+        "currentRevision": 9,
+        "parentLive": true
+      },
+      "expected": "content_purged"
+    },
+    {
+      "id": "restore-requires-same-id",
+      "group": "retention",
+      "input": {
+        "mode": "restore",
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "now": "2026-11-05T13:00:00Z",
+        "sameId": false,
+        "expectedRevision": 9,
+        "currentRevision": 9,
+        "parentLive": true
+      },
+      "expected": "identity_conflict"
+    },
+    {
+      "id": "restore-needs-live-parent",
+      "group": "retention",
+      "input": {
+        "mode": "restore",
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "now": "2026-11-05T13:00:00Z",
+        "sameId": true,
+        "expectedRevision": 9,
+        "currentRevision": 9,
+        "parentLive": false
+      },
+      "expected": "parent_deleted"
+    },
+    {
+      "id": "cursor-before90days",
+      "group": "retention",
+      "input": {
+        "mode": "cursor",
+        "issuedAt": "2026-11-04T13:00:00Z",
+        "now": "2027-02-02T12:59:59Z"
+      },
+      "expected": "allow"
+    },
+    {
+      "id": "cursor-at90days",
+      "group": "retention",
+      "input": {
+        "mode": "cursor",
+        "issuedAt": "2026-11-04T13:00:00Z",
+        "now": "2027-02-02T13:00:00Z"
+      },
+      "expected": "snapshot_required"
+    },
+    {
+      "id": "month-end-clamps-to-february",
+      "group": "recurrence",
+      "input": {
+        "mode": "next_date",
+        "frequency": "monthly",
+        "anchor": "scheduled",
+        "scheduledDate": "2027-01-31",
+        "completionDate": "2027-02-02",
+        "anchorDay": 31
+      },
+      "expected": "2027-02-28"
+    },
+    {
+      "id": "clamp-does-not-drift-march",
+      "group": "recurrence",
+      "input": {
+        "mode": "next_date",
+        "frequency": "monthly",
+        "anchor": "scheduled",
+        "scheduledDate": "2027-02-28",
+        "completionDate": "2027-03-02",
+        "anchorDay": 31
+      },
+      "expected": "2027-03-31"
+    },
+    {
+      "id": "completion-anchor-next-day",
+      "group": "recurrence",
+      "input": {
+        "mode": "next_date",
+        "frequency": "daily",
+        "anchor": "completion",
+        "scheduledDate": "2026-11-01",
+        "completionDate": "2026-11-04",
+        "anchorDay": 1
+      },
+      "expected": "2026-11-05"
+    },
+    {
+      "id": "dst-gap-first-valid-minute",
+      "group": "recurrence",
+      "input": {
+        "mode": "resolve_local",
+        "local": "2026-03-08T02:30",
+        "timeZoneId": "America/New_York"
+      },
+      "expected": "2026-03-08T07:00:00Z"
+    },
+    {
+      "id": "dst-fold-earlier-instant",
+      "group": "recurrence",
+      "input": {
+        "mode": "resolve_local",
+        "local": "2026-11-01T01:30",
+        "timeZoneId": "America/New_York"
+      },
+      "expected": "2026-11-01T05:30:00Z"
+    },
+    {
+      "id": "series-edit-materialized-future-only",
+      "group": "recurrence",
+      "input": {
+        "mode": "series_targets",
+        "scope": "future_uncompleted",
+        "materialized": [
+          {
+            "id": "past",
+            "future": false,
+            "completed": false,
+            "protected": false
+          },
+          {
+            "id": "done",
+            "future": true,
+            "completed": true,
+            "protected": false
+          },
+          {
+            "id": "corrected",
+            "future": true,
+            "completed": false,
+            "protected": true
+          },
+          {
+            "id": "next",
+            "future": true,
+            "completed": false,
+            "protected": false
+          }
+        ]
+      },
+      "expected": [
+        "next"
+      ]
+    },
+    {
+      "id": "default-edit-one-occurrence",
+      "group": "recurrence",
+      "input": {
+        "mode": "series_targets",
+        "scope": "one_occurrence",
+        "targetId": "next",
+        "materialized": [
+          {
+            "id": "next",
+            "future": true,
+            "completed": false,
+            "protected": false
+          },
+          {
+            "id": "future2",
+            "future": true,
+            "completed": false,
+            "protected": false
+          }
+        ]
+      },
+      "expected": [
+        "next"
+      ]
+    },
+    {
+      "id": "legacy-never-inferred-series",
+      "group": "recurrence",
+      "input": {
+        "mode": "legacy_mapping",
+        "rows": [
+          {
+            "id": "legacy1",
+            "title": "Same title"
+          },
+          {
+            "id": "legacy2",
+            "title": "Same title"
+          }
+        ]
+      },
+      "expected": "legacy_unlinked"
+    },
+    {
+      "id": "purge-scrubs-every-plaintext-surface",
+      "group": "purge",
+      "input": {
+        "deletedContent": "SYNTHETIC_DELETED_CONTENT",
+        "scrubbedSurfaces": [
+          "task",
+          "project",
+          "work_session",
+          "source_reference",
+          "proposal_effects",
+          "history",
+          "snapshots",
+          "import_evidence",
+          "receipt_payloads"
+        ],
+        "after": {
+          "tombstone": {
+            "id": "task-demo-1",
+            "revision": 10,
+            "deletedAt": "2026-11-04T13:00:00Z",
+            "purgedAt": "2026-12-04T13:00:00Z"
+          },
+          "receipt": {
+            "receiptId": "receipt-demo",
+            "entityId": "task-demo-1",
+            "payloadSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "afterRevision": 9,
+            "outcome": "applied"
+          },
+          "invalidatedSnapshots": [
+            "snapshot-containing-deleted-task"
+          ]
+        }
+      },
+      "expected": true
+    },
+    {
+      "id": "receipt-must-not-retain-request-plaintext",
+      "group": "purge",
+      "input": {
+        "deletedContent": "SYNTHETIC_DELETED_CONTENT",
+        "scrubbedSurfaces": [
+          "task",
+          "project",
+          "work_session",
+          "source_reference",
+          "proposal_effects",
+          "history",
+          "snapshots",
+          "import_evidence",
+          "receipt_payloads"
+        ],
+        "after": {
+          "receipt": {
+            "payload": {
+              "title": "SYNTHETIC_DELETED_CONTENT"
+            }
+          }
+        }
+      },
+      "expected": false
+    },
+    {
+      "id": "reviewed-batch-is-atomic",
+      "group": "batch_run",
+      "input": {
+        "atomicPlanEffects": 3,
+        "committedInPlan": 2,
+        "runGroups": [
+          {
+            "status": "succeeded"
+          },
+          {
+            "status": "failed"
+          }
+        ]
+      },
+      "expected": "invalid_partial_plan"
+    },
+    {
+      "id": "run-can-report-separate-group-partial",
+      "group": "batch_run",
+      "input": {
+        "atomicPlanEffects": 2,
+        "committedInPlan": 2,
+        "runGroups": [
+          {
+            "status": "succeeded"
+          },
+          {
+            "status": "failed"
+          }
+        ]
+      },
+      "expected": "partial"
+    },
+    {
+      "id": "run-awaits-actual-approval",
+      "group": "batch_run",
+      "input": {
+        "atomicPlanEffects": 2,
+        "committedInPlan": 0,
+        "runGroups": [
+          {
+            "status": "awaiting_approval"
+          }
+        ]
+      },
+      "expected": "awaiting_approval"
+    },
+    {
+      "id": "non-reusable-cross-type-id",
+      "group": "authorization",
+      "input": {
+        "actor": "connector",
+        "jwtVerified": true,
+        "sessionActive": true,
+        "issuerMatches": true,
+        "audienceMatches": true,
+        "clientMatches": true,
+        "workspaceOwned": true,
+        "grantActive": true,
+        "capabilities": [
+          "read",
+          "routine_write",
+          "submit_proposals"
+        ],
+        "grantedProjectIds": [
+          "project-demo"
+        ],
+        "includeInbox": false,
+        "affectedProjectIds": [
+          "project-demo"
+        ],
+        "operation": "update_task",
+        "changedFields": [
+          "title"
+        ],
+        "protectedFields": [],
+        "taskCount": 1,
+        "knownRunTaskCount": 1,
+        "sealedPlanValid": true,
+        "preconditionsMatch": true,
+        "projectImpactMatches": true,
+        "replayApplied": false,
+        "replayPayloadMatches": true,
+        "directDomainTableAccess": false,
+        "ownerReenable": false,
+        "entityIdCollision": true
+      },
+      "expected": {
+        "outcome": "conflict",
+        "reasons": [
+          "entity_id_conflict"
+        ]
+      }
+    }
+  ]
+}
