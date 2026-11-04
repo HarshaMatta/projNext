@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 40,
+  "revision": 41,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -42,7 +42,8 @@
     "bfb247d6-9d25-4f27-a9f5-bebf7ea4204c",
     "e4515c69-5e61-45d0-a9bd-277c0d99248d",
     "3d3e1075-7049-45e7-913c-670bcec13ab5",
-    "03b8bb66-a8b2-4a7b-9bf5-dacca2450641"
+    "03b8bb66-a8b2-4a7b-9bf5-dacca2450641",
+    "93fe3554-e3a8-49b8-ac3a-7a3b9c0bd2a3"
   ],
   "tasks": {
     "NX-000": {
@@ -159,12 +160,12 @@
     "NX-011": {
       "status": "in_progress",
       "owner": "HarshaMatta:auth-20261104",
-      "lease_until": "2026-11-05T00:03:27.495308Z",
+      "lease_until": "2026-11-05T00:16:32.921591Z",
       "branch": "codex/next-v2-auth",
-      "next_action": "Implement local trusted JWT/session/client verification and application grant/project authorization with generated-key two-user tests; document hosted Apple/OAuth blockers",
+      "next_action": "Finish integration/setup docs and exact tested code evidence; push PR for independent review, preserve partial hosted-flow acceptance blocker.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-04T20:03:27.495308Z",
+      "updated_at": "2026-11-04T20:16:32.921591Z",
       "reviewer": null
     },
     "NX-012": {
