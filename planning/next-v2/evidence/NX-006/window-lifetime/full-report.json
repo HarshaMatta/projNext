@@ -1,0 +1,43 @@
+{
+  "started": "2026-11-04T16:19:36.625150+00:00",
+  "selected_checks": [
+    "macos-full"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS",
+        "-derivedDataPath",
+        "/private/tmp/next-v2-native-ci-full-repaired/build/macos",
+        "-resultBundlePath",
+        "/private/tmp/next-v2-native-ci-full-repaired/artifacts/macos-full.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 87.528,
+      "log": "/private/tmp/next-v2-native-ci-full-repaired/artifacts/macos-full.log",
+      "name": "macos-full",
+      "xcresult": "/private/tmp/next-v2-native-ci-full-repaired/artifacts/macos-full.xcresult",
+      "summary": "/private/tmp/next-v2-native-ci-full-repaired/artifacts/macos-full-summary.json",
+      "passed": true
+    }
+  ],
+  "scope": "Selected checks only. iOS tests and backend/contract CI are not provided by this runner.",
+  "source_sha": "f84d0e2c7c4af07ddfd1363eeb2c45a1a472f28c",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "python": "3.14.5",
+  "exit_code": 0,
+  "completed": "2026-11-04T16:21:04.863314+00:00"
+}
