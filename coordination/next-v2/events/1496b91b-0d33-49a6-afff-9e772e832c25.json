@@ -1,0 +1,13 @@
+{
+  "id": "1496b91b-0d33-49a6-afff-9e772e832c25",
+  "task": "NX-006",
+  "action": "claim",
+  "actor": "HarshaMatta:overnight-ci-20261104",
+  "branch": "codex/next-v2-native-ci-draft",
+  "next_action": "Address independent draft review: allow1s child startup in timeout test, run23Python checks, retain unchanged native runner evidence, release draft handoff.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T13:59:03.205758Z",
+  "revision": 21
+}
