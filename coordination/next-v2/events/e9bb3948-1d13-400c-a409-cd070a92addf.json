@@ -1,0 +1,15 @@
+{
+  "id": "e9bb3948-1d13-400c-a409-cd070a92addf",
+  "task": "NX-010",
+  "action": "note",
+  "actor": "HarshaMatta:schema-20261104",
+  "branch": null,
+  "next_action": "Verify CI and independent review, integrate starter, then release with remaining full-contract/Supabase review",
+  "note": "Reviewed relational starter; clean codee06803a passes51realSQLassertions, atomicmigration repeat/hashchecks and exactsyntheticdumprestore. FirstLinuxCI startup race fixed; awaitcorrectedCI beforeintegration. Full taskacceptance notclaimed.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/10"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T20:27:52.131134Z",
+  "revision": 42
+}
