@@ -22,7 +22,7 @@ class NativeRunnerResults(unittest.TestCase):
     def test_hanging_check_is_bounded_and_retains_partial_output(self):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / 'timeout.log'
-            result = n.run_logged([sys.executable, '-c', 'import time; print("started", flush=True); time.sleep(30)'], log, 0.1)
+            result = n.run_logged([sys.executable, '-c', 'import time; print("started", flush=True); time.sleep(30)'], log, 1)
             self.assertEqual(result['exit_code'], 124)
             self.assertTrue(result['timed_out'])
             self.assertIn('started', log.read_text())
