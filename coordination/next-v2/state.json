@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 11,
+  "revision": 12,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -13,7 +13,8 @@
     "ced4e229-5427-4cd6-b09d-e92fad196d30",
     "a0b08dfb-ee44-4743-ac48-c23f08713b04",
     "1ef80385-1680-4c25-b3b5-f1b63de7ec9c",
-    "62efa881-c072-42b9-90e9-6a901133af45"
+    "62efa881-c072-42b9-90e9-6a901133af45",
+    "5dc957d4-4083-440c-b306-c7448d5fdcec"
   ],
   "tasks": {
     "NX-000": {
@@ -33,19 +34,20 @@
       "reviewer": "HarshaMatta:overnight-reviewer-20261104"
     },
     "NX-001": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:overnight-native-20261104",
       "lease_until": null,
       "branch": "codex/next-v2-native-baseline",
-      "next_action": "Independent reviewer: verify8 passing new checks, full baseline439pass/2runnercrash/2skip, iOS build success and unsupported iOS test target; merge reviewed evidence and accept baseline scope only.",
+      "next_action": "NX005 contracts and NX006 native CI drafts are now dependency-ready; keep native crash and iOS test coverage limits explicit.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/f5deb20",
         "https://github.com/HarshaMatta/projNext/pull/4",
-        "https://github.com/HarshaMatta/projNext/commit/7515666714b7a541f8225bef841228b1fd8b0def"
+        "https://github.com/HarshaMatta/projNext/commit/7515666714b7a541f8225bef841228b1fd8b0def",
+        "https://github.com/HarshaMatta/projNext/commit/36023a9b7d8bcf847d3ee4733e222b0eaa44ca67"
       ],
-      "updated_at": "2026-11-04T09:04:28.820930Z",
-      "reviewer": null
+      "updated_at": "2026-11-04T13:47:21.851195Z",
+      "reviewer": "HarshaMatta:overnight-reviewer-20261104"
     },
     "NX-002": {
       "status": "planned",
