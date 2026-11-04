@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 17,
+  "revision": 18,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -19,7 +19,8 @@
     "f3db2c93-2805-42f3-86bf-95072553f9e2",
     "9df2c6e8-8985-4116-b1f6-a340b8008ec8",
     "ecb237fd-bcad-4f3e-b7b0-bc1795e69810",
-    "c2b815be-c124-4178-8c28-b5eb4d1095a0"
+    "c2b815be-c124-4178-8c28-b5eb4d1095a0",
+    "7636d0cc-636d-44ff-b527-87710a718583"
   ],
   "tasks": {
     "NX-000": {
@@ -92,12 +93,14 @@
     "NX-005": {
       "status": "in_progress",
       "owner": "HarshaMatta:overnight-contracts-20261104",
-      "lease_until": "2026-11-04T16:47:48.992132Z",
+      "lease_until": "2026-11-04T16:58:08.270474Z",
       "branch": "codex/next-v2-contract-draft",
-      "next_action": "Draft domain/API/sync contracts from accepted baseline; preserve proposed PostgreSQL/SQLite and open hosting/auth/approval decisions",
+      "next_action": "Independent draft review; resolve hosting/auth/tenant/approval/retention/recurrence policy and missing proposal/connection/run/project/list/session APIs before freeze",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-04T13:47:48.992132Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/6"
+      ],
+      "updated_at": "2026-11-04T13:58:08.270474Z",
       "reviewer": null
     },
     "NX-006": {
