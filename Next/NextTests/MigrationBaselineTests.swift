@@ -71,7 +71,9 @@ final class MigrationBaselineTests: XCTestCase {
         XCTAssertEqual(scheduled.estimate, 5400)
         XCTAssertEqual(scheduled.spent, 900)
         XCTAssertEqual(scheduled.rolledCount, 2)
-        XCTAssertEqual(scheduled.tags, ["focus"])
+        // E2EUpgradesTests declares a test-module `TaskItem.tags` extension using [tag:] tokens.
+        // Call the production accessor so this baseline cannot accidentally test that stand-in.
+        XCTAssertEqual(scheduled.resolvedTags(), ["focus"])
         XCTAssertEqual(scheduled.links.first?.absoluteString, "https://example.invalid/spec")
         let dueOnly = try XCTUnwrap(tasks.first { $0.rawLine.contains("Date-only deadline") })
         XCTAssertEqual(dueOnly.deadline, "2026-12-01")

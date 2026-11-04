@@ -58,3 +58,10 @@ The source scan includes direct `.write`, `createFile`, `removeItem`, transactio
 Hosted tests are detected by `XCTestConfigurationFilePath`. App initialization skips credential/bookmark migrations; app scenes and startup tasks skip normal workspace launch. Default bookmark services use a process-unique test suite, with no real app-group/standard fallback. Explicitly injected defaults suites do not read/write legacy standard defaults. Default widget projections use a process-unique temporary file in hosted tests while retaining read/build/write logic; system widget timeline reloads are skipped. A pre-existing test that removed the real standard bookmark now uses a UUID suite.
 
 Normal launches keep existing app-group/legacy fallback behavior. Tests that explicitly inject synthetic suites/resolvers remain able to exercise real bookmark and vault code. The baseline uses unsigned local build products and never launches an installed user's Next application.
+
+## Additional observed compatibility risks
+
+- Recurring completion appends a new random UUID occurrence without a persisted series link; migration must not invent series relationships from similar titles alone.
+- Missing/duplicate-ID sanitation uses random UUIDs. V2 repeat-import mapping must not invoke that behavior on source input or treat it as deterministic identity allocation.
+- Start-only schedule times default to 60 minutes capped at 24:00; same-day end 24:00 is supported, overnight intervals are not. Optional timezone and DST-gap validation affect whether the parsed window exists.
+- Existing E2EUpgradesTests adds a test-module TaskItem.tags extension interpreting [tag:] tokens, shadowing the production hashtag accessor in test expressions. The new fixture baseline calls production resolvedTags() directly so it measures actual parser output. Existing mock-heavy tests are not treated as native end-to-end proof.
