@@ -2,15 +2,17 @@ import Foundation
 
 nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
     private let defaults: UserDefaults
+    private let legacyDefaults: UserDefaults?
     private let storageKey: String
     private let lock = NSLock()
     private var _cachedURL: URL?
 
     init(
-        defaults: UserDefaults = UserDefaults(suiteName: "group.com.matta.Next") ?? .standard,
+        defaults: UserDefaults? = nil,
         storageKey: String = "Next.vaultBookmarkData"
     ) {
-        self.defaults = defaults
+        self.defaults = defaults ?? AppRuntimeEnvironment.bookmarkDefaults
+        self.legacyDefaults = defaults == nil && !AppRuntimeEnvironment.isHostedUnitTest ? .standard : nil
         self.storageKey = storageKey
     }
 
@@ -23,7 +25,7 @@ nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
         if let cached {
             // Re-validate that the cached bookmark hasn't gone stale since it was resolved.
             // This is inexpensive compared to full resolution and prevents silent failures.
-            if let bookmarkData = defaults.data(forKey: storageKey) ?? UserDefaults.standard.data(forKey: storageKey) {
+            if let bookmarkData = defaults.data(forKey: storageKey) ?? legacyDefaults?.data(forKey: storageKey) {
                 var isStale = false
                 _ = try? URL(
                     resolvingBookmarkData: bookmarkData,
@@ -41,7 +43,7 @@ nonisolated final class UserDefaultsBookmarkResolver: BookmarkResolving {
             return cached
         }
 
-        guard let bookmarkData = defaults.data(forKey: storageKey) ?? UserDefaults.standard.data(forKey: storageKey) else {
+        guard let bookmarkData = defaults.data(forKey: storageKey) ?? legacyDefaults?.data(forKey: storageKey) else {
             throw VaultBookmarkError.missingBookmark
         }
 

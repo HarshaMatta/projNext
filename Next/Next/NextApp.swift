@@ -11,6 +11,7 @@ struct NextApp: App {
     #endif
 
     init() {
+        guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
         AppGroupBookmarkMigration.migrateIfNeeded()
         KeychainCredentialMigration.migrateIfNeeded()
     }
@@ -18,6 +19,9 @@ struct NextApp: App {
     var body: some Scene {
         #if os(macOS)
         WindowGroup {
+            if AppRuntimeEnvironment.isHostedUnitTest {
+                Color.clear
+            } else {
             ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
                 .frame(minWidth: 840, minHeight: 560)
                 .id(appearanceController.themeRefreshID)
@@ -42,6 +46,7 @@ struct NextApp: App {
                 .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
                     handoffController.continueActivity(activity)
                 }
+            }
         }
         .commands {
             NextMacCommands(
@@ -52,21 +57,28 @@ struct NextApp: App {
         }
 
         Settings {
+            if !AppRuntimeEnvironment.isHostedUnitTest {
             SettingsSheet()
                 .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
                 .frame(width: 560, height: 760)
+            }
         }
 
         MenuBarExtra("Next", systemImage: "checkmark.circle") {
+            if !AppRuntimeEnvironment.isHostedUnitTest {
             MenuBarExtraContentView(workspaceStore: workspaceStore)
                 .locationThemed()
+            }
         }
         .menuBarExtraStyle(.window)
         #else
         WindowGroup {
+            if AppRuntimeEnvironment.isHostedUnitTest {
+                Color.clear
+            } else {
             ContentView(workspaceStore: workspaceStore)
                 .id(appearanceController.themeRefreshID)
                 .locationThemed()
@@ -92,6 +104,7 @@ struct NextApp: App {
                 .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
                     handoffController.continueActivity(activity)
                 }
+            }
         }
         #endif
     }

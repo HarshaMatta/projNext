@@ -39,6 +39,7 @@ struct AppRootView: View {
             workspaceStore.linkWorkspaceFolder(at: selectedURL)
         }
         .task {
+            guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
             workspaceStore.restoreBookmarkedVaultIfAvailable()
         }
         .onChange(of: workspaceStore.isInitialized) { _, isInitialized in
