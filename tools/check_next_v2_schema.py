@@ -41,7 +41,7 @@ def main():
 
     def sql(database, script):
         return run(["docker", "exec", "-i", container, "psql", "-X", "-v", "ON_ERROR_STOP=1",
-                    "-U", "postgres", "-d", database, "-At"], data=script.encode())
+                    "-h", "127.0.0.1", "-U", "postgres", "-d", database, "-At"], data=script.encode())
 
     def state(database):
         names = sql(database, "SELECT tablename FROM pg_tables WHERE schemaname='next_private' ORDER BY tablename;").decode().splitlines()
@@ -57,8 +57,10 @@ def main():
         run(["docker", "run", "--detach", "--rm", "--pull=never", "--network", "none", "--tmpfs", "/var/lib/postgresql/data:rw,noexec,nosuid", "--name", container,
              "-e", "POSTGRES_HOST_AUTH_METHOD=trust", args.image], timeout=30)
         started = True
+        # The entrypoint bootstrap server accepts Unix sockets before it restarts.
+        # Only the final server listens on TCP; do not mistake bootstrap for readiness.
         for _ in range(100):
-            ready = subprocess.run(["docker", "exec", container, "pg_isready", "-U", "postgres"], capture_output=True)
+            ready = subprocess.run(["docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], capture_output=True)
             if ready.returncode == 0:
                 break
             time.sleep(0.1)
@@ -106,11 +108,11 @@ CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);""
         (output / "assertions.log").write_bytes(sql("next_source", assertions))
         report["assertion_calls"] = assertions.count("SELECT pg_temp.require(") + assertions.count("SELECT pg_temp.expect_error(")
         before = state("next_source")
-        dump = run(["docker", "exec", container, "pg_dump", "-U", "postgres", "-d", "next_source", "-Fc",
+        dump = run(["docker", "exec", container, "pg_dump", "-h", "127.0.0.1", "-U", "postgres", "-d", "next_source", "-Fc",
                     "-n", "auth", "-n", "next_private", "-n", "next_meta"])
         (output / "synthetic-backup.dump").write_bytes(dump)
         report["backup_sha256"] = hashlib.sha256(dump).hexdigest()
-        run(["docker", "exec", "-i", container, "pg_restore", "-U", "postgres", "-d", "next_restored",
+        run(["docker", "exec", "-i", container, "pg_restore", "-h", "127.0.0.1", "-U", "postgres", "-d", "next_restored",
              "--no-owner", "--exit-on-error"], data=dump)
         after = state("next_restored")
         if before != after:
@@ -127,6 +129,9 @@ SELECT count(*) FROM next_private.tasks WHERE id='task-b';"""
         report["restore_exact"] = True
         report["passed"] = True
     except Exception as exc:
+        if started:
+            logs = subprocess.run(["docker", "logs", container], capture_output=True, timeout=15)
+            (output / "container.log").write_bytes(logs.stdout + logs.stderr)
         report["error"] = str(exc)
         raise
     finally:
