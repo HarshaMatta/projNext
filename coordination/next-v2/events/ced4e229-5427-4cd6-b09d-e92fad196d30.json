@@ -1,0 +1,15 @@
+{
+  "id": "ced4e229-5427-4cd6-b09d-e92fad196d30",
+  "task": "NX-002",
+  "action": "block",
+  "actor": "HarshaMatta:overnight-integration-20261104",
+  "branch": null,
+  "next_action": "Review PR 3 investigation; resume experiment after authorized endpoint and target-account connection are available",
+  "note": "No disposable Next MCP endpoint or target-account Next plugin connection available; live write and scheduled receipts remain unverified",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/3"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T08:46:49.281656Z",
+  "revision": 8
+}
