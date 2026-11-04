@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 22,
+  "revision": 23,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -24,7 +24,8 @@
     "a202a688-1daa-4bc6-bf59-5ef9aebfd362",
     "81caaeea-b08c-4701-bdb8-a31441580f5e",
     "1496b91b-0d33-49a6-afff-9e772e832c25",
-    "611b8b37-e6fc-4a94-bbbe-56fd8ebaa142"
+    "611b8b37-e6fc-4a94-bbbe-56fd8ebaa142",
+    "ca437783-5c13-4d95-8b10-9ef22b20eed8"
   ],
   "tasks": {
     "NX-000": {
@@ -95,16 +96,16 @@
       "reviewer": null
     },
     "NX-005": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
+      "status": "claimed",
+      "owner": "HarshaMatta:contracts-finalize-20261104",
+      "lease_until": "2026-11-04T20:14:07.271203Z",
       "branch": "codex/next-v2-contract-draft",
-      "next_action": "Continue draft PR6 at396bd09cc240369b316e963aa903b9f15caffe2b. Resolve explicit security, hosting, tenancy, approvals, retention and recurrence decisions; complete missing contract surfaces; authority/offline policy is not accepted. Do not start dependent implementation or freeze this partial draft.",
+      "next_action": "Complete agreed personal-workspace Supabase Apple-auth GRDB contracts, protected corrections, review policy, retention, recurrence and all API surfaces",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/6"
       ],
-      "updated_at": "2026-11-04T13:58:11.589720Z",
+      "updated_at": "2026-11-04T16:14:07.271203Z",
       "reviewer": null
     },
     "NX-006": {
