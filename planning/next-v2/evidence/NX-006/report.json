@@ -1,0 +1,90 @@
+{
+  "started": "2026-11-04T13:52:57.110104+00:00",
+  "selected_checks": [
+    "focused",
+    "core",
+    "ios-build"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS",
+        "-derivedDataPath",
+        "/private/tmp/next-v2-native-ci-validation/build/macos",
+        "-resultBundlePath",
+        "/private/tmp/next-v2-native-ci-validation/artifacts/focused.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-only-testing:NextTests/AppRuntimeEnvironmentTests",
+        "-only-testing:NextTests/MigrationBaselineTests",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 58.649,
+      "log": "/private/tmp/next-v2-native-ci-validation/artifacts/focused.log",
+      "name": "focused",
+      "xcresult": "/private/tmp/next-v2-native-ci-validation/artifacts/focused.xcresult",
+      "summary": "/private/tmp/next-v2-native-ci-validation/artifacts/focused-summary.json",
+      "passed": true
+    },
+    {
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextCore",
+        "--scratch-path",
+        "/private/tmp/next-v2-native-ci-validation/build/core"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 10.151,
+      "log": "/private/tmp/next-v2-native-ci-validation/artifacts/core.log",
+      "name": "core",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "generic/platform=iOS Simulator",
+        "-derivedDataPath",
+        "/private/tmp/next-v2-native-ci-validation/build/ios",
+        "-resultBundlePath",
+        "/private/tmp/next-v2-native-ci-validation/artifacts/ios-build.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "build"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 33.631,
+      "log": "/private/tmp/next-v2-native-ci-validation/artifacts/ios-build.log",
+      "name": "ios-build",
+      "xcresult": "/private/tmp/next-v2-native-ci-validation/artifacts/ios-build.xcresult",
+      "summary": "/private/tmp/next-v2-native-ci-validation/artifacts/ios-build-summary.json",
+      "passed": true
+    }
+  ],
+  "scope": "Selected checks only. iOS tests and backend/contract CI are not provided by this runner.",
+  "source_sha": "564e12a816a490a8a1e20670750ed063115e5c6e",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "python": "3.14.5",
+  "exit_code": 0,
+  "completed": "2026-11-04T13:54:40.632957+00:00"
+}

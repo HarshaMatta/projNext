@@ -1,0 +1,59 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "00006000-001428943606801E",
+        "deviceName": "My Mac",
+        "modelName": "MacBook Pro",
+        "osBuildNumber": "26A434",
+        "osVersion": "27.0.1",
+        "platform": "macOS"
+      },
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 441,
+      "skippedTests": 2,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "Next \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 0,
+  "finishTime": 1793809540.265,
+  "passedTests": 441,
+  "result": "Passed",
+  "runtimeWarnings": [
+    {
+      "issueType": "Runtime Warning",
+      "message": "Accessing State<String>'s value without being installed on a View. This will create a new String instance each time.",
+      "sourceURL": "file:///Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextTests/TodoViewTests.swift"
+    },
+    {
+      "issueType": "Runtime Warning",
+      "message": "Accessing State<String>'s value without being installed on a View. This will create a new String instance each time.",
+      "sourceURL": "file:///Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextTests/TodoViewTests.swift"
+    }
+  ],
+  "skippedTests": 2,
+  "startTime": 1793809454.035,
+  "statistics": [
+    {
+      "subtitle": "1 test run",
+      "title": "1 test collected performance metrics"
+    }
+  ],
+  "testFailures": [],
+  "title": "Test - Next",
+  "topInsights": [
+    {
+      "category": "Longest Test Runs",
+      "impact": "29% of duration",
+      "text": "2 longest test runs with outlier durations exceeding 1.87s (three standard deviations)"
+    }
+  ],
+  "totalTestCount": 443
+}
