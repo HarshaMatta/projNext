@@ -31,6 +31,9 @@ actor AIAuditLedger {
     init(fileURL: URL? = nil) {
         if let fileURL {
             self.fileURL = fileURL
+        } else if AppRuntimeEnvironment.isHostedUnitTest {
+            self.fileURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("Next-hosted-audit-\(UUID().uuidString).jsonl")
         } else {
             let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             self.fileURL = base?

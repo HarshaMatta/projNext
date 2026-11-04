@@ -15,6 +15,13 @@ final class AppRuntimeEnvironmentTests: XCTestCase {
         }
     }
 
+    func testHostedDefaultConversationStoreIsEmptyAndIndependent() {
+        let first = AIConversationStore()
+        let second = AIConversationStore()
+        XCTAssertTrue(first.loadConversations().isEmpty)
+        XCTAssertTrue(second.loadConversations().isEmpty)
+    }
+
     @MainActor
     func testHostedWidgetCoordinatorStillPersistsAnInjectedSnapshot() throws {
         let root = try makeTemporaryDirectory()
