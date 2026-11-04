@@ -1,0 +1,49 @@
+{
+  "repo": "HarshaMatta/projNext",
+  "branch": "codex/next-v2-smoke/20261104T083737Z-849664061ebb",
+  "source_sha": "e14024be40381820c3ed0ae6dd2279fed7871500",
+  "python": "3.14.5",
+  "started": "2026-11-04T08:37:37.430387Z",
+  "seed": "588ef80852dec781572f968630625757bef29716",
+  "same_task": {
+    "common_parent": "588ef80852dec781572f968630625757bef29716",
+    "remote_ref_conflicts": 1,
+    "outcomes": [
+      {
+        "result": "rejected",
+        "reason": "Task already has a live claim, including your own; use heartbeat"
+      },
+      {
+        "result": "committed",
+        "sha": "e7a24031a3268bbc8929d7cdfacad234f7dd7b0b"
+      }
+    ]
+  },
+  "independent_tasks": {
+    "common_parent": "e7a24031a3268bbc8929d7cdfacad234f7dd7b0b",
+    "remote_ref_conflicts": 1,
+    "outcomes": [
+      {
+        "result": "committed",
+        "sha": "adcd9b508a417b1ce71e72e2d192ca418ca5b162"
+      },
+      {
+        "result": "committed",
+        "sha": "5bae351bbe729e336214a49d01a7c430b5406878"
+      }
+    ]
+  },
+  "stale_owner": {
+    "takeover": "f4ede15743d4ab403be81e53f710bfdd68ff7e3b",
+    "rejection": "A live claim owned by this identity is required"
+  },
+  "lost_response": {
+    "sha": "3335cefdc6bb61a19d1969b00675cecb7e1468b4",
+    "commits": 1,
+    "event_count": 1
+  },
+  "result": "passed",
+  "final_head": "3335cefdc6bb61a19d1969b00675cecb7e1468b4",
+  "final_revision": 5,
+  "completed": "2026-11-04T08:38:01.020385Z"
+}
