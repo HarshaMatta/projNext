@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 38,
+  "revision": 39,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -40,7 +40,8 @@
     "1d2040cd-2667-4144-8f43-f1401f481c72",
     "feedda91-5dde-4211-ae66-c3da2ceb5d64",
     "bfb247d6-9d25-4f27-a9f5-bebf7ea4204c",
-    "e4515c69-5e61-45d0-a9bd-277c0d99248d"
+    "e4515c69-5e61-45d0-a9bd-277c0d99248d",
+    "3d3e1075-7049-45e7-913c-670bcec13ab5"
   ],
   "tasks": {
     "NX-000": {
@@ -126,11 +127,11 @@
       "reviewer": "HarshaMatta:v2-contract-reviewer-20261104"
     },
     "NX-006": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": "codex/next-v2-native-ci-draft",
-      "next_action": "ContinueCI fromPR8headc3b2194; actualcontractvalidatorjob implemented andlocallypassing. Nativefull441pass/Core4/iOScompile proofalreadyintegratedPR5. Actualnative runner unconfigured, iOStestsunsupported andbackendruntimechecks pending; keepNX006incomplete.",
+      "status": "claimed",
+      "owner": "HarshaMatta:schema-ci-20261104",
+      "lease_until": "2026-11-05T00:15:09.499027Z",
+      "branch": "codex/next-v2-schema",
+      "next_action": "Add actual isolated PostgreSQL migration/restore CI now that the backend stack is frozen; preserve native runner and iOS limits",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
@@ -140,7 +141,7 @@
         "https://github.com/HarshaMatta/projNext/pull/8",
         "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308"
       ],
-      "updated_at": "2026-11-04T20:06:47.065662Z",
+      "updated_at": "2026-11-04T20:15:09.499027Z",
       "reviewer": null
     },
     "NX-010": {
