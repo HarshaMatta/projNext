@@ -1,0 +1,269 @@
+{
+  "task_id": "NX-002",
+  "timestamp": "2026-11-05T16:50:24.673345+00:00",
+  "started_at": "2026-11-05T16:50:24.025668+00:00",
+  "tested_sha": "8d4fa741f9eab1a3c0fb876d1eb7eac44a06280f",
+  "python_version": "3.14.5",
+  "platform": "macOS 27.0.1",
+  "suite": "tools.tests.test_mock_next_server",
+  "tests_run": 13,
+  "tests_passed": 13,
+  "tests_failed": 0,
+  "status": "PASSED",
+  "test_cases": [
+    "test_case_I01_identity_and_read",
+    "test_case_I02_confirmed_create",
+    "test_case_I03_denied_write",
+    "test_case_I04_update_and_complete",
+    "test_case_I05_exact_replay_idempotency",
+    "test_case_I06_key_mismatch_payload",
+    "test_case_I07_stale_revision_conflict",
+    "test_case_I08_lost_response_recovery",
+    "test_case_I09_scope_and_revocation",
+    "test_case_I10_context_boundary",
+    "test_case_S01_scheduled_run_native_closed",
+    "test_case_S02_scheduled_deduplication",
+    "test_case_S03_offline_endpoint_visibility"
+  ],
+  "execution_log": [
+    {
+      "name": "test_case_I01_identity_and_read",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.106017+00:00",
+      "details": {
+        "workspaceId": "ws-synthetic-01"
+      }
+    },
+    {
+      "name": "test_case_I02_confirmed_create",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.107627+00:00",
+      "details": {
+        "receiptId": "rcpt-809dbcb956f2"
+      }
+    },
+    {
+      "name": "test_case_I03_denied_write",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.108648+00:00",
+      "details": {
+        "mutationId": "mut-denied-94ce99",
+        "status": "blocked"
+      }
+    },
+    {
+      "name": "test_case_I04_update_and_complete",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.110880+00:00",
+      "details": {
+        "finalRevision": 3,
+        "status": "completed"
+      }
+    },
+    {
+      "name": "test_case_I05_exact_replay_idempotency",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.112530+00:00",
+      "details": {
+        "mutationId": "mut-replay-aa9ee2"
+      }
+    },
+    {
+      "name": "test_case_I06_key_mismatch_payload",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.114636+00:00",
+      "details": {
+        "mutationId": "mut-mismatch-4d94b4"
+      }
+    },
+    {
+      "name": "test_case_I07_stale_revision_conflict",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.116791+00:00",
+      "details": {
+        "currentRevision": 2
+      }
+    },
+    {
+      "name": "test_case_I08_lost_response_recovery",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.118093+00:00",
+      "details": {
+        "recoveredReceipt": "rcpt-cfb86877e5ad"
+      }
+    },
+    {
+      "name": "test_case_I09_scope_and_revocation",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.119832+00:00",
+      "details": {
+        "enforcement": "verified"
+      }
+    },
+    {
+      "name": "test_case_I10_context_boundary",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.120924+00:00",
+      "details": {
+        "boundary": "fails_closed_verified"
+      }
+    },
+    {
+      "name": "test_case_S01_scheduled_run_native_closed",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.148771+00:00",
+      "details": {
+        "nativeNextClosed": true,
+        "runId": "run-69a240084562",
+        "receiptId": "rcpt-f527103954b6"
+      }
+    },
+    {
+      "name": "test_case_S02_scheduled_deduplication",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.150599+00:00",
+      "details": {
+        "occurrenceKey": "sched-dedup-ff50cb"
+      }
+    },
+    {
+      "name": "test_case_S03_offline_endpoint_visibility",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T16:50:24.150873+00:00",
+      "details": {
+        "errorVisibilityLogged": true,
+        "detectedError": "[Errno 61] Connection refused"
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "receiptId": "rcpt-809dbcb956f2",
+      "mutationId": "mut-create-b2dd79",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i02-301627",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-1",
+      "sequence": 1,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "fc1e1314f71497718e111489598c12dfda557bf8687118b57f0a7549f24d39fa"
+    },
+    {
+      "receiptId": "rcpt-49189f44db23",
+      "mutationId": "mut-create-892ac2",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i04-26c53b",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-2",
+      "sequence": 2,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "c40703535fe67c2c77a7bcc3f14ed3b7de7e7f1ad8e495b6e2ca3badee762d3f"
+    },
+    {
+      "receiptId": "rcpt-1f809756bd7b",
+      "mutationId": "mut-update-785604",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "update_task",
+      "entityType": "task",
+      "entityId": "task-i04-26c53b",
+      "beforeRevision": 1,
+      "afterRevision": 2,
+      "changeId": "chg-3",
+      "sequence": 3,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "a5c57802b8d3bbeb7a8a9d361863cfd43f871b4daca3d632088c7da9f8021fa0"
+    },
+    {
+      "receiptId": "rcpt-15ad6700ca63",
+      "mutationId": "mut-complete-95b36f",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "complete_task",
+      "entityType": "task",
+      "entityId": "task-i04-26c53b",
+      "beforeRevision": 2,
+      "afterRevision": 3,
+      "changeId": "chg-4",
+      "sequence": 4,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "1ca23e256eb4bf13036549007fc512538217d2bc57070182a286978aece25890"
+    },
+    {
+      "receiptId": "rcpt-251cab55a4b8",
+      "mutationId": "mut-replay-aa9ee2",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i05-5ea402",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-5",
+      "sequence": 5,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "9843baeb855d4737bf60d26a460da19f6918ca26f194fe3fbd0a12db6c7a1527"
+    },
+    {
+      "receiptId": "rcpt-cfb86877e5ad",
+      "mutationId": "mut-drop-5818af",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i08-39d087",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-9",
+      "sequence": 9,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "2ed24cac6ba22013d7b198d898a073d4ab22ca70f8aadbc297b85ecbcaca6196"
+    },
+    {
+      "receiptId": "rcpt-80a6f4b25fe1",
+      "mutationId": "mut-ctx-ok-a2985d",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-ctx-ok-84cc3a",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-10",
+      "sequence": 10,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "0c15279736a4ac2c11437114d509d10bb2ede92cc4bb2aec586d911b9b4fbb62"
+    },
+    {
+      "receiptId": "rcpt-f527103954b6",
+      "mutationId": "mut-run-c1c8d6983c80",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-sync-bef138ad",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-11",
+      "sequence": 11,
+      "committedAt": "2026-11-05T16:50:24Z",
+      "outcome": "applied",
+      "payloadSha256": "58ccc7761e860b6cf21fbd33ab47ac10f468ad69ffd6ada032fed9a7b96c24be"
+    }
+  ]
+}
