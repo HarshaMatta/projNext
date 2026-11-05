@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 90,
+  "revision": 91,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -92,7 +92,8 @@
     "906383b7-9767-468c-a1a5-b0538007ca3e",
     "ccbfe3f1-2eaa-4fe5-9bb7-07ef6125f9d7",
     "d3c1a653-37cf-4834-83f9-2b4fca1cd63d",
-    "81260e97-49d9-4093-8774-ce6d78e86a2e"
+    "81260e97-49d9-4093-8774-ce6d78e86a2e",
+    "0b5135a4-bfab-45a9-81b9-0244644763ef"
   ],
   "tasks": {
     "NX-000": {
@@ -180,7 +181,7 @@
       "reviewer": "HarshaMatta:v2-contract-reviewer-20261104"
     },
     "NX-006": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:gemini-flash-ci-01",
       "lease_until": null,
       "branch": "gemini/nx-006-ci",
@@ -194,10 +195,11 @@
         "https://github.com/HarshaMatta/projNext/pull/8",
         "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308",
         "https://github.com/HarshaMatta/projNext/pull/10",
-        "https://github.com/HarshaMatta/projNext/pull/18"
+        "https://github.com/HarshaMatta/projNext/pull/18",
+        "https://github.com/HarshaMatta/projNext/commit/ff6fbcd9c8fa781a9bb7be95376c66cf175373a4"
       ],
-      "updated_at": "2026-11-05T14:01:07.734072Z",
-      "reviewer": null
+      "updated_at": "2026-11-05T16:05:43.480883Z",
+      "reviewer": "HarshaMatta:reviewer-01"
     },
     "NX-010": {
       "status": "done",
