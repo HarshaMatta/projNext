@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 98,
+  "revision": 99,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -100,7 +100,8 @@
     "f0129ed5-cf9d-4c63-9e38-f0c6eff00891",
     "cfcf319a-b803-4e81-8f9f-e1648a2cc44f",
     "095d3c73-56e0-41ae-b97d-ba72cf7740a3",
-    "c8629b9d-beb9-43ba-9e65-87272f2dfe1f"
+    "c8629b9d-beb9-43ba-9e65-87272f2dfe1f",
+    "e3b8f634-3625-47ac-9d8d-391925c70e73"
   ],
   "tasks": {
     "NX-000": {
@@ -136,16 +137,17 @@
       "reviewer": "HarshaMatta:overnight-reviewer-20261104"
     },
     "NX-002": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:gemini-flash-chatgpt-01",
-      "lease_until": "2026-11-05T20:44:40.709577Z",
+      "lease_until": null,
       "branch": "gemini/nx-002-chatgpt",
-      "next_action": "Implement disposable mock server and verify ChatGPT connector checklist",
+      "next_action": "Reviewer: verify ChatGPT connector receipts, closed-app scheduled run evidence, and capability boundaries, then merge",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/3"
+        "https://github.com/HarshaMatta/projNext/pull/3",
+        "https://github.com/HarshaMatta/projNext/pull/21"
       ],
-      "updated_at": "2026-11-05T16:44:40.709577Z",
+      "updated_at": "2026-11-05T16:51:29.734933Z",
       "reviewer": null
     },
     "NX-003": {
