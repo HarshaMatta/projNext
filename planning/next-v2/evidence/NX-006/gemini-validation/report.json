@@ -1,0 +1,90 @@
+{
+  "started": "2026-11-05T10:55:03.133912+00:00",
+  "selected_checks": [
+    "focused",
+    "core",
+    "ios-build"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/Harsha/Code/projNext-gemini-nx006/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS",
+        "-derivedDataPath",
+        "/private/tmp/gemini-nx006-run/build/macos",
+        "-resultBundlePath",
+        "/private/tmp/gemini-nx006-run/artifacts/focused.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-only-testing:NextTests/AppRuntimeEnvironmentTests",
+        "-only-testing:NextTests/MigrationBaselineTests",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 60.337,
+      "log": "/private/tmp/gemini-nx006-run/artifacts/focused.log",
+      "name": "focused",
+      "xcresult": "/private/tmp/gemini-nx006-run/artifacts/focused.xcresult",
+      "summary": "/private/tmp/gemini-nx006-run/artifacts/focused-summary.json",
+      "passed": true
+    },
+    {
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "/Users/harsha/Harsha/Code/projNext-gemini-nx006/Next/NextCore",
+        "--scratch-path",
+        "/private/tmp/gemini-nx006-run/build/core"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 12.387,
+      "log": "/private/tmp/gemini-nx006-run/artifacts/core.log",
+      "name": "core",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/Harsha/Code/projNext-gemini-nx006/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "generic/platform=iOS Simulator",
+        "-derivedDataPath",
+        "/private/tmp/gemini-nx006-run/build/ios",
+        "-resultBundlePath",
+        "/private/tmp/gemini-nx006-run/artifacts/ios-build.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "build"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 48.925,
+      "log": "/private/tmp/gemini-nx006-run/artifacts/ios-build.log",
+      "name": "ios-build",
+      "xcresult": "/private/tmp/gemini-nx006-run/artifacts/ios-build.xcresult",
+      "summary": "/private/tmp/gemini-nx006-run/artifacts/ios-build-summary.json",
+      "passed": true
+    }
+  ],
+  "scope": "Selected checks only. iOS tests and backend/contract CI are not provided by this runner.",
+  "source_sha": "8e1924101e2886da33d8be836b8956404ade18f0",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "python": "3.14.5",
+  "exit_code": 0,
+  "completed": "2026-11-05T12:00:05.304216+00:00"
+}
