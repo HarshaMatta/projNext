@@ -1,7 +1,34 @@
 import SwiftUI
 
+/// Select the launch route before constructing any legacy service or running migrations.
 @main
 struct NextApp: App {
+    private let route = RepositoryLaunchRoute.select(
+        arguments: ProcessInfo.processInfo.arguments,
+        environment: ProcessInfo.processInfo.environment
+    )
+
+    @SceneBuilder var body: some Scene {
+        switch route {
+        case .normal:
+            LegacyNextApp().body
+        case .hostedTest:
+            WindowGroup { Color.clear.accessibilityIdentifier("hosted-test-root") }
+        case let .invalid(reason):
+            WindowGroup {
+                Text("Synthetic workspace unavailable: \(reason)")
+                    .padding().accessibilityIdentifier("synthetic-invalid")
+            }
+        #if DEBUG
+        case let .synthetic(configuration):
+            WindowGroup { SyntheticWorkspaceRoot(configuration: configuration) }
+        #endif
+        }
+    }
+}
+
+
+struct LegacyNextApp: App {
     @StateObject private var appearanceController = AppearanceController()
     @StateObject private var workspaceStore = WorkspaceStore()
     @StateObject private var walkthroughController = WalkthroughController()

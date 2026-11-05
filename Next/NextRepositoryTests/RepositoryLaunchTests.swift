@@ -1,0 +1,60 @@
+import XCTest
+@testable import Next
+
+final class RepositoryLaunchTests: XCTestCase {
+    private let flag = "--next-v2-synthetic-workspace"
+    private let run = "--next-v2-synthetic-run-id"
+    private let reset = "--next-v2-synthetic-reset"
+    func testNormalHostedAndSyntheticRoutesAreSeparate() {
+        XCTAssertEqual(RepositoryLaunchRoute.select(arguments: ["Next"], environment: [:]), .normal)
+        let hosted = ["XCTestConfigurationFilePath": "/tmp/synthetic"]
+        XCTAssertEqual(RepositoryLaunchRoute.select(arguments: ["Next"], environment: hosted), .hostedTest)
+        XCTAssertEqual(RepositoryLaunchRoute.select(arguments: ["Next", flag, run, "test-123"], environment: hosted),
+                       .synthetic(.init(runID: "test-123", reset: false)))
+        XCTAssertTrue(AppRuntimeEnvironment.isHostedUnitTest)
+    }
+    func testMalformedDuplicateAndOrphanConfigurationFailsClosed() {
+        let cases = [[flag], [run, "test"], [reset], [flag, run, "../vault"], [flag, run, "/tmp/vault"],
+                     [flag, flag, run, "test"], [flag, run, "test", run, "another"],
+                     [flag, run, "test", reset, reset], [flag, run, ""], [flag, run, "test", "--next-v2-synthetic-path"],
+                     [flag, run, String(repeating: "a", count: 65)]]
+        for args in cases {
+            guard case .invalid = RepositoryLaunchRoute.select(arguments: ["Next"] + args, environment: [:]) else {
+                XCTFail("Invalid synthetic configuration fell through: \(args)"); continue
+            }
+        }
+    }
+    func testSyntheticRootIsDedicatedAndResetOnlyRemovesSelectedRun() throws {
+        let runID = "unit-" + UUID().uuidString
+        let config = SyntheticWorkspaceConfiguration(runID: runID, reset: false)
+        let root = try config.prepareRunRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertEqual(root.lastPathComponent, runID)
+        XCTAssertEqual(root.deletingLastPathComponent().lastPathComponent, "NextV2Synthetic")
+        let sibling = try SyntheticWorkspaceConfiguration(runID: runID + "-sibling", reset: false).prepareRunRoot()
+        defer { try? FileManager.default.removeItem(at: sibling) }
+        try Data("selected".utf8).write(to: root.appendingPathComponent("marker"))
+        try Data("untouched".utf8).write(to: sibling.appendingPathComponent("marker"))
+        let resetRoot = try SyntheticWorkspaceConfiguration(runID: runID, reset: true).prepareRunRoot()
+        XCTAssertEqual(root, resetRoot)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("marker").path))
+        XCTAssertEqual(try String(contentsOf: sibling.appendingPathComponent("marker"), encoding: .utf8), "untouched")
+        XCTAssertThrowsError(try SyntheticWorkspaceConfiguration(runID: "../vault", reset: true).prepareRunRoot())
+    }
+    func testSymlinkRunAndDatabaseFailClosedBeforeReset() throws {
+        let id = "symlink-" + UUID().uuidString
+        let config = SyntheticWorkspaceConfiguration(runID: id, reset: false)
+        let root = try config.prepareRunRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sibling = try SyntheticWorkspaceConfiguration(runID: id + "-target", reset: false).prepareRunRoot()
+        defer { try? FileManager.default.removeItem(at: sibling) }
+        try Data("safe".utf8).write(to: sibling.appendingPathComponent("marker"))
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("workspace.sqlite"), withDestinationURL: sibling.appendingPathComponent("marker"))
+        XCTAssertThrowsError(try config.prepareRunRoot())
+        XCTAssertThrowsError(try SyntheticWorkspaceConfiguration(runID: id, reset: true).prepareRunRoot())
+        try FileManager.default.removeItem(at: root)
+        try FileManager.default.createSymbolicLink(at: root, withDestinationURL: sibling)
+        XCTAssertThrowsError(try SyntheticWorkspaceConfiguration(runID: id, reset: true).prepareRunRoot())
+        XCTAssertEqual(try String(contentsOf: sibling.appendingPathComponent("marker"), encoding: .utf8), "safe")
+    }
+}

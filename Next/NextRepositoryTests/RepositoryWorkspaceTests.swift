@@ -1,0 +1,167 @@
+import XCTest
+import NextDomain
+import NextStorage
+@testable import Next
+
+@MainActor final class RepositoryWorkspaceTests: XCTestCase {
+    func testMemoryAndSQLiteSupportedActionsAndProjections() async throws {
+        for sqlite in [false, true] {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let repository: any TaskRepository = sqlite
+                ? try SQLiteRepository(databaseURL: root.appendingPathComponent("cache.sqlite"), binding: SyntheticWorkspaceSeed.binding)
+                : InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+            try await repository.cacheConfirmed(SyntheticWorkspaceSeed.records())
+            let model = RepositoryWorkspaceModel(repository: repository)
+            await model.refresh()
+            XCTAssertEqual(model.tasks.map(\.id.rawValue), ["synthetic:task:a", "synthetic:task:b", "synthetic:task:c"])
+            XCTAssertEqual(model.projectTitle(model.tasks[0].content.projectId), "Synthetic project")
+            XCTAssertEqual(model.projectTitle(model.tasks[1].content.projectId), "Inbox")
+            XCTAssertEqual(model.snapshot?.scheduleProjection.deadlines.count, 2)
+            XCTAssertEqual(model.snapshot?.scheduleProjection.sessions.count, 2)
+            guard case .legacyLocalUnresolved = model.snapshot?.scheduleProjection.sessions.last?.timing else {
+                return XCTFail("Unresolved local time must remain explicit")
+            }
+            let a = try DomainID("synthetic:task:a"), b = try DomainID("synthetic:task:b"), c = try DomainID("synthetic:task:c")
+            let edited = await model.edit(a, title: "Local café 🧭", description: "Draft\nretained")
+            XCTAssertTrue(edited)
+            XCTAssertEqual(model.tasks[0].content.title, "Local café 🧭")
+            XCTAssertEqual(model.tasks[0].confirmedRevision, 1)
+            let bytes = try XCTUnwrap(model.snapshot?.outbox.first?.requestBytes)
+            let duplicate = await model.edit(a, title: "Must not overwrite", description: "")
+            XCTAssertFalse(duplicate)
+            XCTAssertEqual(model.snapshot?.outbox.first?.requestBytes, bytes)
+            XCTAssertNotNil(model.blockReason(model.tasks[0]))
+            let completed = await model.toggle(b), reopened = await model.toggle(c)
+            XCTAssertTrue(completed); XCTAssertTrue(reopened)
+            XCTAssertEqual(model.tasks.first { $0.id == b }?.content.status, .completed)
+            XCTAssertEqual(model.tasks.first { $0.id == c }?.content.status, .open)
+            XCTAssertNil(model.tasks.first { $0.id == b }?.content.completedAt, "Do not manufacture server completion timestamp")
+            let inbox = await model.add(title: "New Inbox", description: "Text", projectID: nil)
+            let project = await model.add(title: "New project task", description: "", projectID: try DomainID("synthetic:project"))
+            XCTAssertTrue(inbox); XCTAssertTrue(project)
+            XCTAssertEqual(model.tasks.first { $0.content.title == "New Inbox" }?.content.projectId, nil)
+            XCTAssertEqual(model.tasks.first { $0.content.title == "New project task" }?.content.projectId?.rawValue, "synthetic:project")
+            await model.ingestSyntheticConflict()
+            XCTAssertEqual(model.snapshot?.pendingState(for: a), .conflict)
+            XCTAssertEqual(model.tasks.first { $0.id == a }?.content.title, "Local café 🧭")
+            XCTAssertEqual(model.tasks.first { $0.id == a }?.confirmedRevision, 2)
+            XCTAssertEqual(model.snapshot?.outbox.first?.requestBytes, bytes)
+            if let repository = repository as? SQLiteRepository { try await repository.close() }
+        }
+    }
+
+    func testFailedStageDoesNotPublishOptimisticDraft() async throws {
+        let base = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        try await base.cacheConfirmed(SyntheticWorkspaceSeed.records())
+        let model = RepositoryWorkspaceModel(repository: FailingStageRepository(base: base))
+        await model.refresh()
+        let before = model.snapshot
+        let saved = await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Lost", description: "")
+        XCTAssertFalse(saved); XCTAssertEqual(model.snapshot, before)
+        XCTAssertNotNil(model.errorMessage); XCTAssertFalse(model.isBusy)
+    }
+
+    func testCommandsAndRefreshCannotRaceSuspendedStage() async throws {
+        let base = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        try await base.cacheConfirmed(SyntheticWorkspaceSeed.records())
+        let gate = GatedStageRepository(base: base)
+        let model = RepositoryWorkspaceModel(repository: gate)
+        await model.refresh()
+        let first = Task { await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Durable only", description: "") }
+        while !(await gate.hasStarted) { await Task.yield() }
+        XCTAssertEqual(model.tasks[0].content.title, "Synthetic plan", "Do not publish before durable stage")
+        let second = await model.toggle(SyntheticWorkspaceSeed.conflictTaskID)
+        XCTAssertFalse(second)
+        await model.refresh()
+        await gate.resume()
+        let saved = await first.value
+        XCTAssertTrue(saved); XCTAssertEqual(model.tasks[0].content.title, "Durable only")
+        XCTAssertEqual(model.snapshot?.outbox.count, 1)
+    }
+
+    func testAllOutboxStatesArePreservedAndBlockEdits() async throws {
+        for state in [OutboxState.pending, .inFlight, .conflict, .permissionRequired] {
+            let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+            try await repository.cacheConfirmed(SyntheticWorkspaceSeed.records())
+            let model = RepositoryWorkspaceModel(repository: repository)
+            await model.refresh()
+            _ = await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Draft", description: "")
+            let item = try XCTUnwrap(model.snapshot?.outbox.first)
+            if state != .pending { try await repository.transition(item.clientEntryId, to: state, error: .object(["code": .string("synthetic_test")])) }
+            await model.refresh()
+            XCTAssertEqual(model.snapshot?.outbox.first?.state, state)
+            XCTAssertTrue(model.blockReason(model.tasks[0])?.contains(state.rawValue) == true)
+            let saved = await model.toggle(SyntheticWorkspaceSeed.conflictTaskID)
+            XCTAssertFalse(saved)
+        }
+    }
+
+    func testSQLiteSeedConflictAndExactBytesSurviveReopen() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("cache.sqlite")
+        let repository = try SQLiteRepository(databaseURL: url, binding: SyntheticWorkspaceSeed.binding)
+        try await repository.seedIfEmpty(SyntheticWorkspaceSeed.records())
+        let model = RepositoryWorkspaceModel(repository: repository); await model.refresh()
+        _ = await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Restart draft", description: "Exact bytes")
+        let before = try await repository.snapshot()
+        try await repository.seedIfEmpty(SyntheticWorkspaceSeed.records())
+        let seeded = try await repository.snapshot(); XCTAssertEqual(seeded, before)
+        await model.ingestSyntheticConflict()
+        let conflict = try await repository.snapshot()
+        try await repository.close()
+        let reopened = try SQLiteRepository(databaseURL: url, binding: SyntheticWorkspaceSeed.binding)
+        try await reopened.seedIfEmpty(SyntheticWorkspaceSeed.records())
+        let after = try await reopened.snapshot()
+        XCTAssertEqual(after, conflict)
+        XCTAssertEqual(after.outbox.first?.requestBytes, before.outbox.first?.requestBytes)
+        XCTAssertEqual(after.pendingState(for: SyntheticWorkspaceSeed.conflictTaskID), .conflict)
+        try await reopened.close()
+    }
+
+    func testAtomicConcurrentSeedDoesNotReplaceWinnerOrPendingDraft() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("cache.sqlite")
+        let a = try SQLiteRepository(databaseURL: url, binding: SyntheticWorkspaceSeed.binding)
+        let b = try SQLiteRepository(databaseURL: url, binding: SyntheticWorkspaceSeed.binding)
+        let records = try SyntheticWorkspaceSeed.records()
+        async let first: Void = a.seedIfEmpty(records)
+        async let second: Void = b.seedIfEmpty(records)
+        _ = try await (first, second)
+        let initial = try await a.snapshot(); XCTAssertEqual(initial.entities.count, 6)
+        let model = RepositoryWorkspaceModel(repository: a); await model.refresh()
+        _ = await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Race winner draft", description: "")
+        let before = try await a.snapshot()
+        try await b.seedIfEmpty(records)
+        let after = try await a.snapshot(); XCTAssertEqual(after, before)
+        try await a.close(); try await b.close()
+    }
+}
+
+private actor FailingStageRepository: TaskRepository {
+    let base: InMemoryRepository
+    init(base: InMemoryRepository) { self.base = base }
+    func snapshot() async throws -> RepositorySnapshot { await base.snapshot() }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem { throw CocoaError(.fileWriteOutOfSpace) }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+}
+private actor GatedStageRepository: TaskRepository {
+    let base: InMemoryRepository
+    var hasStarted = false
+    var continuation: CheckedContinuation<Void, Never>?
+    init(base: InMemoryRepository) { self.base = base }
+    func snapshot() async throws -> RepositorySnapshot { await base.snapshot() }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        await withCheckedContinuation { continuation = $0; hasStarted = true }
+        return try await base.stage(request, entryId: entryId, createdAt: createdAt)
+    }
+    func resume() { continuation?.resume(); continuation = nil }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+}
