@@ -3,10 +3,10 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "Next V2 personal workspace domain/API/sync contract",
-    "version": "1.0.0-review-candidate",
-    "description": "Complete NX-005 baseline contract candidate under selected product decisions. Requires independent review and integration before freeze. No service is deployed; schema/policy-vector validation is not runtime verification."
+    "version": "1.0.0",
+    "description": "Accepted NX-005 baseline integrated at d83813abe67f2dbef66690645b242937b3c163a1 after independent review. No service is deployed; schema and policy vectors are distinct from runtime verification."
   },
-  "x-status": "freeze-candidate-awaiting-independent-review",
+  "x-status": "frozen",
   "x-not-deployable": true,
   "paths": {
     "/v2/tasks/{taskId}": {
