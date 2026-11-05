@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 69,
+  "revision": 70,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -71,7 +71,8 @@
     "d04b4810-aeab-4d11-95ba-d5c56350adba",
     "5de0bb99-894c-447f-8d1a-96691ea52956",
     "b19a8af9-0396-44b1-969d-a7754788ada3",
-    "5796c044-3cac-4f02-b0ce-588450975c58"
+    "5796c044-3cac-4f02-b0ce-588450975c58",
+    "cb071dfa-c775-46db-a119-3bc5cff12de0"
   ],
   "tasks": {
     "NX-000": {
@@ -235,18 +236,18 @@
       "reviewer": null
     },
     "NX-020": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:native-sol-v2",
-      "lease_until": "2026-11-05T10:50:19.294884Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-v2-storage-v2",
-      "next_action": "Release partial claim; next native owner integrates app repository boundary and validates offline UI behavior. Preserve later importer NX021, network/outbox/feed/receipt NX022 and iOS runtime gates.",
+      "next_action": "Claim NX020 for real app repository adapter/UI integration and native runtime verification while preserving identity/time/offline semantics. Importer remains NX021; network dispatcher, receipt/feed cursor transactions and reconciliation remain later dependent scope. Run iOS runtime tests before claiming runtime support; existing proof is Simulator package compile only.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/12",
         "https://github.com/HarshaMatta/projNext/pull/14",
         "https://github.com/HarshaMatta/projNext/commit/c6bd85896d8c591aea5c04412b19ebc33615019f"
       ],
-      "updated_at": "2026-11-05T06:50:19.294884Z",
+      "updated_at": "2026-11-05T06:50:22.472415Z",
       "reviewer": null
     },
     "NX-021": {
