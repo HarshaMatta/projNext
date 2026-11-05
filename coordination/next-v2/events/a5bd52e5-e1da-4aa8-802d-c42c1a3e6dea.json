@@ -1,0 +1,15 @@
+{
+  "id": "a5bd52e5-e1da-4aa8-802d-c42c1a3e6dea",
+  "task": "NX-010",
+  "action": "review",
+  "actor": "HarshaMatta:backend-sol-schema",
+  "branch": null,
+  "next_action": "Separate Sol reviewer checks four NX010 criteria, provider boundary and CI before integration or acceptance; auth WIP preserved",
+  "note": "Clean implementation d0eda7c passes67 SQL+12 helper assertions, typed schema and preview roundtrips, populated upgrade and exact restore; evidence head fbb7e83; actual model unknown, configured Sol. Provider RLS positive setup is test-only; hosted provisioning remains NX011 prerequisite.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/15"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T06:53:06.780180Z",
+  "revision": 71
+}
