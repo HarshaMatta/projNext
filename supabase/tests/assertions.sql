@@ -102,3 +102,31 @@ RESET ROLE;
 SET ROLE anon;
 SELECT pg_temp.expect_error('SELECT * FROM next_private.tasks','42501');
 RESET ROLE;
+
+-- Legacy hash-only previews cannot be committed until complete preparation exists.
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET ready_to_commit=true WHERE id='import-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET preview_payload='{"request":{}}' WHERE id='import-a'$q$,'23514');
+-- A draft ID is deliberately absent from entities and committed import_mappings.
+UPDATE next_private.import_sessions SET preview_payload='{"request":{"synthetic":"café 漢字 🧪","preservedNull":null,"ordered":[3,1,2]},"draftMappings":[{"sourceRecordId":"draft-record","entityId":"draft-task"}]}',ready_to_commit=true WHERE id='import-a';
+SELECT pg_temp.require(NOT EXISTS(SELECT FROM next_private.entities WHERE id='draft-task'),'preview creates no domain entity');
+SELECT pg_temp.require(NOT EXISTS(SELECT FROM next_private.import_mappings WHERE source_record_id='draft-record'),'draft does not create committed mapping');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET preview_payload=jsonb_set(preview_payload,'{request,synthetic}','"changed"') WHERE id='import-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET preview_sha256=repeat('d',64) WHERE id='import-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET manifest_sha256=repeat('d',64) WHERE id='import-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET exceptions='[{"reason":"changed"}]' WHERE id='import-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET expires_at=expires_at+interval '1 hour' WHERE id='import-a'$q$,'23514');
+UPDATE next_private.import_sessions SET committed_at=now() WHERE id='import-a';
+SELECT pg_temp.require((SELECT committed_at IS NOT NULL AND preview_payload->'request'->>'synthetic'='café 漢字 🧪' FROM next_private.import_sessions WHERE id='import-a'),'commit metadata preserves preparation');
+
+UPDATE next_private.import_sessions SET preview_payload=NULL,ready_to_commit=false WHERE id='import-a';
+SELECT pg_temp.require((SELECT preview_payload IS NULL AND NOT ready_to_commit AND preview_invalidated_at IS NOT NULL FROM next_private.import_sessions WHERE id='import-a'),'purge invalidates whole preview');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET preview_payload='{"request":{},"draftMappings":[]}' WHERE id='import-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$UPDATE next_private.import_sessions SET preview_invalidated_at=NULL WHERE id='import-a'$q$,'23514');
+
+SELECT pg_temp.expect_error($q$UPDATE next_private.connections SET capabilities=ARRAY['read','read'] WHERE id='connection-a'$q$,'23514');
+SELECT pg_temp.expect_error($q$DO $body$ BEGIN
+  INSERT INTO next_private.entities(workspace_id,id,entity_type) VALUES('workspace-a','duplicate-client','connection');
+  INSERT INTO next_private.connections(workspace_id,id,provider,client_id,capabilities)
+  SELECT workspace_id,'duplicate-client',provider,client_id,capabilities FROM next_private.connections WHERE id='connection-a';
+END $body$$q$,'23505');
+SELECT pg_temp.require(NOT EXISTS(SELECT FROM next_private.entities WHERE id='duplicate-client'),'ambiguous active client rejected atomically');
