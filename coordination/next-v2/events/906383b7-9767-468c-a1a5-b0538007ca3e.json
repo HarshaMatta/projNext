@@ -1,0 +1,13 @@
+{
+  "id": "906383b7-9767-468c-a1a5-b0538007ca3e",
+  "task": "NX-004",
+  "action": "claim",
+  "actor": "HarshaMatta:gemini-flash-connectors-01",
+  "branch": "gemini/nx-004-connectors",
+  "next_action": "Investigate Gemini MCP write confirmation, Apple Shortcuts App Intent boundary, and locked-device outcomes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T15:49:24.783414Z",
+  "revision": 87
+}
