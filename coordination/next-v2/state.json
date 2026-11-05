@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 65,
+  "revision": 66,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -67,7 +67,8 @@
     "865caa42-edd1-4d22-bb76-0553c8e1ba69",
     "33537be8-4062-45a2-b44a-cd383d53049e",
     "3534a819-8926-471d-9f95-a14503c0747d",
-    "b70c1dda-bc81-4a44-9500-e5a5903b2d48"
+    "b70c1dda-bc81-4a44-9500-e5a5903b2d48",
+    "d04b4810-aeab-4d11-95ba-d5c56350adba"
   ],
   "tasks": {
     "NX-000": {
@@ -172,16 +173,16 @@
       "reviewer": null
     },
     "NX-010": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:backend-sol-schema",
-      "lease_until": "2026-11-05T10:42:59.455266Z",
+      "lease_until": "2026-11-05T10:43:02.853214Z",
       "branch": "codex/next-v2-schema-completion",
       "next_action": "Preserve e8a2e9c; finish preview persistence and NOWAIT association guard with real PostgreSQL restore evidence",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/10"
       ],
-      "updated_at": "2026-11-05T06:42:59.455266Z",
+      "updated_at": "2026-11-05T06:43:02.853214Z",
       "reviewer": null
     },
     "NX-011": {
