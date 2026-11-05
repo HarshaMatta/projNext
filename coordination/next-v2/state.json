@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 82,
+  "revision": 83,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -84,7 +84,8 @@
     "b654aca5-b847-4d42-8de6-03a2248010c1",
     "e917e480-e3bd-4b6d-b17c-db71efad1506",
     "5eef8302-0e9d-47f5-b4f4-b8eacddbb29e",
-    "cc20bfed-a803-4c4c-87e3-0de777288a1f"
+    "cc20bfed-a803-4c4c-87e3-0de777288a1f",
+    "e80dc3d7-beff-479d-b535-1702e8f49146"
   ],
   "tasks": {
     "NX-000": {
@@ -205,18 +206,19 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "in_review",
-      "owner": "HarshaMatta:backend-sol-auth",
+      "status": "planned",
+      "owner": null,
       "lease_until": null,
       "branch": "codex/next-v2-postgres-auth",
-      "next_action": "Separate Sol reviewer checks bounded local adapter and CI; integrate partial scope then release NX011 with hosted provisioning/OAuth prerequisites open",
+      "next_action": "Local PostgreSQL adapter increment independently reviewed and merged PR17 atbd75bd7f639c7d6490fe649752d2cebcdf0ba571. Returning unfinished task to planned with no owner: complete approved provider policy/grant setup, hosted adapter verification and first-host Apple/OAuth before full acceptance. 32 JWT and18realPG tests/check/lint pass; no NX012 or deployment authorized.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/11",
-        "https://github.com/HarshaMatta/projNext/pull/17"
+        "https://github.com/HarshaMatta/projNext/pull/17",
+        "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571"
       ],
-      "updated_at": "2026-11-05T07:13:01.582436Z",
-      "reviewer": null
+      "updated_at": "2026-11-05T10:54:45.575495Z",
+      "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-012": {
       "status": "planned",
