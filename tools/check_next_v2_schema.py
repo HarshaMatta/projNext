@@ -67,9 +67,8 @@ def main():
         else:
             raise RuntimeError("Disposable PostgreSQL did not become ready")
         sql("postgres", "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE DATABASE next_source; CREATE DATABASE next_restored;")
-        sql("next_source", """CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
-INSERT INTO auth.users VALUES ('11111111-1111-4111-8111-111111111111'),('22222222-2222-4222-8222-222222222222');
-CREATE SCHEMA next_meta;
+        sql("next_source", (ROOT / "supabase/tests/auth-v2.197.0-interface.sql").read_text())
+        sql("next_source", """CREATE SCHEMA next_meta;
 CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);""")
         def apply_migrations(items):
             applied = 0
@@ -113,7 +112,7 @@ CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);""
         (output / "synthetic-backup.dump").write_bytes(dump)
         report["backup_sha256"] = hashlib.sha256(dump).hexdigest()
         run(["docker", "exec", "-i", container, "pg_restore", "-h", "127.0.0.1", "-U", "postgres", "-d", "next_restored",
-             "--no-owner", "--exit-on-error"], data=dump)
+             "--exit-on-error"], data=dump)
         after = state("next_restored")
         if before != after:
             raise RuntimeError("Restored synthetic relational state differs from source")
