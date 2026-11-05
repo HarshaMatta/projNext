@@ -1,0 +1,13 @@
+{
+  "id": "b9e4163f-95b0-4c6f-a28f-29a9ecc0bff6",
+  "task": "NX-010",
+  "action": "claim",
+  "actor": "HarshaMatta:schema-20261104",
+  "branch": "codex/next-v2-schema",
+  "next_action": "Recover expired own claim solely to record integrated starter handoff",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T00:50:22.883275Z",
+  "revision": 44
+}

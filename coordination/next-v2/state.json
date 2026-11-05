@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 43,
+  "revision": 44,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -45,7 +45,8 @@
     "03b8bb66-a8b2-4a7b-9bf5-dacca2450641",
     "93fe3554-e3a8-49b8-ac3a-7a3b9c0bd2a3",
     "e9bb3948-1d13-400c-a409-cd070a92addf",
-    "e44d4ea8-a6ac-49b5-b7af-08a65fcb9fde"
+    "e44d4ea8-a6ac-49b5-b7af-08a65fcb9fde",
+    "b9e4163f-95b0-4c6f-a28f-29a9ecc0bff6"
   ],
   "tasks": {
     "NX-000": {
@@ -150,16 +151,16 @@
       "reviewer": null
     },
     "NX-010": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:schema-20261104",
-      "lease_until": "2026-11-05T00:27:52.131134Z",
+      "lease_until": "2026-11-05T04:50:22.883275Z",
       "branch": "codex/next-v2-schema",
-      "next_action": "Verify CI and independent review, integrate starter, then release with remaining full-contract/Supabase review",
+      "next_action": "Recover expired own claim solely to record integrated starter handoff",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/10"
       ],
-      "updated_at": "2026-11-04T20:27:52.131134Z",
+      "updated_at": "2026-11-05T00:50:22.883275Z",
       "reviewer": null
     },
     "NX-011": {
