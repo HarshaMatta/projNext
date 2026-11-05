@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 48,
+  "revision": 49,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -50,7 +50,8 @@
     "b4ff270c-10d0-428d-a8de-500a3ea3ef26",
     "ec013710-9733-45ae-84de-87ac57a4d0da",
     "6870b463-c2c3-4531-a8d8-485e1d600104",
-    "99e7bf87-b359-4273-aea0-a30e9b77b7c9"
+    "99e7bf87-b359-4273-aea0-a30e9b77b7c9",
+    "175aec30-7803-4e28-9364-ede96cac23bd"
   ],
   "tasks": {
     "NX-000": {
@@ -168,14 +169,14 @@
       "reviewer": null
     },
     "NX-011": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:auth-20261104",
-      "lease_until": "2026-11-05T00:16:32.921591Z",
+      "lease_until": "2026-11-05T04:50:49.534153Z",
       "branch": "codex/next-v2-auth",
-      "next_action": "Finish integration/setup docs and exact tested code evidence; push PR for independent review, preserve partial hosted-flow acceptance blocker.",
+      "next_action": "Preserve code7f51464 and clean32test receipts; finish evidence and PR, no feature expansion.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-04T20:16:32.921591Z",
+      "updated_at": "2026-11-05T00:50:49.534153Z",
       "reviewer": null
     },
     "NX-012": {
