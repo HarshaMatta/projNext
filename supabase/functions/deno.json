@@ -1,0 +1,13 @@
+{
+  "tasks": {
+    "test:auth": "deno test tests/auth_test.ts",
+    "check:auth": "deno check _shared/auth.ts tests/auth_test.ts",
+    "lint:auth": "deno lint _shared/auth.ts tests/auth_test.ts"
+  },
+  "compilerOptions": {
+    "strict": true
+  },
+  "imports": {
+    "jose": "npm:jose@6.2.15"
+  }
+}
