@@ -144,3 +144,12 @@ lock through revision/grant-version commit. The defensive association trigger
 uses NOWAIT because a raw DELETE/UPDATE may already hold a child row; it raises
 `55P03` rather than waiting in reverse lock order. The adapter may retry an entire
 transaction under its idempotency policy, never a partial grant change.
+
+Import preview body replacement is outside the gateway's privileges: `next_gateway`
+has no DELETE on `import_sessions`, and preview workspace/ID cannot be changed in
+any state. This prevents DELETE/reinsert and move/reinsert from restoring an
+invalidated blob. The gateway retains whole-payload clearing through UPDATE.
+Physical deletion of an import-session body requires a separately privileged purge
+transaction that also sets the permitted lifetime `entities.purged_at` state;
+existing deferred body/purge checks remain enforced. A production purge executor
+and its narrowly scoped privileges are later operations work, not provided here.
