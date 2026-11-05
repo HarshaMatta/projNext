@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 75,
+  "revision": 76,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -77,7 +77,8 @@
     "b46239f0-97b9-47df-93e3-5d454070c47c",
     "0913a65b-71ec-4cc9-90d8-5f01b8e75150",
     "e95c8780-6d9d-4c69-b979-f8e1388589d1",
-    "83798e32-ff00-481f-badd-5f0fc5ef41fb"
+    "83798e32-ff00-481f-badd-5f0fc5ef41fb",
+    "d5f4e354-a836-4649-9b68-6fbe9e26cc26"
   ],
   "tasks": {
     "NX-000": {
@@ -182,7 +183,7 @@
       "reviewer": null
     },
     "NX-010": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:backend-sol-schema",
       "lease_until": null,
       "branch": "codex/next-v2-schema-completion",
@@ -191,10 +192,11 @@
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/10",
         "https://github.com/HarshaMatta/projNext/pull/15",
-        "https://github.com/HarshaMatta/projNext/pull/15#pullrequestreview-5780956373"
+        "https://github.com/HarshaMatta/projNext/pull/15#pullrequestreview-5780956373",
+        "https://github.com/HarshaMatta/projNext/commit/31701736ea0f7a0dd26d083e2c133cfe650ed75f"
       ],
-      "updated_at": "2026-11-05T06:59:59.828944Z",
-      "reviewer": null
+      "updated_at": "2026-11-05T07:04:11.500924Z",
+      "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
       "status": "in_progress",
