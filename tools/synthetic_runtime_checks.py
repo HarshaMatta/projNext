@@ -16,6 +16,8 @@ import sys
 import tempfile
 import uuid
 
+sys.dont_write_bytecode = True
+
 from native_checks import EXPECTED_XCODE, capture, execute_check, run_logged, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
