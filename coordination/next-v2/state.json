@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 79,
+  "revision": 80,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -81,7 +81,8 @@
     "d5f4e354-a836-4649-9b68-6fbe9e26cc26",
     "29e3508b-8ef0-4862-86b2-23b98a6fdab4",
     "a4dff5a6-f2b9-45e8-8482-d1431eb7a5d7",
-    "b654aca5-b847-4d42-8de6-03a2248010c1"
+    "b654aca5-b847-4d42-8de6-03a2248010c1",
+    "e917e480-e3bd-4b6d-b17c-db71efad1506"
   ],
   "tasks": {
     "NX-000": {
@@ -167,11 +168,11 @@
       "reviewer": "HarshaMatta:v2-contract-reviewer-20261104"
     },
     "NX-006": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": "codex/next-v2-schema",
-      "next_action": "Contract and PostgreSQL CI pass on main; native runner/iOS test support and future service checks remain",
+      "status": "claimed",
+      "owner": "HarshaMatta:gemini-flash-ci-01",
+      "lease_until": "2026-11-05T11:16:35.016862Z",
+      "branch": "gemini/nx-006-ci",
+      "next_action": "Execute native checks, contract validation, and record acceptance evidence",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
@@ -182,7 +183,7 @@
         "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308",
         "https://github.com/HarshaMatta/projNext/pull/10"
       ],
-      "updated_at": "2026-11-05T00:50:30.881897Z",
+      "updated_at": "2026-11-05T07:16:35.016862Z",
       "reviewer": null
     },
     "NX-010": {

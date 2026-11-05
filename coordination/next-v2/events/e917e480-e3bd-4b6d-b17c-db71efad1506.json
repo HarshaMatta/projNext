@@ -1,0 +1,13 @@
+{
+  "id": "e917e480-e3bd-4b6d-b17c-db71efad1506",
+  "task": "NX-006",
+  "action": "claim",
+  "actor": "HarshaMatta:gemini-flash-ci-01",
+  "branch": "gemini/nx-006-ci",
+  "next_action": "Execute native checks, contract validation, and record acceptance evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T07:16:35.016862Z",
+  "revision": 80
+}
