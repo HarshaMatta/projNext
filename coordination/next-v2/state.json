@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 62,
+  "revision": 63,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -64,7 +64,8 @@
     "3731358d-1097-488c-8da5-a1ee492d068f",
     "40903366-79aa-4f65-8513-ee07f26838f2",
     "1f85398c-9940-4de8-a497-4997343d441a",
-    "865caa42-edd1-4d22-bb76-0553c8e1ba69"
+    "865caa42-edd1-4d22-bb76-0553c8e1ba69",
+    "33537be8-4062-45a2-b44a-cd383d53049e"
   ],
   "tasks": {
     "NX-000": {
@@ -228,16 +229,16 @@
       "reviewer": null
     },
     "NX-020": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:storage-v2-local",
-      "lease_until": "2026-11-05T05:39:23.731391Z",
+      "status": "claimed",
+      "owner": "HarshaMatta:native-sol-v2",
+      "lease_until": "2026-11-05T10:42:41.874796Z",
       "branch": "codex/next-v2-storage-v2",
-      "next_action": "Verify canonical ingestion, forward migration/rollback, projection parity and iOS Simulator compile",
+      "next_action": "Resume preserved 86a54c2; rerun macOS tests and iOS Simulator compile, refresh evidence and PR without UI cutover",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/12"
       ],
-      "updated_at": "2026-11-05T01:39:23.731391Z",
+      "updated_at": "2026-11-05T06:42:41.874796Z",
       "reviewer": null
     },
     "NX-021": {
