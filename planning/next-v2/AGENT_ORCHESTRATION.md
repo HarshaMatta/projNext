@@ -76,3 +76,7 @@ Validate TOML parsing and required agent fields before changing role files. Test
 Update a role's model/effort centrally when availability changes; task definitions should refer to roles rather than pinning model IDs. Maintain explicit scope and review independence even when one human operates all agents.
 
 Official configuration reference checked 2026-11-04: https://learn.chatgpt.com/docs/agent-configuration/subagents
+
+## Gemini subscription contributor
+
+See [GEMINI_WORKER.md](GEMINI_WORKER.md) for the external Gemini work lane. Refresh `tools/gemini_queue.py` from live progress, prioritize review of its outputs and replenish bounded candidates. The Gemini session may process multiple independent tasks sequentially until quota, blockers, no ready work or the two-review cap stops it. This is the explicit batch exception to the default one-package session above. Actual launch/authentication occurs in the user's Antigravity or Gemini CLI client.

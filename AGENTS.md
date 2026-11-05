@@ -19,3 +19,7 @@ When asked to implement Next work, act as coordinator and follow [the orchestrat
 Use at most three concurrent workers. Only the coordinator delegates; workers do not spawn more workers. Each implementation task has one claimant and an isolated worktree. Read-only advisers and reviewers do not acquire a second claim on that task. Follow the existing progress protocol, including dependency gates.
 
 In clients that do not load custom agent files, read the role file and pass its instructions, model and reasoning setting explicitly to the supported spawn tool. If model selection/delegation is unavailable, report the limitation honestly; do not claim a model switch occurred.
+
+## External Gemini lane
+
+Harsha's Gemini contributor runs separately in Antigravity/Gemini CLI using Google sign-in. Read planning/next-v2/GEMINI_WORKER.md. Keep this lane supplied with bounded ready work, review its pending PRs and resolve blockers before assigning overlapping work elsewhere. The external worker counts toward the three-worker total; it uses a gemini- actor label and the same claims/evidence gates. Do not attempt to launch Gemini through an OpenAI model ID or claim a remote session is running without evidence.
