@@ -20,6 +20,10 @@ import XCTest
             if element.isHittable { return }
             app.swipeUp()
         }
+        for _ in 0..<8 {
+            if element.isHittable { return }
+            app.swipeDown()
+        }
         XCTAssertTrue(element.isHittable)
     }
     func testTaskScheduleAccessibilityAndAddInboxAndProject() {
@@ -41,15 +45,21 @@ import XCTest
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI Inbox addition")
         app.buttons["task-editor-save"].tap()
-        XCTAssertTrue(app.staticTexts["UI Inbox addition"].waitForExistence(timeout: 10))
+        reveal(app.staticTexts["UI Inbox addition"], app: app)
+        XCTAssertTrue(app.staticTexts["UI Inbox addition"].exists)
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI project addition")
         app.buttons["task-editor-project"].tap()
         app.buttons["Synthetic project"].tap()
         app.buttons["task-editor-save"].tap()
-        XCTAssertTrue(app.staticTexts["UI project addition"].waitForExistence(timeout: 10))
+        reveal(app.staticTexts["UI project addition"], app: app)
+        XCTAssertTrue(app.staticTexts["UI project addition"].exists)
         section("Outbox", app: app)
         XCTAssertTrue(app.staticTexts["outbox-states"].label.contains("permission_required"))
+        let inboxRequest = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "UI Inbox addition", "\"projectId\":null")).firstMatch
+        reveal(inboxRequest, app: app); XCTAssertTrue(inboxRequest.exists)
+        let projectRequest = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "UI project addition", "\"projectId\":\"synthetic:project\"")).firstMatch
+        reveal(projectRequest, app: app); XCTAssertTrue(projectRequest.exists)
         screenshot("synthetic-additions-outbox")
         app.terminate()
     }
