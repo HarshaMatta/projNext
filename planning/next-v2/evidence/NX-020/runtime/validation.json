@@ -880,5 +880,6 @@
     "No vault importer (NX-021), network sync/dispatcher (NX-022), full legacy UI migration (NX-023), recurrence migration (NX-024), or widget repository migration (NX-025)",
     "Normal route smoke test is on the disposable iOS simulator; macOS tests run hosted with isolated blank app root",
     "No production cloud or personal vault contents accessed"
-  ]
+  ],
+  "pr": "https://github.com/HarshaMatta/projNext/pull/22"
 }
