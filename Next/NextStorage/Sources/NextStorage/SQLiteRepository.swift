@@ -8,6 +8,12 @@ public actor SQLiteRepository: TaskRepository {
     private let binding: WorkspaceBinding
 
     public init(databaseURL: URL, binding: WorkspaceBinding) throws {
+        try self.init(databaseURL: databaseURL, binding: binding, afterV2Backfill: nil)
+    }
+
+    // Internal failure seam runs inside the migration transaction, never in a production caller flow.
+    init(databaseURL: URL, binding: WorkspaceBinding,
+         afterV2Backfill: (@Sendable (Database) throws -> Void)?) throws {
         guard databaseURL.isFileURL, !databaseURL.hasDirectoryPath else { throw RepositoryError.invalidValue("database URL") }
         var configuration = Configuration(); configuration.busyMode = .timeout(5)
         let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
@@ -39,6 +45,27 @@ public actor SQLiteRepository: TaskRepository {
                 );
                 CREATE INDEX next_outbox_pending ON next_outbox(state, ordinal);
                 """)
+        }
+        migrator.registerMigration("next_storage_v2") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_outbox_affected (
+                    entry_id TEXT NOT NULL REFERENCES next_outbox(entry_id) ON DELETE CASCADE,
+                    entity_id TEXT NOT NULL REFERENCES next_identity(id),
+                    PRIMARY KEY(entry_id, entity_id)
+                );
+                CREATE INDEX next_outbox_affected_entity ON next_outbox_affected(entity_id);
+                """)
+            // Decode only the historical association set. Do not rewrite outbox payload or request bytes.
+            for row in try Row.fetchAll(db, sql: "SELECT entry_id, payload FROM next_outbox ORDER BY ordinal") {
+                let stored = try JSONDecoder().decode(StoredOutbox.self, from: row["payload"])
+                let entryId: String = row["entry_id"]
+                guard entryId == stored.item.clientEntryId.rawValue,
+                      stored.affectedIds.contains(stored.item.request.entityId.rawValue) else {
+                    throw RepositoryError.invalidValue("outbox associations")
+                }
+                try Self.saveAssociations(stored, db: db)
+            }
+            try afterV2Backfill?(db)
         }
         try migrator.migrate(database)
         try database.write { db in
@@ -119,9 +146,22 @@ public actor SQLiteRepository: TaskRepository {
                   stored.item.state.rawValue == status, stored.item.attempts == attempts, attempts >= 0,
                   stored.item.request.workspaceId == binding.workspaceId,
                   try decoder.decode(MutationRequest.self, from: stored.item.requestBytes) == stored.item.request else { throw RepositoryError.invalidValue("outbox row") }
+            let associations = try String.fetchAll(db,
+                sql: "SELECT entity_id FROM next_outbox_affected WHERE entry_id = ?", arguments: [id])
+            guard Set(associations) == stored.affectedIds,
+                  stored.affectedIds.contains(stored.item.request.entityId.rawValue) else {
+                throw RepositoryError.invalidValue("outbox associations")
+            }
             state.outbox[id] = stored; state.nextOrder = max(state.nextOrder, ordinal + 1)
         }
         return state
+    }
+
+    private static func saveAssociations(_ row: StoredOutbox, db: Database) throws {
+        for id in row.affectedIds.sorted() {
+            try db.execute(sql: "INSERT INTO next_outbox_affected(entry_id, entity_id) VALUES(?, ?)",
+                           arguments: [row.item.clientEntryId.rawValue, id])
+        }
     }
 
     private static func save(_ state: RepositoryState, db: Database) throws {
@@ -139,6 +179,7 @@ public actor SQLiteRepository: TaskRepository {
             try db.execute(sql: "INSERT INTO next_outbox(entry_id, mutation_id, ordinal, state, attempts, payload) VALUES(?, ?, ?, ?, ?, ?)",
                 arguments: [row.item.clientEntryId.rawValue, row.item.request.mutationId.rawValue, row.order, row.item.state.rawValue,
                             row.item.attempts, try encoder.encode(row)])
+            try saveAssociations(row, db: db)
         }
     }
 }

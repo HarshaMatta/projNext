@@ -1,0 +1,228 @@
+[
+  {
+    "confirmed" : {
+      "project" : {
+        "_0" : {
+          "createdAt" : "2026-11-04T13:00:00Z",
+          "deletedAt" : null,
+          "id" : "project-demo",
+          "notesMarkdown" : "Synthetic **project notes**",
+          "palette" : "matcha",
+          "purgeAfter" : null,
+          "revision" : 1,
+          "title" : "Alpha",
+          "updatedAt" : "2026-11-04T13:00:00Z",
+          "workspaceId" : "workspace-demo"
+        }
+      }
+    },
+    "id" : "project-demo",
+    "kind" : "project",
+    "localVersion" : 1,
+    "workspaceId" : "workspace-demo"
+  },
+  {
+    "draft" : {
+      "project" : {
+        "_0" : {
+          "notesMarkdown" : "",
+          "palette" : null,
+          "title" : "Synthetic local project"
+        }
+      }
+    },
+    "id" : "project-local",
+    "kind" : "project",
+    "localVersion" : 1,
+    "workspaceId" : "workspace-demo"
+  },
+  {
+    "confirmed" : {
+      "session" : {
+        "_0" : {
+          "createdAt" : "2026-11-04T13:00:00Z",
+          "deletedAt" : null,
+          "id" : "session-demo",
+          "purgeAfter" : null,
+          "revision" : 1,
+          "taskId" : "task-demo-1",
+          "timing" : {
+            "endAt" : "2026-11-04T15:30:00Z",
+            "kind" : "resolved",
+            "startAt" : "2026-11-04T14:00:00Z",
+            "timeZoneId" : "America/New_York"
+          },
+          "updatedAt" : "2026-11-04T13:00:00Z",
+          "workspaceId" : "workspace-demo"
+        }
+      }
+    },
+    "draft" : {
+      "session" : {
+        "_0" : {
+          "taskId" : "task-demo-1",
+          "timing" : {
+            "endAt" : "2026-11-04T17:00:00Z",
+            "kind" : "resolved",
+            "startAt" : "2026-11-04T16:00:00Z",
+            "timeZoneId" : "America/New_York"
+          }
+        }
+      }
+    },
+    "id" : "session-demo",
+    "kind" : "work_session",
+    "localVersion" : 2,
+    "workspaceId" : "workspace-demo"
+  },
+  {
+    "confirmed" : {
+      "session" : {
+        "_0" : {
+          "createdAt" : "2026-11-04T13:00:00Z",
+          "deletedAt" : null,
+          "id" : "session-unresolved",
+          "purgeAfter" : null,
+          "revision" : 1,
+          "taskId" : "task-demo-1",
+          "timing" : {
+            "endMinute" : 630,
+            "kind" : "legacy_local_unresolved",
+            "localDate" : "2026-11-04",
+            "startMinute" : 540,
+            "timeZoneId" : null
+          },
+          "updatedAt" : "2026-11-04T13:00:00Z",
+          "workspaceId" : "workspace-demo"
+        }
+      }
+    },
+    "id" : "session-unresolved",
+    "kind" : "work_session",
+    "localVersion" : 1,
+    "workspaceId" : "workspace-demo"
+  },
+  {
+    "confirmed" : {
+      "task" : {
+        "_0" : {
+          "completedAt" : null,
+          "createdAt" : "2026-11-04T13:00:00Z",
+          "deletedAt" : null,
+          "descriptionMarkdown" : "Imported synthetic task; original source retained separately.",
+          "due" : {
+            "date" : "2026-11-06",
+            "kind" : "date"
+          },
+          "estimateSeconds" : 5400,
+          "fieldStates" : [
+
+          ],
+          "id" : "task-demo-1",
+          "links" : [
+            "https://example.invalid/spec"
+          ],
+          "parentId" : null,
+          "priority" : "P1",
+          "projectId" : "project-demo",
+          "purgeAfter" : null,
+          "recurrence" : null,
+          "revision" : 7,
+          "sortKey" : "a1",
+          "spentSeconds" : 900,
+          "status" : "open",
+          "tags" : [
+            "focus"
+          ],
+          "title" : "Café synthetic plan",
+          "updatedAt" : "2026-11-04T13:00:00Z",
+          "workspaceId" : "workspace-demo"
+        }
+      }
+    },
+    "id" : "task-demo-1",
+    "kind" : "task",
+    "localVersion" : 2,
+    "workspaceId" : "workspace-demo"
+  },
+  {
+    "confirmed" : {
+      "task" : {
+        "_0" : {
+          "completedAt" : null,
+          "createdAt" : "2026-11-04T13:00:00Z",
+          "deletedAt" : null,
+          "descriptionMarkdown" : "Imported synthetic task; original source retained separately.",
+          "due" : {
+            "date" : "2026-11-06",
+            "kind" : "date"
+          },
+          "estimateSeconds" : 5400,
+          "fieldStates" : [
+
+          ],
+          "id" : "task-legacy",
+          "links" : [
+            "https://example.invalid/spec"
+          ],
+          "parentId" : null,
+          "priority" : "P1",
+          "projectId" : "project-demo",
+          "purgeAfter" : null,
+          "recurrence" : {
+            "anchor" : "scheduled",
+            "frequency" : "daily",
+            "kind" : "legacy_unlinked",
+            "timeZoneId" : null
+          },
+          "revision" : 7,
+          "sortKey" : "a1",
+          "spentSeconds" : 900,
+          "status" : "completed",
+          "tags" : [
+            "focus"
+          ],
+          "title" : "Café synthetic plan",
+          "updatedAt" : "2026-11-04T13:00:00Z",
+          "workspaceId" : "workspace-demo"
+        }
+      }
+    },
+    "draft" : {
+      "task" : {
+        "_0" : {
+          "completedAt" : null,
+          "descriptionMarkdown" : "Imported synthetic task; original source retained separately.",
+          "due" : {
+            "date" : "2026-11-06",
+            "kind" : "date"
+          },
+          "estimateSeconds" : 5400,
+          "links" : [
+            "https://example.invalid/spec"
+          ],
+          "parentId" : null,
+          "priority" : "P1",
+          "projectId" : "project-demo",
+          "recurrence" : {
+            "anchor" : "scheduled",
+            "frequency" : "daily",
+            "kind" : "legacy_unlinked",
+            "timeZoneId" : null
+          },
+          "sortKey" : "a1",
+          "spentSeconds" : 900,
+          "status" : "completed",
+          "tags" : [
+            "focus"
+          ],
+          "title" : "Synthetic preserved draft café 🧭"
+        }
+      }
+    },
+    "id" : "task-legacy",
+    "kind" : "task",
+    "localVersion" : 2,
+    "workspaceId" : "workspace-demo"
+  }
+]
