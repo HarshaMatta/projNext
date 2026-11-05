@@ -1,0 +1,13 @@
+{
+  "id": "06b1a142-2e32-4c2c-94f5-830886ab2531",
+  "task": "NX-011",
+  "action": "claim",
+  "actor": "HarshaMatta:postgres-auth-local",
+  "branch": "codex/next-v2-postgres-auth",
+  "next_action": "Implement local PostgreSQL adapter and signed JWT lock-order integration evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T01:34:08.261990Z",
+  "revision": 55
+}
