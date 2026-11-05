@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 46,
+  "revision": 47,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -48,7 +48,8 @@
     "e44d4ea8-a6ac-49b5-b7af-08a65fcb9fde",
     "b9e4163f-95b0-4c6f-a28f-29a9ecc0bff6",
     "b4ff270c-10d0-428d-a8de-500a3ea3ef26",
-    "ec013710-9733-45ae-84de-87ac57a4d0da"
+    "ec013710-9733-45ae-84de-87ac57a4d0da",
+    "6870b463-c2c3-4531-a8d8-485e1d600104"
   ],
   "tasks": {
     "NX-000": {
@@ -134,11 +135,11 @@
       "reviewer": "HarshaMatta:v2-contract-reviewer-20261104"
     },
     "NX-006": {
-      "status": "claimed",
-      "owner": "HarshaMatta:schema-ci-20261104",
-      "lease_until": "2026-11-05T04:50:28.249923Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-v2-schema",
-      "next_action": "Recover expired own claim solely to record integrated starter handoff",
+      "next_action": "Contract and PostgreSQL CI pass on main; native runner/iOS test support and future service checks remain",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
@@ -149,7 +150,7 @@
         "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308",
         "https://github.com/HarshaMatta/projNext/pull/10"
       ],
-      "updated_at": "2026-11-05T00:50:28.249923Z",
+      "updated_at": "2026-11-05T00:50:30.881897Z",
       "reviewer": null
     },
     "NX-010": {

@@ -1,0 +1,15 @@
+{
+  "id": "6870b463-c2c3-4531-a8d8-485e1d600104",
+  "task": "NX-006",
+  "action": "release",
+  "actor": "HarshaMatta:schema-ci-20261104",
+  "branch": null,
+  "next_action": "Contract and PostgreSQL CI pass on main; native runner/iOS test support and future service checks remain",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/10"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T00:50:30.881897Z",
+  "revision": 47
+}
