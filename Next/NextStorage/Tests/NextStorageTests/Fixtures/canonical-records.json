@@ -1,0 +1,139 @@
+[
+  {
+    "id": "task-field-mapping",
+    "schema": "Task",
+    "valid": true,
+    "value": {
+      "id": "task-demo-1",
+      "workspaceId": "workspace-demo",
+      "revision": 7,
+      "createdAt": "2026-11-04T13:00:00Z",
+      "updatedAt": "2026-11-04T13:00:00Z",
+      "deletedAt": null,
+      "projectId": "project-demo",
+      "parentId": null,
+      "sortKey": "a1",
+      "title": "Café synthetic plan",
+      "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+      "status": "open",
+      "completedAt": null,
+      "due": {
+        "kind": "date",
+        "date": "2026-11-06"
+      },
+      "priority": "P1",
+      "estimateSeconds": 5400,
+      "spentSeconds": 900,
+      "tags": [
+        "focus"
+      ],
+      "links": [
+        "https://example.invalid/spec"
+      ],
+      "recurrence": null,
+      "fieldStates": [],
+      "purgeAfter": null
+    }
+  },
+  {
+    "id": "project-notes",
+    "schema": "Project",
+    "valid": true,
+    "value": {
+      "id": "project-demo",
+      "workspaceId": "workspace-demo",
+      "revision": 1,
+      "createdAt": "2026-11-04T13:00:00Z",
+      "updatedAt": "2026-11-04T13:00:00Z",
+      "deletedAt": null,
+      "title": "Alpha",
+      "notesMarkdown": "Synthetic **project notes**",
+      "palette": "matcha",
+      "purgeAfter": null
+    }
+  },
+  {
+    "id": "session-separate-from-due",
+    "schema": "WorkSession",
+    "valid": true,
+    "value": {
+      "id": "session-demo",
+      "workspaceId": "workspace-demo",
+      "revision": 1,
+      "createdAt": "2026-11-04T13:00:00Z",
+      "updatedAt": "2026-11-04T13:00:00Z",
+      "deletedAt": null,
+      "taskId": "task-demo-1",
+      "timing": {
+        "kind": "resolved",
+        "startAt": "2026-11-04T14:00:00Z",
+        "endAt": "2026-11-04T15:30:00Z",
+        "timeZoneId": "America/New_York"
+      },
+      "purgeAfter": null
+    }
+  },
+  {
+    "id": "legacy-zone-unresolved",
+    "schema": "WorkSession",
+    "valid": true,
+    "value": {
+      "id": "session-demo",
+      "workspaceId": "workspace-demo",
+      "revision": 1,
+      "createdAt": "2026-11-04T13:00:00Z",
+      "updatedAt": "2026-11-04T13:00:00Z",
+      "deletedAt": null,
+      "taskId": "task-demo-1",
+      "timing": {
+        "kind": "legacy_local_unresolved",
+        "localDate": "2026-11-04",
+        "startMinute": 540,
+        "endMinute": 630,
+        "timeZoneId": null
+      },
+      "purgeAfter": null
+    }
+  },
+  {
+    "id": "unlinked-legacy-recurrence",
+    "schema": "Task",
+    "valid": true,
+    "value": {
+      "id": "task-demo-1",
+      "workspaceId": "workspace-demo",
+      "revision": 7,
+      "createdAt": "2026-11-04T13:00:00Z",
+      "updatedAt": "2026-11-04T13:00:00Z",
+      "deletedAt": null,
+      "projectId": "project-demo",
+      "parentId": null,
+      "sortKey": "a1",
+      "title": "Café synthetic plan",
+      "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+      "status": "open",
+      "completedAt": null,
+      "due": {
+        "kind": "date",
+        "date": "2026-11-06"
+      },
+      "priority": "P1",
+      "estimateSeconds": 5400,
+      "spentSeconds": 900,
+      "tags": [
+        "focus"
+      ],
+      "links": [
+        "https://example.invalid/spec"
+      ],
+      "recurrence": {
+        "kind": "legacy_unlinked",
+        "frequency": "daily",
+        "anchor": "scheduled",
+        "timeZoneId": null
+      },
+      "fieldStates": [],
+      "purgeAfter": null
+    }
+  }
+]

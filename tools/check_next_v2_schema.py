@@ -8,9 +8,12 @@ import argparse
 import hashlib
 import json
 import subprocess
+import selectors
 import time
 import uuid
 from pathlib import Path
+
+from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d"
@@ -70,10 +73,10 @@ def main():
         sql("next_source", (ROOT / "supabase/tests/auth-v2.197.0-interface.sql").read_text())
         sql("next_source", """CREATE SCHEMA next_meta;
 CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);""")
-        def apply_migrations(items):
+        def apply_migrations(items, database="next_source"):
             applied = 0
             for p, data in items:
-                existing = sql("next_source", f"SELECT sha256 FROM next_meta.migrations WHERE name='{p.name}';").decode().strip()
+                existing = sql(database, f"SELECT sha256 FROM next_meta.migrations WHERE name='{p.name}';").decode().strip()
                 digest = hashlib.sha256(data).hexdigest()
                 if existing:
                     if existing != digest:
@@ -83,8 +86,8 @@ CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);""
                 if not script.endswith("COMMIT;") or script.count("COMMIT;") != 1:
                     raise RuntimeError("Each forward migration must have one final COMMIT")
                 ledger = f"INSERT INTO next_meta.migrations VALUES ('{p.name}','{digest}');"
-                log = sql("next_source", script[:-len("COMMIT;")] + ledger + "\nCOMMIT;")
-                (output / (p.stem + ".log")).write_bytes(log)
+                log = sql(database, script[:-len("COMMIT;")] + ledger + "\nCOMMIT;")
+                (output / (database + "-" + p.stem + ".log")).write_bytes(log)
                 applied += 1
             return applied
         report["migrations_applied"] = apply_migrations(migrations)
@@ -99,13 +102,109 @@ CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);""
         else:
             raise RuntimeError("Changed applied migration hash was not rejected")
         report["migration_hash_drift_rejected"] = True
+        # Upgrade a real hash-only preview from the previous migration version.
+        sql("postgres", "CREATE DATABASE next_upgrade;")
+        sql("next_upgrade", (ROOT / "supabase/tests/auth-v2.197.0-interface.sql").read_text())
+        sql("next_upgrade", "CREATE SCHEMA next_meta; CREATE TABLE next_meta.migrations(name text PRIMARY KEY,sha256 text NOT NULL);")
+        apply_migrations(migrations[:2], "next_upgrade")
+        sql("next_upgrade", """BEGIN;
+INSERT INTO next_private.accounts(user_id) VALUES('11111111-1111-4111-8111-111111111111');
+INSERT INTO next_private.workspaces(id,owner_user_id) VALUES('upgrade-ws','11111111-1111-4111-8111-111111111111');
+INSERT INTO next_private.entities(workspace_id,id,entity_type) VALUES('upgrade-ws','upgrade-import','import_session');
+INSERT INTO next_private.import_sessions(workspace_id,id,manifest_sha256,preview_sha256,source_container_id,ready_to_commit,expires_at)
+VALUES('upgrade-ws','upgrade-import',repeat('a',64),repeat('b',64),'upgrade-vault',true,now()+interval '1 hour'); COMMIT;""")
+        apply_migrations(migrations[2:], "next_upgrade")
+        if sql("next_upgrade", "SELECT NOT ready_to_commit AND preview_payload IS NULL FROM next_private.import_sessions WHERE id='upgrade-import';").strip() != b"t":
+            raise RuntimeError("Legacy preview upgrade did not fail closed")
+        report["legacy_preview_upgrade_unready"] = True
         fixture = (ROOT / "supabase/tests/fixtures.sql").read_text()
         assertions = (ROOT / "supabase/tests/assertions.sql").read_text()
         report["fixture_sha256"] = hashlib.sha256(fixture.encode()).hexdigest()
         report["assertions_sha256"] = hashlib.sha256(assertions.encode()).hexdigest()
         (output / "fixtures.log").write_bytes(sql("next_source", fixture))
+        helper_assertions = (ROOT / "supabase/tests/auth-helper.sql").read_text()
+        (output / "auth-helper.log").write_bytes(sql("next_source", helper_assertions))
+        report["auth_helper_assertions"] = helper_assertions.count("SELECT pg_temp.check_auth(")
+        report["provider_default_deny_requires_provisioning"] = True
         (output / "assertions.log").write_bytes(sql("next_source", assertions))
         report["assertion_calls"] = assertions.count("SELECT pg_temp.require(") + assertions.count("SELECT pg_temp.expect_error(")
+        # Validate representative actual typed projections against the frozen API.
+        spec = json.loads((ROOT / "planning/next-v2/contracts/openapi.draft.json").read_text())
+        examples = json.loads((ROOT / "planning/next-v2/contracts/examples.draft.json").read_text())
+        def validate(name, value):
+            Draft202012Validator({"$ref": "#/components/schemas/" + name, "components": spec["components"]},
+                                 format_checker=FormatChecker()).validate(value)
+        mapping = json.loads((ROOT / "supabase/storage-contract.json").read_text())
+        for name, fields in mapping.items():
+            if set(fields) != set(spec["components"]["schemas"][name]["properties"]):
+                raise RuntimeError("Storage mapping fields drifted: " + name)
+        report["mapped_schemas"] = len(mapping)
+        report["mapped_properties"] = sum(len(fields) for fields in mapping.values())
+        projections = json.loads((ROOT / "supabase/tests/canonical-projections.json").read_text())
+        report["canonical_projections"] = {}
+        for name, query in projections.items():
+            records = [json.loads(line) for line in sql("next_source", query).decode().splitlines()]
+            for record in records:
+                validate(name, record)
+            if not records:
+                raise RuntimeError("Empty projection: " + name)
+            report["canonical_projections"][name] = len(records)
+        # Frozen requests travel through the actual durable preview column unchanged.
+        report["frozen_import_roundtrips"] = 0
+        for case in examples["schemaCases"]:
+            if case["schema"] != "LegacyImportRequest" or not case["valid"]:
+                continue
+            request = case["value"].copy()
+            identity = "import-json-" + str(report["frozen_import_roundtrips"])
+            request.update(workspaceId="workspace-a", importSessionId=identity)
+            validate("LegacyImportRequest", request)
+            payload = {"request": request, "draftMappings": [
+                {"sourceRecordId": "draft-" + str(i), "entityId": r["entityId"]}
+                for i, r in enumerate(request["records"])]}
+            literal = json.dumps(payload, ensure_ascii=False).replace("'", "''")
+            sql("next_source", f"""BEGIN;
+INSERT INTO next_private.entities(workspace_id,id,entity_type) VALUES('workspace-a','{identity}','import_session');
+INSERT INTO next_private.import_sessions(workspace_id,id,manifest_sha256,preview_sha256,source_container_id,ready_to_commit,expires_at,preview_payload)
+VALUES('workspace-a','{identity}','{request['manifestSha256']}',repeat('e',64),'{request['sourceContainerId']}',true,now()+interval '1 hour','{literal}'::jsonb);
+COMMIT;""")
+            restored = json.loads(sql("next_source", f"SELECT preview_payload FROM next_private.import_sessions WHERE id='{identity}';"))
+            if restored != payload:
+                raise RuntimeError("Preview JSON changed: " + case["id"])
+            validate("LegacyImportRequest", restored["request"])
+            report["frozen_import_roundtrips"] += 1
+        # Parent-first writer holds the connection lock. A raw child DELETE must
+        # fail with NOWAIT, release its child lock, and let that writer proceed.
+        command = ["docker", "exec", "-i", container, "psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1",
+                   "-h", "127.0.0.1", "-U", "postgres", "-d", "next_source"]
+        holder = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        def barrier(script, marker):
+            holder.stdin.write((script + f"; SELECT '{marker}';\n").encode())
+            holder.stdin.flush()
+            selector = selectors.DefaultSelector()
+            selector.register(holder.stdout, selectors.EVENT_READ)
+            try:
+                # psql may buffer more than one line internally; markers are the
+                # only stdout emitted by these scripts, so one read is sufficient.
+                if not selector.select(10) or holder.stdout.readline().decode().strip() != marker:
+                    raise RuntimeError("Parent-lock barrier failed: " + marker)
+            finally:
+                selector.close()
+        try:
+            barrier("BEGIN; SET LOCAL lock_timeout='2s'; DO $$ BEGIN PERFORM 1 FROM next_private.connections WHERE id='connection-a' FOR UPDATE; END $$", "parent-held")
+            raw = subprocess.run(command + ["-v", "VERBOSITY=verbose"], input=b"DELETE FROM next_private.connection_projects WHERE connection_id='connection-a';", capture_output=True, timeout=10)
+            if raw.returncode == 0 or b"55P03" not in raw.stderr:
+                raise RuntimeError("Raw child delete did not fail closed: " + raw.stderr.decode())
+            if sql("next_source", "SELECT count(*) FROM next_private.connection_projects WHERE connection_id='connection-a';").strip() != b"1":
+                raise RuntimeError("Failed child delete changed grant membership")
+            barrier("DELETE FROM next_private.connection_projects WHERE connection_id='connection-a'", "canonical-complete")
+            holder.communicate(b"ROLLBACK;\n", timeout=10)
+            if holder.returncode:
+                raise RuntimeError("Parent-first writer failed")
+            report["association_parent_nowait"] = {"raw_delete_sqlstate": "55P03", "child_unchanged": True, "parent_first_delete_completed": True}
+        finally:
+            if holder.poll() is None:
+                holder.kill()
+                holder.communicate(timeout=10)
         before = state("next_source")
         dump = run(["docker", "exec", container, "pg_dump", "-h", "127.0.0.1", "-U", "postgres", "-d", "next_source", "-Fc",
                     "-n", "auth", "-n", "next_private", "-n", "next_meta"])

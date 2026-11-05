@@ -11,7 +11,7 @@ image already available:
 rtk proxy python3 -B tools/check_next_v2_schema.py --output-dir /private/tmp/next-v2-schema-check
 ```
 
-The directory must be new. The runner uses no network, ports, host bind mounts or
+Install the pinned contract validator dependencies from `planning/next-v2/contracts/requirements-validation.txt` first. The directory must be new. The runner uses no network, ports, host bind mounts or
 personal data. PostgreSQL data exists only in container tmpfs. It destroys the
 container in a finally block, retains logs and a synthetic dump outside the
 checkout, records the exact source/migration/fixture hashes, and fails if source
@@ -19,6 +19,8 @@ changes during the run. `--allow-dirty` is for development; accepted evidence us
 a clean commit. CI fetches the pinned public image first, then runs this same
 offline engine. This proves SQL behavior; its tiny `auth.users` table is only a
 Supabase interface fixture, not a real identity provider or hosted Supabase test.
+
+See [the complete frozen field mapping](STORAGE_MAPPING.md) and machine-checked `storage-contract.json` for every canonical property and its purge scope. SQL projections in the test fixture validate typed readback against the frozen schemas. Full nested JSON is preserved; service validation remains required.
 
 ## Storage mapping
 
@@ -109,3 +111,45 @@ Synthetic fixtures cover Unicode, dates/instants, legacy recurrence, unknown
 completion times, unresolved sessions, stable mappings, grants, proposals and
 run records. Assertions exercise constraint failures, real roles/RLS, restoration,
 non-resurrection, receipt/history separation and rollback of orphan metadata.
+
+## Auth compatibility boundary
+
+The helper targets the four selected `auth.sessions` columns from Supabase Auth
+v2.197.0. The [session creation migration](https://github.com/supabase/auth/blob/v2.197.0/migrations/20220811173540_add_sessions_table.up.sql),
+[not-after migration](https://github.com/supabase/auth/blob/v2.197.0/migrations/20221114143122_add_session_not_after_column.up.sql),
+and [OAuth client migration](https://github.com/supabase/auth/blob/v2.197.0/migrations/20250904133000_add_oauth_client_id_to_session.up.sql)
+provide that interface. The provider's [RLS migration](https://github.com/supabase/auth/blob/v2.197.0/migrations/20240612123726_enable_rls_update_grants.up.sql)
+enables RLS on sessions and does not create an application-reader policy.
+Consequently column privileges alone are insufficient: the unprivileged helper
+returns no sessions under provider default-deny. This is exercised explicitly.
+
+`tests/auth-helper.sql` adds **test-only** SELECT and UPDATE-visibility policies to
+exercise the helper. `FOR SHARE` needs UPDATE privilege on one column and UPDATE
+row visibility; `WITH CHECK(false)` rejects an actual UPDATE. The fixture proves
+that the reader cannot modify even `id`, cannot update `user_id`, cannot bypass
+RLS or log in, and cannot be assumed by the gateway/browser roles. Positive local
+results require this explicit fixture configuration; they do not prove provider
+or hosted compatibility.
+
+NX-011 hosted setup must obtain a separately reviewed provider-owner provisioning
+decision for narrowly scoped policies and the necessary grant authority, including
+`UPDATE(id)` required for locking. The pinned provider RLS migration grants
+`postgres` SELECT with grant option; it does not establish UPDATE grant authority.
+Product migrations never create/alter provider tables or policies, and this work
+does not weaken the helper with BYPASSRLS or provider-role membership. Hosted
+OAuth, provider-upgrade compatibility and actual deployment remain untested.
+
+Grant writers lock the connection parent before association rows and retain that
+lock through revision/grant-version commit. The defensive association trigger
+uses NOWAIT because a raw DELETE/UPDATE may already hold a child row; it raises
+`55P03` rather than waiting in reverse lock order. The adapter may retry an entire
+transaction under its idempotency policy, never a partial grant change.
+
+Import preview body replacement is outside the gateway's privileges: `next_gateway`
+has no DELETE on `import_sessions`, and preview workspace/ID cannot be changed in
+any state. This prevents DELETE/reinsert and move/reinsert from restoring an
+invalidated blob. The gateway retains whole-payload clearing through UPDATE.
+Physical deletion of an import-session body requires a separately privileged purge
+transaction that also sets the permitted lifetime `entities.purged_at` state;
+existing deferred body/purge checks remain enforced. A production purge executor
+and its narrowly scoped privileges are later operations work, not provided here.

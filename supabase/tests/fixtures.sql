@@ -17,7 +17,7 @@ INSERT INTO next_private.projects(workspace_id,id,title,notes_markdown)
  VALUES ('workspace-a','project-a','Synthetic 🧪','Preserve café / 漢字'),('workspace-b','project-b','Other synthetic owner','');
 INSERT INTO next_private.recurrence_rules(workspace_id,id,frequency,anchor,time_zone_id,anchor_local_date,anchor_day_of_month,template)
  VALUES ('workspace-a','rule-a','monthly','scheduled','America/New_York','2028-01-31',31,
- '{"taskData":{"title":"Monthly fixture","descriptionMarkdown":"","projectId":"project-a","parentId":null,"sortKey":"a","due":{"kind":"date","date":"2028-01-31"},"priority":null,"estimateSeconds":null,"tags":[],"links":[]},"sessions":[]}');
+ '{"taskData":{"title":"Monthly fixture","descriptionMarkdown":"","projectId":"project-a","parentId":null,"due":{"kind":"date","date":"2028-01-31"},"priority":null,"estimateSeconds":null,"tags":[],"links":[]},"sessions":[]}');
 INSERT INTO next_private.tasks(workspace_id,id,project_id,sort_key,title,due_kind,due_date)
  VALUES ('workspace-a','task-a','project-a','a','Fixture café 漢字 🧪','date','2028-02-29');
 INSERT INTO next_private.tasks(workspace_id,id,sort_key,title,due_kind,due_at)
@@ -48,7 +48,7 @@ INSERT INTO next_private.proposal_sources(workspace_id,proposal_id,source_id) VA
 INSERT INTO next_private.sync_runs(workspace_id,id,connection_id,occurrence_key,status)
  VALUES ('workspace-a','run-a','connection-a','fixture-window-1','running');
 INSERT INTO next_private.import_sessions(workspace_id,id,manifest_sha256,preview_sha256,source_container_id,ready_to_commit,expires_at)
- VALUES ('workspace-a','import-a',repeat('b',64),repeat('c',64),'vault-fixture',true,now()+interval '1 hour');
+ VALUES ('workspace-a','import-a',repeat('b',64),repeat('c',64),'vault-fixture',false,now()+interval '1 hour');
 INSERT INTO next_private.import_mappings(workspace_id,source_container_id,source_record_id,entity_id,import_session_id)
  VALUES ('workspace-a','vault-fixture','record-1','task-legacy','import-a');
 INSERT INTO next_private.import_evidence(workspace_id,source_container_id,source_record_id,evidence)

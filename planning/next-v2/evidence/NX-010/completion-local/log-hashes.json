@@ -1,0 +1,11 @@
+{
+  "assertions.log": "3ed5c6dcf08734e6a7c4cdc1d63a2b4105acc0ffc2e0c0c558fe710d0b3a0784",
+  "auth-helper.log": "1ad52acbcb80f1e6878450e4e866957c81542d7ddd9923c1240be1cd1a1144ff",
+  "fixtures.log": "61a5da314797bca08e4e678307a159828f59155db514bd387781f1025543f004",
+  "next_source-20261104200500_next_v2_foundation.log": "14c9de9a4a3bacdd4c9ef6fb082f9486d502bfe1703f2b15104bd676356cd751",
+  "next_source-20261105011000_auth_store_boundary.log": "3e0b35f7f02bf8469b46120351fe7f2eb2f49595f0bef841b32bdabb03834287",
+  "next_source-20261105070000_preview_and_grant_lock_safety.log": "e8479755859fa45177bfbbcfa86a949e84d9e1dafb3b081a8e611792939c4704",
+  "next_upgrade-20261104200500_next_v2_foundation.log": "14c9de9a4a3bacdd4c9ef6fb082f9486d502bfe1703f2b15104bd676356cd751",
+  "next_upgrade-20261105011000_auth_store_boundary.log": "3e0b35f7f02bf8469b46120351fe7f2eb2f49595f0bef841b32bdabb03834287",
+  "next_upgrade-20261105070000_preview_and_grant_lock_safety.log": "c6fccc4adb56f244e1f11fa588d14d024bfefa2611a7dfcb1c0f7ece33de3e3d"
+}
