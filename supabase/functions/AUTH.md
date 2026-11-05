@@ -1,18 +1,31 @@
-# NX-011 local authentication foundation
+# NX-011 local authentication and PostgreSQL adapter
 
-This module implements the trusted identity and application-grant stage for the accepted NX-005 contract. It is local tested code, not a deployed endpoint, complete sign-in UI or verified OAuth connection. NX-011 remains incomplete until the first hosted Apple/OAuth flow and production adapter are exercised.
+This module implements the trusted identity and application-grant stage for the accepted NX-005 contract. It is local tested code, not a deployed endpoint, complete sign-in UI or verified OAuth connection. NX-011 remains incomplete until reviewed provider setup and the first hosted Apple/OAuth flow are exercised.
 
 ## Run the checks
 
-Use Deno 2.9.6 from this directory:
+Use Deno 2.9.6, JOSE 6.2.15 and postgres.js 3.4.8, pinned by `deno.json` and
+`deno.lock`. From the repository root with Docker running and the pinned image
+already present:
 
 ```sh
-rtk proxy deno check --frozen _shared/auth.ts tests/auth_test.ts
-rtk proxy deno lint _shared/auth.ts tests/auth_test.ts
-rtk proxy deno test --frozen tests/auth_test.ts
+rtk proxy python3 -B tools/check_next_v2_auth.py --output-dir /private/tmp/next-v2-auth-check
 ```
 
-`deno.json` pins JOSE 6.2.15 and `deno.lock` records dependency integrity. CI runs those same credential-free checks. Tests generate ES256 and RSA signing keys in memory and exercise the production middleware with actual JOSE signatures. The transactional store is a synthetic in-memory test double; these tests do not establish PostgreSQL lock behavior, provider session access, real key rotation or hosted consent success.
+The runner checks types/lint, runs the existing 32 signed-JWT unit tests, and runs
+18 real PostgreSQL integration scenarios. It creates a disposable PostgreSQL16
+container with tmpfs data, no host mounts and one random loopback-only port, then
+removes it in `finally`. No provider tokens, real accounts or cloud project are
+used. Optional PG environment defaults are explicitly ignored by Deno so they
+cannot redirect the fixture connection. A clean source commit, exact migration
+hashes, dependency/runtime versions and synthetic logs are recorded. CI runs this
+same runner after fetching the pinned image.
+
+Tests generate ES256 and RSA signing keys in memory and execute actual JOSE
+verification. Unit tests use an in-memory store; the PostgreSQL scenarios use
+`PostgresAuthStore` against the accepted schema and a narrow provider metadata
+fixture with realistic default-deny RLS. Neither proves hosted consent, key
+rotation or live Supabase Auth behavior.
 
 ## Implemented boundary
 
@@ -32,7 +45,42 @@ This stage does not apply mutations or decide protected-field, sealed-plan, prop
 
 `AuthStore.transaction` must use a trusted server connection and hold authoritative session/connection locks until the domain callback commits; exceptions must roll back. Revocation must use compatible row locking, giving an order between a completed authorized transaction and a committed revocation. Every subsequent call, including receipt replay, rechecks current state. Do not substitute a stale session/grant cache or locally decoded JWT payload for those reads.
 
-The adapter is not implemented in this starter. It must establish server-only access to authoritative Supabase session state (including actual OAuth session/client association and logout/revocation behavior) and coordinate that state with the local application-grant transaction. If this cannot be made authoritative and race-safe on the selected host, fail closed and revise the adapter design before enabling the endpoint. Never synthesize an owner session when a provider client claim is absent.
+`PostgresAuthStore` implements the port with one postgres.js `begin` callback.
+It selects `next_gateway` locally, clears and binds transaction-local verified
+subject/workspace settings, and holds the provider session `FOR SHARE` and active
+connection `FOR UPDATE` through callback completion. It reads project associations
+after acquiring the parent connection lock; canonical owner grant replacement and
+revocation acquire that parent first and update grant version/entity revision
+atomically. No request may construct the pool, submit SQL, supply these GUC values
+or select a database role. Pool credentials belong only to the trusted server.
+
+Lock, statement and idle-transaction timeouts are bounded to 1..30000ms (default
+5000ms). Errors roll back; pooled role/context settings reset on commit/rollback.
+Integration tests use actual `pg_blocking_pids` barriers to order grant revocation,
+replacement and provider-session deletion against authorization. They also prove
+callback/timeout rollback, role/context isolation on reused pool connections and
+immediate denial of a previously verified identity after revocation.
+
+`replaceConnectionGrant` and `revokeConnection` are trusted transaction primitives,
+not HTTP endpoints or a mutation service. A future route must validate frozen
+commands and enforce expected revisions, mutation IDs/hash receipts and replay
+policy in the same transaction. No idempotent mutation/receipt implementation is
+claimed by these helpers. Every retry must pass current authorization again.
+
+The pinned Supabase Auth v2.197.0 fixture includes only `id`, `user_id`,
+`oauth_client_id` and `not_after`, plus the provider's default-deny RLS. The adapter
+fails closed under those defaults. Positive tests explicitly install **test-only**
+SELECT and UPDATE-visibility policies for `next_auth_reader`; UPDATE uses
+`WITH CHECK(false)` and actual reader UPDATE is denied. Production migrations do
+not alter provider tables or policies. Hosted setup requires a separately reviewed
+provider-owner policy/grant decision, including UPDATE(id) authority for `FOR SHARE`.
+The provider migration's SELECT delegation alone does not establish that authority.
+See the [schema compatibility sources](../README.md#auth-compatibility-boundary).
+The helper owner remains NOLOGIN/NOBYPASSRLS and is not assumable by gateway/client
+roles. Provider-owned UUID client IDs bind exactly; URL-shaped external client IDs
+remain representable by the contract but cannot authorize through this pinned
+UUID metadata interface. A missing/expired/mismatched session is never synthesized
+as an owner identity.
 
 The NX-010 integration contract is:
 
@@ -70,7 +118,7 @@ Use two synthetic user accounts A/B, two projects owned by A, one owned by B and
 - Revoke/logout the provider session, repeat with its unexpired JWT and deny. Exercise expiry while requests wait for locks; concurrent revoke/write must have a documented transaction order and no effect authorized after committed revocation.
 - Rotate provider signing keys with the host's real JWKS, and rehearse Apple web client-secret regeneration separately. Verify failures disclose no token/claim/private diagnostics in client output or operational logs.
 
-No such hosted experiment was run. The concrete missing inputs are an approved configured Supabase Auth/OAuth project, grouped Apple web/native configuration, deployed reviewed callback/consent implementation, authoritative session/database adapter, and first-host authorization/consent. No credential request or deployment is part of this local starter.
+No such hosted experiment was run. The concrete missing inputs are an approved configured Supabase Auth/OAuth project, grouped Apple web/native configuration, deployed reviewed callback/consent implementation, reviewed provider session-policy/grant provisioning and live adapter verification, and first-host authorization/consent. No credential request or deployment is part of this local starter.
 
 ## Primary references
 

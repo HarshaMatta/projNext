@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Real signed-JWT/PostgreSQL adapter tests in a disposable local Docker database.
+
+No provisioning/deployment or real provider tokens. Uses a pinned existing image,
+loopback-only random port, no host mounts, tmpfs data, and guaranteed cleanup.
+"""
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+IMAGE = "postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d"
+
+
+def run(args, *, data=None, cwd=ROOT, env=None, timeout=120, log_path=None):
+    result = subprocess.run(args, input=data, capture_output=True, cwd=cwd, env=env, timeout=timeout)
+    if log_path is not None:
+        log_path.write_bytes(result.stdout + result.stderr)
+    if result.returncode:
+        raise RuntimeError(f"{args[:3]} exited {result.returncode}: " + result.stdout.decode(errors="replace")[-12000:] + result.stderr.decode(errors="replace")[-12000:])
+    return result.stdout + result.stderr
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--deno", default="deno")
+    parser.add_argument("--allow-dirty", action="store_true")
+    args = parser.parse_args()
+    output = args.output_dir.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    source_sha = run(["git", "rev-parse", "HEAD"]).decode().strip()
+    initial_status = run(["git", "-c", "core.fsmonitor=false", "status", "--porcelain"])
+    container = "next-v2-auth-" + uuid.uuid4().hex[:12]
+    report = {"source_sha": source_sha, "source_dirty": bool(initial_status),
+              "image": IMAGE, "bind": "127.0.0.1 ephemeral", "host_mounts": [],
+              "data_storage": "container-only tmpfs", "provider_baseline": "supabase/auth v2.197.0 metadata fixture",
+              "live_auth_tested": False, "passed": False}
+    started = False
+
+    def sql(script):
+        return run(["docker", "exec", "-i", container, "psql", "-X", "-v", "ON_ERROR_STOP=1",
+                    "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres", "-At"], data=script)
+
+    try:
+        if initial_status and not args.allow_dirty:
+            raise RuntimeError("Final authentication evidence requires a clean source commit")
+        run(["docker", "run", "--detach", "--rm", "--pull=never", "--publish", "127.0.0.1::5432",
+             "--tmpfs", "/var/lib/postgresql/data:rw,noexec,nosuid", "--name", container,
+             "-e", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGE], timeout=30)
+        started = True
+        for _ in range(150):
+            ready = subprocess.run(["docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], capture_output=True)
+            if ready.returncode == 0:
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError("Disposable PostgreSQL did not become ready")
+        fixture = ROOT / "supabase/functions/tests/fixtures/provider_auth_v2.197.0.sql"
+        sql(fixture.read_bytes())
+        report["provider_fixture_sha256"] = hashlib.sha256(fixture.read_bytes()).hexdigest()
+        report["migrations"] = []
+        for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
+            data = migration.read_bytes()
+            report["migrations"].append({"name": migration.name, "sha256": hashlib.sha256(data).hexdigest()})
+            (output / (migration.stem + ".log")).write_bytes(sql(data))
+        sql(b"CREATE ROLE next_auth_test_login LOGIN NOSUPERUSER NOBYPASSRLS; GRANT next_gateway TO next_auth_test_login;")
+        port = run(["docker", "port", container, "5432/tcp"]).decode().strip()
+        if not port.startswith("127.0.0.1:") or not port.split(":")[-1].isdigit():
+            raise RuntimeError("Expected loopback-only ephemeral database binding")
+        env = os.environ.copy()
+        env["NEXT_AUTH_DATABASE_URL"] = "postgres://postgres@" + port + "/postgres"
+        deno = str(Path(args.deno).resolve()) if "/" in args.deno else args.deno
+        functions = ROOT / "supabase/functions"
+        report["deno_version"] = run([deno, "--version"], env=env).decode().strip()
+        commands = {
+            "check": [deno, "check", "--frozen", "_shared/auth.ts", "_shared/postgres_auth.ts", "tests/auth_test.ts", "tests/postgres_auth_test.ts"],
+            "lint": [deno, "lint", "_shared", "tests"],
+            "unit": [deno, "test", "--frozen", "tests/auth_test.ts"],
+            "postgres": [deno, "test", "--frozen", "--allow-env=NEXT_AUTH_DATABASE_URL", "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS", "--allow-net=127.0.0.1", "--allow-read=tests/fixtures", "tests/postgres_auth_test.ts"],
+        }
+        report["logs"] = {}
+        for name, command in commands.items():
+            log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
+            (output / (name + ".log")).write_bytes(log)
+            report["logs"][name] = hashlib.sha256(log).hexdigest()
+        report["server_version"] = sql(b"SHOW server_version;").decode().strip()
+        report["passed"] = True
+    except Exception as error:
+        report["error"] = str(error)
+        raise
+    finally:
+        if started:
+            report["container_removed"] = subprocess.run(["docker", "rm", "--force", container], capture_output=True, timeout=30).returncode == 0
+        report["source_changed_during_run"] = source_sha != run(["git", "rev-parse", "HEAD"]).decode().strip() or initial_status != run(["git", "-c", "core.fsmonitor=false", "status", "--porcelain"])
+        if report["source_changed_during_run"] or (started and not report.get("container_removed")):
+            report["passed"] = False
+            report["error"] = "Source changed or disposable container cleanup failed"
+        (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps(report, indent=2))
+    if not report["passed"]:
+        raise RuntimeError(report.get("error", "Authentication check failed"))
+
+
+if __name__ == "__main__":
+    main()

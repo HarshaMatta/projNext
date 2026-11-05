@@ -1,0 +1,40 @@
+{
+  "source_sha": "e7b7ad397f9813dc0f9f58ef19cebc018285426f",
+  "source_dirty": false,
+  "image": "postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d",
+  "bind": "127.0.0.1 ephemeral",
+  "host_mounts": [],
+  "data_storage": "container-only tmpfs",
+  "provider_baseline": "supabase/auth v2.197.0 metadata fixture",
+  "live_auth_tested": false,
+  "passed": true,
+  "provider_fixture_sha256": "7a5b854bcf203dd58d9f01409fc1a1539f62cd4bb608c243702c371c970d7a08",
+  "migrations": [
+    {
+      "name": "20261104200500_next_v2_foundation.sql",
+      "sha256": "a9eaf964a1bdff8ae70ffe5dc275d7ff4e025d697d6bc8741232183a7c869ac8"
+    },
+    {
+      "name": "20261105011000_auth_store_boundary.sql",
+      "sha256": "3f732c284f92b4d59251379bc9e26ddc2553c556cdeefd1df2db5e83c14047ce"
+    },
+    {
+      "name": "20261105070000_preview_and_grant_lock_safety.sql",
+      "sha256": "dbbb31060e8b8926dff970929af153acd958209b76b520154d99e6cf71aef661"
+    },
+    {
+      "name": "20261105080000_import_preview_replacement_boundary.sql",
+      "sha256": "eaa7815a7310bc6d0fbbb350d8c432622ba488e00b280a22c7bec22cb928048a"
+    }
+  ],
+  "deno_version": "deno 2.9.6 (stable, release, aarch64-apple-darwin)\nv8 15.0.245.2-rusty\ntypescript 6.0.3",
+  "logs": {
+    "check": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lint": "ff3955886a906e95785d1e49cc4d95e0db9f13b5f5312a5fa2895fe30443bab0",
+    "unit": "ade8945709524a5124be055c15b83c4222252d2bdb9bc2c6f75f87b4322d1583",
+    "postgres": "e39d5f711134433282469359d8d39171e68ed6f6ac17f33464d703b12af3841c"
+  },
+  "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
+  "container_removed": true,
+  "source_changed_during_run": false
+}
