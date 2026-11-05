@@ -1,6 +1,6 @@
 # NX-005 — Selected domain, API and sync contract
 
-Status: **complete freeze candidate, awaiting independent review and integration**. Product choices below were accepted by the user on 2026-11-04. The coordinator alone freezes NX-005 after reviewing and merging the tested contract. Historical `.draft` filenames remain to preserve PR history; they do not leave the selected policies undecided.
+Status: **frozen and accepted, version 1.0.0**. Independent review and integration at main `d83813abe67f2dbef66690645b242937b3c163a1` preceded the recorded NX-005 acceptance. Historical `.draft` filenames remain for compatibility; the policies are authoritative for implementation.
 
 The [OpenAPI contract](openapi.draft.json), [payload examples](examples.draft.json), and [reference policy vectors](policy-cases.json) define the baseline together. The accepted [V1 inventory](../evidence/NX-001-INVENTORY.md) remains the import source characterization. No hosted configuration, production service, OAuth flow or migration is claimed operational by this contract.
 
