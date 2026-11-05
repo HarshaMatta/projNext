@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 101,
+  "revision": 102,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -103,7 +103,8 @@
     "c8629b9d-beb9-43ba-9e65-87272f2dfe1f",
     "e3b8f634-3625-47ac-9d8d-391925c70e73",
     "1d80b0d7-0ef2-4352-bcd6-9d37f9769311",
-    "b1b498d1-8efd-409b-9601-813ea425922e"
+    "b1b498d1-8efd-409b-9601-813ea425922e",
+    "81fbe8d5-0696-4861-9337-0d0c8c75ceef"
   ],
   "tasks": {
     "NX-000": {
@@ -277,21 +278,23 @@
       "reviewer": null
     },
     "NX-020": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:native-sol-nx020-runtime",
       "lease_until": null,
       "branch": "codex/next-v2-synthetic-runtime",
-      "next_action": "Independent reviewer verify per-check receipts and all four synthetic V2 acceptance criteria, then integrate PR22 and record exact merged commit",
+      "next_action": "NX-021 is dependency-ready for synthetic one-time vault importer preview, deterministic identity mapping, source preservation, resumability and rollback; do not start production migration.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/12",
         "https://github.com/HarshaMatta/projNext/pull/14",
         "https://github.com/HarshaMatta/projNext/commit/c6bd85896d8c591aea5c04412b19ebc33615019f",
         "https://github.com/HarshaMatta/projNext/commit/c711e45716ece7ede2219c46ab815606c406ef6d",
-        "https://github.com/HarshaMatta/projNext/pull/22"
+        "https://github.com/HarshaMatta/projNext/pull/22",
+        "https://github.com/HarshaMatta/projNext/commit/e13cbe921828a660d3208630420bc9511b6846c6",
+        "https://github.com/HarshaMatta/projNext/pull/22#issuecomment-6663902431"
       ],
-      "updated_at": "2026-11-05T16:52:45.755357Z",
-      "reviewer": null
+      "updated_at": "2026-11-05T16:56:21.160944Z",
+      "reviewer": "HarshaMatta:coordinator-sol-nx020-integration"
     },
     "NX-021": {
       "status": "planned",
