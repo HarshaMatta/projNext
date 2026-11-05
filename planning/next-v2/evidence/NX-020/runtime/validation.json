@@ -1,0 +1,884 @@
+{
+  "task_id": "NX-020",
+  "owner": "HarshaMatta:native-sol-nx020-runtime",
+  "requested_role_model": "gpt-6.1-sol high",
+  "actual_model": "unknown",
+  "feature_branch": "codex/next-v2-synthetic-runtime",
+  "final_source_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+  "integration": "Pending independent review and merge",
+  "checks": [
+    {
+      "check": "storage",
+      "tested_commit": "c711e45716ece7ede2219c46ab815606c406ef6d",
+      "receipt": "runtime-a/report.json",
+      "passed_tests": 12,
+      "result": "check passed; enclosing run intentionally interrupted later (exit 2)"
+    },
+    {
+      "check": "ios-test-build",
+      "tested_commit": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "receipt": "compile-c/report.json",
+      "result": "passed, compile only"
+    },
+    {
+      "check": "ios-hosted",
+      "tested_commit": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "receipt": "runtime-e/report.json",
+      "passed_tests": 13,
+      "result": "check passed; enclosing run failed separate UI viewport assertion (exit 1)"
+    },
+    {
+      "check": "ios-ui",
+      "tested_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "receipt": "runtime-f/report.json",
+      "passed_tests": 4,
+      "result": "passed, enclosing run exit 0, eight screenshots"
+    },
+    {
+      "check": "core",
+      "tested_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "receipt": "final-regression/report.json",
+      "passed_tests": 4,
+      "result": "passed"
+    },
+    {
+      "check": "macos-full",
+      "tested_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "receipt": "final-regression/report.json",
+      "passed_tests": 444,
+      "skipped_tests": 2,
+      "failed_tests": 0,
+      "result": "passed"
+    },
+    {
+      "check": "ios-build",
+      "tested_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "receipt": "final-regression/report.json",
+      "result": "passed, standalone app and widget compile"
+    }
+  ],
+  "tree_equivalence": [
+    {
+      "tested_commit": "c711e45716ece7ede2219c46ab815606c406ef6d",
+      "final_source_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "path": "Next/NextStorage",
+      "git_object": "2f221686f29e50dce875b21fb66677c14cd559bc",
+      "identical": true
+    },
+    {
+      "tested_commit": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "final_source_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "path": "Next/Next",
+      "git_object": "d4dd18a81431cd9aac1968757d58278cf3c31ff1",
+      "identical": true
+    },
+    {
+      "tested_commit": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "final_source_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "path": "Next/NextRepositoryTests",
+      "git_object": "4ce3c60dd0ed6d6b1fcf8d7fb69ad4b62c042c4e",
+      "identical": true
+    },
+    {
+      "tested_commit": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "final_source_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "path": "Next/Next.xcodeproj/project.pbxproj",
+      "git_object": "9d173eaedda875fdf4aee553954427ceb2da763f",
+      "identical": true
+    }
+  ],
+  "historical_runs": [
+    {
+      "run": "first",
+      "source_sha": "8f3018742743953918d63b8def78049a1086e3ba",
+      "exit_code": 2,
+      "error": "Commit source before testing: checkout must be clean",
+      "active_check": null
+    },
+    {
+      "run": "runtime-a",
+      "source_sha": "c711e45716ece7ede2219c46ab815606c406ef6d",
+      "exit_code": 2,
+      "error": "KeyboardInterrupt",
+      "active_check": null
+    },
+    {
+      "run": "runtime-b",
+      "source_sha": "a94d1c9567482a3d97b70656b6d48cca3ec13a3e",
+      "exit_code": 2,
+      "error": "KeyboardInterrupt",
+      "active_check": "ios-hosted"
+    },
+    {
+      "run": "runtime-c",
+      "source_sha": "dc382cd56d2989288c2b0ccc799d2a914da042e4",
+      "exit_code": 1,
+      "error": null,
+      "active_check": null
+    },
+    {
+      "run": "runtime-d",
+      "source_sha": "a732dadbb570d3ced5864eac3fac9619620d12a4",
+      "exit_code": 2,
+      "error": "KeyboardInterrupt",
+      "active_check": "ios-ui"
+    },
+    {
+      "run": "compile-a",
+      "source_sha": "c35535f275b67012b5588490687b07b6eda8e91f",
+      "exit_code": 1,
+      "error": null,
+      "active_check": null
+    },
+    {
+      "run": "compile-b",
+      "source_sha": "51cb03eb561b9cf76e5e019b9bbd42f3ea7e7035",
+      "exit_code": 1,
+      "error": null,
+      "active_check": null
+    },
+    {
+      "run": "compile-c",
+      "source_sha": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "exit_code": 0,
+      "error": null,
+      "active_check": null
+    },
+    {
+      "run": "runtime-e",
+      "source_sha": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+      "exit_code": 1,
+      "error": null,
+      "active_check": null
+    },
+    {
+      "run": "runtime-f",
+      "source_sha": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "exit_code": 0,
+      "error": null,
+      "active_check": null
+    },
+    {
+      "run": "final-regression",
+      "source_sha": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+      "exit_code": 0,
+      "error": null,
+      "active_check": null
+    }
+  ],
+  "simulators": [
+    {
+      "run": "runtime-a",
+      "device": {
+        "udid": "3CC374CD-D6AB-4191-BAC6-E477ACC8ECDC",
+        "name": "Next-NX020-5d42419b-960a-42ee-8f70-9f89f9b86c57",
+        "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "disposable": true
+      },
+      "runtime": {
+        "isAvailable": true,
+        "version": "26.5",
+        "isInternal": false,
+        "buildversion": "23F77",
+        "supportedArchitectures": [
+          "arm64"
+        ],
+        "supportedDeviceTypes": [
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 17 Pro.simdevicetype",
+            "name": "iPhone 17 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 17 Pro Max.simdevicetype",
+            "name": "iPhone 17 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 17e.simdevicetype",
+            "name": "iPhone 17e",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17e"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone Air.simdevicetype",
+            "name": "iPhone Air",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-Air"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 17.simdevicetype",
+            "name": "iPhone 17",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 16 Pro.simdevicetype",
+            "name": "iPhone 16 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 16 Pro Max.simdevicetype",
+            "name": "iPhone 16 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 16e.simdevicetype",
+            "name": "iPhone 16e",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16e"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 16.simdevicetype",
+            "name": "iPhone 16",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 16 Plus.simdevicetype",
+            "name": "iPhone 16 Plus",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16-Plus"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 15 Pro.simdevicetype",
+            "name": "iPhone 15 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-15-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 15 Pro Max.simdevicetype",
+            "name": "iPhone 15 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-15-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 15.simdevicetype",
+            "name": "iPhone 15",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-15"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 15 Plus.simdevicetype",
+            "name": "iPhone 15 Plus",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-15-Plus"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 14 Pro.simdevicetype",
+            "name": "iPhone 14 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 14 Pro Max.simdevicetype",
+            "name": "iPhone 14 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 14.simdevicetype",
+            "name": "iPhone 14",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-14"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 14 Plus.simdevicetype",
+            "name": "iPhone 14 Plus",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone SE (3rd generation).simdevicetype",
+            "name": "iPhone SE (3rd generation)",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 13 Pro.simdevicetype",
+            "name": "iPhone 13 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 13 Pro Max.simdevicetype",
+            "name": "iPhone 13 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-13-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 13.simdevicetype",
+            "name": "iPhone 13",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-13"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 13 mini.simdevicetype",
+            "name": "iPhone 13 mini",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-13-mini"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 12 Pro.simdevicetype",
+            "name": "iPhone 12 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-12-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 12 Pro Max.simdevicetype",
+            "name": "iPhone 12 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-12-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 12.simdevicetype",
+            "name": "iPhone 12",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-12"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 12 mini.simdevicetype",
+            "name": "iPhone 12 mini",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-12-mini"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone SE (2nd generation).simdevicetype",
+            "name": "iPhone SE (2nd generation)",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-SE--2nd-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 11 Pro.simdevicetype",
+            "name": "iPhone 11 Pro",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 11 Pro Max.simdevicetype",
+            "name": "iPhone 11 Pro Max",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-11-Pro-Max"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 11.simdevicetype",
+            "name": "iPhone 11",
+            "productFamily": "iPhone",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-11"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 13-inch (M5) (16GB).simdevicetype",
+            "name": "iPad Pro 13-inch (M5) (16GB)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-16GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 13-inch (M5).simdevicetype",
+            "name": "iPad Pro 13-inch (M5)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 11-inch (M5) (16GB).simdevicetype",
+            "name": "iPad Pro 11-inch (M5) (16GB)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-16GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 11-inch (M5).simdevicetype",
+            "name": "iPad Pro 11-inch (M5)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-12GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 11-inch (M4) (16GB).simdevicetype",
+            "name": "iPad Pro 11-inch (M4) (16GB)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-16GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 11-inch (M4).simdevicetype",
+            "name": "iPad Pro 11-inch (M4)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M4-8GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 13-inch (M4) (16GB).simdevicetype",
+            "name": "iPad Pro 13-inch (M4) (16GB)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M4-16GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro 13-inch (M4).simdevicetype",
+            "name": "iPad Pro 13-inch (M4)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M4-8GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air 13-inch (M4).simdevicetype",
+            "name": "iPad Air 13-inch (M4)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M4"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air 11-inch (M4).simdevicetype",
+            "name": "iPad Air 11-inch (M4)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M4"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad (A16).simdevicetype",
+            "name": "iPad (A16)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-A16"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air 13-inch (M3).simdevicetype",
+            "name": "iPad Air 13-inch (M3)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M3"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air 11-inch (M3).simdevicetype",
+            "name": "iPad Air 11-inch (M3)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M3"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air 11-inch (M2).simdevicetype",
+            "name": "iPad Air 11-inch (M2)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M2"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air 13-inch (M2).simdevicetype",
+            "name": "iPad Air 13-inch (M2)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-13-inch-M2"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad mini (A17 Pro).simdevicetype",
+            "name": "iPad mini (A17 Pro)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (11-inch) (4th generation) (16GB).simdevicetype",
+            "name": "iPad Pro (11-inch) (4th generation) (16GB)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-4th-generation-16GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (11-inch) (4th generation).simdevicetype",
+            "name": "iPad Pro (11-inch) (4th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-4th-generation-8GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (12.9-inch) (6th generation) (16GB).simdevicetype",
+            "name": "iPad Pro (12.9-inch) (6th generation) (16GB)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-12-9-inch-6th-generation-16GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (12.9-inch) (6th generation).simdevicetype",
+            "name": "iPad Pro (12.9-inch) (6th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-12-9-inch-6th-generation-8GB"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad (10th generation).simdevicetype",
+            "name": "iPad (10th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-10th-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air (5th generation).simdevicetype",
+            "name": "iPad Air (5th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air-5th-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad mini (6th generation).simdevicetype",
+            "name": "iPad mini (6th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-mini-6th-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (11-inch) (3rd generation).simdevicetype",
+            "name": "iPad Pro (11-inch) (3rd generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-3rd-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (12.9-inch) (5th generation).simdevicetype",
+            "name": "iPad Pro (12.9-inch) (5th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-12-9-inch-5th-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad (9th generation).simdevicetype",
+            "name": "iPad (9th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-9th-generation"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air (4th generation).simdevicetype",
+            "name": "iPad Air (4th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air--4th-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad (8th generation).simdevicetype",
+            "name": "iPad (8th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad--8th-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Air (3rd generation).simdevicetype",
+            "name": "iPad Air (3rd generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Air--3rd-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad mini (5th generation).simdevicetype",
+            "name": "iPad mini (5th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-mini--5th-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (11-inch) (2nd generation).simdevicetype",
+            "name": "iPad Pro (11-inch) (2nd generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro--11-inch---2nd-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (12.9-inch) (4th generation).simdevicetype",
+            "name": "iPad Pro (12.9-inch) (4th generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro--12-9-inch---4th-generation-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (11-inch) (1st generation).simdevicetype",
+            "name": "iPad Pro (11-inch) (1st generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro--11-inch-"
+          },
+          {
+            "bundlePath": "/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPad Pro (12.9-inch) (3rd generation).simdevicetype",
+            "name": "iPad Pro (12.9-inch) (3rd generation)",
+            "productFamily": "iPad",
+            "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro--12-9-inch---3rd-generation-"
+          }
+        ],
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5",
+        "platform": "iOS",
+        "bundlePath": "/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime",
+        "runtimeRoot": "/Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot",
+        "lastUsage": {
+          "arm64": "2026-10-09T18:18:10Z"
+        },
+        "name": "iOS 26.5"
+      },
+      "cleanup": [
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "shutdown",
+            "3CC374CD-D6AB-4191-BAC6-E477ACC8ECDC"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 4.382,
+          "log": "/private/tmp/next-nx020-runtime-a/artifacts/simulator-shutdown.log",
+          "name": "simulator-shutdown",
+          "passed": true
+        },
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "delete",
+            "3CC374CD-D6AB-4191-BAC6-E477ACC8ECDC"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 0.241,
+          "log": "/private/tmp/next-nx020-runtime-a/artifacts/simulator-delete.log",
+          "name": "simulator-delete",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "runtime-b",
+      "device": {
+        "udid": "F4E5E660-4664-4981-8546-F9682B581FE9",
+        "name": "Next-NX020-d5b36a7e-b0bd-451d-b557-99c6f496b912",
+        "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "disposable": true
+      },
+      "runtime": {
+        "name": "iOS 26.5",
+        "version": "26.5",
+        "buildversion": "23F77",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+      },
+      "cleanup": [
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "shutdown",
+            "F4E5E660-4664-4981-8546-F9682B581FE9"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 3.595,
+          "log": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-shutdown.log",
+          "name": "simulator-shutdown",
+          "passed": true
+        },
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "delete",
+            "F4E5E660-4664-4981-8546-F9682B581FE9"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 0.24,
+          "log": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-delete.log",
+          "name": "simulator-delete",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "runtime-c",
+      "device": {
+        "udid": "872B3CDD-876C-4094-AE75-C555BA69EA63",
+        "name": "Next-NX020-99e8dff8-0db9-46b2-b331-4de9bfd2a393",
+        "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "disposable": true
+      },
+      "runtime": {
+        "name": "iOS 26.5",
+        "version": "26.5",
+        "buildversion": "23F77",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+      },
+      "cleanup": [
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "shutdown",
+            "872B3CDD-876C-4094-AE75-C555BA69EA63"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 3.452,
+          "log": "/private/tmp/next-nx020-runtime-c/artifacts/simulator-shutdown.log",
+          "name": "simulator-shutdown",
+          "passed": true
+        },
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "delete",
+            "872B3CDD-876C-4094-AE75-C555BA69EA63"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 0.241,
+          "log": "/private/tmp/next-nx020-runtime-c/artifacts/simulator-delete.log",
+          "name": "simulator-delete",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "runtime-d",
+      "device": {
+        "udid": "E3B145DD-DFE9-4CD5-AC35-2DC2C43E7AF5",
+        "name": "Next-NX020-b7e9acb2-d83d-4f77-a584-1af810ea5906",
+        "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "disposable": true
+      },
+      "runtime": {
+        "name": "iOS 26.5",
+        "version": "26.5",
+        "buildversion": "23F77",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+      },
+      "cleanup": [
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "shutdown",
+            "E3B145DD-DFE9-4CD5-AC35-2DC2C43E7AF5"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 3.669,
+          "log": "/private/tmp/next-nx020-runtime-d/artifacts/simulator-shutdown.log",
+          "name": "simulator-shutdown",
+          "passed": true
+        },
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "delete",
+            "E3B145DD-DFE9-4CD5-AC35-2DC2C43E7AF5"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 0.505,
+          "log": "/private/tmp/next-nx020-runtime-d/artifacts/simulator-delete.log",
+          "name": "simulator-delete",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "runtime-e",
+      "device": {
+        "udid": "D36F3182-F89B-4B3D-A82B-D9074BA4FDB5",
+        "name": "Next-NX020-d9e75c64-6a5d-4ce3-873e-93c4196a1bd8",
+        "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "disposable": true
+      },
+      "runtime": {
+        "name": "iOS 26.5",
+        "version": "26.5",
+        "buildversion": "23F77",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+      },
+      "cleanup": [
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "shutdown",
+            "D36F3182-F89B-4B3D-A82B-D9074BA4FDB5"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 3.346,
+          "log": "/private/tmp/next-nx020-runtime-e/artifacts/simulator-shutdown.log",
+          "name": "simulator-shutdown",
+          "passed": true
+        },
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "delete",
+            "D36F3182-F89B-4B3D-A82B-D9074BA4FDB5"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 0.244,
+          "log": "/private/tmp/next-nx020-runtime-e/artifacts/simulator-delete.log",
+          "name": "simulator-delete",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "run": "runtime-f",
+      "device": {
+        "udid": "3947927D-EB24-4570-B166-B57E07234DFA",
+        "name": "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+        "disposable": true
+      },
+      "runtime": {
+        "name": "iOS 26.5",
+        "version": "26.5",
+        "buildversion": "23F77",
+        "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+      },
+      "cleanup": [
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "shutdown",
+            "3947927D-EB24-4570-B166-B57E07234DFA"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 3.766,
+          "log": "/private/tmp/next-nx020-runtime-f/artifacts/simulator-shutdown.log",
+          "name": "simulator-shutdown",
+          "passed": true
+        },
+        {
+          "command": [
+            "xcrun",
+            "simctl",
+            "delete",
+            "3947927D-EB24-4570-B166-B57E07234DFA"
+          ],
+          "exit_code": 0,
+          "timed_out": false,
+          "duration_seconds": 0.259,
+          "log": "/private/tmp/next-nx020-runtime-f/artifacts/simulator-delete.log",
+          "name": "simulator-delete",
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "toolchain": {
+    "xcode": "Xcode 27.1\nBuild version 27A9275",
+    "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+    "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434"
+  },
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "required_toolchains_unavailable": [],
+  "skips": [
+    {
+      "test": "AIOutputValidationHarnessTests.testMacBYOKFiveRunHarness",
+      "reason": "Opt-in NEXT_QA_LIVE is not enabled; no live model calls"
+    },
+    {
+      "test": "AIOutputValidationHarnessTests.testAppleFoundationModelsFiveRunHarness",
+      "reason": "Opt-in NEXT_QA_APPLE_LIVE is not enabled; no live model calls"
+    }
+  ],
+  "xcresult_hash_algorithm": "SHA-256 of sorted relative file paths + NUL + per-file SHA-256 + newline; raw local bundle paths are in artifact-index.json",
+  "source_commits": [
+    "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4 NX-020 Reveal lazy task rows and verify queued project associations",
+    "239fb4d50c2d53a7350b623a5f3f7e58bc34645a NX-020 Import Combine explicitly and reuse task-owned iOS build cache",
+    "51cb03eb561b9cf76e5e019b9bbd42f3ea7e7035 NX-020 Group complete platform scene expressions",
+    "c35535f275b67012b5588490687b07b6eda8e91f NX-020 Share synthetic session across a static App scene graph",
+    "a732dadbb570d3ced5864eac3fac9619620d12a4 NX-020 Let Xcode schedule package dependencies automatically",
+    "dc382cd56d2989288c2b0ccc799d2a914da042e4 NX-020 Preserve migration order and reject missing synthetic run values",
+    "a94d1c9567482a3d97b70656b6d48cca3ec13a3e NX-020 Stabilize App service ownership and committed-save recovery",
+    "c711e45716ece7ede2219c46ab815606c406ef6d NX-020 Keep runtime runner imports from dirtying source",
+    "8f3018742743953918d63b8def78049a1086e3ba NX-020 Add isolated synthetic repository workspace and iOS runtime tests"
+  ],
+  "limits": [
+    "Debug synthetic V2 repository route only",
+    "No vault importer (NX-021), network sync/dispatcher (NX-022), full legacy UI migration (NX-023), recurrence migration (NX-024), or widget repository migration (NX-025)",
+    "Normal route smoke test is on the disposable iOS simulator; macOS tests run hosted with isolated blank app root",
+    "No production cloud or personal vault contents accessed"
+  ]
+}

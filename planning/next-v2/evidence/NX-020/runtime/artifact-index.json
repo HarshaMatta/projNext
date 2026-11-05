@@ -1,0 +1,507 @@
+{
+  "runs": {
+    "first": {
+      "original_artifacts": "/private/tmp/next-nx020-first/artifacts",
+      "logs": [],
+      "xcresults": []
+    },
+    "runtime-a": {
+      "original_artifacts": "/private/tmp/next-nx020-runtime-a/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-runtime-a/artifacts/ios-hosted.log",
+          "committed": "runtime-a/ios-hosted.log.gz",
+          "sha256": "955c91cd69eba1083591c81a5bcd65d2eef6d53c5a39adf6420822e8c36a1e8c",
+          "uncompressed_bytes": 69786
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-a/artifacts/simulator-boot.log",
+          "committed": "runtime-a/simulator-boot.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-a/artifacts/simulator-bootstatus.log",
+          "committed": "runtime-a/simulator-bootstatus.log.gz",
+          "sha256": "49eaac29dc8f532ff16ae02262dafae5f408fa9897d4079d7b547407d1e37fe9",
+          "uncompressed_bytes": 8279
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-a/artifacts/simulator-delete.log",
+          "committed": "runtime-a/simulator-delete.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-a/artifacts/simulator-shutdown.log",
+          "committed": "runtime-a/simulator-shutdown.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-a/artifacts/storage.log",
+          "committed": "runtime-a/storage.log.gz",
+          "sha256": "4d3ee7fa1cac132d15467fb23b2386be09ae3eae20376a6700c96dcca04c98a7",
+          "uncompressed_bytes": 4417
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-runtime-a/artifacts/ios-hosted.xcresult",
+          "tree_sha256": "54cf6a7704d13f6ddd731aef8980159e77ecb2bfb9192f614e596fbbb76a9f7c",
+          "file_count": 1,
+          "bytes": 0
+        }
+      ]
+    },
+    "runtime-b": {
+      "original_artifacts": "/private/tmp/next-nx020-runtime-b/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-runtime-b/artifacts/ios-hosted.log",
+          "committed": "runtime-b/ios-hosted.log.gz",
+          "sha256": "6a87e379bb861ccb2954e32e52e19c4ce0929dc61d9c912bdec7b015e550d82e",
+          "uncompressed_bytes": 4243
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-boot.log",
+          "committed": "runtime-b/simulator-boot.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-bootstatus.log",
+          "committed": "runtime-b/simulator-bootstatus.log.gz",
+          "sha256": "c4405df85020a09cfe2f240755995372c8dd2c2c6cae1c6f99d900d3efd63feb",
+          "uncompressed_bytes": 10987
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-delete.log",
+          "committed": "runtime-b/simulator-delete.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-shutdown.log",
+          "committed": "runtime-b/simulator-shutdown.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-runtime-b/artifacts/ios-hosted.xcresult",
+          "tree_sha256": "d68204db4f6b90086c9ab6874f913933a2b4f374b489152f14b2b965fe84f492",
+          "file_count": 1,
+          "bytes": 0
+        }
+      ]
+    },
+    "runtime-c": {
+      "original_artifacts": "/private/tmp/next-nx020-runtime-c/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/ios-hosted-summary.log",
+          "committed": "runtime-c/ios-hosted-summary.log.gz",
+          "sha256": "8d1e933e228282ff4fef19dcc65388447ee14fb864cfc1be1f6ff491a35b4ea8",
+          "uncompressed_bytes": 464
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/ios-hosted.log",
+          "committed": "runtime-c/ios-hosted.log.gz",
+          "sha256": "22f48a2f272df32d831354e91ba0b2137501622c09c095e0e54f61307d020919",
+          "uncompressed_bytes": 133180
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/ios-ui-attachments.log",
+          "committed": "runtime-c/ios-ui-attachments.log.gz",
+          "sha256": "f36eefcfae25ad2f4c01c2ce8ff0a0264b918a3a3010762117e8c44f6982e293",
+          "uncompressed_bytes": 119
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/ios-ui-summary.log",
+          "committed": "runtime-c/ios-ui-summary.log.gz",
+          "sha256": "fbe4d868140178fcf2e87aa422b461196c0283f37cc84e264a2d42b53fd07fde",
+          "uncompressed_bytes": 464
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/ios-ui.log",
+          "committed": "runtime-c/ios-ui.log.gz",
+          "sha256": "ad4acd44d3c1db4bcbe1d8087290103f2f638d6a00a9dce7d3d97394587a6707",
+          "uncompressed_bytes": 28425
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/simulator-boot.log",
+          "committed": "runtime-c/simulator-boot.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/simulator-bootstatus.log",
+          "committed": "runtime-c/simulator-bootstatus.log.gz",
+          "sha256": "9dd6b3024925405384833990da2ae6a866d4a76ebf9489fa91825981082fb320",
+          "uncompressed_bytes": 10734
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/simulator-delete.log",
+          "committed": "runtime-c/simulator-delete.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-c/artifacts/simulator-shutdown.log",
+          "committed": "runtime-c/simulator-shutdown.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-runtime-c/artifacts/ios-hosted.xcresult",
+          "tree_sha256": "1b5ba958ce6aeb7089da9c81dc44cbe6c2a73cff5bf9fcec1a6e2818cfd37838",
+          "file_count": 18,
+          "bytes": 284903
+        },
+        {
+          "path": "/private/tmp/next-nx020-runtime-c/artifacts/ios-ui.xcresult",
+          "tree_sha256": "3a079bc91b83d15acebe22d66baecbc1811de90e99d30ef338ea826330db5fad",
+          "file_count": 18,
+          "bytes": 263609
+        }
+      ]
+    },
+    "runtime-d": {
+      "original_artifacts": "/private/tmp/next-nx020-runtime-d/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/ios-hosted-summary.log",
+          "committed": "runtime-d/ios-hosted-summary.log.gz",
+          "sha256": "7f6258a9939dd8bc9592c645fb3af223fababd9658de7e2bd5629fe249e8520a",
+          "uncompressed_bytes": 464
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/ios-hosted.log",
+          "committed": "runtime-d/ios-hosted.log.gz",
+          "sha256": "fec11b7baf2256252dacc628834cc7390c21246c79b1ea386854038184d98df6",
+          "uncompressed_bytes": 505486
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/ios-ui.log",
+          "committed": "runtime-d/ios-ui.log.gz",
+          "sha256": "4448a508e6559d4e71d9c0ffffa4125c07634500721919511929f0a88e0a929b",
+          "uncompressed_bytes": 22330
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/simulator-boot.log",
+          "committed": "runtime-d/simulator-boot.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/simulator-bootstatus.log",
+          "committed": "runtime-d/simulator-bootstatus.log.gz",
+          "sha256": "383ce01f4e698915786e21c37ed301cb02df47e5feddc19b6e27663c4dad9ccb",
+          "uncompressed_bytes": 8912
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/simulator-delete.log",
+          "committed": "runtime-d/simulator-delete.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-d/artifacts/simulator-shutdown.log",
+          "committed": "runtime-d/simulator-shutdown.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-runtime-d/artifacts/ios-hosted.xcresult",
+          "tree_sha256": "9cc97c3b27de8003a6449172d4242247ca36f60443a4da2a4a6a33dd7728d1c3",
+          "file_count": 18,
+          "bytes": 331782
+        },
+        {
+          "path": "/private/tmp/next-nx020-runtime-d/artifacts/ios-ui.xcresult",
+          "tree_sha256": "2738b46c713eeb1448b1fdb3ba3db98452548600f81eb511d3901f5b4669ecdd",
+          "file_count": 1,
+          "bytes": 0
+        }
+      ]
+    },
+    "compile-a": {
+      "original_artifacts": "/private/tmp/next-nx020-compile-a/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-compile-a/artifacts/ios-test-build.log",
+          "committed": "compile-a/ios-test-build.log.gz",
+          "sha256": "b73472493cea252b2269949c4a8272ef0c60f56dfc6c08d4b71b51141392adef",
+          "uncompressed_bytes": 627963
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-compile-a/artifacts/ios-test-build.xcresult",
+          "tree_sha256": "2aa5fa85da9d42a4c344388a39bdb615f8aa8b82affad2cbf84167e48271c493",
+          "file_count": 7,
+          "bytes": 93165
+        }
+      ]
+    },
+    "compile-b": {
+      "original_artifacts": "/private/tmp/next-nx020-compile-b/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-compile-b/artifacts/ios-test-build.log",
+          "committed": "compile-b/ios-test-build.log.gz",
+          "sha256": "9f092fad2ebbbd6952d09d63b95cfee137ac1a3c670d42a13317ba17638604fa",
+          "uncompressed_bytes": 794665
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-compile-b/artifacts/ios-test-build.xcresult",
+          "tree_sha256": "66da653a39b9419fabb2b6555123e530874f825cd82c676d1e434a975169143b",
+          "file_count": 7,
+          "bytes": 125547
+        }
+      ]
+    },
+    "compile-c": {
+      "original_artifacts": "/private/tmp/next-nx020-compile-c/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-compile-c/artifacts/ios-test-build.log",
+          "committed": "compile-c/ios-test-build.log.gz",
+          "sha256": "b24bc6698a1dfb9700b6934e08411e928a24e23c0d71b681eff0a2f5fdb76a7d",
+          "uncompressed_bytes": 460046
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-compile-c/artifacts/ios-test-build.xcresult",
+          "tree_sha256": "edba68d13fcd92fd1f029802ce2a7869a65f860d68d28dc7f763a17517b4a684",
+          "file_count": 7,
+          "bytes": 58765
+        }
+      ]
+    },
+    "runtime-e": {
+      "original_artifacts": "/private/tmp/next-nx020-runtime-e/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/ios-hosted-summary.log",
+          "committed": "runtime-e/ios-hosted-summary.log.gz",
+          "sha256": "b96fb5976a33fba6544aae29375c46685f72e133cec362250619b04cdfdd147e",
+          "uncompressed_bytes": 1047
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/ios-hosted.log",
+          "committed": "runtime-e/ios-hosted.log.gz",
+          "sha256": "b45ae21fcd31b564d8dec502cb45d973d1d1f71b2d1a41504117db2d38d26680",
+          "uncompressed_bytes": 240202
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/ios-ui-attachments.log",
+          "committed": "runtime-e/ios-ui-attachments.log.gz",
+          "sha256": "541e0030d7b1efb3d4a301bb6779313bdbc625d0fc9b1e6ce49281171bef8aa8",
+          "uncompressed_bytes": 4114
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/ios-ui-summary.log",
+          "committed": "runtime-e/ios-ui-summary.log.gz",
+          "sha256": "393ed2082f7a07b2cc840c7b1efb39db67553f2a23f298cd4689e05a647b2be2",
+          "uncompressed_bytes": 1522
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/ios-ui.log",
+          "committed": "runtime-e/ios-ui.log.gz",
+          "sha256": "0e164013c50ab59461c26298aefa71a85f1fb2f00148db4a6c2ff4e0626b30d0",
+          "uncompressed_bytes": 34644
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/simulator-boot.log",
+          "committed": "runtime-e/simulator-boot.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/simulator-bootstatus.log",
+          "committed": "runtime-e/simulator-bootstatus.log.gz",
+          "sha256": "b1db617cd27396cb9a800f2073f89bc5ffa0338455d816900421e70f965eece8",
+          "uncompressed_bytes": 10828
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/simulator-delete.log",
+          "committed": "runtime-e/simulator-delete.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-e/artifacts/simulator-shutdown.log",
+          "committed": "runtime-e/simulator-shutdown.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-runtime-e/artifacts/ios-hosted.xcresult",
+          "tree_sha256": "363d3f4296cf9f809d2ecd7924f6d7d3f179ca09659d30227af08f7c17e4f51a",
+          "file_count": 56,
+          "bytes": 297635
+        },
+        {
+          "path": "/private/tmp/next-nx020-runtime-e/artifacts/ios-ui.xcresult",
+          "tree_sha256": "575ad7e473e25a9c38f421494445135599f05e823d1e81e10f53626fb0c8efed",
+          "file_count": 1480,
+          "bytes": 65810261
+        }
+      ]
+    },
+    "runtime-f": {
+      "original_artifacts": "/private/tmp/next-nx020-runtime-f/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/ios-ui-attachments.log",
+          "committed": "runtime-f/ios-ui-attachments.log.gz",
+          "sha256": "5d8ea33ac9aac61c6410a89305b849fd680c523e8a04e234f34a5ab509fa6ba5",
+          "uncompressed_bytes": 1619
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/ios-ui-summary.log",
+          "committed": "runtime-f/ios-ui-summary.log.gz",
+          "sha256": "ba203d7266913222b148ed6bab0a0ec04efc8b852431d51fa6f766649e1ebdf0",
+          "uncompressed_bytes": 1043
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/ios-ui.log",
+          "committed": "runtime-f/ios-ui.log.gz",
+          "sha256": "e0c167cff21d384af58e2202748273cb236578a8f62d7d1ce9a51518754b3e5e",
+          "uncompressed_bytes": 69515
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/simulator-boot.log",
+          "committed": "runtime-f/simulator-boot.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/simulator-bootstatus.log",
+          "committed": "runtime-f/simulator-bootstatus.log.gz",
+          "sha256": "108c711c6d418603321e2cb8d16a3a20111282776a8042bb037edb7f474a4cae",
+          "uncompressed_bytes": 15793
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/simulator-delete.log",
+          "committed": "runtime-f/simulator-delete.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        },
+        {
+          "original": "/private/tmp/next-nx020-runtime-f/artifacts/simulator-shutdown.log",
+          "committed": "runtime-f/simulator-shutdown.log.gz",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uncompressed_bytes": 0
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-runtime-f/artifacts/ios-ui.xcresult",
+          "tree_sha256": "2b0eeaa3e7a8b08a3e26cc63fc88537d60480acfbf28a52faea62f7e92f44562",
+          "file_count": 56,
+          "bytes": 2672267
+        }
+      ]
+    },
+    "final-regression": {
+      "original_artifacts": "/private/tmp/next-nx020-final-regression/artifacts",
+      "logs": [
+        {
+          "original": "/private/tmp/next-nx020-final-regression/artifacts/core.log",
+          "committed": "final-regression/core.log.gz",
+          "sha256": "4252390c2668030f2e2b9f5d7e229c337c65bb880151eb48a2a5e79e5b012ecf",
+          "uncompressed_bytes": 1391
+        },
+        {
+          "original": "/private/tmp/next-nx020-final-regression/artifacts/ios-build.log",
+          "committed": "final-regression/ios-build.log.gz",
+          "sha256": "e18d91dd004859c3105c4663dad279a43a524ff96988254e50ca40dcb4170aaa",
+          "uncompressed_bytes": 930085
+        },
+        {
+          "original": "/private/tmp/next-nx020-final-regression/artifacts/macos-full.log",
+          "committed": "final-regression/macos-full.log.gz",
+          "sha256": "6b0bc2be874ce757219b6110054ccc34b207c067ade6067dc2c4396e3ace2beb",
+          "uncompressed_bytes": 620180
+        }
+      ],
+      "xcresults": [
+        {
+          "path": "/private/tmp/next-nx020-final-regression/artifacts/ios-build.xcresult",
+          "tree_sha256": "e8c54e9662de2fb6309178f10d3d38afe4943c2b6951ea2feb230d419b0bdba5",
+          "file_count": 7,
+          "bytes": 144435
+        },
+        {
+          "path": "/private/tmp/next-nx020-final-regression/artifacts/macos-full.xcresult",
+          "tree_sha256": "a875336493a9b61f8bbbfb0410e97fd87aa3e47be4ccb742cb91b9f11ab2c19c",
+          "file_count": 2732,
+          "bytes": 70805638
+        }
+      ]
+    }
+  },
+  "screenshots": [
+    {
+      "file": "screenshots/synthetic-invalid.png",
+      "sha256": "36765fb438d99a9ceaba300daad5a8ecd5e7be7bff088c9381aa14e14da0dc0f",
+      "test": "RepositoryWorkspaceUITests/testInvalidSyntheticConfigurationShowsClosedRoot()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/0FFF1BD3-0AAB-4FBF-A696-1282FA2BC0B5.png"
+    },
+    {
+      "file": "screenshots/normal-disposable-simulator.png",
+      "sha256": "229e26b97c28e8402ccdd824baa70c925d58b4d79ab0060ad12f78db3b71cfab",
+      "test": "RepositoryWorkspaceUITests/testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/149E6749-E933-4BAD-8A3D-0B3138B00D2F.png"
+    },
+    {
+      "file": "screenshots/synthetic-reopened-conflict.png",
+      "sha256": "a6403ae809e83243b717b1dd182798d29c86f99ddea65b7c139968157a98c0a0",
+      "test": "RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/18B1126D-ACD9-48F5-9CFB-F1C820435D3F.png"
+    },
+    {
+      "file": "screenshots/synthetic-conflict.png",
+      "sha256": "9b12555dc0c71edd94161ef4b6b61079a82c13c28ffddd600ef2089e894b8039",
+      "test": "RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/E745BC87-AC28-4485-BF44-8E99FF4A73D3.png"
+    },
+    {
+      "file": "screenshots/synthetic-pending.png",
+      "sha256": "f44d62a0fa7684e6767736f7095fa928ee7d332b0ebdf1c0c17cb2dfcc184474",
+      "test": "RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/1D4CF444-0010-4EBE-A15E-AF682499AAF7.png"
+    },
+    {
+      "file": "screenshots/synthetic-additions-outbox.png",
+      "sha256": "4d697f0240392df0893acb78262b21822bd9282a74657ad4d9cad3fcd0d85cfb",
+      "test": "RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/27D17849-70F8-45ED-9498-12ACE0092A86.png"
+    },
+    {
+      "file": "screenshots/synthetic-schedule.png",
+      "sha256": "f4cdd6258c07e8540868398d18b753affd4223ad6f6fdbfde82bf4fc9127eea5",
+      "test": "RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/7A658F86-84D6-49C0-9F70-8F6C1435CEAB.png"
+    },
+    {
+      "file": "screenshots/synthetic-tasks.png",
+      "sha256": "01051e17368a6d010647e66a9fc677b98c2f6ba711ef93c39ab308cd38acf3d0",
+      "test": "RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject()",
+      "source_file": "/private/tmp/next-nx020-runtime-f/artifacts/screenshots/17491D86-39F3-48A3-B148-F95C269330AA.png"
+    }
+  ]
+}

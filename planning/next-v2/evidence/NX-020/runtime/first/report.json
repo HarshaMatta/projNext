@@ -1,0 +1,14 @@
+{
+  "started": "2026-11-05T16:17:00.331811+00:00",
+  "selected_checks": [
+    "storage",
+    "ios-hosted",
+    "ios-ui"
+  ],
+  "results": [],
+  "scope": "Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.",
+  "source_sha": "8f3018742743953918d63b8def78049a1086e3ba",
+  "error": "Commit source before testing: checkout must be clean",
+  "exit_code": 2,
+  "completed": "2026-11-05T16:17:00.360501+00:00"
+}
