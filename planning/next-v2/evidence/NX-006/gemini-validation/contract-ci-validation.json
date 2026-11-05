@@ -1,0 +1,13 @@
+{
+  "source_sha": "8e1924101e2886da33d8be836b8956404ade18f0",
+  "contract_main_sha": "8e1924101e2886da33d8be836b8956404ade18f0",
+  "schemas": 127,
+  "payload_cases": 64,
+  "scenario_checks": 5,
+  "policy_vectors": 59,
+  "local_validator_exit": 0,
+  "tooling_tests_passed": 32,
+  "yaml_syntax": "passed",
+  "native_hosted_execution": false,
+  "backend_runtime_verification": false
+}

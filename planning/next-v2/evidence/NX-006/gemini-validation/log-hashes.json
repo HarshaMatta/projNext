@@ -1,0 +1,14 @@
+{
+  "focused.log": {
+    "sha256_uncompressed": "a048af054a89fb4f4b9e37b0251813029dd78704f7a577d3db03f52222d5de83",
+    "bytes_uncompressed": 352866
+  },
+  "core.log": {
+    "sha256_uncompressed": "d98c341149cf6c8064eb781014137134c899f53bf29015546d0ed8d57c0aa388",
+    "bytes_uncompressed": 1376
+  },
+  "ios-build.log": {
+    "sha256_uncompressed": "5e3689bade339f692f22266f38d444c6da50671fc7f776adf6bba74ba45b5ba0",
+    "bytes_uncompressed": 533157
+  }
+}
