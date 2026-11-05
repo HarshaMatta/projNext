@@ -52,6 +52,24 @@ import NextStorage
         }
     }
 
+    func testCommittedCreateWithFailedRefreshCannotCreateDuplicateOnRetry() async throws {
+        let base = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        try await base.cacheConfirmed(SyntheticWorkspaceSeed.records())
+        let failing = FailingPostCommitReadRepository(base: base)
+        let model = RepositoryWorkspaceModel(repository: failing); await model.refresh()
+        let saved = await model.add(title: "Committed once", description: "", projectID: nil)
+        XCTAssertTrue(saved, "Save succeeded durably even when publication failed")
+        XCTAssertTrue(model.requiresReload)
+        let retry = await model.add(title: "Committed once", description: "", projectID: nil)
+        XCTAssertFalse(retry)
+        let durable = await base.snapshot()
+        XCTAssertEqual(durable.outbox.count, 1)
+        XCTAssertEqual(durable.taskProjections.filter { $0.content.title == "Committed once" }.count, 1)
+        await model.refresh()
+        XCTAssertFalse(model.requiresReload)
+        XCTAssertEqual(model.snapshot?.outbox.count, 1)
+    }
+
     func testFailedStageDoesNotPublishOptimisticDraft() async throws {
         let base = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
         try await base.cacheConfirmed(SyntheticWorkspaceSeed.records())
@@ -163,5 +181,21 @@ private actor GatedStageRepository: TaskRepository {
         return try await base.stage(request, entryId: entryId, createdAt: createdAt)
     }
     func resume() { continuation?.resume(); continuation = nil }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+}
+
+private actor FailingPostCommitReadRepository: TaskRepository {
+    let base: InMemoryRepository
+    var failNextRead = false
+    init(base: InMemoryRepository) { self.base = base }
+    func snapshot() async throws -> RepositorySnapshot {
+        if failNextRead { failNextRead = false; throw CocoaError(.fileReadUnknown) }
+        return await base.snapshot()
+    }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        let item = try await base.stage(request, entryId: entryId, createdAt: createdAt)
+        failNextRead = true; return item
+    }
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
 }

@@ -1,7 +1,22 @@
 import XCTest
+import Combine
 @testable import Next
 
 final class RepositoryLaunchTests: XCTestCase {
+    @MainActor func testInstalledServiceHolderCreatesOnceOnlyForNormalRoute() {
+        var calls = 0
+        func factory() -> SyntheticServiceProbe { calls += 1; return SyntheticServiceProbe() }
+        let normal = RouteServices(route: .normal, makeLegacy: factory)
+        let identity = normal.legacy
+        XCTAssertTrue(normal.legacy === identity)
+        XCTAssertTrue(normal.legacy === identity)
+        XCTAssertEqual(calls, 1)
+        for route in [RepositoryLaunchRoute.hostedTest, .invalid("test"), .synthetic(.init(runID: "test", reset: false))] {
+            let isolated = RouteServices(route: route, makeLegacy: factory)
+            XCTAssertNil(isolated.legacy)
+        }
+        XCTAssertEqual(calls, 1)
+    }
     private let flag = "--next-v2-synthetic-workspace"
     private let run = "--next-v2-synthetic-run-id"
     private let reset = "--next-v2-synthetic-reset"
@@ -58,3 +73,5 @@ final class RepositoryLaunchTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: sibling.appendingPathComponent("marker"), encoding: .utf8), "safe")
     }
 }
+
+@MainActor private final class SyntheticServiceProbe: ObservableObject {}

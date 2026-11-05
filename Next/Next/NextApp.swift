@@ -1,17 +1,24 @@
 import SwiftUI
+import Combine
 
-/// Select the launch route before constructing any legacy service or running migrations.
 @main
 struct NextApp: App {
-    private let route = RepositoryLaunchRoute.select(
-        arguments: ProcessInfo.processInfo.arguments,
-        environment: ProcessInfo.processInfo.environment
-    )
+    private let route: RepositoryLaunchRoute
+    @StateObject private var launchServices: RouteServices<LegacyAppServices>
+    #if os(macOS)
+    @State private var selectedTab: WorkspaceTab = .todo
+    #endif
+
+    init() {
+        let route = RepositoryLaunchRoute.select(arguments: ProcessInfo.processInfo.arguments,
+                                                  environment: ProcessInfo.processInfo.environment)
+        self.route = route
+        _launchServices = StateObject(wrappedValue: RouteServices(route: route, makeLegacy: LegacyAppServices.init))
+    }
 
     @SceneBuilder var body: some Scene {
         switch route {
-        case .normal:
-            LegacyNextApp().body
+        case .normal: legacyScenes
         case .hostedTest:
             WindowGroup { Color.clear.accessibilityIdentifier("hosted-test-root") }
         case let .invalid(reason):
@@ -25,25 +32,14 @@ struct NextApp: App {
         #endif
         }
     }
-}
 
+    // Accessed only by the normal Scene branch; services are owned by this installed App.
+    private var appearanceController: AppearanceController { launchServices.legacy!.appearanceController }
+    private var workspaceStore: WorkspaceStore { launchServices.legacy!.workspaceStore }
+    private var walkthroughController: WalkthroughController { launchServices.legacy!.walkthroughController }
+    private var handoffController: HandoffController { launchServices.legacy!.handoffController }
 
-struct LegacyNextApp: App {
-    @StateObject private var appearanceController = AppearanceController()
-    @StateObject private var workspaceStore = WorkspaceStore()
-    @StateObject private var walkthroughController = WalkthroughController()
-    @StateObject private var handoffController = HandoffController()
-    #if os(macOS)
-    @State private var selectedTab: WorkspaceTab = .todo
-    #endif
-
-    init() {
-        guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
-        AppGroupBookmarkMigration.migrateIfNeeded()
-        KeychainCredentialMigration.migrateIfNeeded()
-    }
-
-    var body: some Scene {
+    private var legacyScenes: some Scene {
         #if os(macOS)
         WindowGroup {
             if AppRuntimeEnvironment.isHostedUnitTest {
@@ -51,12 +47,13 @@ struct LegacyNextApp: App {
             } else {
             ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
                 .frame(minWidth: 840, minHeight: 560)
+                .accessibilityIdentifier("legacy-workspace")
                 .id(appearanceController.themeRefreshID)
                 .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
-                .sheet(isPresented: $appearanceController.isSettingsPresented) {
+                .sheet(isPresented: Binding(get: { appearanceController.isSettingsPresented }, set: { appearanceController.isSettingsPresented = $0 })) {
                     SettingsSheet()
                         .locationThemed()
                         .environmentObject(appearanceController)
@@ -107,12 +104,13 @@ struct LegacyNextApp: App {
                 Color.clear
             } else {
             ContentView(workspaceStore: workspaceStore)
+                .accessibilityIdentifier("legacy-workspace")
                 .id(appearanceController.themeRefreshID)
                 .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
-                .sheet(isPresented: $appearanceController.isSettingsPresented) {
+                .sheet(isPresented: Binding(get: { appearanceController.isSettingsPresented }, set: { appearanceController.isSettingsPresented = $0 })) {
                     SettingsSheet()
                         .locationThemed()
                         .environmentObject(appearanceController)
@@ -134,5 +132,33 @@ struct LegacyNextApp: App {
             }
         }
         #endif
+    }
+}
+
+/// The actual @main App installs one StateObject holder. Non-normal routes never invoke the factory.
+@MainActor final class RouteServices<Services: ObservableObject>: ObservableObject {
+    let legacy: Services?
+    private var observation: AnyCancellable?
+    init(route: RepositoryLaunchRoute, makeLegacy: () -> Services) {
+        legacy = route == .normal ? makeLegacy() : nil
+        observation = legacy?.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+}
+
+@MainActor final class LegacyAppServices: ObservableObject {
+    let appearanceController = AppearanceController()
+    let workspaceStore = WorkspaceStore()
+    let walkthroughController = WalkthroughController()
+    let handoffController = HandoffController()
+    private var observations: [AnyCancellable] = []
+    init() {
+        AppGroupBookmarkMigration.migrateIfNeeded()
+        KeychainCredentialMigration.migrateIfNeeded()
+        observations = [appearanceController.objectWillChange.eraseToAnyPublisher(),
+                        workspaceStore.objectWillChange.eraseToAnyPublisher(),
+                        walkthroughController.objectWillChange.eraseToAnyPublisher(),
+                        handoffController.objectWillChange.eraseToAnyPublisher()].map { publisher in
+            publisher.sink { [weak self] _ in self?.objectWillChange.send() }
+        }
     }
 }

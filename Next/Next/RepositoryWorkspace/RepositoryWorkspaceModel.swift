@@ -9,6 +9,7 @@ import NextDomain
     @Published private(set) var snapshot: RepositorySnapshot?
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
+    @Published private(set) var requiresReload = false
     init(repository: any TaskRepository) { self.repository = repository }
 
     var tasks: [TaskProjection] { snapshot?.taskProjections ?? [] }
@@ -20,6 +21,7 @@ import NextDomain
         return content.title
     }
     func blockReason(_ task: TaskProjection) -> String? {
+        if requiresReload { return "A committed change needs reload before further edits." }
         if let pending = snapshot?.pendingState(for: task.id) {
             return "\(pending.rawValue): further edits require reconciliation. The local draft is preserved."
         }
@@ -29,7 +31,7 @@ import NextDomain
     func refresh() async {
         guard !isBusy else { return }
         isBusy = true; defer { isBusy = false }
-        do { snapshot = try await repository.snapshot(); errorMessage = nil }
+        do { snapshot = try await repository.snapshot(); errorMessage = nil; requiresReload = false }
         catch { errorMessage = String(describing: error) }
     }
     @discardableResult func add(title: String, description: String, projectID: DomainID?) async -> Bool {
@@ -66,13 +68,17 @@ import NextDomain
     }
     private func freshID(_ prefix: String) throws -> DomainID { try DomainID("local:\(prefix):\(UUID().uuidString)") }
     @discardableResult private func perform(_ operation: () async throws -> Void) async -> Bool {
-        guard !isBusy else { return false }
+        guard !isBusy, !requiresReload else { return false }
         isBusy = true; defer { isBusy = false }
-        do {
-            try await operation()
-            snapshot = try await repository.snapshot()
-            errorMessage = nil; return true
-        } catch { errorMessage = String(describing: error); return false }
+        do { try await operation() }
+        catch { errorMessage = String(describing: error); return false }
+        // The mutation committed. Never report this as a failed Save or permit a new identity retry.
+        do { snapshot = try await repository.snapshot(); errorMessage = nil }
+        catch {
+            requiresReload = true
+            errorMessage = "Saved durably. Reload is required before further edits: \(error)"
+        }
+        return true
     }
 
     #if DEBUG

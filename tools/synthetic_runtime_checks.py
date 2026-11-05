@@ -60,7 +60,7 @@ def main():
             runtimes = json.loads(capture(['xcrun', 'simctl', 'list', 'runtimes', '-j']))
             runtime = next((r for r in runtimes['runtimes'] if r['identifier'] == RUNTIME and r['isAvailable']), None)
             if not runtime: raise ValueError('iOS 26.5 runtime unavailable; runtime verification not performed')
-            report['runtime'] = runtime
+            report['runtime'] = {key: runtime[key] for key in ['name', 'version', 'buildversion', 'identifier']}
             types = json.loads(capture(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))['devicetypes']
             kind = next(t for t in types if t['name'] == 'iPhone 17 Pro')
             name = 'Next-NX020-' + str(uuid.uuid4())
@@ -71,6 +71,7 @@ def main():
                 if not result['passed']: raise ValueError('Disposable simulator did not boot')
         save()
         for check in args.checks:
+            report['active_check'] = check; save()
             print('Running ' + check, flush=True)
             if check in ['core', 'macos-full', 'ios-build']:
                 result = execute_check(check, output, args.timeout_seconds)
@@ -110,7 +111,7 @@ def main():
                             result['passed'] = False; result['verification_error'] = 'No exported UI screenshots'
                 else:
                     result['passed'] = False; result['verification_error'] = 'No xcresult bundle'
-            report['results'].append(result); save()
+            report['results'].append(result); report.pop('active_check', None); save()
             print(check + ': ' + ('passed' if result['passed'] else 'FAILED'), flush=True)
         if capture(['git', '-c', 'core.fsmonitor=false', 'rev-parse', 'HEAD']) != report['source_sha'] or capture(['git', '-c', 'core.fsmonitor=false', 'status', '--porcelain']):
             raise ValueError('Source changed while testing; results no longer identify one clean commit')

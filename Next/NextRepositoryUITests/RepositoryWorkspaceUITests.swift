@@ -96,6 +96,15 @@ import XCTest
         screenshot("synthetic-reopened-conflict")
         app.terminate()
     }
+    func testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator() {
+        let app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["legacy-workspace"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["synthetic-workspace"].exists)
+        screenshot("normal-disposable-simulator")
+        app.terminate()
+    }
     func testInvalidSyntheticConfigurationShowsClosedRoot() {
         let app = XCUIApplication()
         app.launchArguments = ["--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "../vault"]

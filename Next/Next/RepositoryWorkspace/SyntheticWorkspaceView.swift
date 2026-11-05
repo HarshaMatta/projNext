@@ -39,6 +39,10 @@ struct RepositoryWorkspaceView: View {
                 }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
                 if let error = model.errorMessage {
                     Text(error).foregroundStyle(.red).accessibilityIdentifier("repository-error")
+                    if model.requiresReload {
+                        Button("Reload saved changes") { Task { await model.refresh() } }
+                            .disabled(model.isBusy).accessibilityIdentifier("repository-reload")
+                    }
                 }
                 if tab == 0 { tasks }
                 else if tab == 1 { schedule }
@@ -47,7 +51,7 @@ struct RepositoryWorkspaceView: View {
             .navigationTitle("Repository workspace")
             .toolbar {
                 Button("Add task") { editor = TaskEditorSelection(task: nil) }
-                    .disabled(model.isBusy || model.snapshot == nil).accessibilityIdentifier("add-task")
+                    .disabled(model.isBusy || model.requiresReload || model.snapshot == nil).accessibilityIdentifier("add-task")
             }
             .sheet(item: $editor) { selection in
                 RepositoryTaskEditor(model: model, task: selection.task)
