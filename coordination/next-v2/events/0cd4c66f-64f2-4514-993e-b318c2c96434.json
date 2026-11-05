@@ -1,0 +1,13 @@
+{
+  "id": "0cd4c66f-64f2-4514-993e-b318c2c96434",
+  "task": "NX-010",
+  "action": "claim",
+  "actor": "HarshaMatta:schema-complete-local",
+  "branch": "codex/next-v2-schema-completion",
+  "next_action": "Complete field mapping, forward schema constraints and Supabase Auth compatibility helpers with real integration evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T01:34:36.422324Z",
+  "revision": 57
+}
