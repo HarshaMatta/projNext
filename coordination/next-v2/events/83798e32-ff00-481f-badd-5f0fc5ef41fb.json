@@ -1,0 +1,15 @@
+{
+  "id": "83798e32-ff00-481f-badd-5f0fc5ef41fb",
+  "task": "NX-010",
+  "action": "review",
+  "actor": "HarshaMatta:backend-sol-schema",
+  "branch": null,
+  "next_action": "Separate Sol reviewer replays replacement and identity move, checks corrected evidence and CI before integration; auth WIP preserved",
+  "note": "Repair1 for reviewed DELETE/reinsert resurrection: new migration revokes gateway body DELETE and makes preview identity immutable; prepared/invalidated replacements fail42501, identity move23514, clearing and privileged purge pass. Exact clean f3f844685a2bf0c6ba9770f86cc863b974f61248 passes75SQL+12helper checks and exact restore; earlier migration hashes unchanged.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/15"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T06:59:59.828944Z",
+  "revision": 75
+}
