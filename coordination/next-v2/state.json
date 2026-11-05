@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 55,
+  "revision": 56,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -57,7 +57,8 @@
     "0fb9a2a6-060a-4fc8-8c57-08665e1e8830",
     "25c6ec1d-a1e1-4427-b42e-1f0818626e14",
     "989c864c-cb84-458c-85b8-b5e3ac267835",
-    "06b1a142-2e32-4c2c-94f5-830886ab2531"
+    "06b1a142-2e32-4c2c-94f5-830886ab2531",
+    "ec162d79-92c8-4be1-8339-d593364ddffe"
   ],
   "tasks": {
     "NX-000": {
@@ -175,16 +176,16 @@
       "reviewer": null
     },
     "NX-011": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:postgres-auth-local",
-      "lease_until": "2026-11-05T05:34:08.261990Z",
+      "lease_until": "2026-11-05T05:34:10.929007Z",
       "branch": "codex/next-v2-postgres-auth",
       "next_action": "Implement local PostgreSQL adapter and signed JWT lock-order integration evidence",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/11"
       ],
-      "updated_at": "2026-11-05T01:34:08.261990Z",
+      "updated_at": "2026-11-05T01:34:10.929007Z",
       "reviewer": null
     },
     "NX-012": {
