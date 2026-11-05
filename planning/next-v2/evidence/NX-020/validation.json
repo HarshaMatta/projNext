@@ -1,0 +1,22 @@
+{
+  "tested_source_sha": "2f054e88747ddc06ed97eec69d6d187d0c2f8411",
+  "command": [
+    "swift",
+    "test",
+    "--package-path",
+    "Next/NextStorage",
+    "--scratch-path",
+    "/private/tmp/next-v2-storage-build"
+  ],
+  "exit_code": 0,
+  "swift_testing_tests": 5,
+  "parameterized_backend_cases": 2,
+  "xctest_tests": 0,
+  "grdb_version": "7.12.0",
+  "grdb_revision": "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
+  "log_sha256_uncompressed": "85dab8744504202ed05cc3a35682c13595bf878a5d7669e38f410db841ddf734",
+  "ui_cutover": false,
+  "forward_v2_migration_rehearsal": false,
+  "network_dispatch": false,
+  "ios_verification": false
+}
