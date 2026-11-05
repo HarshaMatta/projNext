@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Automated Verification Test Suite for Next V2 Mock Server (NX-002).
 
-Validates all 10 interactive test cases (I01–I10) and 3 scheduled automation
-scenarios (S01–S03) conforming to:
+Validates all 11 interactive test cases (I01–I11), 5 scheduled automation
+scenarios (S01–S05), and 2 mutation input validation cases (M01–M02) conforming to:
 - planning/next-v2/experiments/chatgpt-smoke.md
 - planning/next-v2/contracts/openapi.draft.json
 - planning/next-v2/contracts/examples.draft.json
@@ -597,8 +597,32 @@ class TestMockNextServer(unittest.TestCase):
         self.captured_receipts.append(rcpt)
         self._log_result("test_case_I10_context_boundary", "PASSED", {"boundary": "fails_closed_verified"})
 
+    def test_case_I11_unshared_context_read_denial(self):
+        """Case I11: Unshared Context Read Denial.
+
+        Asserts that GET /v2/tasks with X-Context-Scope: private-unshared fails closed
+        with HTTP 403 inaccessible_context, preventing unauthorized read access to
+        workspace tasks from unshared chat conversations.
+        """
+        # 1. Unshared context read on task collection
+        headers = {"X-Context-Scope": "private-unshared"}
+        status, err, _ = self._request("GET", "/v2/tasks?workspaceId=ws-synthetic-01", headers=headers)
+        self.assertEqual(status, 403, f"Expected 403 for unshared context read, got {status}: {err}")
+        self.assertEqual(err.get("code"), "inaccessible_context")
+        self.assertNotIn("items", err, "Unshared context query must not leak task items")
+
+        # 2. Unshared context read on specific task entity
+        status_item, err_item, _ = self._request("GET", "/v2/tasks/task-sample-01", headers=headers)
+        self.assertEqual(status_item, 403, f"Expected 403 for unshared context task item read, got {status_item}: {err_item}")
+        self.assertEqual(err_item.get("code"), "inaccessible_context")
+
+        self._log_result("test_case_I11_unshared_context_read_denial", "PASSED", {
+            "contextScope": "private-unshared",
+            "enforcedStatus": 403,
+        })
+
     # =========================================================================
-    # Scheduled Automation Protocol: Cases S01 – S03
+    # Scheduled Automation Protocol: Cases S01 – S05
     # =========================================================================
 
     def test_case_S01_scheduled_run_native_closed(self):
@@ -621,6 +645,7 @@ class TestMockNextServer(unittest.TestCase):
         run_payload = {
             "connectionId": "conn-chatgpt-01",
             "occurrenceKey": occ_key,
+            "workspaceId": "ws-synthetic-01",
             "scheduledFor": datetime.now(timezone.utc).isoformat(),
             "action": "recurring_sync",
         }
@@ -653,6 +678,7 @@ class TestMockNextServer(unittest.TestCase):
         run_payload = {
             "connectionId": "conn-chatgpt-01",
             "occurrenceKey": occ_key,
+            "workspaceId": "ws-synthetic-01",
             "scheduledFor": datetime.now(timezone.utc).isoformat(),
             "action": "recurring_sync",
         }
@@ -703,6 +729,163 @@ class TestMockNextServer(unittest.TestCase):
         self._log_result("test_case_S03_offline_endpoint_visibility", "PASSED", {
             "errorVisibilityLogged": True,
             "detectedError": error_detail,
+        })
+
+    def test_case_S04_runs_cross_workspace_denial(self):
+        """Case S04: Cross-Workspace Automation Run Denial.
+
+        Asserts that POST /v2/runs with a foreign workspaceId fails closed with
+        HTTP 403 permission_denied, preventing unauthorized cross-workspace execution.
+        """
+        occ_key = f"sched-foreign-ws-{uuid.uuid4().hex[:6]}"
+        run_payload = {
+            "connectionId": "conn-chatgpt-01",
+            "occurrenceKey": occ_key,
+            "workspaceId": "ws-foreign-unauthorized",
+            "scheduledFor": datetime.now(timezone.utc).isoformat(),
+            "action": "recurring_sync",
+        }
+        status, err, _ = self._request("POST", "/v2/runs", body=run_payload)
+        self.assertEqual(status, 403, f"Cross-workspace run should return 403, got {status}: {err}")
+        self.assertEqual(err.get("code"), "permission_denied")
+        self.assertNotIn("record", err, "Foreign workspace run must not create or return run record")
+        self.assertNotIn("receipt", err, "Foreign workspace run must not issue mutation receipt")
+
+        # Also verify missing workspaceId returns 403
+        missing_payload = {
+            "connectionId": "conn-chatgpt-01",
+            "occurrenceKey": f"sched-missing-ws-{uuid.uuid4().hex[:6]}",
+            "scheduledFor": datetime.now(timezone.utc).isoformat(),
+            "action": "recurring_sync",
+        }
+        status_m, err_m, _ = self._request("POST", "/v2/runs", body=missing_payload)
+        self.assertEqual(status_m, 403, f"Missing workspace run should return 403, got {status_m}: {err_m}")
+        self.assertEqual(err_m.get("code"), "permission_denied")
+
+        self._log_result("test_case_S04_runs_cross_workspace_denial", "PASSED", {
+            "workspaceId": "ws-foreign-unauthorized",
+            "enforcedStatus": 403,
+        })
+
+    def test_case_S05_runs_mutation_key_mismatch(self):
+        """Case S05: Automation Run Idempotency Key Mismatch.
+
+        Asserts that POST /v2/runs with a duplicate mutationId but altered payload
+        returns HTTP 409 idempotency_payload_mismatch and preserves the initial receipt.
+        """
+        mut_id = f"mut-run-idemp-{uuid.uuid4().hex[:6]}"
+        run_payload_1 = {
+            "connectionId": "conn-chatgpt-01",
+            "occurrenceKey": f"sched-idemp-1-{uuid.uuid4().hex[:6]}",
+            "mutationId": mut_id,
+            "workspaceId": "ws-synthetic-01",
+            "scheduledFor": datetime.now(timezone.utc).isoformat(),
+            "action": "recurring_sync",
+            "parameters": {"scope": "initial"},
+        }
+        status1, res1, _ = self._request("POST", "/v2/runs", body=run_payload_1)
+        self.assertEqual(status1, 200, f"Initial run creation failed: {res1}")
+        self.assertIn("receipt", res1)
+        self.assertEqual(res1["receipt"]["mutationId"], mut_id)
+
+        # Re-use exact same mutationId with altered payload
+        run_payload_2 = {
+            "connectionId": "conn-chatgpt-01",
+            "occurrenceKey": f"sched-idemp-2-{uuid.uuid4().hex[:6]}",
+            "mutationId": mut_id,
+            "workspaceId": "ws-synthetic-01",
+            "scheduledFor": datetime.now(timezone.utc).isoformat(),
+            "action": "recurring_sync",
+            "parameters": {"scope": "conflicting-payload"},
+        }
+        status2, err2, _ = self._request("POST", "/v2/runs", body=run_payload_2)
+        self.assertEqual(
+            status2, 409,
+            f"Duplicate mutationId with conflicting payload should return 409, got {status2}: {err2}"
+        )
+        self.assertEqual(err2.get("code"), "idempotency_payload_mismatch")
+        self.assertFalse(err2.get("retryable", True))
+
+        self._log_result("test_case_S05_runs_mutation_key_mismatch", "PASSED", {
+            "mutationId": mut_id,
+            "enforcedStatus": 409,
+        })
+
+    # =========================================================================
+    # Mutation Input Validation & Robustness: Cases M01 – M02
+    # =========================================================================
+
+    def test_case_M01_malformed_json_primitive_400(self):
+        """Case M01: Malformed JSON Primitive Request Body.
+
+        Asserts that POST /v2/mutations with JSON primitives (123, null, [], "hello")
+        returns HTTP 400 invalid_request and does NOT crash the server or drop the connection.
+        """
+        primitives = [
+            (b"123", "integer primitive"),
+            (b"null", "null primitive"),
+            (b"[]", "array primitive"),
+            (b'"hello"', "string primitive"),
+        ]
+
+        for raw_bytes, desc in primitives:
+            with self.subTest(primitive=desc):
+                try:
+                    status, err, _ = self._request("POST", "/v2/mutations", body=raw_bytes)
+                except (http.client.RemoteDisconnected, urllib.error.URLError, ConnectionResetError) as exc:
+                    self.fail(f"Server dropped connection on {desc} instead of returning HTTP 400: {exc}")
+                self.assertEqual(
+                    status, 400,
+                    f"Expected HTTP 400 invalid_request for {desc}, got {status}: {err}"
+                )
+                self.assertEqual(err.get("code"), "invalid_request")
+                self.assertFalse(err.get("retryable", True))
+
+        self._log_result("test_case_M01_malformed_json_primitive_400", "PASSED", {
+            "testedPrimitives": [p[1] for p in primitives]
+        })
+
+    def test_case_M02_null_data_payload_400(self):
+        """Case M02: Null 'data' Payload in Mutation Request.
+
+        Asserts that POST /v2/mutations with "data": null returns HTTP 400 invalid_request
+        and does NOT crash the server with an uncaught AttributeError.
+        """
+        task_id = f"task-null-data-{uuid.uuid4().hex[:6]}"
+        mut_id = f"mut-null-data-{uuid.uuid4().hex[:6]}"
+        payload = {
+            "mutationId": mut_id,
+            "workspaceId": "ws-synthetic-01",
+            "entityId": task_id,
+            "action": "create_task",
+            "expectedRevision": 0,
+            "data": None,
+        }
+
+        try:
+            status, err, _ = self._request("POST", "/v2/mutations", body=payload)
+        except (http.client.RemoteDisconnected, urllib.error.URLError, ConnectionResetError) as exc:
+            self.fail(f"Server crashed on 'data': null with connection drop: {exc}")
+
+        self.assertEqual(status, 400, f"Expected HTTP 400 for null data payload, got {status}: {err}")
+        self.assertEqual(err.get("code"), "invalid_request")
+        self.assertFalse(err.get("retryable", True))
+
+        # Secondary check: verify non-dict string data payload is also rejected
+        payload_str = dict(payload)
+        payload_str["data"] = "not-a-dict"
+        payload_str["mutationId"] = f"mut-str-data-{uuid.uuid4().hex[:6]}"
+        status_str, err_str, _ = self._request("POST", "/v2/mutations", body=payload_str)
+        self.assertEqual(status_str, 400)
+        self.assertEqual(err_str.get("code"), "invalid_request")
+
+        # Verify zero storage persistence
+        status_get, _, _ = self._request("GET", f"/v2/tasks/{task_id}")
+        self.assertEqual(status_get, 404, "Task with null data must not be persisted in storage")
+
+        self._log_result("test_case_M02_null_data_payload_400", "PASSED", {
+            "mutationId": mut_id,
+            "enforcedStatus": 400,
         })
 
 

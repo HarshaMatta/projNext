@@ -1,13 +1,13 @@
 {
   "task_id": "NX-002",
-  "timestamp": "2026-11-05T16:50:24.673345+00:00",
-  "started_at": "2026-11-05T16:50:24.025668+00:00",
-  "tested_sha": "8d4fa741f9eab1a3c0fb876d1eb7eac44a06280f",
+  "timestamp": "2026-11-05T17:28:17.151441+00:00",
+  "started_at": "2026-11-05T17:28:16.510334+00:00",
+  "tested_sha": "036537e83919e215929d87a1b388373427e46ba7",
   "python_version": "3.14.5",
   "platform": "macOS 27.0.1",
   "suite": "tools.tests.test_mock_next_server",
-  "tests_run": 13,
-  "tests_passed": 13,
+  "tests_run": 18,
+  "tests_passed": 18,
   "tests_failed": 0,
   "status": "PASSED",
   "test_cases": [
@@ -21,15 +21,20 @@
     "test_case_I08_lost_response_recovery",
     "test_case_I09_scope_and_revocation",
     "test_case_I10_context_boundary",
+    "test_case_I11_unshared_context_read_denial",
+    "test_case_M01_malformed_json_primitive_400",
+    "test_case_M02_null_data_payload_400",
     "test_case_S01_scheduled_run_native_closed",
     "test_case_S02_scheduled_deduplication",
-    "test_case_S03_offline_endpoint_visibility"
+    "test_case_S03_offline_endpoint_visibility",
+    "test_case_S04_runs_cross_workspace_denial",
+    "test_case_S05_runs_mutation_key_mismatch"
   ],
   "execution_log": [
     {
       "name": "test_case_I01_identity_and_read",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.106017+00:00",
+      "timestamp": "2026-11-05T17:28:16.582390+00:00",
       "details": {
         "workspaceId": "ws-synthetic-01"
       }
@@ -37,24 +42,24 @@
     {
       "name": "test_case_I02_confirmed_create",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.107627+00:00",
+      "timestamp": "2026-11-05T17:28:16.583829+00:00",
       "details": {
-        "receiptId": "rcpt-809dbcb956f2"
+        "receiptId": "rcpt-099449b694f9"
       }
     },
     {
       "name": "test_case_I03_denied_write",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.108648+00:00",
+      "timestamp": "2026-11-05T17:28:16.584855+00:00",
       "details": {
-        "mutationId": "mut-denied-94ce99",
+        "mutationId": "mut-denied-6f15cd",
         "status": "blocked"
       }
     },
     {
       "name": "test_case_I04_update_and_complete",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.110880+00:00",
+      "timestamp": "2026-11-05T17:28:16.587265+00:00",
       "details": {
         "finalRevision": 3,
         "status": "completed"
@@ -63,23 +68,23 @@
     {
       "name": "test_case_I05_exact_replay_idempotency",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.112530+00:00",
+      "timestamp": "2026-11-05T17:28:16.588981+00:00",
       "details": {
-        "mutationId": "mut-replay-aa9ee2"
+        "mutationId": "mut-replay-60631c"
       }
     },
     {
       "name": "test_case_I06_key_mismatch_payload",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.114636+00:00",
+      "timestamp": "2026-11-05T17:28:16.591017+00:00",
       "details": {
-        "mutationId": "mut-mismatch-4d94b4"
+        "mutationId": "mut-mismatch-28fb7b"
       }
     },
     {
       "name": "test_case_I07_stale_revision_conflict",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.116791+00:00",
+      "timestamp": "2026-11-05T17:28:16.593181+00:00",
       "details": {
         "currentRevision": 2
       }
@@ -87,15 +92,15 @@
     {
       "name": "test_case_I08_lost_response_recovery",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.118093+00:00",
+      "timestamp": "2026-11-05T17:28:16.594608+00:00",
       "details": {
-        "recoveredReceipt": "rcpt-cfb86877e5ad"
+        "recoveredReceipt": "rcpt-ae3b8656a3e5"
       }
     },
     {
       "name": "test_case_I09_scope_and_revocation",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.119832+00:00",
+      "timestamp": "2026-11-05T17:28:16.596604+00:00",
       "details": {
         "enforcement": "verified"
       }
@@ -103,167 +108,216 @@
     {
       "name": "test_case_I10_context_boundary",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.120924+00:00",
+      "timestamp": "2026-11-05T17:28:16.597899+00:00",
       "details": {
         "boundary": "fails_closed_verified"
       }
     },
     {
+      "name": "test_case_I11_unshared_context_read_denial",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:28:16.599444+00:00",
+      "details": {
+        "contextScope": "private-unshared",
+        "enforcedStatus": 403
+      }
+    },
+    {
+      "name": "test_case_M01_malformed_json_primitive_400",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:28:16.602104+00:00",
+      "details": {
+        "testedPrimitives": [
+          "integer primitive",
+          "null primitive",
+          "array primitive",
+          "string primitive"
+        ]
+      }
+    },
+    {
+      "name": "test_case_M02_null_data_payload_400",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:28:16.603601+00:00",
+      "details": {
+        "mutationId": "mut-null-data-5677aa",
+        "enforcedStatus": 400
+      }
+    },
+    {
       "name": "test_case_S01_scheduled_run_native_closed",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.148771+00:00",
+      "timestamp": "2026-11-05T17:28:16.632002+00:00",
       "details": {
         "nativeNextClosed": true,
-        "runId": "run-69a240084562",
-        "receiptId": "rcpt-f527103954b6"
+        "runId": "run-9bfbe9c53153",
+        "receiptId": "rcpt-23915bbbabd7"
       }
     },
     {
       "name": "test_case_S02_scheduled_deduplication",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.150599+00:00",
+      "timestamp": "2026-11-05T17:28:16.633717+00:00",
       "details": {
-        "occurrenceKey": "sched-dedup-ff50cb"
+        "occurrenceKey": "sched-dedup-550833"
       }
     },
     {
       "name": "test_case_S03_offline_endpoint_visibility",
       "status": "PASSED",
-      "timestamp": "2026-11-05T16:50:24.150873+00:00",
+      "timestamp": "2026-11-05T17:28:16.634019+00:00",
       "details": {
         "errorVisibilityLogged": true,
         "detectedError": "[Errno 61] Connection refused"
+      }
+    },
+    {
+      "name": "test_case_S04_runs_cross_workspace_denial",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:28:16.635655+00:00",
+      "details": {
+        "workspaceId": "ws-foreign-unauthorized",
+        "enforcedStatus": 403
+      }
+    },
+    {
+      "name": "test_case_S05_runs_mutation_key_mismatch",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:28:16.637091+00:00",
+      "details": {
+        "mutationId": "mut-run-idemp-9a8a82",
+        "enforcedStatus": 409
       }
     }
   ],
   "receipts": [
     {
-      "receiptId": "rcpt-809dbcb956f2",
-      "mutationId": "mut-create-b2dd79",
+      "receiptId": "rcpt-099449b694f9",
+      "mutationId": "mut-create-783278",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-i02-301627",
+      "entityId": "task-i02-f53695",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-1",
       "sequence": 1,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "fc1e1314f71497718e111489598c12dfda557bf8687118b57f0a7549f24d39fa"
+      "payloadSha256": "5787fc211ab21c4274cb1b53b65053728b125ff8cdf5f0e1569180bb171177d3"
     },
     {
-      "receiptId": "rcpt-49189f44db23",
-      "mutationId": "mut-create-892ac2",
+      "receiptId": "rcpt-62ba41d91bad",
+      "mutationId": "mut-create-60b1ca",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-i04-26c53b",
+      "entityId": "task-i04-66de40",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-2",
       "sequence": 2,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "c40703535fe67c2c77a7bcc3f14ed3b7de7e7f1ad8e495b6e2ca3badee762d3f"
+      "payloadSha256": "150fa32bcf95e94a25b060647aec9712c0a658e827aa4530c2bc6145212bc983"
     },
     {
-      "receiptId": "rcpt-1f809756bd7b",
-      "mutationId": "mut-update-785604",
+      "receiptId": "rcpt-4b7d7bf57173",
+      "mutationId": "mut-update-5d188f",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "update_task",
       "entityType": "task",
-      "entityId": "task-i04-26c53b",
+      "entityId": "task-i04-66de40",
       "beforeRevision": 1,
       "afterRevision": 2,
       "changeId": "chg-3",
       "sequence": 3,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "a5c57802b8d3bbeb7a8a9d361863cfd43f871b4daca3d632088c7da9f8021fa0"
+      "payloadSha256": "575b02d77dfa2e98f00cfddecbd888d36f8887907639be45dbddd536e7233404"
     },
     {
-      "receiptId": "rcpt-15ad6700ca63",
-      "mutationId": "mut-complete-95b36f",
+      "receiptId": "rcpt-342814ea167d",
+      "mutationId": "mut-complete-bd7738",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "complete_task",
       "entityType": "task",
-      "entityId": "task-i04-26c53b",
+      "entityId": "task-i04-66de40",
       "beforeRevision": 2,
       "afterRevision": 3,
       "changeId": "chg-4",
       "sequence": 4,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "1ca23e256eb4bf13036549007fc512538217d2bc57070182a286978aece25890"
+      "payloadSha256": "817f9f7dc76bfcef9a6207321077d375b32174649a070ab2b02a65e704512e8d"
     },
     {
-      "receiptId": "rcpt-251cab55a4b8",
-      "mutationId": "mut-replay-aa9ee2",
+      "receiptId": "rcpt-1138818cec48",
+      "mutationId": "mut-replay-60631c",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-i05-5ea402",
+      "entityId": "task-i05-aac001",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-5",
       "sequence": 5,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "9843baeb855d4737bf60d26a460da19f6918ca26f194fe3fbd0a12db6c7a1527"
+      "payloadSha256": "be2270857fe9a7f84aac2918b027267066bae7bf17c2e088a4a38373d630757b"
     },
     {
-      "receiptId": "rcpt-cfb86877e5ad",
-      "mutationId": "mut-drop-5818af",
+      "receiptId": "rcpt-ae3b8656a3e5",
+      "mutationId": "mut-drop-b0031b",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-i08-39d087",
+      "entityId": "task-i08-fd6388",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-9",
       "sequence": 9,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "2ed24cac6ba22013d7b198d898a073d4ab22ca70f8aadbc297b85ecbcaca6196"
+      "payloadSha256": "9c7d5f9d5771e3b0046e4c0456866262d03d7a1a02c4570ce640b8d305a5ae7f"
     },
     {
-      "receiptId": "rcpt-80a6f4b25fe1",
-      "mutationId": "mut-ctx-ok-a2985d",
+      "receiptId": "rcpt-30a85dff8a78",
+      "mutationId": "mut-ctx-ok-c4e229",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-ctx-ok-84cc3a",
+      "entityId": "task-ctx-ok-6b961c",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-10",
       "sequence": 10,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "0c15279736a4ac2c11437114d509d10bb2ede92cc4bb2aec586d911b9b4fbb62"
+      "payloadSha256": "60a9dbc4bafc53dd8c0e5b6846952e0638d96cde1c3ac2d133f21690d22553da"
     },
     {
-      "receiptId": "rcpt-f527103954b6",
-      "mutationId": "mut-run-c1c8d6983c80",
+      "receiptId": "rcpt-23915bbbabd7",
+      "mutationId": "mut-run-b4e30fa83be4",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-sync-bef138ad",
+      "entityId": "task-sync-32f581e1",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-11",
       "sequence": 11,
-      "committedAt": "2026-11-05T16:50:24Z",
+      "committedAt": "2026-11-05T17:28:16Z",
       "outcome": "applied",
-      "payloadSha256": "58ccc7761e860b6cf21fbd33ab47ac10f468ad69ffd6ada032fed9a7b96c24be"
+      "payloadSha256": "bd6338396fef70ee687eb45a2d630fc559d817b7b46adc440ff84d6161b99ece"
     }
   ]
 }

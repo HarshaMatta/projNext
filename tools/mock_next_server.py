@@ -209,21 +209,45 @@ class MockNextStore:
 
     def apply_mutation(self, req: Dict[str, Any], actor_id: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
         with self.lock:
+            if not isinstance(req, dict):
+                return 400, {
+                    "code": "invalid_request",
+                    "message": "Expected JSON object request body.",
+                    "retryable": False
+                }
+
             actor = actor_id or self.actor_id
             mut_id = req.get("mutationId")
             ws_id = req.get("workspaceId")
             entity_id = req.get("entityId")
             action = req.get("action")
             expected_rev = req.get("expectedRevision")
-            data = req.get("data", {})
 
-            # 1. Validation
+            # 1. Validation of required envelope fields
             if not all([mut_id, ws_id, entity_id, action is not None, expected_rev is not None]):
                 return 400, {
                     "code": "invalid_request",
                     "message": "Missing required mutation fields (mutationId, workspaceId, entityId, action, expectedRevision).",
                     "retryable": False
                 }
+
+            # Validate 'data' payload type
+            if "data" in req:
+                if not isinstance(req["data"], dict):
+                    return 400, {
+                        "code": "invalid_request",
+                        "message": "Field 'data' must be a JSON object.",
+                        "retryable": False
+                    }
+                data = req["data"]
+            elif action in ("create_task", "update_task"):
+                return 400, {
+                    "code": "invalid_request",
+                    "message": "Field 'data' must be a JSON object.",
+                    "retryable": False
+                }
+            else:
+                data = {}
 
             # 2. Cross-workspace boundary check
             if ws_id != self.workspace_id:
@@ -309,7 +333,7 @@ class MockNextStore:
 
             elif action in ("update_task", "complete_task", "reopen_task", "delete_task"):
                 if entity_id not in self.tasks:
-                    return 404, {
+                    return 400, {
                         "code": "not_found",
                         "message": f"Task '{entity_id}' not found.",
                         "retryable": False
@@ -404,6 +428,13 @@ class MockNextStore:
 
     def start_run(self, req: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         with self.lock:
+            if not isinstance(req, dict):
+                return 400, {
+                    "code": "invalid_request",
+                    "message": "Expected JSON object request body.",
+                    "retryable": False
+                }
+
             conn_id = req.get("connectionId") or self.connection_id
             occ_key = req.get("occurrenceKey")
             sched_for = req.get("scheduledFor") or utc_now_iso()
@@ -419,7 +450,33 @@ class MockNextStore:
                     "retryable": False
                 }
 
+            ws_id = req.get("workspaceId")
+            if ws_id != self.workspace_id:
+                return 403, {
+                    "code": "permission_denied",
+                    "message": "Forbidden",
+                    "retryable": False
+                }
+
             payload_hash = compute_payload_sha256(req)
+
+            # Duplicate mutationId idempotency verification
+            if mut_id in self.receipts:
+                if self.payload_hashes.get(mut_id) != payload_hash:
+                    return 409, {
+                        "code": "idempotency_payload_mismatch",
+                        "message": "Mutation key reused with conflicting payload.",
+                        "retryable": False
+                    }
+                lookup_key = f"{conn_id}:{occ_key}"
+                if lookup_key in self.runs_by_occurrence:
+                    existing_run_id = self.runs_by_occurrence[lookup_key]
+                    existing_receipt = self.receipts_by_run.get(lookup_key) or self.receipts.get(mut_id)
+                    return 200, {
+                        "record": self.runs[existing_run_id],
+                        "receipt": existing_receipt
+                    }
+
             lookup_key = f"{conn_id}:{occ_key}"
 
             # Idempotency / Deduplication check
@@ -696,16 +753,28 @@ class MockNextStore:
                 "receipt": receipt
             }
 
-    def list_runs(self, limit: int = 50) -> Tuple[int, Dict[str, Any]]:
+    def list_runs(self, requested_workspace_id: Optional[str] = None, limit: int = 50) -> Tuple[int, Dict[str, Any]]:
         with self.lock:
+            if requested_workspace_id and requested_workspace_id != self.workspace_id:
+                return 403, {
+                    "code": "permission_denied",
+                    "message": "Forbidden",
+                    "retryable": False
+                }
             items = list(self.runs.values())
             return 200, {
                 "items": items[:limit],
                 "nextPageToken": None
             }
 
-    def get_run(self, run_id: str) -> Tuple[int, Dict[str, Any]]:
+    def get_run(self, run_id: str, requested_workspace_id: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
         with self.lock:
+            if requested_workspace_id and requested_workspace_id != self.workspace_id:
+                return 403, {
+                    "code": "permission_denied",
+                    "message": "Forbidden",
+                    "retryable": False
+                }
             if run_id not in self.runs:
                 return 404, {"code": "not_found", "message": f"Run '{run_id}' not found.", "retryable": False}
             return 200, dict(self.runs[run_id])
@@ -898,7 +967,14 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
             return False, {"code": "invalid_request", "message": "Missing request body.", "retryable": False}
         try:
             raw_data = self.rfile.read(content_length)
-            return True, json.loads(raw_data.decode("utf-8"))
+            data = json.loads(raw_data.decode("utf-8"))
+            if not isinstance(data, dict):
+                return False, {
+                    "code": "invalid_request",
+                    "message": "Expected JSON object request body.",
+                    "retryable": False
+                }
+            return True, data
         except Exception as e:
             return False, {"code": "invalid_request", "message": f"Malformed JSON: {e}", "retryable": False}
 
@@ -929,7 +1005,7 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
         if context_scope == "private-unshared":
             self.send_json(403, {
                 "code": "inaccessible_context",
-                "message": "Unshared private chat context is inaccessible to the connector.",
+                "message": "Access to unshared conversation context is denied.",
                 "retryable": False
             })
             return False
@@ -953,6 +1029,9 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if not self.check_authorization(is_write=False):
+            return
+
+        if not self.check_context_boundary():
             return
 
         parsed = urllib.parse.urlparse(self.path)
@@ -999,14 +1078,16 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
 
         # /v2/runs
         if path == "/v2/runs":
-            status, res = self.store.list_runs()
+            ws_param = query.get("workspaceId", [None])[0]
+            status, res = self.store.list_runs(requested_workspace_id=ws_param)
             self.send_json(status, res)
             return
 
         # /v2/runs/{runId}
         if path.startswith("/v2/runs/"):
             run_id = path[len("/v2/runs/") :]
-            status, res = self.store.get_run(run_id)
+            ws_param = query.get("workspaceId", [None])[0]
+            status, res = self.store.get_run(run_id, requested_workspace_id=ws_param)
             self.send_json(status, res)
             return
 
@@ -1126,6 +1207,9 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
         if not self.check_authorization(is_write=True):
             return
 
+        if not self.check_context_boundary():
+            return
+
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
 
@@ -1154,7 +1238,9 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
 # 5. Server Factory & Lifecycle
 # -----------------------------------------------------------------------------
 
-ThreadingHTTPServer = http.server.ThreadingHTTPServer
+class ThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    """Threading HTTP Server with enlarged TCP listen backlog for macOS concurrency."""
+    request_queue_size = 128
 
 
 def create_request_handler(server_state: Optional[MockNextStore] = None) -> Type[NextMockHTTPHandler]:
@@ -1165,8 +1251,9 @@ def create_request_handler(server_state: Optional[MockNextStore] = None) -> Type
     return BoundNextMockHTTPHandler
 
 
-class NextMockServer(http.server.ThreadingHTTPServer):
+class NextMockServer(ThreadingHTTPServer):
     """Threading HTTP Server container with store and MCP bridge."""
+    request_queue_size = 128
 
     def __init__(
         self,
