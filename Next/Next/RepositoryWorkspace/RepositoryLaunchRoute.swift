@@ -18,6 +18,7 @@ nonisolated enum RepositoryLaunchRoute: Equatable {
                   arguments.filter({ $0 == run }).count == 1,
                   arguments.filter({ $0 == reset }).count <= 1,
                   let index = arguments.firstIndex(of: run), index + 1 < arguments.count,
+                  !arguments[index + 1].hasPrefix("--"),
                   SyntheticWorkspaceConfiguration.validRunID(arguments[index + 1]) else {
                 return .invalid("Expected one synthetic flag and a valid run ID; reset is optional.")
             }

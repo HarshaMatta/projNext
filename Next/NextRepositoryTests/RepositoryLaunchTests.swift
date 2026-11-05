@@ -29,7 +29,7 @@ final class RepositoryLaunchTests: XCTestCase {
         XCTAssertTrue(AppRuntimeEnvironment.isHostedUnitTest)
     }
     func testMalformedDuplicateAndOrphanConfigurationFailsClosed() {
-        let cases = [[flag], [run, "test"], [reset], [flag, run, "../vault"], [flag, run, "/tmp/vault"],
+        let cases = [[flag, run, reset], [flag], [run, "test"], [reset], [flag, run, "../vault"], [flag, run, "/tmp/vault"],
                      [flag, flag, run, "test"], [flag, run, "test", run, "another"],
                      [flag, run, "test", reset, reset], [flag, run, ""], [flag, run, "test", "--next-v2-synthetic-path"],
                      [flag, run, String(repeating: "a", count: 65)]]

@@ -146,14 +146,18 @@ struct NextApp: App {
 }
 
 @MainActor final class LegacyAppServices: ObservableObject {
-    let appearanceController = AppearanceController()
-    let workspaceStore = WorkspaceStore()
-    let walkthroughController = WalkthroughController()
-    let handoffController = HandoffController()
+    let appearanceController: AppearanceController
+    let workspaceStore: WorkspaceStore
+    let walkthroughController: WalkthroughController
+    let handoffController: HandoffController
     private var observations: [AnyCancellable] = []
     init() {
         AppGroupBookmarkMigration.migrateIfNeeded()
         KeychainCredentialMigration.migrateIfNeeded()
+        appearanceController = AppearanceController()
+        workspaceStore = WorkspaceStore()
+        walkthroughController = WalkthroughController()
+        handoffController = HandoffController()
         observations = [appearanceController.objectWillChange.eraseToAnyPublisher(),
                         workspaceStore.objectWillChange.eraseToAnyPublisher(),
                         walkthroughController.objectWillChange.eraseToAnyPublisher(),
