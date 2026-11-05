@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 88,
+  "revision": 89,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -90,7 +90,8 @@
     "d7e661e0-b82d-4e4b-b10a-02d8f871932e",
     "0abea2c4-de30-4de3-949a-72ca5befaa5b",
     "906383b7-9767-468c-a1a5-b0538007ca3e",
-    "ccbfe3f1-2eaa-4fe5-9bb7-07ef6125f9d7"
+    "ccbfe3f1-2eaa-4fe5-9bb7-07ef6125f9d7",
+    "d3c1a653-37cf-4834-83f9-2b4fca1cd63d"
   ],
   "tasks": {
     "NX-000": {
@@ -152,12 +153,12 @@
     "NX-004": {
       "status": "in_progress",
       "owner": "HarshaMatta:gemini-flash-connectors-01",
-      "lease_until": "2026-11-05T19:49:34.258691Z",
+      "lease_until": "2026-11-05T19:49:42.707934Z",
       "branch": "gemini/nx-004-connectors",
       "next_action": "Investigate Gemini MCP write confirmation, Apple Shortcuts App Intent boundary, and locked-device outcomes",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-05T15:49:34.258691Z",
+      "updated_at": "2026-11-05T15:49:42.707934Z",
       "reviewer": null
     },
     "NX-005": {
