@@ -1,5 +1,6 @@
 #if DEBUG
 import SwiftUI
+import Combine
 import NextDomain
 
 /// Shared by every synthetic window in this process. A reset is applied once before opening SQLite.

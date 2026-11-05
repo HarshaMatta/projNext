@@ -28,6 +28,7 @@ RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-26-5'
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path)
+    parser.add_argument('--ios-derived-data', type=Path, help='Optional task-owned cache outside checkout; serialize all uses')
     parser.add_argument('--checks', nargs='+', choices=CHECKS, default=CHECKS)
     parser.add_argument('--timeout-seconds', type=int, default=1200)
     args = parser.parse_args()
@@ -38,10 +39,13 @@ def main():
         parser.error('Artifacts must be outside the checkout')
     if args.output_dir:
         output.mkdir(parents=True, exist_ok=False)
+    ios_derived_data = args.ios_derived_data.expanduser().resolve() if args.ios_derived_data else output / 'build/ios'
+    if ios_derived_data == ROOT or ROOT in ios_derived_data.parents:
+        parser.error('Derived data must be outside the checkout')
     artifacts = output / 'artifacts'; artifacts.mkdir()
     report_path = artifacts / 'report.json'
     report = {'started': datetime.now(timezone.utc).isoformat(), 'selected_checks': args.checks,
-              'results': [], 'scope': 'Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.'}
+              'results': [], 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.'}
     device = None
     def recorded(command, name, timeout=None):
         result = run_logged(command, artifacts / (name + '.log'), timeout or args.timeout_seconds)
@@ -79,7 +83,7 @@ def main():
                 bundle = artifacts / (check + '.xcresult')
                 command = ['xcodebuild', '-project', str(ROOT / 'Next/Next.xcodeproj'), '-scheme', 'NextRepository',
                            '-configuration', 'Debug', '-destination', 'generic/platform=iOS Simulator',
-                           '-derivedDataPath', str(output / 'build/ios'), '-resultBundlePath', str(bundle),
+                           '-derivedDataPath', str(ios_derived_data), '-resultBundlePath', str(bundle),
                            'CODE_SIGNING_ALLOWED=NO', 'build-for-testing']
                 result = recorded(command, check); result['xcresult'] = str(bundle)
                 result['passed'] = result['passed'] and bundle.exists()
@@ -95,7 +99,7 @@ def main():
                 target = 'NextRepositoryTests' if check == 'ios-hosted' else 'NextRepositoryUITests'
                 command = ['xcodebuild', '-project', str(ROOT / 'Next/Next.xcodeproj'), '-scheme', 'NextRepository',
                            '-configuration', 'Debug', '-destination', 'platform=iOS Simulator,id=' + device,
-                           '-derivedDataPath', str(output / 'build/ios'), '-resultBundlePath', str(bundle),
+                           '-derivedDataPath', str(ios_derived_data), '-resultBundlePath', str(bundle),
                            '-parallel-testing-enabled', 'NO', '-maximum-concurrent-test-simulator-destinations', '1',
                            '-only-testing:' + target, 'CODE_SIGNING_ALLOWED=NO', 'test']
                 result = recorded(command, check); result['xcresult'] = str(bundle)
