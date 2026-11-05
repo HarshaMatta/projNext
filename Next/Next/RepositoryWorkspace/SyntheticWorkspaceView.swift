@@ -2,24 +2,32 @@
 import SwiftUI
 import NextDomain
 
+/// Shared by every synthetic window in this process. A reset is applied once before opening SQLite.
+@MainActor final class SyntheticWorkspaceSession: ObservableObject {
+    @Published private(set) var model: RepositoryWorkspaceModel?
+    @Published private(set) var failure: String?
+    private var started = false
+    func open(_ configuration: SyntheticWorkspaceConfiguration) async {
+        guard !started else { return }
+        started = true
+        do {
+            let repository = try await SyntheticWorkspaceSeed.open(configuration)
+            let ready = RepositoryWorkspaceModel(repository: repository)
+            await ready.refresh(); model = ready
+        } catch { failure = String(describing: error) }
+    }
+}
+
 struct SyntheticWorkspaceRoot: View {
     let configuration: SyntheticWorkspaceConfiguration
-    @State private var model: RepositoryWorkspaceModel?
-    @State private var failure: String?
+    @ObservedObject var session: SyntheticWorkspaceSession
     var body: some View {
         Group {
-            if let model { RepositoryWorkspaceView(model: model, runID: configuration.runID) }
-            else if let failure { Text("Synthetic workspace unavailable: \(failure)").accessibilityIdentifier("synthetic-open-error") }
+            if let model = session.model { RepositoryWorkspaceView(model: model, runID: configuration.runID) }
+            else if let failure = session.failure { Text("Synthetic workspace unavailable: \(failure)").accessibilityIdentifier("synthetic-open-error") }
             else { ProgressView("Opening synthetic repository") }
         }
-        .task {
-            guard model == nil, failure == nil else { return }
-            do {
-                let repository = try await SyntheticWorkspaceSeed.open(configuration)
-                let ready = RepositoryWorkspaceModel(repository: repository)
-                await ready.refresh(); model = ready
-            } catch { failure = String(describing: error) }
-        }
+        .task { await session.open(configuration) }
     }
 }
 

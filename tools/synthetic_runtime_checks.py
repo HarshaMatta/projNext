@@ -21,7 +21,7 @@ sys.dont_write_bytecode = True
 from native_checks import EXPECTED_XCODE, capture, execute_check, run_logged, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECKS = ['storage', 'core', 'macos-full', 'ios-build', 'ios-hosted', 'ios-ui']
+CHECKS = ['storage', 'core', 'macos-full', 'ios-build', 'ios-test-build', 'ios-hosted', 'ios-ui']
 RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-26-5'
 
 
@@ -56,7 +56,7 @@ def main():
         report['xcode'] = capture(['xcodebuild', '-version'])
         report['swift'] = capture(['swift', '--version']); report['macos'] = capture(['sw_vers'])
         if report['xcode'] != EXPECTED_XCODE: raise ValueError('Unexpected Xcode: ' + report['xcode'])
-        if any(check.startswith('ios-') and check != 'ios-build' for check in args.checks):
+        if any(check in ['ios-hosted', 'ios-ui'] for check in args.checks):
             runtimes = json.loads(capture(['xcrun', 'simctl', 'list', 'runtimes', '-j']))
             runtime = next((r for r in runtimes['runtimes'] if r['identifier'] == RUNTIME and r['isAvailable']), None)
             if not runtime: raise ValueError('iOS 26.5 runtime unavailable; runtime verification not performed')
@@ -75,6 +75,14 @@ def main():
             print('Running ' + check, flush=True)
             if check in ['core', 'macos-full', 'ios-build']:
                 result = execute_check(check, output, args.timeout_seconds)
+            elif check == 'ios-test-build':
+                bundle = artifacts / (check + '.xcresult')
+                command = ['xcodebuild', '-project', str(ROOT / 'Next/Next.xcodeproj'), '-scheme', 'NextRepository',
+                           '-configuration', 'Debug', '-destination', 'generic/platform=iOS Simulator',
+                           '-derivedDataPath', str(output / 'build/ios'), '-resultBundlePath', str(bundle),
+                           'CODE_SIGNING_ALLOWED=NO', 'build-for-testing']
+                result = recorded(command, check); result['xcresult'] = str(bundle)
+                result['passed'] = result['passed'] and bundle.exists()
             elif check == 'storage':
                 result = recorded(['swift', 'test', '--package-path', str(ROOT / 'Next/NextStorage'),
                                    '--scratch-path', str(output / 'build/storage')], check)

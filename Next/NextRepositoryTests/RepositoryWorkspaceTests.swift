@@ -70,6 +70,23 @@ import NextStorage
         XCTAssertEqual(model.snapshot?.outbox.count, 1)
     }
 
+    func testSharedSyntheticSessionAppliesResetOnceBeforeOpening() async throws {
+        let config = SyntheticWorkspaceConfiguration(runID: "session-" + UUID().uuidString, reset: true)
+        let session = SyntheticWorkspaceSession()
+        await session.open(config)
+        XCTAssertNil(session.failure)
+        let first = try XCTUnwrap(session.model)
+        _ = await first.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Shared durable draft", description: "")
+        let before = first.snapshot
+        await session.open(config)
+        XCTAssertTrue(first === session.model)
+        let after = try await first.repository.snapshot()
+        XCTAssertEqual(after, before)
+        if let sqlite = first.repository as? SQLiteRepository { try await sqlite.close() }
+        let root = try SyntheticWorkspaceConfiguration(runID: config.runID, reset: false).prepareRunRoot()
+        try FileManager.default.removeItem(at: root)
+    }
+
     func testFailedStageDoesNotPublishOptimisticDraft() async throws {
         let base = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
         try await base.cacheConfirmed(SyntheticWorkspaceSeed.records())

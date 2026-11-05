@@ -5,6 +5,9 @@ import Combine
 struct NextApp: App {
     private let route: RepositoryLaunchRoute
     @StateObject private var launchServices: RouteServices<LegacyAppServices>
+    #if DEBUG
+    @StateObject private var syntheticSession = SyntheticWorkspaceSession()
+    #endif
     #if os(macOS)
     @State private var selectedTab: WorkspaceTab = .todo
     #endif
@@ -16,35 +19,55 @@ struct NextApp: App {
         _launchServices = StateObject(wrappedValue: RouteServices(route: route, makeLegacy: LegacyAppServices.init))
     }
 
-    @SceneBuilder var body: some Scene {
-        switch route {
-        case .normal: legacyScenes
-        case .hostedTest:
-            WindowGroup { Color.clear.accessibilityIdentifier("hosted-test-root") }
-        case let .invalid(reason):
-            WindowGroup {
-                Text("Synthetic workspace unavailable: \(reason)")
-                    .padding().accessibilityIdentifier("synthetic-invalid")
+    var body: some Scene {
+        WindowGroup { rootContent }
+        #if os(macOS)
+        .commands {
+            if route == .normal {
+                NextMacCommands(store: workspaceStore, appearanceController: appearanceController, selectedTab: $selectedTab)
             }
+        }
+        Settings {
+            if route == .normal {
+                SettingsSheet()
+                    .locationThemed()
+                    .environmentObject(appearanceController)
+                    .environmentObject(walkthroughController)
+                    .preferredColorScheme(appearanceController.preferredColorScheme)
+                    .frame(width: 560, height: 760)
+            }
+        }
+        MenuBarExtra("Next", systemImage: "checkmark.circle", isInserted: .constant(route == .normal)) {
+            if route == .normal {
+                MenuBarExtraContentView(workspaceStore: workspaceStore).locationThemed()
+            }
+        }.menuBarExtraStyle(.window)
+        #endif
+    }
+
+    @ViewBuilder private var rootContent: some View {
+        switch route {
+        case .normal: legacyContent
+        case .hostedTest:
+            Color.clear.accessibilityIdentifier("hosted-test-root")
+        case let .invalid(reason):
+            Text("Synthetic workspace unavailable: \(reason)")
+                .padding().accessibilityIdentifier("synthetic-invalid")
         #if DEBUG
         case let .synthetic(configuration):
-            WindowGroup { SyntheticWorkspaceRoot(configuration: configuration) }
+            SyntheticWorkspaceRoot(configuration: configuration, session: syntheticSession)
         #endif
         }
     }
 
-    // Accessed only by the normal Scene branch; services are owned by this installed App.
+    // Evaluated only inside normal View/Commands branches; the installed App owns all services.
     private var appearanceController: AppearanceController { launchServices.legacy!.appearanceController }
     private var workspaceStore: WorkspaceStore { launchServices.legacy!.workspaceStore }
     private var walkthroughController: WalkthroughController { launchServices.legacy!.walkthroughController }
     private var handoffController: HandoffController { launchServices.legacy!.handoffController }
 
-    private var legacyScenes: some Scene {
+    private var legacyContent: some View {
         #if os(macOS)
-        WindowGroup {
-            if AppRuntimeEnvironment.isHostedUnitTest {
-                Color.clear
-            } else {
             ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
                 .frame(minWidth: 840, minHeight: 560)
                 .accessibilityIdentifier("legacy-workspace")
@@ -70,39 +93,7 @@ struct NextApp: App {
                 .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
                     handoffController.continueActivity(activity)
                 }
-            }
-        }
-        .commands {
-            NextMacCommands(
-                store: workspaceStore,
-                appearanceController: appearanceController,
-                selectedTab: $selectedTab
-            )
-        }
-
-        Settings {
-            if !AppRuntimeEnvironment.isHostedUnitTest {
-            SettingsSheet()
-                .locationThemed()
-                .environmentObject(appearanceController)
-                .environmentObject(walkthroughController)
-                .preferredColorScheme(appearanceController.preferredColorScheme)
-                .frame(width: 560, height: 760)
-            }
-        }
-
-        MenuBarExtra("Next", systemImage: "checkmark.circle") {
-            if !AppRuntimeEnvironment.isHostedUnitTest {
-            MenuBarExtraContentView(workspaceStore: workspaceStore)
-                .locationThemed()
-            }
-        }
-        .menuBarExtraStyle(.window)
         #else
-        WindowGroup {
-            if AppRuntimeEnvironment.isHostedUnitTest {
-                Color.clear
-            } else {
             ContentView(workspaceStore: workspaceStore)
                 .accessibilityIdentifier("legacy-workspace")
                 .id(appearanceController.themeRefreshID)
@@ -129,8 +120,6 @@ struct NextApp: App {
                 .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
                     handoffController.continueActivity(activity)
                 }
-            }
-        }
         #endif
     }
 }
