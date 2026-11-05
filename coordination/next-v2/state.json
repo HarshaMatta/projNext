@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 73,
+  "revision": 74,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -75,7 +75,8 @@
     "cb071dfa-c775-46db-a119-3bc5cff12de0",
     "a5bd52e5-e1da-4aa8-802d-c42c1a3e6dea",
     "b46239f0-97b9-47df-93e3-5d454070c47c",
-    "0913a65b-71ec-4cc9-90d8-5f01b8e75150"
+    "0913a65b-71ec-4cc9-90d8-5f01b8e75150",
+    "e95c8780-6d9d-4c69-b979-f8e1388589d1"
   ],
   "tasks": {
     "NX-000": {
@@ -180,9 +181,9 @@
       "reviewer": null
     },
     "NX-010": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:backend-sol-schema",
-      "lease_until": "2026-11-05T10:56:42.688778Z",
+      "lease_until": "2026-11-05T10:56:45.890602Z",
       "branch": "codex/next-v2-schema-completion",
       "next_action": "Fix reviewed DELETE/reinsert preview resurrection and prove regression without changing auth WIP",
       "blocker": "",
@@ -191,7 +192,7 @@
         "https://github.com/HarshaMatta/projNext/pull/15",
         "https://github.com/HarshaMatta/projNext/pull/15#pullrequestreview-5780956373"
       ],
-      "updated_at": "2026-11-05T06:56:42.688778Z",
+      "updated_at": "2026-11-05T06:56:45.890602Z",
       "reviewer": null
     },
     "NX-011": {
