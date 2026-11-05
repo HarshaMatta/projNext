@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 76,
+  "revision": 77,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -78,7 +78,8 @@
     "0913a65b-71ec-4cc9-90d8-5f01b8e75150",
     "e95c8780-6d9d-4c69-b979-f8e1388589d1",
     "83798e32-ff00-481f-badd-5f0fc5ef41fb",
-    "d5f4e354-a836-4649-9b68-6fbe9e26cc26"
+    "d5f4e354-a836-4649-9b68-6fbe9e26cc26",
+    "29e3508b-8ef0-4862-86b2-23b98a6fdab4"
   ],
   "tasks": {
     "NX-000": {
@@ -199,16 +200,16 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:postgres-auth-local",
-      "lease_until": "2026-11-05T05:34:10.929007Z",
+      "status": "claimed",
+      "owner": "HarshaMatta:backend-sol-auth",
+      "lease_until": "2026-11-05T11:05:21.763422Z",
       "branch": "codex/next-v2-postgres-auth",
-      "next_action": "Implement local PostgreSQL adapter and signed JWT lock-order integration evidence",
+      "next_action": "Preserve existing adapter WIP, integrate accepted schema and finish real PostgreSQL signed-JWT evidence with explicit hosted gaps",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/11"
       ],
-      "updated_at": "2026-11-05T01:34:10.929007Z",
+      "updated_at": "2026-11-05T07:05:21.763422Z",
       "reviewer": null
     },
     "NX-012": {
