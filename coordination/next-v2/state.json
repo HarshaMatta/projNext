@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 50,
+  "revision": 51,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -52,7 +52,8 @@
     "6870b463-c2c3-4531-a8d8-485e1d600104",
     "99e7bf87-b359-4273-aea0-a30e9b77b7c9",
     "175aec30-7803-4e28-9364-ede96cac23bd",
-    "65e1210a-f604-46d6-a5ed-890d35996215"
+    "65e1210a-f604-46d6-a5ed-890d35996215",
+    "9a0d55a2-bde3-4537-85e5-2c786e73d347"
   ],
   "tasks": {
     "NX-000": {
@@ -172,12 +173,14 @@
     "NX-011": {
       "status": "in_progress",
       "owner": "HarshaMatta:auth-20261104",
-      "lease_until": "2026-11-05T04:50:51.855667Z",
+      "lease_until": "2026-11-05T04:52:40.392754Z",
       "branch": "codex/next-v2-auth",
-      "next_action": "Preserve code7f51464 and clean32test receipts; finish evidence and PR, no feature expansion.",
+      "next_action": "Coordinator reviews/merges useful local starter afterCI; then release task with productionadapter and firsthostOAuth handoff.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-05T00:50:51.855667Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/11"
+      ],
+      "updated_at": "2026-11-05T00:52:40.392754Z",
       "reviewer": null
     },
     "NX-012": {
