@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 52,
+  "revision": 53,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -54,7 +54,8 @@
     "175aec30-7803-4e28-9364-ede96cac23bd",
     "65e1210a-f604-46d6-a5ed-890d35996215",
     "9a0d55a2-bde3-4537-85e5-2c786e73d347",
-    "0fb9a2a6-060a-4fc8-8c57-08665e1e8830"
+    "0fb9a2a6-060a-4fc8-8c57-08665e1e8830",
+    "25c6ec1d-a1e1-4427-b42e-1f0818626e14"
   ],
   "tasks": {
     "NX-000": {
@@ -220,12 +221,14 @@
     "NX-020": {
       "status": "claimed",
       "owner": "HarshaMatta:repository-20261104",
-      "lease_until": "2026-11-05T04:50:40.545159Z",
+      "lease_until": "2026-11-05T04:58:59.842678Z",
       "branch": "codex/next-v2-repository",
-      "next_action": "Finalizeexistingboundedstarter: testpendingrestart/exactbytes,workspacebinding,invalidreference rollback andSQLite transactionfailure; fixfailures,PR/evidence andhandoff.",
+      "next_action": "Coordinator review/CI/merge PR12; next owner implements real UI adapter, canonical ingestion/receipts/feed, forward migration rehearsal and iOS verification.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-05T00:50:40.545159Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/12"
+      ],
+      "updated_at": "2026-11-05T00:58:59.842678Z",
       "reviewer": null
     },
     "NX-021": {
