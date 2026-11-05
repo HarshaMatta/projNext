@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 77,
+  "revision": 78,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -79,7 +79,8 @@
     "e95c8780-6d9d-4c69-b979-f8e1388589d1",
     "83798e32-ff00-481f-badd-5f0fc5ef41fb",
     "d5f4e354-a836-4649-9b68-6fbe9e26cc26",
-    "29e3508b-8ef0-4862-86b2-23b98a6fdab4"
+    "29e3508b-8ef0-4862-86b2-23b98a6fdab4",
+    "a4dff5a6-f2b9-45e8-8482-d1431eb7a5d7"
   ],
   "tasks": {
     "NX-000": {
@@ -200,16 +201,16 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:backend-sol-auth",
-      "lease_until": "2026-11-05T11:05:21.763422Z",
+      "lease_until": "2026-11-05T11:05:25.241237Z",
       "branch": "codex/next-v2-postgres-auth",
       "next_action": "Preserve existing adapter WIP, integrate accepted schema and finish real PostgreSQL signed-JWT evidence with explicit hosted gaps",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/11"
       ],
-      "updated_at": "2026-11-05T07:05:21.763422Z",
+      "updated_at": "2026-11-05T07:05:25.241237Z",
       "reviewer": null
     },
     "NX-012": {
