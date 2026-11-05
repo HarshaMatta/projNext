@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 92,
+  "revision": 93,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -94,7 +94,8 @@
     "d3c1a653-37cf-4834-83f9-2b4fca1cd63d",
     "81260e97-49d9-4093-8774-ce6d78e86a2e",
     "0b5135a4-bfab-45a9-81b9-0244644763ef",
-    "680debd3-bc8e-4ffb-8b28-a57a8496cd0a"
+    "680debd3-bc8e-4ffb-8b28-a57a8496cd0a",
+    "38c35f57-c09b-43fb-ba52-feaa5c7a8f1b"
   ],
   "tasks": {
     "NX-000": {
@@ -267,9 +268,9 @@
       "reviewer": null
     },
     "NX-020": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:native-sol-nx020-runtime",
-      "lease_until": "2026-11-05T20:08:39.234942Z",
+      "lease_until": "2026-11-05T20:08:43.475064Z",
       "branch": "codex/next-v2-synthetic-runtime",
       "next_action": "Implement isolated Debug synthetic repository workspace and iOS runtime verification",
       "blocker": "",
@@ -278,7 +279,7 @@
         "https://github.com/HarshaMatta/projNext/pull/14",
         "https://github.com/HarshaMatta/projNext/commit/c6bd85896d8c591aea5c04412b19ebc33615019f"
       ],
-      "updated_at": "2026-11-05T16:08:39.234942Z",
+      "updated_at": "2026-11-05T16:08:43.475064Z",
       "reviewer": null
     },
     "NX-021": {
