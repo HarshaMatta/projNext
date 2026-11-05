@@ -1,13 +1,15 @@
 {
   "tasks": {
     "test:auth": "deno test tests/auth_test.ts",
-    "check:auth": "deno check _shared/auth.ts tests/auth_test.ts",
-    "lint:auth": "deno lint _shared/auth.ts tests/auth_test.ts"
+    "check:auth": "deno check _shared/*.ts tests/*.ts",
+    "lint:auth": "deno lint _shared tests",
+    "test:auth:postgres": "deno test --allow-env=NEXT_AUTH_DATABASE_URL --allow-net=127.0.0.1 tests/postgres_auth_test.ts"
   },
   "compilerOptions": {
     "strict": true
   },
   "imports": {
-    "jose": "npm:jose@6.2.15"
+    "jose": "npm:jose@6.2.15",
+    "postgres": "npm:postgres@3.4.8"
   }
 }

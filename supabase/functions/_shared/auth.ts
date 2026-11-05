@@ -57,7 +57,11 @@ export interface DatabaseIdentity {
 }
 /** Production adapter must lock session/connection until callback completion and rollback on error. */
 export interface AuthTransaction {
-  lockSession(id: string): Promise<SessionRecord | null>;
+  lockSession(
+    id: string,
+    verifiedSubjectUserId: string,
+    verifiedClientId: string | null,
+  ): Promise<SessionRecord | null>;
   /** SET LOCAL next.subject from this verified argument before owner-only workspace SELECT; never use a caller account ID. */
   getWorkspaceOwnedBy(subjectUserId: string): Promise<WorkspaceRecord | null>;
   lockConnection(
@@ -271,7 +275,11 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
       return await store.transaction(async (tx) => {
         const time = now();
         if (identity.expiresAt <= time) deny("invalid_token", 401);
-        const session = await tx.lockSession(identity.sessionId);
+        const session = await tx.lockSession(
+          identity.sessionId,
+          identity.subjectUserId,
+          identity.clientId,
+        );
         if (
           !session || session.id !== identity.sessionId ||
           session.subjectUserId !== identity.subjectUserId ||
