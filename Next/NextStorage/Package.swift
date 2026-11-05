@@ -12,6 +12,6 @@ let package = Package(
     targets: [
         .target(name: "NextDomain"),
         .target(name: "NextStorage", dependencies: ["NextDomain", .product(name: "GRDB", package: "GRDB.swift")]),
-        .testTarget(name: "NextStorageTests", dependencies: ["NextDomain", "NextStorage", .product(name: "GRDB", package: "GRDB.swift")]),
+        .testTarget(name: "NextStorageTests", dependencies: ["NextDomain", "NextStorage", .product(name: "GRDB", package: "GRDB.swift")], resources: [.copy("Fixtures")]),
     ]
 )

@@ -1,0 +1,13 @@
+{
+  "sourceCommit": "2f054e88747ddc06ed97eec69d6d187d0c2f8411",
+  "contractCommit": "d83813abe67f2dbef66690645b242937b3c163a1",
+  "generatorCommand": "rtk proxy swift test --package-path /private/tmp/next-storage-v1-frozen/Next/NextStorage --scratch-path /private/tmp/next-v2-storage-build --filter generateFrozenV1",
+  "generatorResult": "exit 0; 1 test passed",
+  "hashes": {
+    "GenerateFrozenV1.swift.txt": "92f81438bbc11ac2271bf29ac08ab1c22eec95445a5c064c4e3549f156ca11d2",
+    "canonical-records.json": "76a34e70f1ef4bdb3b9d4f4e61a08ae6e9671814d61a8f70fd1cef62be4905f0",
+    "next-storage-v1-entities.json": "fe8ddf086371708b0dd91bfe2af34991bda58b1704731bf5255257c222716929",
+    "next-storage-v1-outbox.json": "50f9b132a8cad63276867b4533e4fe2e77c8fb8aaf11e44d6eed8a1bbfdd42fd",
+    "next-storage-v1.sqlite": "2a98b19a8577c57e92cf317b9a78d87093d156c108a64b073be9a8ec5b70d39f"
+  }
+}
