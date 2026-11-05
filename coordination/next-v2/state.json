@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 85,
+  "revision": 86,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -87,7 +87,8 @@
     "cc20bfed-a803-4c4c-87e3-0de777288a1f",
     "e80dc3d7-beff-479d-b535-1702e8f49146",
     "21618f5a-7c7c-4a92-bbf1-69a6c1a7b5d2",
-    "d7e661e0-b82d-4e4b-b10a-02d8f871932e"
+    "d7e661e0-b82d-4e4b-b10a-02d8f871932e",
+    "0abea2c4-de30-4de3-949a-72ca5befaa5b"
   ],
   "tasks": {
     "NX-000": {
@@ -173,11 +174,11 @@
       "reviewer": "HarshaMatta:v2-contract-reviewer-20261104"
     },
     "NX-006": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:gemini-flash-ci-01",
-      "lease_until": "2026-11-05T18:00:58.853239Z",
+      "lease_until": null,
       "branch": "gemini/nx-006-ci",
-      "next_action": "Submit completed verification PR #18 for review",
+      "next_action": "Reviewer: verify native runner receipts, contract validator and secret-free CI jobs, then merge",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/5",
@@ -186,9 +187,10 @@
         "https://github.com/HarshaMatta/projNext/commit/d7022c06e2705411947c0aa7c4d2a28969343cfe",
         "https://github.com/HarshaMatta/projNext/pull/8",
         "https://github.com/HarshaMatta/projNext/commit/e465d7a5b00eaef6b26bb8be3352be13881be308",
-        "https://github.com/HarshaMatta/projNext/pull/10"
+        "https://github.com/HarshaMatta/projNext/pull/10",
+        "https://github.com/HarshaMatta/projNext/pull/18"
       ],
-      "updated_at": "2026-11-05T14:00:58.853239Z",
+      "updated_at": "2026-11-05T14:01:07.734072Z",
       "reviewer": null
     },
     "NX-010": {
