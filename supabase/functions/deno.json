@@ -3,7 +3,7 @@
     "test:auth": "deno test tests/auth_test.ts",
     "check:auth": "deno check _shared/*.ts tests/*.ts",
     "lint:auth": "deno lint _shared tests",
-    "test:auth:postgres": "deno test --allow-env=NEXT_AUTH_DATABASE_URL --allow-net=127.0.0.1 tests/postgres_auth_test.ts"
+    "test:auth:postgres": "deno test --allow-env=NEXT_AUTH_DATABASE_URL --ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS --allow-net=127.0.0.1 --allow-read=tests/fixtures tests/postgres_auth_test.ts"
   },
   "compilerOptions": {
     "strict": true

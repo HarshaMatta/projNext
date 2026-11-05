@@ -11,3 +11,8 @@ CREATE TABLE auth.sessions (
 );
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
+
+-- Provider default-deny from Auth v2.197.0 migration
+-- https://github.com/supabase/auth/blob/v2.197.0/migrations/20240612123726_enable_rls_update_grants.up.sql
+ALTER TABLE auth.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth.sessions ENABLE ROW LEVEL SECURITY;

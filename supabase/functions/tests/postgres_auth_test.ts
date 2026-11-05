@@ -149,11 +149,53 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
   }
   async function step(name: string, body: () => Promise<void>) {
     await t.step(name, async () => {
-      await admin.unsafe(seed);
+      await admin.begin(async (sql) => {
+        await sql.unsafe(seed);
+      });
       await body();
+      for (const pool of pools) await cleanPool(pool);
     });
   }
   try {
+    await step(
+      "provider default-deny fails closed until explicit test-only policy setup",
+      async () => {
+        let called = false;
+        await denies(
+          async () =>
+            app.auth.withAuthorization(
+              await identity(),
+              { action: "owner" },
+              () => {
+                called = true;
+              },
+            ),
+          401,
+        );
+        equal(called, false);
+        // TEST FIXTURE ONLY. Production provider policy/grant setup is unconfigured.
+        await admin.unsafe(
+          `CREATE POLICY next_test_session_reader ON auth.sessions FOR SELECT TO next_auth_reader USING(true);
+        CREATE POLICY next_test_session_locker ON auth.sessions FOR UPDATE TO next_auth_reader USING(true) WITH CHECK(false);`,
+        );
+        try {
+          await admin.begin(async (raw) => {
+            const sql = raw as TransactionQuery;
+            await sql`SET LOCAL ROLE next_auth_reader`;
+            await sql`UPDATE auth.sessions SET id=id WHERE id=${OWNER}`;
+          });
+          throw new Error("Reader session UPDATE unexpectedly succeeded");
+        } catch (error) {
+          assert(
+            error instanceof postgres.PostgresError && error.code === "42501",
+          );
+        }
+        equal(
+          (await admin`SELECT count(*)::int count FROM auth.sessions`)[0].count,
+          3,
+        );
+      },
+    );
     await step(
       "two users derive isolated workspace and transaction-local least-privilege role",
       async () => {
@@ -448,6 +490,31 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
           release.release();
           await holder;
         }
+        await cleanPool(fast.pool);
+      },
+    );
+    await step(
+      "statement timeout rolls back callback changes and clears pooled context",
+      async () => {
+        const fast = gateway("auth-statement-timeout", 100);
+        await denies(
+          async () =>
+            fast.auth.withAuthorization(await identity("owner", fast), {
+              action: "owner",
+            }, async (_, tx) => {
+              assert(tx instanceof PostgresAuthTransaction);
+              await tx
+                .sql`UPDATE next_private.tasks SET title='timeout rollback' WHERE id='task-a'`;
+              await tx.sql`SELECT pg_sleep(0.3)`;
+            }),
+          503,
+        );
+        equal(
+          (await admin`SELECT title FROM next_private.tasks WHERE id='task-a'`)[
+            0
+          ].title,
+          "Synthetic A",
+        );
         await cleanPool(fast.pool);
       },
     );

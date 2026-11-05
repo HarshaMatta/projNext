@@ -3,18 +3,22 @@ on:
   pull_request:
     paths:
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'tools/check_next_v2_auth.py'
       - '.github/workflows/next-v2-auth.yml'
   push:
     branches: [main]
     paths:
       - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'tools/check_next_v2_auth.py'
       - '.github/workflows/next-v2-auth.yml'
 permissions:
   contents: read
 jobs:
   auth:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: supabase/functions
@@ -23,6 +27,18 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: '2.9.6'
-      - run: deno check --frozen _shared/auth.ts tests/auth_test.ts
-      - run: deno lint _shared/auth.ts tests/auth_test.ts
-      - run: deno test --frozen tests/auth_test.ts
+      - name: Fetch pinned disposable PostgreSQL engine
+        run: docker pull postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+      - name: Verify signed JWTs against real PostgreSQL transactions
+        working-directory: .
+        run: python3 -B tools/check_next_v2_auth.py --output-dir "${{ runner.temp }}/next-v2-auth"
+      - name: Retain synthetic authorization receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-v2-auth-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/next-v2-auth/*.json
+            ${{ runner.temp }}/next-v2-auth/*.log
+          if-no-files-found: error
+          retention-days: 7

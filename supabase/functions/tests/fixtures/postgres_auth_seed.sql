@@ -8,7 +8,6 @@ INSERT INTO auth.sessions(id,user_id,not_after,oauth_client_id) VALUES
  ('10000000-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111',now()+interval '1 hour',NULL),
  ('10000000-0000-4000-8000-000000000002','22222222-2222-4222-8222-222222222222',now()+interval '1 hour',NULL),
  ('20000000-0000-4000-8000-000000000001','11111111-1111-4111-8111-111111111111',now()+interval '1 hour','cccccccc-cccc-4ccc-8ccc-cccccccccccc');
-BEGIN;
 INSERT INTO next_private.accounts(user_id) SELECT id FROM auth.users;
 INSERT INTO next_private.workspaces(id,owner_user_id) VALUES
  ('workspace-a','11111111-1111-4111-8111-111111111111'),
@@ -31,4 +30,3 @@ INSERT INTO next_private.connections(workspace_id,id,provider,client_id,capabili
  ('workspace-a','connection-a','synthetic-uuid-provider','cccccccc-cccc-4ccc-8ccc-cccccccccccc',ARRAY['read','routine_write'],false);
 INSERT INTO next_private.connection_projects(workspace_id,connection_id,project_id) VALUES
  ('workspace-a','connection-a','project-a');
-COMMIT;

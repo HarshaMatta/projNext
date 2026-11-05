@@ -17,8 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d"
 
 
-def run(args, *, data=None, cwd=ROOT, env=None, timeout=120):
+def run(args, *, data=None, cwd=ROOT, env=None, timeout=120, log_path=None):
     result = subprocess.run(args, input=data, capture_output=True, cwd=cwd, env=env, timeout=timeout)
+    if log_path is not None:
+        log_path.write_bytes(result.stdout + result.stderr)
     if result.returncode:
         raise RuntimeError(f"{args[:3]} exited {result.returncode}: " + result.stdout.decode(errors="replace")[-12000:] + result.stderr.decode(errors="replace")[-12000:])
     return result.stdout + result.stderr
@@ -80,11 +82,11 @@ def main():
             "check": [deno, "check", "--frozen", "_shared/auth.ts", "_shared/postgres_auth.ts", "tests/auth_test.ts", "tests/postgres_auth_test.ts"],
             "lint": [deno, "lint", "_shared", "tests"],
             "unit": [deno, "test", "--frozen", "tests/auth_test.ts"],
-            "postgres": [deno, "test", "--frozen", "--allow-env=NEXT_AUTH_DATABASE_URL", "--allow-net=127.0.0.1", "--allow-read=tests/fixtures", "tests/postgres_auth_test.ts"],
+            "postgres": [deno, "test", "--frozen", "--allow-env=NEXT_AUTH_DATABASE_URL", "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS", "--allow-net=127.0.0.1", "--allow-read=tests/fixtures", "tests/postgres_auth_test.ts"],
         }
         report["logs"] = {}
         for name, command in commands.items():
-            log = run(command, cwd=functions, env=env)
+            log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
         report["server_version"] = sql(b"SHOW server_version;").decode().strip()
