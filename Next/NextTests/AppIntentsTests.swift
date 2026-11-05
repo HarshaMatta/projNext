@@ -239,4 +239,68 @@ final class AppIntentsTests: XCTestCase {
         await fulfillment(of: [expectation], timeout: 2)
         XCTAssertTrue(String(describing: result).localizedCaseInsensitiveContains("Nothing has been scheduled"))
     }
+
+    func testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask() async throws {
+        // Simulates a time-triggered Shortcut automation delivering explicit structured parameters
+        try await worker.createProjectFiles(named: "Routines")
+
+        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
+        intent.title = "Review daily priorities"
+        intent.projectTitle = "Routines"
+        intent.scheduledDate = "2026-11-05"
+        intent.scheduledTimeWindow = "09:00-09:30"
+
+        let result = try await intent.perform()
+        let createdEntity = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(createdEntity.title, "Review daily priorities")
+        XCTAssertEqual(createdEntity.project, "Routines")
+        XCTAssertEqual(createdEntity.status, "scheduled")
+        XCTAssertEqual(createdEntity.scheduledDate, "2026-11-05")
+        XCTAssertEqual(createdEntity.scheduledTimeWindow, "09:00-09:30")
+        XCTAssertFalse(createdEntity.isCompleted)
+
+        let projectURL = tempVaultURL
+            .appendingPathComponent("01_Projects", isDirectory: true)
+            .appendingPathComponent("Routines.tasks.md")
+        let contents = try await worker.readContents(of: projectURL)
+        XCTAssertTrue(contents.contains("Review daily priorities"))
+        XCTAssertTrue(contents.contains("[date: 2026-11-05]"))
+        XCTAssertTrue(contents.contains("[time: 09:00-09:30]"))
+        XCTAssertTrue(contents.contains("[status: scheduled]"))
+    }
+
+    func testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError() async throws {
+        // Simulates iOS/macOS locked device state where security-scoped bookmark or data protection prevents vault access
+        let lockedResolver = StaticBookmarkResolver(
+            result: .failure(NSError(
+                domain: NSCocoaErrorDomain,
+                code: NSFileReadNoPermissionError,
+                userInfo: [NSLocalizedDescriptionKey: "The file couldn’t be opened because the device is locked."]
+            ))
+        )
+        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: lockedResolver)
+        intent.title = "Background sync task"
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected missingBookmark error when device is locked")
+        } catch let error as TaskIntentError {
+            XCTAssertEqual(error, TaskIntentError.missingBookmark)
+            XCTAssertEqual(error.errorDescription, "The Next vault is not linked or accessible.")
+        }
+    }
+
+    func testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle() async throws {
+        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
+        intent.title = "   \n\t  "
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected invalidTaskTitle error for empty input")
+        } catch let error as TaskIntentError {
+            XCTAssertEqual(error, TaskIntentError.invalidTaskTitle)
+            XCTAssertEqual(error.errorDescription, "Task title cannot be empty.")
+        }
+    }
 }
