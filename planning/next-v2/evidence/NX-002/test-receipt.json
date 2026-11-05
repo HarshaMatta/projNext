@@ -1,0 +1,323 @@
+{
+  "task_id": "NX-002",
+  "timestamp": "2026-11-05T17:29:03.746231+00:00",
+  "started_at": "2026-11-05T17:29:03.089868+00:00",
+  "tested_sha": "f3ad3b56580297a6364b8816c13a200965ef7ed8",
+  "python_version": "3.14.5",
+  "platform": "macOS 27.0.1",
+  "suite": "tools.tests.test_mock_next_server",
+  "tests_run": 18,
+  "tests_passed": 18,
+  "tests_failed": 0,
+  "status": "PASSED",
+  "test_cases": [
+    "test_case_I01_identity_and_read",
+    "test_case_I02_confirmed_create",
+    "test_case_I03_denied_write",
+    "test_case_I04_update_and_complete",
+    "test_case_I05_exact_replay_idempotency",
+    "test_case_I06_key_mismatch_payload",
+    "test_case_I07_stale_revision_conflict",
+    "test_case_I08_lost_response_recovery",
+    "test_case_I09_scope_and_revocation",
+    "test_case_I10_context_boundary",
+    "test_case_I11_unshared_context_read_denial",
+    "test_case_M01_malformed_json_primitive_400",
+    "test_case_M02_null_data_payload_400",
+    "test_case_S01_scheduled_run_native_closed",
+    "test_case_S02_scheduled_deduplication",
+    "test_case_S03_offline_endpoint_visibility",
+    "test_case_S04_runs_cross_workspace_denial",
+    "test_case_S05_runs_mutation_key_mismatch"
+  ],
+  "execution_log": [
+    {
+      "name": "test_case_I01_identity_and_read",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.176890+00:00",
+      "details": {
+        "workspaceId": "ws-synthetic-01"
+      }
+    },
+    {
+      "name": "test_case_I02_confirmed_create",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.178122+00:00",
+      "details": {
+        "receiptId": "rcpt-86d9ef47f70c"
+      }
+    },
+    {
+      "name": "test_case_I03_denied_write",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.179114+00:00",
+      "details": {
+        "mutationId": "mut-denied-16e768",
+        "status": "blocked"
+      }
+    },
+    {
+      "name": "test_case_I04_update_and_complete",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.181226+00:00",
+      "details": {
+        "finalRevision": 3,
+        "status": "completed"
+      }
+    },
+    {
+      "name": "test_case_I05_exact_replay_idempotency",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.183145+00:00",
+      "details": {
+        "mutationId": "mut-replay-03b07d"
+      }
+    },
+    {
+      "name": "test_case_I06_key_mismatch_payload",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.184587+00:00",
+      "details": {
+        "mutationId": "mut-mismatch-e1222a"
+      }
+    },
+    {
+      "name": "test_case_I07_stale_revision_conflict",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.186618+00:00",
+      "details": {
+        "currentRevision": 2
+      }
+    },
+    {
+      "name": "test_case_I08_lost_response_recovery",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.188116+00:00",
+      "details": {
+        "recoveredReceipt": "rcpt-d42df47f393b"
+      }
+    },
+    {
+      "name": "test_case_I09_scope_and_revocation",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.190520+00:00",
+      "details": {
+        "enforcement": "verified"
+      }
+    },
+    {
+      "name": "test_case_I10_context_boundary",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.191996+00:00",
+      "details": {
+        "boundary": "fails_closed_verified"
+      }
+    },
+    {
+      "name": "test_case_I11_unshared_context_read_denial",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.193064+00:00",
+      "details": {
+        "contextScope": "private-unshared",
+        "enforcedStatus": 403
+      }
+    },
+    {
+      "name": "test_case_M01_malformed_json_primitive_400",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.195254+00:00",
+      "details": {
+        "testedPrimitives": [
+          "integer primitive",
+          "null primitive",
+          "array primitive",
+          "string primitive"
+        ]
+      }
+    },
+    {
+      "name": "test_case_M02_null_data_payload_400",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.196775+00:00",
+      "details": {
+        "mutationId": "mut-null-data-e93f64",
+        "enforcedStatus": 400
+      }
+    },
+    {
+      "name": "test_case_S01_scheduled_run_native_closed",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.224054+00:00",
+      "details": {
+        "nativeNextClosed": true,
+        "runId": "run-5738e5743948",
+        "receiptId": "rcpt-0e7d75671dd2"
+      }
+    },
+    {
+      "name": "test_case_S02_scheduled_deduplication",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.225791+00:00",
+      "details": {
+        "occurrenceKey": "sched-dedup-337add"
+      }
+    },
+    {
+      "name": "test_case_S03_offline_endpoint_visibility",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.226022+00:00",
+      "details": {
+        "errorVisibilityLogged": true,
+        "detectedError": "[Errno 61] Connection refused"
+      }
+    },
+    {
+      "name": "test_case_S04_runs_cross_workspace_denial",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.227290+00:00",
+      "details": {
+        "workspaceId": "ws-foreign-unauthorized",
+        "enforcedStatus": 403
+      }
+    },
+    {
+      "name": "test_case_S05_runs_mutation_key_mismatch",
+      "status": "PASSED",
+      "timestamp": "2026-11-05T17:29:03.228481+00:00",
+      "details": {
+        "mutationId": "mut-run-idemp-1a3086",
+        "enforcedStatus": 409
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "receiptId": "rcpt-86d9ef47f70c",
+      "mutationId": "mut-create-0f9fc4",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i02-3d15d6",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-1",
+      "sequence": 1,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "c0189f245d9fce0c4f24eea94c75989355a9c333bc0d6fcaab793c75a6f1e8d6"
+    },
+    {
+      "receiptId": "rcpt-36f0766f3c64",
+      "mutationId": "mut-create-703305",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i04-5e2e04",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-2",
+      "sequence": 2,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "6ba461a28855b5b29efe8ba6bbcbd5731d873c1e02330b2bab08ead1bea48d56"
+    },
+    {
+      "receiptId": "rcpt-95245e740467",
+      "mutationId": "mut-update-43819e",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "update_task",
+      "entityType": "task",
+      "entityId": "task-i04-5e2e04",
+      "beforeRevision": 1,
+      "afterRevision": 2,
+      "changeId": "chg-3",
+      "sequence": 3,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "5099cbb7993842793aa80f0a201f78920d6be2e15c2900bd672a2c269590b7b4"
+    },
+    {
+      "receiptId": "rcpt-a836aeff45c1",
+      "mutationId": "mut-complete-b420b6",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "complete_task",
+      "entityType": "task",
+      "entityId": "task-i04-5e2e04",
+      "beforeRevision": 2,
+      "afterRevision": 3,
+      "changeId": "chg-4",
+      "sequence": 4,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "dacb10ca432d64d236202f06912e4a6449cdbd1e931d62ac7270fa32b358817c"
+    },
+    {
+      "receiptId": "rcpt-5725a25e7653",
+      "mutationId": "mut-replay-03b07d",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i05-9a4c7c",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-5",
+      "sequence": 5,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "dd4c0245456b309205f39bf459e4aa6efef8b7308fcf5c162b1dfdc5c86504e4"
+    },
+    {
+      "receiptId": "rcpt-d42df47f393b",
+      "mutationId": "mut-drop-927b20",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-i08-0d2b5a",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-9",
+      "sequence": 9,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "e3a3d0bfed4f1f3aebe68d2203e2a682416149fec8257e884e9c42f234ff73fa"
+    },
+    {
+      "receiptId": "rcpt-adde668ee834",
+      "mutationId": "mut-ctx-ok-d2934a",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-ctx-ok-1855d2",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-10",
+      "sequence": 10,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "82fff178644a563b0aa0c32d48d54444611191005d771c64bae76508d62311a2"
+    },
+    {
+      "receiptId": "rcpt-0e7d75671dd2",
+      "mutationId": "mut-run-6fb9415ea39a",
+      "workspaceId": "ws-synthetic-01",
+      "actorId": "actor-chatgpt-01",
+      "action": "create_task",
+      "entityType": "task",
+      "entityId": "task-sync-1191a71a",
+      "beforeRevision": 0,
+      "afterRevision": 1,
+      "changeId": "chg-11",
+      "sequence": 11,
+      "committedAt": "2026-11-05T17:29:03Z",
+      "outcome": "applied",
+      "payloadSha256": "04438a8aebdddd59cdc067e3946f5cf8ea8183dcae52db97534beae6a7fb5e08"
+    }
+  ]
+}
