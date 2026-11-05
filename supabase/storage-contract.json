@@ -1,0 +1,958 @@
+{
+  "Project": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "title": {
+      "storage": "t.title",
+      "retention": "purge-scoped content"
+    },
+    "notesMarkdown": {
+      "storage": "t.notes_markdown",
+      "retention": "purge-scoped content"
+    },
+    "palette": {
+      "storage": "t.palette",
+      "retention": "purge-scoped content"
+    },
+    "purgeAfter": {
+      "storage": "e.purge_after",
+      "retention": "purge-scoped content"
+    }
+  },
+  "Task": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "projectId": {
+      "storage": "t.project_id",
+      "retention": "purge-scoped content"
+    },
+    "parentId": {
+      "storage": "t.parent_id",
+      "retention": "purge-scoped content"
+    },
+    "sortKey": {
+      "storage": "t.sort_key",
+      "retention": "purge-scoped content"
+    },
+    "title": {
+      "storage": "t.title",
+      "retention": "purge-scoped content"
+    },
+    "descriptionMarkdown": {
+      "storage": "t.description_markdown",
+      "retention": "purge-scoped content"
+    },
+    "status": {
+      "storage": "t.status",
+      "retention": "purge-scoped content"
+    },
+    "completedAt": {
+      "storage": "t.completed_at",
+      "retention": "purge-scoped content"
+    },
+    "due": {
+      "storage": "CASE t.due_kind WHEN 'date' THEN jsonb_build_object('kind','date','date',t.due_date) WHEN 'instant' THEN jsonb_build_object('kind','instant','at',t.due_at) ELSE NULL END",
+      "retention": "purge-scoped content"
+    },
+    "priority": {
+      "storage": "t.priority",
+      "retention": "purge-scoped content"
+    },
+    "estimateSeconds": {
+      "storage": "t.estimate_seconds",
+      "retention": "purge-scoped content"
+    },
+    "spentSeconds": {
+      "storage": "t.spent_seconds",
+      "retention": "purge-scoped content"
+    },
+    "tags": {
+      "storage": "t.tags",
+      "retention": "purge-scoped content"
+    },
+    "links": {
+      "storage": "t.links",
+      "retention": "purge-scoped content"
+    },
+    "recurrence": {
+      "storage": "CASE t.recurrence_kind WHEN 'linked' THEN jsonb_build_object('kind','linked','ruleId',t.rule_id,'occurrenceKey',t.occurrence_key,'occurrenceIndex',t.occurrence_index) WHEN 'legacy_unlinked' THEN jsonb_build_object('kind','legacy_unlinked','frequency',t.legacy_frequency,'anchor',t.legacy_anchor,'timeZoneId',t.legacy_time_zone_id) ELSE NULL END",
+      "retention": "purge-scoped content"
+    },
+    "fieldStates": {
+      "storage": "coalesce((SELECT jsonb_agg(jsonb_build_object('field',f.field,'lastWriterKind',f.last_writer_kind,'lastMutationId',f.last_mutation_id,'protected',f.protected,'protectedAt',f.protected_at) ORDER BY f.field) FROM next_private.field_states f WHERE f.workspace_id=t.workspace_id AND f.task_id=t.id),'[]'::jsonb)",
+      "retention": "purge-scoped content"
+    },
+    "purgeAfter": {
+      "storage": "e.purge_after",
+      "retention": "purge-scoped content"
+    }
+  },
+  "WorkSession": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "taskId": {
+      "storage": "t.task_id",
+      "retention": "purge-scoped content"
+    },
+    "timing": {
+      "storage": "CASE t.timing_kind WHEN 'resolved' THEN jsonb_build_object('kind','resolved','startAt',t.start_at,'endAt',t.end_at,'timeZoneId',t.time_zone_id) ELSE jsonb_build_object('kind','legacy_local_unresolved','localDate',t.local_date,'startMinute',t.start_minute,'endMinute',t.end_minute,'timeZoneId',t.time_zone_id) END",
+      "retention": "purge-scoped content"
+    },
+    "purgeAfter": {
+      "storage": "e.purge_after",
+      "retention": "purge-scoped content"
+    }
+  },
+  "SourceReference": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "entityType": {
+      "storage": "t.target_entity_type",
+      "retention": "purge-scoped content"
+    },
+    "entityId": {
+      "storage": "t.target_entity_id",
+      "retention": "purge-scoped content"
+    },
+    "provider": {
+      "storage": "t.provider",
+      "retention": "purge-scoped content"
+    },
+    "sourceAccountId": {
+      "storage": "t.source_account_id",
+      "retention": "purge-scoped content"
+    },
+    "sourceContainerId": {
+      "storage": "t.source_container_id",
+      "retention": "purge-scoped content"
+    },
+    "sourceItemId": {
+      "storage": "t.source_item_id",
+      "retention": "purge-scoped content"
+    },
+    "url": {
+      "storage": "t.url",
+      "retention": "purge-scoped content"
+    },
+    "observedAt": {
+      "storage": "t.observed_at",
+      "retention": "purge-scoped content"
+    },
+    "purgeAfter": {
+      "storage": "e.purge_after",
+      "retention": "purge-scoped content"
+    }
+  },
+  "RecurrenceRule": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "frequency": {
+      "storage": "t.frequency",
+      "retention": "purge-scoped content"
+    },
+    "interval": {
+      "storage": "t.interval_count",
+      "retention": "purge-scoped content"
+    },
+    "anchor": {
+      "storage": "t.anchor",
+      "retention": "purge-scoped content"
+    },
+    "timeZoneId": {
+      "storage": "t.time_zone_id",
+      "retention": "purge-scoped content"
+    },
+    "purgeAfter": {
+      "storage": "e.purge_after",
+      "retention": "purge-scoped content"
+    },
+    "anchorLocalDate": {
+      "storage": "t.anchor_local_date",
+      "retention": "purge-scoped content"
+    },
+    "anchorDayOfMonth": {
+      "storage": "t.anchor_day_of_month",
+      "retention": "purge-scoped content"
+    },
+    "editPolicy": {
+      "storage": "t.edit_policy",
+      "retention": "purge-scoped content"
+    },
+    "monthEndPolicy": {
+      "storage": "t.month_end_policy",
+      "retention": "purge-scoped content"
+    },
+    "dstGapPolicy": {
+      "storage": "t.dst_gap_policy",
+      "retention": "purge-scoped content"
+    },
+    "dstFoldPolicy": {
+      "storage": "t.dst_fold_policy",
+      "retention": "purge-scoped content"
+    },
+    "template": {
+      "storage": "t.template",
+      "retention": "purge-scoped content"
+    }
+  },
+  "Connection": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "provider": {
+      "storage": "t.provider",
+      "retention": "purge-scoped content"
+    },
+    "clientId": {
+      "storage": "t.client_id",
+      "retention": "purge-scoped content"
+    },
+    "grant": {
+      "storage": "jsonb_build_object('capabilities',t.capabilities,'projects',jsonb_build_object('projectIds',coalesce((SELECT jsonb_agg(p.project_id ORDER BY p.project_id) FROM next_private.connection_projects p WHERE p.workspace_id=t.workspace_id AND p.connection_id=t.id),'[]'::jsonb),'includeInbox',t.include_inbox))",
+      "retention": "purge-scoped content"
+    },
+    "grantVersion": {
+      "storage": "t.grant_version",
+      "retention": "purge-scoped content"
+    },
+    "status": {
+      "storage": "t.status",
+      "retention": "purge-scoped content"
+    },
+    "revokedAt": {
+      "storage": "t.revoked_at",
+      "retention": "purge-scoped content"
+    },
+    "schedule": {
+      "storage": "t.schedule",
+      "retention": "purge-scoped content"
+    }
+  },
+  "EffectPlan": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "effects": {
+      "storage": "t.effects",
+      "retention": "purge-scoped content"
+    },
+    "payloadSha256": {
+      "storage": "t.payload_sha256",
+      "retention": "purge-scoped content"
+    },
+    "origin": {
+      "storage": "t.origin",
+      "retention": "purge-scoped content"
+    },
+    "connectionId": {
+      "storage": "t.connection_id",
+      "retention": "purge-scoped content"
+    },
+    "runId": {
+      "storage": "t.run_id",
+      "retention": "purge-scoped content"
+    },
+    "requiresReview": {
+      "storage": "t.requires_review",
+      "retention": "purge-scoped content"
+    },
+    "reviewReasons": {
+      "storage": "t.review_reasons",
+      "retention": "purge-scoped content"
+    },
+    "proposalId": {
+      "storage": "(SELECT p.id FROM next_private.proposals p WHERE p.workspace_id=t.workspace_id AND p.plan_id=t.id)",
+      "retention": "purge-scoped content"
+    },
+    "status": {
+      "storage": "t.status",
+      "retention": "purge-scoped content"
+    },
+    "targetEntityIds": {
+      "storage": "(SELECT jsonb_agg(p.target_id ORDER BY p.target_id) FROM next_private.plan_targets p WHERE p.workspace_id=t.workspace_id AND p.plan_id=t.id)",
+      "retention": "purge-scoped content"
+    }
+  },
+  "Proposal": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "planId": {
+      "storage": "t.plan_id",
+      "retention": "purge-scoped content"
+    },
+    "payloadSha256": {
+      "storage": "t.payload_sha256",
+      "retention": "purge-scoped content"
+    },
+    "targetEntityIds": {
+      "storage": "(SELECT jsonb_agg(p.target_id ORDER BY p.target_id) FROM next_private.plan_targets p WHERE p.workspace_id=t.workspace_id AND p.plan_id=t.plan_id)",
+      "retention": "purge-scoped content"
+    },
+    "sourceReferenceIds": {
+      "storage": "coalesce((SELECT jsonb_agg(p.source_id ORDER BY p.source_id) FROM next_private.proposal_sources p WHERE p.workspace_id=t.workspace_id AND p.proposal_id=t.id),'[]'::jsonb)",
+      "retention": "purge-scoped content"
+    },
+    "status": {
+      "storage": "t.status",
+      "retention": "purge-scoped content"
+    },
+    "reviewReasons": {
+      "storage": "t.review_reasons",
+      "retention": "purge-scoped content"
+    },
+    "decisionAt": {
+      "storage": "t.decision_at",
+      "retention": "purge-scoped content"
+    },
+    "approvedByUserId": {
+      "storage": "t.approved_by_user_id",
+      "retention": "purge-scoped content"
+    }
+  },
+  "Run": {
+    "id": {
+      "storage": "e.id",
+      "retention": "lifetime identity"
+    },
+    "workspaceId": {
+      "storage": "e.workspace_id",
+      "retention": "lifetime identity"
+    },
+    "revision": {
+      "storage": "e.revision",
+      "retention": "lifetime identity"
+    },
+    "createdAt": {
+      "storage": "e.created_at",
+      "retention": "purge-scoped content"
+    },
+    "updatedAt": {
+      "storage": "e.updated_at",
+      "retention": "purge-scoped content"
+    },
+    "deletedAt": {
+      "storage": "e.deleted_at",
+      "retention": "lifetime identity"
+    },
+    "connectionId": {
+      "storage": "t.connection_id",
+      "retention": "purge-scoped content"
+    },
+    "occurrenceKey": {
+      "storage": "t.occurrence_key",
+      "retention": "purge-scoped content"
+    },
+    "scheduledFor": {
+      "storage": "t.scheduled_for",
+      "retention": "purge-scoped content"
+    },
+    "startedAt": {
+      "storage": "t.started_at",
+      "retention": "purge-scoped content"
+    },
+    "finishedAt": {
+      "storage": "t.finished_at",
+      "retention": "purge-scoped content"
+    },
+    "status": {
+      "storage": "t.status",
+      "retention": "purge-scoped content"
+    },
+    "effectPlanId": {
+      "storage": "t.effect_plan_id",
+      "retention": "purge-scoped content"
+    },
+    "counts": {
+      "storage": "jsonb_build_object('observed',t.observed,'applied',t.applied,'proposed',t.proposed,'rejected',t.rejected)",
+      "retention": "purge-scoped content"
+    },
+    "errorCode": {
+      "storage": "t.error_code",
+      "retention": "purge-scoped content"
+    },
+    "sourceHealth": {
+      "storage": "t.source_health",
+      "retention": "purge-scoped content"
+    }
+  },
+  "ImportPreview": {
+    "importSessionId": {
+      "storage": "import_sessions.id",
+      "retention": "purge-scoped preparation"
+    },
+    "workspaceId": {
+      "storage": "import_sessions.workspace_id",
+      "retention": "purge-scoped preparation"
+    },
+    "revision": {
+      "storage": "entities.revision",
+      "retention": "purge-scoped preparation"
+    },
+    "manifestSha256": {
+      "storage": "import_sessions.manifest_sha256",
+      "retention": "purge-scoped preparation"
+    },
+    "previewSha256": {
+      "storage": "import_sessions.preview_sha256",
+      "retention": "purge-scoped preparation"
+    },
+    "entityIds": {
+      "storage": "derive unique request.records[].entityId from preview_payload; never create live entities",
+      "retention": "purge-scoped preparation"
+    },
+    "exceptions": {
+      "storage": "import_sessions.exceptions",
+      "retention": "purge-scoped preparation"
+    },
+    "readyToCommit": {
+      "storage": "import_sessions.ready_to_commit; requires preview_payload",
+      "retention": "purge-scoped preparation"
+    },
+    "expiresAt": {
+      "storage": "import_sessions.expires_at",
+      "retention": "purge-scoped preparation"
+    }
+  },
+  "MutationReceipt": {
+    "receiptId": {
+      "storage": "mutation_receipts.receipt_id",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "mutationId": {
+      "storage": "mutation_receipts.mutation_id",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "workspaceId": {
+      "storage": "mutation_receipts.workspace_id",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "actorId": {
+      "storage": "mutation_receipts.actor_id",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "action": {
+      "storage": "mutation_receipts.action",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "entityType": {
+      "storage": "mutation_receipts.entity_type",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "entityId": {
+      "storage": "mutation_receipts.entity_id",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "beforeRevision": {
+      "storage": "mutation_receipts.before_revision",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "afterRevision": {
+      "storage": "mutation_receipts.after_revision",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "changeId": {
+      "storage": "mutation_receipts.change_id",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "sequence": {
+      "storage": "mutation_receipts.sequence",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "committedAt": {
+      "storage": "mutation_receipts.committed_at",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "outcome": {
+      "storage": "mutation_receipts.outcome",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    },
+    "payloadSha256": {
+      "storage": "mutation_receipts.payload_sha256",
+      "retention": "lifetime minimal replay metadata; no plaintext"
+    }
+  },
+  "Workspace": {
+    "id": {
+      "storage": "workspaces.id",
+      "retention": "account lifetime"
+    },
+    "ownerUserId": {
+      "storage": "workspaces.owner_user_id",
+      "retention": "account lifetime"
+    },
+    "kind": {
+      "storage": "constant personal",
+      "retention": "account lifetime"
+    },
+    "createdAt": {
+      "storage": "workspaces.created_at",
+      "retention": "account lifetime"
+    }
+  },
+  "FieldState": {
+    "field": {
+      "storage": "field_states.field",
+      "retention": "durable until task purge; independent of history"
+    },
+    "lastWriterKind": {
+      "storage": "field_states.last_writer_kind",
+      "retention": "durable until task purge; independent of history"
+    },
+    "lastMutationId": {
+      "storage": "field_states.last_mutation_id",
+      "retention": "durable until task purge; independent of history"
+    },
+    "protected": {
+      "storage": "field_states.protected",
+      "retention": "durable until task purge; independent of history"
+    },
+    "protectedAt": {
+      "storage": "field_states.protected_at",
+      "retention": "durable until task purge; independent of history"
+    }
+  },
+  "HistoryEntry": {
+    "id": {
+      "storage": "task_history.id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "entityId": {
+      "storage": "task_id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "workspaceId": {
+      "storage": "task_history.workspace_id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "actorId": {
+      "storage": "task_history.actor_id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "actorKind": {
+      "storage": "task_history.actor_kind",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "changedAt": {
+      "storage": "changed_at",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "beforeRevision": {
+      "storage": "task_history.before_revision",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "afterRevision": {
+      "storage": "task_history.after_revision",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "changedFields": {
+      "storage": "task_history.changed_fields",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "record": {
+      "storage": "task_history.record",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    }
+  },
+  "ChangeEvent": {
+    "changeId": {
+      "storage": "change_events.change_id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "workspaceId": {
+      "storage": "change_events.workspace_id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "sequence": {
+      "storage": "change_events.sequence",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "entityType": {
+      "storage": "join entities.entity_type",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "entityId": {
+      "storage": "change_events.entity_id",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "revision": {
+      "storage": "change_events.revision",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "kind": {
+      "storage": "change_events.kind",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    },
+    "record": {
+      "storage": "change_events.record",
+      "retention": "90 days maximum; scrub content at linked entity purge"
+    }
+  },
+  "MinimalTombstone": {
+    "id": {
+      "storage": "entities.id",
+      "retention": "lifetime minimal identity; no plaintext"
+    },
+    "workspaceId": {
+      "storage": "entities.workspace_id",
+      "retention": "lifetime minimal identity; no plaintext"
+    },
+    "entityType": {
+      "storage": "entity_type",
+      "retention": "lifetime minimal identity; no plaintext"
+    },
+    "revision": {
+      "storage": "entities.revision",
+      "retention": "lifetime minimal identity; no plaintext"
+    },
+    "deletedAt": {
+      "storage": "entities.deleted_at",
+      "retention": "lifetime minimal identity; no plaintext"
+    },
+    "purgedAt": {
+      "storage": "entities.purged_at",
+      "retention": "lifetime minimal identity; no plaintext"
+    },
+    "scopeProjectIds": {
+      "storage": "entity_project_scopes.project_id ordered set",
+      "retention": "lifetime minimal identity; no plaintext"
+    }
+  },
+  "Principal": {
+    "kind": {
+      "storage": "derived by verified JWT/session/current connection and workspace transaction; kind",
+      "retention": "request context only"
+    },
+    "subjectUserId": {
+      "storage": "derived by verified JWT/session/current connection and workspace transaction; subjectUserId",
+      "retention": "request context only"
+    },
+    "workspaceId": {
+      "storage": "derived by verified JWT/session/current connection and workspace transaction; workspaceId",
+      "retention": "request context only"
+    },
+    "connectionId": {
+      "storage": "derived by verified JWT/session/current connection and workspace transaction; connectionId",
+      "retention": "request context only"
+    },
+    "clientId": {
+      "storage": "derived by verified JWT/session/current connection and workspace transaction; clientId",
+      "retention": "request context only"
+    },
+    "actorId": {
+      "storage": "derived by verified JWT/session/current connection and workspace transaction; actorId",
+      "retention": "request context only"
+    }
+  },
+  "Profile": {
+    "principal": {
+      "storage": "derived Principal",
+      "retention": "request context only"
+    },
+    "workspace": {
+      "storage": "workspaces joined by verified owner subject",
+      "retention": "account lifetime"
+    }
+  },
+  "ImportRecordEvidence": {
+    "importSessionId": {
+      "storage": "import_evidence.evidence.importSessionId (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "sourceContainerId": {
+      "storage": "import_evidence.evidence.sourceContainerId (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "sourceRecordId": {
+      "storage": "import_evidence.evidence.sourceRecordId (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "entityId": {
+      "storage": "import_evidence.evidence.entityId (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "sourceRelativePath": {
+      "storage": "import_evidence.evidence.sourceRelativePath (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "sourceLineNumber": {
+      "storage": "import_evidence.evidence.sourceLineNumber (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "sourceFileSha256": {
+      "storage": "import_evidence.evidence.sourceFileSha256 (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "sourceLineSha256": {
+      "storage": "import_evidence.evidence.sourceLineSha256 (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "rawArtifactRef": {
+      "storage": "import_evidence.evidence.rawArtifactRef (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "rawLine": {
+      "storage": "import_evidence.evidence.rawLine (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "originalStableId": {
+      "storage": "import_evidence.evidence.originalStableId (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "checkboxCompleted": {
+      "storage": "import_evidence.evidence.checkboxCompleted (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "explicitStatus": {
+      "storage": "import_evidence.evidence.explicitStatus (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "warnings": {
+      "storage": "import_evidence.evidence.warnings (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    },
+    "observedFileModifiedAt": {
+      "storage": "import_evidence.evidence.observedFileModifiedAt (full frozen JSON object); draft copy in preview_payload.request.sourceEvidence",
+      "retention": "purge-scoped linked content"
+    }
+  },
+  "LegacyImportRequest": {
+    "mutationId": {
+      "storage": "import_sessions.preview_payload.request.mutationId (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "importSessionId": {
+      "storage": "import_sessions.preview_payload.request.importSessionId (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "workspaceId": {
+      "storage": "import_sessions.preview_payload.request.workspaceId (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "sourceContainerId": {
+      "storage": "import_sessions.preview_payload.request.sourceContainerId (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "manifestSha256": {
+      "storage": "import_sessions.preview_payload.request.manifestSha256 (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "records": {
+      "storage": "import_sessions.preview_payload.request.records (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "sourceEvidence": {
+      "storage": "import_sessions.preview_payload.request.sourceEvidence (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "exceptions": {
+      "storage": "import_sessions.preview_payload.request.exceptions (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    }
+  },
+  "RecurrenceTemplate": {
+    "taskData": {
+      "storage": "recurrence_rules.template.taskData (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "sessions": {
+      "storage": "recurrence_rules.template.sessions (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    }
+  },
+  "RunSchedule": {
+    "owner": {
+      "storage": "connections.schedule.owner (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "timeZoneId": {
+      "storage": "connections.schedule.timeZoneId (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "localWindows": {
+      "storage": "connections.schedule.localWindows (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "enabled": {
+      "storage": "connections.schedule.enabled (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    },
+    "missedRunPolicy": {
+      "storage": "connections.schedule.missedRunPolicy (full frozen JSON; service validates nested schema)",
+      "retention": "purge-scoped content"
+    }
+  }
+}
