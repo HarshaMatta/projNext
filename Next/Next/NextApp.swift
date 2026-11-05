@@ -20,8 +20,8 @@ struct NextApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { rootContent }
         #if os(macOS)
+        WindowGroup { rootContent }
         .commands {
             if route == .normal {
                 NextMacCommands(store: workspaceStore, appearanceController: appearanceController, selectedTab: $selectedTab)
@@ -42,6 +42,8 @@ struct NextApp: App {
                 MenuBarExtraContentView(workspaceStore: workspaceStore).locationThemed()
             }
         }.menuBarExtraStyle(.window)
+        #else
+        WindowGroup { rootContent }
         #endif
     }
 
