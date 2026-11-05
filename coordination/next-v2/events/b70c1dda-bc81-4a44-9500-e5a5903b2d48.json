@@ -1,0 +1,13 @@
+{
+  "id": "b70c1dda-bc81-4a44-9500-e5a5903b2d48",
+  "task": "NX-010",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-sol-schema",
+  "branch": "codex/next-v2-schema-completion",
+  "next_action": "Preserve e8a2e9c; finish preview persistence and NOWAIT association guard with real PostgreSQL restore evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T06:42:59.455266Z",
+  "revision": 65
+}
