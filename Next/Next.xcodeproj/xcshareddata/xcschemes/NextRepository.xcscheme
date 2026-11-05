@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2710" version="1.7">
+  <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+    <BuildActionEntries>
+      <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="YES">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="3A9C00B22FDCA67C000BCF59" BuildableName="Next.app" BlueprintName="Next" ReferencedContainer="container:Next.xcodeproj" />
+      </BuildActionEntry>
+      <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="YES">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B20000000000000000000064" BuildableName="NextRepositoryTests.xctest" BlueprintName="NextRepositoryTests" ReferencedContainer="container:Next.xcodeproj" />
+      </BuildActionEntry>
+      <BuildActionEntry buildForTesting="YES" buildForRunning="NO" buildForProfiling="NO" buildForArchiving="NO" buildForAnalyzing="YES">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B200000000000000000000C8" BuildableName="NextRepositoryUITests.xctest" BlueprintName="NextRepositoryUITests" ReferencedContainer="container:Next.xcodeproj" />
+      </BuildActionEntry>
+    </BuildActionEntries>
+  </BuildAction>
+  <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.PosixSpawn" shouldUseLaunchSchemeArgsEnv="YES">
+    <Testables>
+      <TestableReference skipped="NO" parallelizable="NO">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B20000000000000000000064" BuildableName="NextRepositoryTests.xctest" BlueprintName="NextRepositoryTests" ReferencedContainer="container:Next.xcodeproj" />
+      </TestableReference>
+      <TestableReference skipped="NO" parallelizable="NO">
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B200000000000000000000C8" BuildableName="NextRepositoryUITests.xctest" BlueprintName="NextRepositoryUITests" ReferencedContainer="container:Next.xcodeproj" />
+      </TestableReference>
+    </Testables>
+    <MacroExpansion>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="3A9C00B22FDCA67C000BCF59" BuildableName="Next.app" BlueprintName="Next" ReferencedContainer="container:Next.xcodeproj" />
+    </MacroExpansion>
+  </TestAction>
+</Scheme>

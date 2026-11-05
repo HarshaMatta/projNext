@@ -1,0 +1,42 @@
+{
+  "started": "2026-11-05T16:33:04.516773+00:00",
+  "selected_checks": [
+    "ios-test-build"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "generic/platform=iOS Simulator",
+        "-derivedDataPath",
+        "/private/tmp/next-nx020-compile-b/build/ios",
+        "-resultBundlePath",
+        "/private/tmp/next-nx020-compile-c/artifacts/ios-test-build.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "build-for-testing"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 26.46,
+      "log": "/private/tmp/next-nx020-compile-c/artifacts/ios-test-build.log",
+      "name": "ios-test-build",
+      "passed": true,
+      "xcresult": "/private/tmp/next-nx020-compile-c/artifacts/ios-test-build.xcresult"
+    }
+  ],
+  "ios_derived_data": "/private/tmp/next-nx020-compile-b/build/ios",
+  "scope": "Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.",
+  "source_sha": "239fb4d50c2d53a7350b623a5f3f7e58bc34645a",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "exit_code": 0,
+  "completed": "2026-11-05T16:33:31.334507+00:00"
+}

@@ -92,6 +92,17 @@ public actor SQLiteRepository: TaskRepository {
         }
     }
 
+    /// Atomic bootstrap for caller-owned disposable workspaces; reopened drafts/outbox are never replaced.
+    public func seedIfEmpty(_ records: [DomainRecord]) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            guard state.entities.isEmpty, state.identities.isEmpty, state.outbox.isEmpty else { return }
+            try state.cache(records)
+            try Self.save(state, db: db)
+        }
+    }
+
     @discardableResult public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
