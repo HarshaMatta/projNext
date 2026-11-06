@@ -1,0 +1,13 @@
+{
+  "id": "816fd6c9-548b-475a-974a-1a2f65c860a1",
+  "task": "NX-023",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": "codex/next-v2-task-ui",
+  "next_action": "Read contracts and submit PR1 local action group architecture packet before editing",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T19:39:38.904651Z",
+  "revision": 130
+}
