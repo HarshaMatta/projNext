@@ -1,0 +1,17 @@
+{
+  "tested_source_sha": "fd33e53af7fd82cf248aff396ca3fef3fc4e9be3",
+  "base_sha": "d1c23f193a84c71c49c0a631db0f09e8df4272de",
+  "tested_trees": {
+    "Next/NextStorage": "7000fd9f30006c1079ad914b4b13139ae517c9de",
+    "Next/Next": "c54443502857530bd3a4d3cc8fcc99231e8d781b",
+    "Next/NextRepositoryTests": "879b2559894d8231a171a6125467bd9c5bae59bd",
+    "Next/NextRepositoryUITests": "650835e563813162c4be831df8c6cdb746fcdd58",
+    "Next/Next.xcodeproj": "25530bc5a5548b0c012fb8ae99fd7969df2b74ed",
+    "Next/nextWidget": "2ad90684ce054b88feb7c1d306f88a7977929753"
+  },
+  "v1_v3_migration_bodies_identical_to": "c0e087b6f0321dc12e473525c3e694e6e8188e05",
+  "raw_result_bundle": "/private/tmp/next-nx023-pr1-guard-final/artifacts/ios-test-build.xcresult",
+  "bundle_tree_sha256": "5bc2f0cc040e4d1b6c703516f5c6eace805f23c3afa3d4494362b3bc5dceb48d",
+  "scope": "PR1 local repository/storage capability only; NX-023 incomplete, UI PR2 held for integration gate",
+  "superseded_pass_source": "7e820af4fa384767bed9946cb4a0f1e7f016a8e5"
+}

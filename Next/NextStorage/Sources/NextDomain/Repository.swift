@@ -72,6 +72,7 @@ public struct RepositorySnapshot: Equatable, Sendable {
     public let binding: WorkspaceBinding
     public let entities: [CachedEntity]
     public let outbox: [OutboxItem]
+    public let actionGroups: [TaskUIActionJournal]
     public func entity(_ id: DomainID) -> CachedEntity? { entities.first { $0.id == id } }
     public func pendingState(for id: DomainID) -> OutboxState? {
         outbox.first { item in

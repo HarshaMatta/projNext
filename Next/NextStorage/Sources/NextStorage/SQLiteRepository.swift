@@ -3,7 +3,7 @@ import GRDB
 import NextDomain
 
 /// A caller-selected, single-account/workspace cache. No default app/vault path or network client.
-public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
+public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIActionRepository {
     private let database: DatabaseQueue
     private let binding: WorkspaceBinding
 
@@ -14,7 +14,8 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
     // Internal failure seam runs inside the migration transaction, never in a production caller flow.
     init(databaseURL: URL, binding: WorkspaceBinding,
          afterV2Backfill: (@Sendable (Database) throws -> Void)?,
-         afterV3Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
+         afterV3Schema: (@Sendable (Database) throws -> Void)? = nil,
+         afterV4Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
         guard databaseURL.isFileURL, !databaseURL.hasDirectoryPath else { throw RepositoryError.invalidValue("database URL") }
         var configuration = Configuration(); configuration.busyMode = .timeout(5)
         let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
@@ -95,6 +96,24 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
                 """)
             try afterV3Schema?(db)
         }
+        migrator.registerMigration("next_storage_v4") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_ui_action (
+                    operation_id TEXT PRIMARY KEY, status TEXT NOT NULL, confirmation_sha256 TEXT NOT NULL, payload BLOB NOT NULL
+                );
+                CREATE TABLE next_ui_action_affected (
+                    operation_id TEXT NOT NULL REFERENCES next_ui_action(operation_id), entity_id TEXT NOT NULL REFERENCES next_identity(id),
+                    PRIMARY KEY(operation_id, entity_id)
+                );
+                CREATE INDEX next_ui_action_affected_entity ON next_ui_action_affected(entity_id);
+                CREATE TABLE next_ui_action_scope (
+                    operation_id TEXT NOT NULL REFERENCES next_ui_action(operation_id), scope_key TEXT NOT NULL,
+                    PRIMARY KEY(operation_id, scope_key)
+                );
+                CREATE INDEX next_ui_action_scope_key ON next_ui_action_scope(scope_key);
+                """)
+            try afterV4Schema?(db)
+        }
         try migrator.migrate(database)
         try database.write { db in
             if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_binding") == 0 {
@@ -146,6 +165,44 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
         try database.write { db in
             var candidate = try Self.load(db, binding: binding)
             try candidate.transition(entryId, to: state, error: error); try Self.save(candidate, db: db)
+        }
+    }
+
+    public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) throws -> OutboxItem {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let result = try state.stageGuarded(request, entryId: entryId, createdAt: createdAt, guarding: guardValue); try Self.save(state, db: db); return result
+        }
+    }
+    public func preview(_ action: TaskUIAction) throws -> TaskUIActionPreview {
+        let binding = binding
+        return try database.read { db in try Self.load(db, binding: binding).previewAction(action) }
+    }
+    public func commit(_ preview: TaskUIActionPreview, operationId: LocalTaskOperationID) throws -> TaskUIActionJournal {
+        try commitAction(preview, operationId: operationId)
+    }
+    // Failure seam runs after every journal/index write, inside the same transaction.
+    func commitAction(_ preview: TaskUIActionPreview, operationId: LocalTaskOperationID,
+                      afterSave: (@Sendable (Database) throws -> Void)? = nil) throws -> TaskUIActionJournal {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding); let result = try state.commitAction(preview, operationId: operationId)
+            try Self.save(state, db: db); try afterSave?(db); return result
+        }
+    }
+    public func inspect(_ operationId: LocalTaskOperationID?) throws -> [TaskUIActionJournal] {
+        let binding = binding
+        return try database.read { db in
+            try Self.load(db, binding: binding).uiActions.values.filter { operationId == nil || $0.group.operationId == operationId }
+                .sorted { $0.group.operationId < $1.group.operationId }
+        }
+    }
+    public func cancel(_ operationId: LocalTaskOperationID) throws -> TaskUIActionJournal {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding); let result = try state.cancelAction(operationId)
+            try Self.save(state, db: db); return result
         }
     }
 
@@ -238,6 +295,31 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
                 throw LegacyImportError.invalidBundle("missing provenance")
             }
         }
+        for row in try Row.fetchAll(db, sql: "SELECT * FROM next_ui_action ORDER BY operation_id") {
+            let id: String = row["operation_id"], bytes: Data = row["payload"], hash: String = row["confirmation_sha256"]
+            let preview = try decoder.decode(TaskUIActionPreview.self, from: bytes)
+            guard let status = TaskUIActionStatus(rawValue: row["status"]), preview.binding == binding,
+                  ImportEncoding.sha256(bytes) == hash, try ImportEncoding.canonical(preview) == bytes,
+                  preview.effects.count <= 100, !preview.effects.isEmpty,
+                  preview.guards.map(\.entityId) == preview.guards.map(\.entityId).sorted(),
+                  preview.affectedIds == preview.effects.map(\.entityId),
+                  Set(preview.affectedIds).count == preview.effects.count else { throw RepositoryError.invalidValue("local action payload") }
+            let affected = try String.fetchAll(db, sql: "SELECT entity_id FROM next_ui_action_affected WHERE operation_id = ? ORDER BY entity_id", arguments: [id])
+            let scopes = try String.fetchAll(db, sql: "SELECT scope_key FROM next_ui_action_scope WHERE operation_id = ? ORDER BY scope_key", arguments: [id])
+            guard affected == preview.guards.map { $0.entityId.rawValue }, scopes == preview.memberships.map { $0.scope.storageKey }.sorted() else {
+                throw RepositoryError.invalidValue("local action associations")
+            }
+            for effect in preview.effects {
+                if let patch = effect.patch {
+                    _ = try TaskPatch(patch.fields, structural: true)
+                    if let entity = state.entities[effect.entityId.rawValue], case let .task(task) = entity.visibleContent {
+                        _ = try TaskContent(json: task.json.merging(patch.fields) { _, new in new })
+                    }
+                }
+            }
+            let group = LocalTaskActionGroup(operationId: LocalTaskOperationID(try DomainID(id)), preview: preview, payloadBytes: bytes, localConfirmationHash: hash)
+            state.uiActions[id] = TaskUIActionJournal(group: group, status: status)
+        }
         try state.validateReferences()
         return state
     }
@@ -280,6 +362,21 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
             try saveAssociations(row, db: db)
         }
         try saveImports(state, db: db)
+        for journal in state.uiActions.values {
+            let group = journal.group, id = group.operationId.value.rawValue
+            if let existing = try Data.fetchOne(db, sql: "SELECT payload FROM next_ui_action WHERE operation_id = ?", arguments: [id]) {
+                guard existing == group.payloadBytes else { throw RepositoryError.payloadMismatch }
+                try db.execute(sql: "UPDATE next_ui_action SET status = ? WHERE operation_id = ?", arguments: [journal.status.rawValue, id])
+            } else {
+                try db.execute(sql: "INSERT INTO next_ui_action VALUES(?, ?, ?, ?)", arguments: [id, journal.status.rawValue, group.localConfirmationHash, group.payloadBytes])
+                for capture in group.preview.guards {
+                    try db.execute(sql: "INSERT INTO next_ui_action_affected VALUES(?, ?)", arguments: [id, capture.entityId.rawValue])
+                }
+                for membership in group.preview.memberships {
+                    try db.execute(sql: "INSERT INTO next_ui_action_scope VALUES(?, ?)", arguments: [id, membership.scope.storageKey])
+                }
+            }
+        }
     }
 
     private static func saveImports(_ state: RepositoryState, db: Database) throws {

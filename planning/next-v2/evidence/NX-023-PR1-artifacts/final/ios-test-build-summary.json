@@ -1,0 +1,37 @@
+{
+  "actionTitle" : "Build for Testing \"NextRepository\"",
+  "analyzerWarningCount" : 0,
+  "analyzerWarnings" : [
+
+  ],
+  "destination" : {
+    "architecture" : "undefined_arch",
+    "deviceId" : "dvtdevice-DVTiOSDeviceSimulatorPlaceholder-iphonesimulator:placeholder",
+    "deviceName" : "Any iOS Simulator Device",
+    "modelName" : "GenericiOS SimulatorSimulator",
+    "osVersion" : "",
+    "platform" : "iOS Simulator"
+  },
+  "endTime" : 1793995071.187,
+  "errorCount" : 0,
+  "errors" : [
+
+  ],
+  "startTime" : 1793995055.358,
+  "status" : "succeeded",
+  "warningCount" : 2,
+  "warnings" : [
+    {
+      "className" : "DVTTextDocumentLocation",
+      "issueType" : "Swift Compiler Warning",
+      "message" : "Trailing closure in this context is confusable with the body of the statement; pass as a parenthesized argument to silence this warning",
+      "sourceURL" : "file:///Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextStorage/Sources/NextStorage/SQLiteRepository.swift#EndingColumnNumber=49&EndingLineNumber=308&StartingColumnNumber=49&StartingLineNumber=308&Timestamp=815687855.377687"
+    },
+    {
+      "className" : "DVTTextDocumentLocation",
+      "issueType" : "Swift Compiler Warning",
+      "message" : "Trailing closure in this context is confusable with the body of the statement; pass as a parenthesized argument to silence this warning",
+      "sourceURL" : "file:///Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextStorage/Sources/NextStorage/SQLiteRepository.swift#EndingColumnNumber=109&EndingLineNumber=308&StartingColumnNumber=109&StartingLineNumber=308&Timestamp=815687855.377687"
+    }
+  ]
+}

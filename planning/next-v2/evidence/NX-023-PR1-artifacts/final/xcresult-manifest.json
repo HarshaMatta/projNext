@@ -1,0 +1,42 @@
+{
+  "raw_bundle_path": "/private/tmp/next-nx023-pr1-guard-final/artifacts/ios-test-build.xcresult",
+  "hash_kind": "SHA256 of canonical sorted file manifest (path,size,sha256)",
+  "bundle_tree_sha256": "5bc2f0cc040e4d1b6c703516f5c6eace805f23c3afa3d4494362b3bc5dceb48d",
+  "files": [
+    {
+      "path": "Data/data.0~0mgtKUZNSmFLTME4UEe-CcufuN31QtPgjZWhc9R-fC24ZGzdJluvZByNHsqpU4GUeJMm0uvz4D3K3jT1QOtmjA==",
+      "size": 19356,
+      "sha256": "3427f6a744caded61cfed96456e16ee16b36fe6a9a7c799790d1653ff49447fb"
+    },
+    {
+      "path": "Data/data.0~61u-bxUr7vVfwfZX07aGQdFao8EitzJ_bPN00RNFVxyquuDeY8HBh4nrYVqmz56gITZoajfYBBW5PGzf5gbUUQ==",
+      "size": 307,
+      "sha256": "3946c7080c6116d9d36fa0e4a9c1dde7d6a8e46cb7f3da8011146c932b3f16ee"
+    },
+    {
+      "path": "Data/data.0~dbxXx51-55B0YRVh-CgRv9O9EnI_RlxxswYM30_WPy1t8_8q85zRzp3fAIcnVdUqjrFi3jlEuZ_voR6pcdA7ng==",
+      "size": 1933,
+      "sha256": "8361b2020f19dd5ae6592e7ad24e55599470a71c2bf479acf4b7538bb72c65d3"
+    },
+    {
+      "path": "Data/refs.0~0mgtKUZNSmFLTME4UEe-CcufuN31QtPgjZWhc9R-fC24ZGzdJluvZByNHsqpU4GUeJMm0uvz4D3K3jT1QOtmjA==",
+      "size": 1,
+      "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "path": "Data/refs.0~61u-bxUr7vVfwfZX07aGQdFao8EitzJ_bPN00RNFVxyquuDeY8HBh4nrYVqmz56gITZoajfYBBW5PGzf5gbUUQ==",
+      "size": 1,
+      "sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+    },
+    {
+      "path": "Data/refs.0~dbxXx51-55B0YRVh-CgRv9O9EnI_RlxxswYM30_WPy1t8_8q85zRzp3fAIcnVdUqjrFi3jlEuZ_voR6pcdA7ng==",
+      "size": 133,
+      "sha256": "c56fa7d9ffe02b90acfaded5f83996c6f813730aad05009a864b8f620193a57a"
+    },
+    {
+      "path": "Info.plist",
+      "size": 776,
+      "sha256": "c2d416002e417c2fc01ab0a5f0cf2499bbeb07029ddf5d5be6abb4683ff2feca"
+    }
+  ]
+}

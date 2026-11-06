@@ -13,11 +13,13 @@ package struct RepositoryState: Sendable {
     package var outbox: [String: StoredOutbox] = [:]
     package var nextOrder: Int64 = 0
     package var imports: [String: LegacyImportJournal] = [:]
+    package var uiActions: [String: TaskUIActionJournal] = [:]
     package init(binding: WorkspaceBinding) { self.binding = binding }
 
     package var snapshot: RepositorySnapshot {
         RepositorySnapshot(binding: binding, entities: entities.values.sorted { $0.id < $1.id },
-                           outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item))
+                           outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item),
+                           actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId })
     }
 
     package mutating func cache(_ records: [DomainRecord]) throws {
@@ -46,6 +48,7 @@ package struct RepositoryState: Sendable {
             }
         }
         try validateReferences()
+        invalidateUIActions()
     }
 
     package mutating func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
@@ -112,6 +115,7 @@ package struct RepositoryState: Sendable {
             throw RepositoryError.pendingMutationRequiresReconciliation
         }
         if !request.action.creates { guard existing!.draft == nil else { throw RepositoryError.pendingMutationRequiresReconciliation } }
+        try guardStage(request, content: content, existing: existing, affected: affected)
         identities[key] = request.action.entityKind
         entities[key] = CachedEntity(id: request.entityId, workspaceId: binding.workspaceId, kind: request.action.entityKind,
             confirmed: existing?.confirmed, draft: content, localVersion: (existing?.localVersion ?? 0) + 1)
@@ -179,7 +183,7 @@ package struct RepositoryState: Sendable {
 
 /// Uses the same domain reducer as SQLite; it is an actual repository, not a replacement parser/model.
 public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
-    private var state: RepositoryState
+    package var state: RepositoryState
     public init(binding: WorkspaceBinding) { state = RepositoryState(binding: binding) }
     public func snapshot() -> RepositorySnapshot { state.snapshot }
     public func cacheConfirmed(_ records: [DomainRecord]) throws {
