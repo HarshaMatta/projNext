@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 127,
+  "revision": 128,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -129,7 +129,8 @@
     "80289a52-2632-41f7-9a75-44915885505d",
     "7537803d-67b2-430f-a125-ffa5fe88cbd6",
     "7b70d8f8-ad26-47a9-a097-ec8eb6da9974",
-    "c9bd1289-7520-46b2-939f-79ab6fa96884"
+    "c9bd1289-7520-46b2-939f-79ab6fa96884",
+    "b089878e-2579-4e37-8567-4f874f159bd9"
   ],
   "tasks": {
     "NX-000": {
@@ -261,7 +262,7 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:backend-auth-worker-01",
       "lease_until": null,
       "branch": "codex/next-v2-postgres-auth",
@@ -271,10 +272,11 @@
         "https://github.com/HarshaMatta/projNext/pull/11",
         "https://github.com/HarshaMatta/projNext/pull/17",
         "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
-        "https://github.com/HarshaMatta/projNext/pull/52"
+        "https://github.com/HarshaMatta/projNext/pull/52",
+        "https://github.com/HarshaMatta/projNext/commit/2f66bb6"
       ],
-      "updated_at": "2026-11-06T18:00:56.551399Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T19:20:16.699767Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
       "status": "planned",
