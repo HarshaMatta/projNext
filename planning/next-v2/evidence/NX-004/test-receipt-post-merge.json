@@ -1,10 +1,12 @@
 {
   "task_id": "NX-004",
-  "timestamp": "2026-11-06T03:45:00.000000+00:00",
-  "tested_commit": "8ada1f7e3cbb91a56114ebc25d88f62f3c713b10",
-  "merged_commit": "3f15f86602cf3c9f28a3818e690f05f426214154",
-  "full_suite_reference_commit": "bfa9b043b35be066d5b03517174db9c849187db1",
-  "baseline_commit": "bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
+  "report_observation_timestamp": "2026-11-06T03:45:00.000000+00:00",
+  "run_started_timestamp": "2026-11-05T16:43:30.353353+00:00",
+  "run_completed_timestamp": "2026-11-05T16:46:29.793736+00:00",
+  "retained_run_tested_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+  "feature_commit": "8ada1f75ed0e0308e192fbf704e1a98d3d450367",
+  "merge_commit": "3f15f8692353469f532d4c9a7e89194733ae3304",
+  "baseline_ancestor_commit": "bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
   "suite": "NextTests/AppIntentsTests",
   "tests_run": 10,
   "tests_passed": 10,
@@ -14,15 +16,18 @@
     "macos": "macOS 27.0.1 (Build 26A434)",
     "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"
   },
+  "retained_artifacts": {
+    "report_url": "https://github.com/HarshaMatta/projNext/blob/e13cbe921828a660d3208630420bc9511b6846c6/planning/next-v2/evidence/NX-020/runtime/final-regression/report.json",
+    "log_url": "https://github.com/HarshaMatta/projNext/blob/e13cbe921828a660d3208630420bc9511b6846c6/planning/next-v2/evidence/NX-020/runtime/final-regression/macos-full.log.gz"
+  },
   "provenance_notes": {
-    "baseline_state": "bd75bd7 baseline contained 7 tests in AppIntentsTests.",
-    "pr20_additions": "Commit 8ada1f7 added 3 new tests (testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask, testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError, testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle), bringing the suite to 10 tests.",
-    "historical_receipt_note": "The original test-receipt.json cited bd75bd7 as the worktree base; this post-merge receipt accurately records the tested PR commit 8ada1f7 and merge commit 3f15f86."
+    "ancestry_and_attribution": "Local test results are attributed to the retained NX-020 full macOS regression run at source commit bfa9b04212cafb57b1c8cc47d1e33baa308d02f4, which verified all 10 AppIntentsTests methods in macos-full.log. Feature commit 8ada1f75ed0e0308e192fbf704e1a98d3d450367 added the 3 new tests, merged in PR #20 commit 3f15f8692353469f532d4c9a7e89194733ae3304. Ancestor bd75bd7f639c7d6490fe649752d2cebcdf0ba571 contained the earlier 7 tests.",
+    "historical_receipt_preserved": "The original receipt at test-receipt.json is retained as an auditable historical artifact from the initial PR #20 pass."
   },
   "scope_and_limitations": {
-    "locked_device_execution": "Simulated in-process error mapping only via StaticBookmarkResolver returning NSFileReadNoPermissionError. Proves CreateTaskIntent catches error and maps to TaskIntentError.missingBookmark. Physical device lock state, Keychain key eviction, and iOS Shortcuts notification center prompts remain unverified.",
-    "time_triggered_shortcuts": "Direct perform() parameter ingestion only. Proves intent accepts explicit title, projectTitle, scheduledDate, and scheduledTimeWindow parameters. Background Shortcuts automation daemon (com.apple.shortcuts.runtime) execution when Next is closed remains unverified.",
-    "gemini_mcp_confirmation": "Documented developer platform & security policy based on official Google documentation. Live third-party custom MCP host confirmation and scheduled background execution remain unverified pending an authorized remote endpoint."
+    "locked_device_execution": "In-process unit test error mapping only via StaticBookmarkResolver throwing NSFileReadNoPermissionError to TaskIntentError.missingBookmark. Physical device lock states, Keybag key eviction, and iOS Shortcuts notification center prompts remain UNVERIFIED hypotheses.",
+    "time_triggered_shortcuts": "Direct in-process perform() parameter ingestion only. Proves intent accepts title, projectTitle, scheduledDate, and scheduledTimeWindow. Background Shortcuts automation daemon (com.apple.shortcuts.runtime) execution when Next is closed remains an UNVERIFIED hypothesis.",
+    "gemini_mcp_confirmation": "Documented Next product requirement and official platform policy based on Google documentation. Live third-party custom MCP host confirmation and scheduled background execution remain UNVERIFIED pending an authorized remote test endpoint."
   },
   "test_cases": [
     "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
