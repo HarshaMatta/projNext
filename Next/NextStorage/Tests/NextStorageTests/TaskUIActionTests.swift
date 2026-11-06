@@ -426,7 +426,7 @@ private extension InMemoryRepository {
         else {
             let db = try DatabaseQueue(path: root.appendingPathComponent("cache.sqlite").path)
             try await db.write { db in
-                let data = try #require(Data.fetchOne(db, sql: "SELECT payload FROM next_entity WHERE id='inbox-imported-task'"))
+                let data = try #require(try Data.fetchOne(db, sql: "SELECT payload FROM next_entity WHERE id='inbox-imported-task'"))
                 var entity = try JSONDecoder().decode(CachedEntity.self, from: data)
                 guard case let .task(task) = entity.visibleContent else { throw RepositoryError.missingReference }
                 entity.draft = .task(try TaskContent(json: task.json.merging(["projectId": .string("p"), "parentId": .string("c")]) { _, new in new }))
