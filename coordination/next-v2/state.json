@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 138,
+  "revision": 139,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -140,7 +140,8 @@
     "152ed27f-9a50-4174-8845-79f2636547de",
     "845075af-de7b-43d2-8a9c-b61fc3700579",
     "9dc35f1e-a0cd-4011-8224-1dba47bd3e4a",
-    "1727a803-549a-4bd5-ac5b-54d950648166"
+    "1727a803-549a-4bd5-ac5b-54d950648166",
+    "d858a190-91b6-4cb0-a547-9b80090adcad"
   ],
   "tasks": {
     "NX-000": {
@@ -292,14 +293,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:backend-mutations-nx012-01",
-      "lease_until": "2026-11-06T23:56:48.641518Z",
+      "lease_until": "2026-11-06T23:57:07.358504Z",
       "branch": "codex/nx-012-task-mutations",
       "next_action": "Implement task mutation transaction engine, sealed batch owner confirmation and PostgreSQL integrity tests",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-06T19:56:48.641518Z",
+      "updated_at": "2026-11-06T19:57:07.358504Z",
       "reviewer": null
     },
     "NX-013": {
