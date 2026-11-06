@@ -5,7 +5,7 @@ import Testing
 @testable import NextStorage
 
 private func importBinding() throws -> WorkspaceBinding {
-    WorkspaceBinding(subject: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!, workspaceId: DomainID("workspace-demo"))
+    try WorkspaceBinding(subject: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!, workspaceId: DomainID("workspace-demo"))
 }
 private func importTask(_ title: String, parent: String? = nil) -> JSONObject {
     ["title": .string(title), "descriptionMarkdown": .string(""), "projectId": .string("import-project"),
@@ -15,7 +15,7 @@ private func importTask(_ title: String, parent: String? = nil) -> JSONObject {
 }
 private func importBundle(tasks: Int = 205) throws -> LegacyImportBundle {
     let lines = (0..<tasks).map { "- [ ] Café 🧭 \($0)" }
-    let artifact = ImportArtifact(id: DomainID("raw-artifact"), relativePath: "General.tasks.md", bytes: Data(lines.joined(separator: "\n").utf8), observedModifiedAt: nil)
+    let artifact = try ImportArtifact(id: DomainID("raw-artifact"), relativePath: "General.tasks.md", bytes: Data(lines.joined(separator: "\n").utf8), observedModifiedAt: nil)
     var records = [try ImportEntity(entityType: .project, entityId: DomainID("import-project"), data: ["title": .string("Synthetic project"), "notesMarkdown": .string("Opaque note"), "palette": .null])]
     var evidence: [ImportRecordEvidence] = []
     for index in 0..<tasks {
@@ -25,7 +25,7 @@ private func importBundle(tasks: Int = 205) throws -> LegacyImportBundle {
         "kind": .string("legacy_local_unresolved"), "localDate": .string("2026-11-04"), "startMinute": .integer(540), "endMinute": .integer(630), "timeZoneId": .null])]))
     for (index, record) in records.enumerated() {
         let line = max(0, min(tasks - 1, index - 1))
-        evidence.append(ImportRecordEvidence(importSessionId: DomainID("import-job"), sourceContainerId: DomainID("source-container"), sourceRecordId: DomainID("source-row-\(index)"), entityId: record.entityId,
+        evidence.append(try ImportRecordEvidence(importSessionId: DomainID("import-job"), sourceContainerId: DomainID("source-container"), sourceRecordId: DomainID("source-row-\(index)"), entityId: record.entityId,
             artifact: artifact, sourceLineNumber: line, rawLine: lines[line], originalStableId: "duplicate-v1-id", warnings: ["synthetic"]))
     }
     // Reverse intentionally: preparation must topologically order projects, parent tasks and sessions.
@@ -58,7 +58,7 @@ private func importError(_ expected: LegacyImportError, _ action: () async throw
     #expect(try await repository.snapshot() == before)
     if let disk = repository as? SQLiteRepository {
         let inspector = try DatabaseQueue(path: root.appendingPathComponent("cache.sqlite").path)
-        try await inspector.read { db in
+        try await inspector.read { (db: Database) throws -> Void in
             #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_identity") == 0)
             #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_entity") == 0)
             #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_outbox") == 0)
@@ -106,7 +106,7 @@ private func importError(_ expected: LegacyImportError, _ action: () async throw
     #expect(try await restarted.prepareImport(bundle).status == .rolledBack)
     await importError(.terminalSession) { _ = try await restarted.resumeImport(bundle.importSessionId, approvedPreviewSha256: a.previewSha256) }
     let inspector = try DatabaseQueue(path: url.path)
-    try await inspector.read { db in
+    try await inspector.read { (db: Database) throws -> Void in
         #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_identity") == 207)
         #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_import_provenance") == 207)
         #expect(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").isEmpty)
@@ -156,7 +156,7 @@ private enum ImportInjectedFailure: Error { case interrupted }
         case 3:
             let record = try ImportEntity(entityType: .task, entityId: DomainID("external-task"), data: importTask("External", parent: "import-task-0"))
             state.identities["external-task"] = .task
-            state.entities["external-task"] = CachedEntity(id: record.entityId, workspaceId: bundle.workspaceId, kind: .task, confirmed: nil, draft: record.content(), localVersion: 1)
+            state.entities["external-task"] = CachedEntity(id: record.entityId, workspaceId: bundle.workspaceId, kind: .task, confirmed: nil, draft: try record.content(), localVersion: 1)
         default:
             var json = importTask("Café 🧭 0")
             json.merge(["id": .string("import-task-0"), "workspaceId": .string(bundle.workspaceId.rawValue), "revision": .integer(1),
@@ -212,7 +212,7 @@ private enum ImportInjectedFailure: Error { case interrupted }
             #expect(try db.tableExists("next_import_session")); throw ImportInjectedFailure.interrupted
         }); Issue.record("Expected injected v3 failure")
     } catch ImportInjectedFailure.interrupted {}
-    try await inspector.read { db in
+    try await inspector.read { (db: Database) throws -> Void in
         #expect(try !db.tableExists("next_import_session"))
         #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
         #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2"])
@@ -221,7 +221,7 @@ private enum ImportInjectedFailure: Error { case interrupted }
     let original = try await repository.snapshot()
     _ = try await repository.prepareImport(importBundle(tasks: 3))
     #expect(try await repository.snapshot() == original)
-    try await inspector.read { db in
+    try await inspector.read { (db: Database) throws -> Void in
         #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
         #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3"])
     }
