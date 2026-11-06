@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 105,
+  "revision": 106,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -107,7 +107,8 @@
     "81fbe8d5-0696-4861-9337-0d0c8c75ceef",
     "09585cbf-53e5-4354-9086-c0fdce929118",
     "8d8cebe9-4b1c-4695-9dfc-3223c2be7099",
-    "67277907-6b72-4c0a-9325-9dbe9ecb8d07"
+    "67277907-6b72-4c0a-9325-9dbe9ecb8d07",
+    "a5616e88-bebd-4190-8618-66f2ebd3db99"
   ],
   "tasks": {
     "NX-000": {
@@ -169,17 +170,18 @@
       "reviewer": null
     },
     "NX-004": {
-      "status": "in_review",
-      "owner": "HarshaMatta:gemini-flash-connectors-01",
+      "status": "planned",
+      "owner": null,
       "lease_until": null,
       "branch": "gemini/nx-004-connectors",
-      "next_action": "Reviewer: verify Gemini MCP confirmation boundaries, Apple Shortcuts App Intent receipts, and locked-device error mappings, then merge",
+      "next_action": "Correct evidence provenance and downgrade simulated/untested modes explicitly. Link later correctly attributed local suite results; perform missing disposable Gemini confirmation and real Shortcuts/device experiments only with authorized access. Do not redo completed research or assume merged means accepted.",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/20"
+        "https://github.com/HarshaMatta/projNext/pull/20",
+        "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011"
       ],
-      "updated_at": "2026-11-05T15:55:34.495141Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T03:23:23.549402Z",
+      "reviewer": "HarshaMatta:coordinator-sol-capability-audit"
     },
     "NX-005": {
       "status": "done",

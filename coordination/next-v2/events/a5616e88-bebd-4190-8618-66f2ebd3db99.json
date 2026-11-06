@@ -1,0 +1,15 @@
+{
+  "id": "a5616e88-bebd-4190-8618-66f2ebd3db99",
+  "task": "NX-004",
+  "action": "request_changes",
+  "actor": "HarshaMatta:coordinator-sol-capability-audit",
+  "branch": null,
+  "next_action": "Correct evidence provenance and downgrade simulated/untested modes explicitly. Link later correctly attributed local suite results; perform missing disposable Gemini confirmation and real Shortcuts/device experiments only with authorized access. Do not redo completed research or assume merged means accepted.",
+  "note": "Independent acceptance audit: PR20 merged, but receipt tested_sha bd75bd7 has7 tests rather than claimed10; locked/time-triggered tests inject dependencies/direct perform, not physical Shortcuts execution. Gemini client confirmation/scheduling claims lack client/config/run receipts. Returning partial task with corrective handoff; preserve completed code and historical evidence.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T03:23:23.549402Z",
+  "revision": 106
+}
