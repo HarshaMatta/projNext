@@ -4,6 +4,27 @@ import NextDomain
 /// Thin read-only bridge to the exact production V1 parsers. No file writer or workspace load path.
 nonisolated enum LegacyVaultImportAdapter {
     static let parserVersion = "next-v1-readonly-1"
+    /// Match only the production numeric h/m grammar. Other malformed tokens keep production warnings.
+    static func unsafeDurationFields(in rawLine: String) throws -> [String] {
+        let tokens = try NSRegularExpression(pattern: #"\[(estimate|spent):\s*([^\]]+)\]"#, options: [.caseInsensitive])
+        var unsafe: [String] = []
+        for match in tokens.matches(in: rawLine, range: NSRange(rawLine.startIndex..., in: rawLine)) {
+            guard let fieldRange = Range(match.range(at: 1), in: rawLine), let valueRange = Range(match.range(at: 2), in: rawLine) else { continue }
+            let token = String(rawLine[valueRange]).normalizedWhitespace().lowercased()
+            guard let duration = token.wholeMatch(of: /(?:(\d+)h)?(?:(\d+)m)?/) else { continue }
+            let field = String(rawLine[fieldRange]).lowercased()
+            let hours = duration.1.map { Int($0) } ?? 0, minutes = duration.2.map { Int($0) } ?? 0
+            guard let hours, let minutes else { unsafe.append(field); continue }
+            guard (hours > 0 || minutes > 0), minutes < 60 else { continue }
+            let (hourMinutes, hourOverflow) = hours.multipliedReportingOverflow(by: 60)
+            let (totalMinutes, addOverflow) = hourMinutes.addingReportingOverflow(minutes)
+            let (seconds, secondOverflow) = totalMinutes.multipliedReportingOverflow(by: 60)
+            if hourOverflow || addOverflow || secondOverflow || seconds > 9_007_199_254_740_991 {
+                unsafe.append(field)
+            }
+        }
+        return unsafe
+    }
     static func capture(rootURL: URL, sourceKey: String, workspaceId: DomainID) throws -> LegacyImportBundle {
         let artifacts = try ReadOnlyLegacySource.capture(rootURL)
         return try map(artifacts: artifacts, sourceKey: sourceKey, workspaceId: workspaceId)
@@ -22,9 +43,9 @@ nonisolated enum LegacyVaultImportAdapter {
         for artifact in artifacts {
             texts[artifact.relativePath] = String(data: artifact.bytes, encoding: .utf8)
         }
-        func omit(_ artifact: ImportArtifact, _ line: Int?, _ raw: String?, _ reason: ImportException.Reason, _ explanation: String) {
+        func omit(_ artifact: ImportArtifact, _ line: Int?, _ raw: String?, _ reason: ImportException.Reason, _ explanation: String, blocking: Bool = false) {
             let id = ImportEncoding.freshID()
-            exceptions.append(ImportException(sourceRecordId: id, rawArtifactRef: artifact.id, reason: reason))
+            exceptions.append(ImportException(sourceRecordId: id, rawArtifactRef: artifact.id, reason: reason, blocking: blocking))
             excluded.append(ImportExcludedSource(sourceRecordId: id, rawArtifactRef: artifact.id, sourceLineNumber: line, rawLine: raw, explanation: explanation))
         }
         func source(_ id: DomainID, _ artifact: ImportArtifact, _ line: Int, _ raw: String, _ task: TaskItem? = nil, _ warnings: [String] = []) -> ImportRecordEvidence {
@@ -71,6 +92,12 @@ nonisolated enum LegacyVaultImportAdapter {
             }
             for (line, raw) in text.components(separatedBy: "\n").enumerated() where !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if ledger {
+                    let unsafe = try unsafeDurationFields(in: raw)
+                    if !unsafe.isEmpty {
+                        omit(artifact, line, raw, .malformedMetadata,
+                            "Blocking unsafe numeric duration (\(unsafe.joined(separator: ", "))): original line retained; production parser not invoked", blocking: true)
+                        continue
+                    }
                     if let task = parser.parseTaskLine(rawLine: raw, fileURL: URL(fileURLWithPath: "/legacy-source/" + path), lineNumber: line,
                         fileModificationDate: artifact.observedModifiedAt?.date, projectTitle: project, isGeneralTask: path == "General.tasks.md") {
                         guard !task.displayDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

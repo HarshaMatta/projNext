@@ -276,3 +276,46 @@ private enum ImportInjectedFailure: Error { case interrupted }
         catch LegacyImportError.invalidBundle {}
     }
 }
+
+@Test(arguments: [false, true]) func blockingPreviewArchivesPerLineEvidenceEvenWithNoWireBatchesAndCannotApplyOrResume(sqlite: Bool) async throws {
+    let root = try importDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let repository: any TaskRepository & LegacyImportRepository = sqlite
+        ? try SQLiteRepository(databaseURL: root.appendingPathComponent("cache.sqlite"), binding: importBinding())
+        : InMemoryRepository(binding: try importBinding())
+    let original = try importBundle(tasks: 3), artifact = original.artifacts[0], sourceId = try DomainID("unsafe-source-row")
+    let bundle = LegacyImportBundle(importSessionId: original.importSessionId, sourceContainerId: original.sourceContainerId,
+        workspaceId: original.workspaceId, sourceKey: original.sourceKey, parserVersion: original.parserVersion,
+        artifacts: original.artifacts, records: [], sourceEvidence: [],
+        exceptions: [ImportException(sourceRecordId: sourceId, rawArtifactRef: artifact.id, reason: .malformedMetadata, blocking: true)],
+        excludedSources: [ImportExcludedSource(sourceRecordId: sourceId, rawArtifactRef: artifact.id, sourceLineNumber: 0,
+            rawLine: String(data: artifact.bytes, encoding: .utf8)!.components(separatedBy: "\n")[0], explanation: "Blocking unsafe duration")])
+    let preview = try await repository.prepareImport(bundle)
+    #expect(preview.bundle.hasBlockingExceptions && preview.batches.isEmpty && preview.nextBatch == 0)
+    for resume in [false, true] {
+        do {
+            if resume { _ = try await repository.resumeImport(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256) }
+            else { _ = try await repository.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256) }
+            Issue.record("Blocking preview must not apply or index an empty wire batch")
+        } catch LegacyImportError.invalidBundle {}
+    }
+    #expect(try await repository.snapshot().entities.isEmpty)
+    let archived = try await repository.inspectImport(bundle.importSessionId)
+    #expect(archived.first?.bundle.artifacts[0].bytes == artifact.bytes)
+    #expect(archived.first?.bundle.excludedSources == bundle.excludedSources)
+    let rolled = try await repository.rollbackImport(bundle.importSessionId)
+    #expect(rolled.status == .rolledBack && rolled.bundle == bundle && rolled.batches.isEmpty)
+    await importError(.terminalSession) { _ = try await repository.resumeImport(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256) }
+    if let disk = repository as? SQLiteRepository {
+        try await disk.close()
+        let reopened = try SQLiteRepository(databaseURL: root.appendingPathComponent("cache.sqlite"), binding: importBinding())
+        #expect(try await reopened.inspectImport(bundle.importSessionId).first == rolled)
+        #expect(try await reopened.snapshot().entities.isEmpty)
+        let inspector = try DatabaseQueue(path: root.appendingPathComponent("cache.sqlite").path)
+        try await inspector.read { (db: Database) throws -> Void in
+            #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_identity") == 0)
+            #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_import_batch") == 0)
+            #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_import_artifact") == 1)
+        }
+        try inspector.close(); try await reopened.close()
+    }
+}

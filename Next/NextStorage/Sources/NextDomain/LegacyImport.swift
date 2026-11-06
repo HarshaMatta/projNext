@@ -134,6 +134,7 @@ public struct LegacyImportBundle: Equatable, Codable, Sendable {
         self.sourceKey = sourceKey; self.parserVersion = parserVersion; self.artifacts = artifacts; self.records = records
         self.sourceEvidence = sourceEvidence; self.exceptions = exceptions; self.excludedSources = excludedSources
     }
+    public var hasBlockingExceptions: Bool { exceptions.contains(where: \.blocking) }
     public var manifestSha256: String {
         get throws { try Self.manifest(artifacts: artifacts, parserVersion: parserVersion) }
     }
@@ -144,15 +145,16 @@ public struct LegacyImportBundle: Equatable, Codable, Sendable {
             files: artifacts.sorted { $0.relativePath < $1.relativePath }.map { Entry(path: $0.relativePath, sha256: $0.sha256) })))
     }
     package func validatedOrder() throws -> [ImportEntity] {
-        guard !sourceKey.isEmpty, !parserVersion.isEmpty, !records.isEmpty,
+        guard !sourceKey.isEmpty, !parserVersion.isEmpty, (!records.isEmpty || hasBlockingExceptions),
               Set(artifacts.map(\.id)).count == artifacts.count,
               Set(artifacts.map(\.relativePath)).count == artifacts.count,
               Set(records.map(\.entityId)).count == records.count,
               Set(sourceEvidence.map(\.sourceRecordId)).count == sourceEvidence.count,
+              Set(excludedSources.map(\.sourceRecordId)).count == excludedSources.count,
               Set(sourceEvidence.map(\.entityId)) == Set(records.map(\.entityId)), sourceEvidence.count == records.count else {
             throw LegacyImportError.invalidBundle("duplicate or missing archive/mapping/record")
         }
-        let allIds = [importSessionId, sourceContainerId] + artifacts.map(\.id) + records.map(\.entityId) + sourceEvidence.map(\.sourceRecordId)
+        let allIds = [importSessionId, sourceContainerId] + artifacts.map(\.id) + records.map(\.entityId) + sourceEvidence.map(\.sourceRecordId) + excludedSources.map(\.sourceRecordId)
         guard Set(allIds).count == allIds.count else { throw LegacyImportError.invalidBundle("overlapping identities") }
         let artifactById = Dictionary(uniqueKeysWithValues: artifacts.map { ($0.id, $0) })
         for artifact in artifacts {
@@ -175,7 +177,11 @@ public struct LegacyImportBundle: Equatable, Codable, Sendable {
             }
         }
         for exception in exceptions {
-            guard artifactById[exception.rawArtifactRef] != nil else { throw LegacyImportError.invalidBundle("exception artifact") }
+            guard artifactById[exception.rawArtifactRef] != nil,
+                  sourceEvidence.contains(where: { $0.sourceRecordId == exception.sourceRecordId && $0.rawArtifactRef == exception.rawArtifactRef }) ||
+                  excludedSources.contains(where: { $0.sourceRecordId == exception.sourceRecordId && $0.rawArtifactRef == exception.rawArtifactRef }) else {
+                throw LegacyImportError.invalidBundle("exception artifact/mapping")
+            }
         }
         for excluded in excludedSources {
             guard let artifact = artifactById[excluded.rawArtifactRef],
@@ -191,7 +197,6 @@ public struct LegacyImportBundle: Equatable, Codable, Sendable {
                 throw LegacyImportError.invalidBundle("opaque artifact evidence")
             }
         }
-        guard !exceptions.contains(where: \.blocking) else { throw LegacyImportError.invalidBundle("blocking exception") }
         var remaining = records, ordered: [ImportEntity] = [], available: Set<DomainID> = []
         while !remaining.isEmpty {
             guard let index = try remaining.firstIndex(where: { try $0.references.isSubset(of: available) }) else {
@@ -287,8 +292,9 @@ public struct LegacyImportJournal: Equatable, Codable, Sendable {
     package func validate() throws {
         let order = try bundle.validatedOrder()
         guard previewSha256 == (try Self.approvalHash(bundle, entities: baselineEntities, outbox: baselineOutbox)),
-              (0...batches.count).contains(nextBatch), !batches.isEmpty,
-              (status != .prepared || nextBatch == 0), (status != .applied || nextBatch == batches.count),
+              (0...batches.count).contains(nextBatch), (!batches.isEmpty || bundle.hasBlockingExceptions),
+              (status != .prepared || nextBatch == 0), (status != .applied || (!bundle.hasBlockingExceptions && !batches.isEmpty && nextBatch == batches.count)),
+              (status != .applying || (!bundle.hasBlockingExceptions && nextBatch > 0 && nextBatch < batches.count)),
               batches.flatMap({ $0.request.records }) == order,
               Set(batches.map { $0.request.mutationId }).count == batches.count else { throw LegacyImportError.invalidBundle("journal") }
         for (index, batch) in batches.enumerated() {
@@ -330,6 +336,9 @@ package extension RepositoryState {
         guard journal.status != .rolledBack else { throw LegacyImportError.terminalSession }
         guard approvedHash == journal.previewSha256 else { throw LegacyImportError.approvalMismatch }
         if journal.status == .applied { return journal }
+        guard !journal.bundle.hasBlockingExceptions, !journal.batches.isEmpty else {
+            throw LegacyImportError.invalidBundle("Resolve blocking source exceptions before importing; archived source retained.")
+        }
         if journal.nextBatch == 0 {
             guard !resuming, try observedManifest == journal.bundle.manifestSha256 else { throw LegacyImportError.staleSource }
         }

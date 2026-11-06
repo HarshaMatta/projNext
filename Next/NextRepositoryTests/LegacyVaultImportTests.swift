@@ -193,6 +193,30 @@ import NextStorage
         XCTAssertEqual(Set(resumed.entities.map(\.id)).count, 200)
     }
 
+    func testUnsafeNumericDurationsBlockPerLineAndPreserveOriginalBytesWithoutParserOverflow() async throws {
+        let raw = "- [ ] Huge hours [estimate: 9223372036854775807h]\r\n- [ ] Huge hours and minutes [spent: 2562047788015215h59m]\n- [ ] Int conversion overflow [estimate: 9999999999999999999999999999999h]\n- [ ] JSON safe integer overflow [spent: 2501999792984h]\n- [ ] Normal malformed fields [estimate: many] [spent: someday]\n"
+        let artifact = ImportArtifact(id: ImportEncoding.freshID(), relativePath: "General.tasks.md", bytes: Data(raw.utf8), observedModifiedAt: nil)
+        let bundle = try LegacyVaultImportAdapter.map(artifacts: [artifact], sourceKey: "unsafe-duration", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+        XCTAssertEqual(bundle.exceptions.filter(\.blocking).count, 4)
+        XCTAssertEqual(bundle.excludedSources.count, 4)
+        XCTAssertEqual(bundle.records.count, 1, "Nonnumeric malformed values still use production parser warnings")
+        XCTAssertEqual(bundle.artifacts[0].bytes, Data(raw.utf8))
+        let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let preview = try await repository.prepareImport(bundle)
+        XCTAssertTrue(preview.bundle.hasBlockingExceptions)
+        do {
+            _ = try await repository.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256)
+            XCTFail("Unsafe source must block all live drafts")
+        } catch LegacyImportError.invalidBundle {}
+        let snapshot = try await repository.snapshot()
+        XCTAssertTrue(snapshot.entities.isEmpty && snapshot.outbox.isEmpty)
+        let retained = try await repository.inspectImport(bundle.importSessionId)
+        XCTAssertEqual(retained.first?.bundle.artifacts[0].bytes, artifact.bytes)
+        let onlyUnsafe = try LegacyVaultImportAdapter.map(artifacts: [ImportArtifact(id: ImportEncoding.freshID(), relativePath: "General.tasks.md", bytes: Data("- [ ] Huge [estimate: 9223372036854775807h]".utf8), observedModifiedAt: nil)], sourceKey: "only-unsafe", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+        let blocked = try await repository.prepareImport(onlyUnsafe)
+        XCTAssertTrue(blocked.batches.isEmpty && blocked.bundle.hasBlockingExceptions)
+    }
+
 }
 
 private actor ImportRefreshFailureRepository: TaskRepository, LegacyImportRepository {

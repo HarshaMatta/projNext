@@ -112,45 +112,57 @@ struct RepositoryWorkspaceView: View {
         }.listStyle(.plain)
     }
     private var importSection: some View {
-        List {
-            Section("Bundled synthetic sources only") {
-                if model.importJournal == nil {
-                    Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
-                        .accessibilityIdentifier("import-preview-baseline")
-                    Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
-                        .accessibilityIdentifier("import-preview-resume")
-                }
-                if let journal = model.importJournal {
-                    Text("\(journal.bundle.records.filter { $0.entityType == .task }.count) tasks · \(journal.bundle.records.filter { $0.entityType == .project }.count) projects · \(journal.bundle.records.filter { $0.entityType == .workSession }.count) unresolved sessions")
-                        .accessibilityIdentifier("import-counts")
-                    Text("\(journal.status.rawValue) · \(journal.nextBatch)/\(journal.batches.count) batches · \(journal.appliedEntityCount) applied entities")
-                        .accessibilityIdentifier("import-progress")
-                    Text("Preview SHA256: \(journal.previewSha256)").font(.caption).textSelection(.enabled)
-                        .accessibilityIdentifier("import-preview-hash")
-                    Text("Manifest SHA256: \((try? journal.bundle.manifestSha256) ?? "unreadable")").font(.caption)
-                        .accessibilityIdentifier("import-source-hash")
-                    Text("Local import drafts await submission and confirmed revisions. No server import has run.")
-                    if journal.status == .prepared || journal.status == .applying {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.importJournal == nil {
+                Text("Bundled synthetic sources only").font(.caption)
+                Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
+                    .accessibilityIdentifier("import-preview-baseline")
+                Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
+                    .accessibilityIdentifier("import-preview-resume")
+                Spacer()
+            }
+            if let journal = model.importJournal {
+                Text("\(journal.bundle.records.filter { $0.entityType == .task }.count) tasks · \(journal.bundle.records.filter { $0.entityType == .project }.count) projects · \(journal.bundle.records.filter { $0.entityType == .workSession }.count) unresolved sessions")
+                    .font(.caption).accessibilityIdentifier("import-counts")
+                Text("\(journal.status.rawValue) · \(journal.nextBatch)/\(journal.batches.count) batches · \(journal.appliedEntityCount) applied entities")
+                    .font(.caption).accessibilityIdentifier("import-progress")
+                if journal.status == .prepared || journal.status == .applying {
+                    HStack {
                         Button("Confirm this exact preview") { approvedImportHash = journal.previewSha256 }
                             .accessibilityIdentifier("import-confirm")
-                        Text(approvedImportHash == journal.previewSha256 ? "Exact preview confirmed" : "Review counts and evidence, then confirm this preview")
-                            .accessibilityIdentifier("import-confirmation")
+                            .disabled(journal.bundle.hasBlockingExceptions)
                         Button(journal.nextBatch == 0 ? "Apply first batch" : "Resume next batch") {
                             Task { await model.applyImport(approvedHash: approvedImportHash ?? "") }
-                        }.disabled(approvedImportHash != journal.previewSha256).accessibilityIdentifier("import-apply")
+                        }.disabled(approvedImportHash != journal.previewSha256 || journal.bundle.hasBlockingExceptions)
+                            .accessibilityIdentifier("import-apply")
                     }
+                    Text(approvedImportHash == journal.previewSha256 ? "Exact preview confirmed" : "Review counts and evidence, then confirm this preview")
+                        .font(.caption).accessibilityIdentifier("import-confirmation")
+                }
+                if journal.bundle.hasBlockingExceptions {
+                    Text("Import blocked by unsafe source metadata. Original files and individual exception evidence are archived.")
+                        .font(.caption).accessibilityIdentifier("import-blocking-exceptions")
+                }
+                HStack {
+                    Button("Reconcile counts and source hashes") { Task { await model.reconcileImport() } }
+                        .accessibilityIdentifier("import-reconcile")
                     if journal.status != .rolledBack {
                         Button("Roll back unchanged local import") { Task { await model.rollbackImport() } }
                             .accessibilityIdentifier("import-rollback")
                     }
-                    Button("Reconcile counts and source hashes") { Task { await model.reconcileImport() } }
-                        .accessibilityIdentifier("import-reconcile")
-                    if let warning = model.importSourceWarning {
-                        Text(warning).accessibilityIdentifier("import-source-warning")
-                    }
-                    if let reconciliation = model.importReconciliation {
-                        Text(reconciliation).accessibilityIdentifier("import-reconciliation")
-                    }
+                }
+                if let warning = model.importSourceWarning {
+                    Text(warning).font(.caption).accessibilityIdentifier("import-source-warning")
+                }
+                if let reconciliation = model.importReconciliation {
+                    Text(reconciliation).font(.caption).accessibilityIdentifier("import-reconciliation")
+                }
+                List {
+                    Text("Manifest SHA256: \((try? journal.bundle.manifestSha256) ?? "unreadable")").font(.caption)
+                        .accessibilityIdentifier("import-source-hash")
+                    Text("Preview SHA256: \(journal.previewSha256)").font(.caption).textSelection(.enabled)
+                        .accessibilityIdentifier("import-preview-hash")
+                    Text("Local import drafts await submission and confirmed revisions. No server import has run.").font(.caption)
                     Section("Warnings and preserved source evidence") {
                         Text("\(journal.bundle.exceptions.count) exceptions · \(journal.bundle.artifacts.count) original files retained")
                             .accessibilityIdentifier("import-exceptions")
@@ -161,9 +173,9 @@ struct RepositoryWorkspaceView: View {
                             Text("\(excluded.explanation) · \(excluded.sourceLineNumber.map { "line \($0)" } ?? "whole artifact"): \(excluded.rawLine ?? "opaque bytes retained")").font(.caption)
                         }
                     }
-                }
+                }.listStyle(.plain)
             }
-        }.listStyle(.plain).disabled(model.isBusy || model.requiresReload)
+        }.buttonStyle(.bordered).disabled(model.isBusy || model.requiresReload)
     }
     private var outbox: some View {
         List {

@@ -109,59 +109,43 @@ import XCTest
     func testImportPreviewPartialApplyTerminateResumeReconcileAndRollback() {
         let runID = "ui-import-" + UUID().uuidString
         var app = launch(runID, reset: true)
-        // Disabled controls can be visible while isHittable is false. Check the viewport separately.
-        func revealDisabledControl(_ element: XCUIElement) {
-            func visible() -> Bool {
-                guard element.exists else { return false }
-                let frame = element.frame
-                return !frame.isEmpty && frame.intersects(app.frame)
-            }
-            for _ in 0..<8 { if visible() { return }; app.swipeUp() }
-            for _ in 0..<8 { if visible() { return }; app.swipeDown() }
-            XCTAssertTrue(visible(), "Disabled import control must be visible before its enabled-state assertion")
-        }
-        func top() { app.swipeDown(); app.swipeDown() }
-        func tap(_ identifier: String) {
-            top(); let button = app.buttons[identifier]; reveal(button, app: app); button.tap()
-        }
-        func progress(_ value: String) {
-            top(); XCTAssertEqual(app.staticTexts["import-progress"].label, value)
-        }
-        func reconciliation(_ value: String) {
-            let label = app.staticTexts["import-reconciliation"]
-            reveal(label, app: app); XCTAssertTrue(label.label.contains(value))
+        func applyNext() {
+            XCTAssertTrue(app.buttons["import-confirm"].isHittable)
+            app.buttons["import-confirm"].tap()
+            XCTAssertEqual(app.staticTexts["import-confirmation"].label, "Exact preview confirmed")
+            XCTAssertTrue(app.buttons["import-apply"].isEnabled)
+            XCTAssertTrue(app.buttons["import-apply"].isHittable)
+            app.buttons["import-apply"].tap()
         }
         section("Import", app: app)
         app.buttons["import-preview-resume"].tap()
         XCTAssertTrue(app.staticTexts["import-counts"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["import-counts"].label, "205 tasks · 0 projects · 0 unresolved sessions")
-        progress("prepared · 0/3 batches · 0 applied entities")
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "prepared · 0/3 batches · 0 applied entities")
         let sourceHash = app.staticTexts["import-source-hash"].label
-        revealDisabledControl(app.buttons["import-apply"])
         XCTAssertFalse(app.buttons["import-apply"].isEnabled)
         screenshot("import-preview-no-live-entities")
-        tap("import-confirm"); tap("import-apply")
-        progress("applying · 1/3 batches · 100 applied entities")
+        applyNext()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 1/3 batches · 100 applied entities")
         screenshot("import-partial")
         app.terminate()
         app = launch(runID, reset: false)
         section("Import", app: app)
         XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
-        progress("applying · 1/3 batches · 100 applied entities")
-        revealDisabledControl(app.buttons["import-apply"])
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 1/3 batches · 100 applied entities")
         XCTAssertFalse(app.buttons["import-apply"].isEnabled)
-        tap("import-confirm"); tap("import-apply")
-        progress("applying · 2/3 batches · 200 applied entities")
-        tap("import-apply")
-        progress("applied · 3/3 batches · 205 applied entities")
-        tap("import-reconcile")
-        reconciliation("Source unchanged · imported 205/205 · tasks 205/205 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved")
+        applyNext()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 2/3 batches · 200 applied entities")
+        XCTAssertTrue(app.buttons["import-apply"].isEnabled); app.buttons["import-apply"].tap()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applied · 3/3 batches · 205 applied entities")
+        app.buttons["import-reconcile"].tap()
+        XCTAssertTrue(app.staticTexts["import-reconciliation"].label.contains("Source unchanged · imported 205/205 · tasks 205/205 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved"))
         screenshot("import-resumed-reconciled")
-        tap("import-rollback")
-        progress("rolled_back · 3/3 batches · 205 applied entities")
-        tap("import-reconcile")
-        reconciliation("Source unchanged · imported 0/0 · tasks 0/0 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved")
-        top(); XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
+        app.buttons["import-rollback"].tap()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "rolled_back · 3/3 batches · 205 applied entities")
+        app.buttons["import-reconcile"].tap()
+        XCTAssertTrue(app.staticTexts["import-reconciliation"].label.contains("Source unchanged · imported 0/0 · tasks 0/0 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved"))
+        XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
         screenshot("import-rolled-back")
         section("Tasks", app: app)
         XCTAssertEqual(app.staticTexts["task-title-synthetic:task:a"].label, "Synthetic plan")
