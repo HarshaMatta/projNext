@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 121,
+  "revision": 122,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -123,7 +123,8 @@
     "ccaf16d6-43e2-4d18-8087-9b7fa9413834",
     "8450b7ee-129e-496f-87a3-e6d87620f5b4",
     "90075b36-f935-4a44-8cdb-af9d54a37217",
-    "67e090cb-9da0-409d-9b1c-22868a75fb17"
+    "67e090cb-9da0-409d-9b1c-22868a75fb17",
+    "1e92c3fd-d61b-4c60-a01b-683590462a3d"
   ],
   "tasks": {
     "NX-000": {
@@ -255,19 +256,19 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
+      "status": "claimed",
+      "owner": "HarshaMatta:backend-auth-worker-01",
+      "lease_until": "2026-11-06T21:45:33.764985Z",
       "branch": "codex/next-v2-postgres-auth",
-      "next_action": "Local PostgreSQL adapter increment independently reviewed and merged PR17 atbd75bd7f639c7d6490fe649752d2cebcdf0ba571. Returning unfinished task to planned with no owner: complete approved provider policy/grant setup, hosted adapter verification and first-host Apple/OAuth before full acceptance. 32 JWT and18realPG tests/check/lint pass; no NX012 or deployment authorized.",
+      "next_action": "Implement provider policy setup, Apple OAuth flow verification, and connection consent endpoints",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/11",
         "https://github.com/HarshaMatta/projNext/pull/17",
         "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571"
       ],
-      "updated_at": "2026-11-05T10:54:45.575495Z",
-      "reviewer": "HarshaMatta:pm-sol-integration"
+      "updated_at": "2026-11-06T17:45:33.764985Z",
+      "reviewer": null
     },
     "NX-012": {
       "status": "planned",

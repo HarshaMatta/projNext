@@ -1,0 +1,13 @@
+{
+  "id": "1e92c3fd-d61b-4c60-a01b-683590462a3d",
+  "task": "NX-011",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-auth-worker-01",
+  "branch": "codex/next-v2-postgres-auth",
+  "next_action": "Implement provider policy setup, Apple OAuth flow verification, and connection consent endpoints",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4.0,
+  "timestamp": "2026-11-06T17:45:33.764985Z",
+  "revision": 122
+}
