@@ -62,6 +62,7 @@ public struct CachedEntity: Equatable, Codable, Sendable {
     public package(set) var confirmed: DomainRecord?
     public package(set) var draft: EntityContent?
     public package(set) var localVersion: Int64
+    public package(set) var importProvenance: LocalImportProvenance? = nil
     public var visibleContent: EntityContent { draft ?? confirmed!.content }
     public var confirmedRevision: Int64? { confirmed?.metadata.revision }
     public var isDeleted: Bool { confirmed?.metadata.deletedAt != nil }

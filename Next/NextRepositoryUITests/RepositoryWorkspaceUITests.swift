@@ -106,6 +106,46 @@ import XCTest
         screenshot("synthetic-reopened-conflict")
         app.terminate()
     }
+    func testImportPreviewPartialApplyTerminateResumeReconcileAndRollback() {
+        let runID = "ui-import-" + UUID().uuidString
+        var app = launch(runID, reset: true)
+        section("Import", app: app)
+        app.buttons["import-preview-resume"].tap()
+        XCTAssertTrue(app.staticTexts["import-counts"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.staticTexts["import-counts"].label, "205 tasks · 0 projects · 0 unresolved sessions")
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "prepared · 0/3 batches · 0 applied entities")
+        let sourceHash = app.staticTexts["import-source-hash"].label
+        XCTAssertFalse(app.buttons["import-apply"].isEnabled)
+        screenshot("import-preview-no-live-entities")
+        app.buttons["import-confirm"].tap(); app.buttons["import-apply"].tap()
+        let progress = app.staticTexts["import-progress"]
+        XCTAssertTrue(progress.waitForExistence(timeout: 15))
+        XCTAssertEqual(progress.label, "applying · 1/3 batches · 100 applied entities")
+        screenshot("import-partial")
+        app.terminate()
+        app = launch(runID, reset: false)
+        section("Import", app: app)
+        XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 1/3 batches · 100 applied entities")
+        XCTAssertFalse(app.buttons["import-apply"].isEnabled)
+        app.buttons["import-confirm"].tap(); app.buttons["import-apply"].tap()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 2/3 batches · 200 applied entities")
+        app.buttons["import-apply"].tap()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "applied · 3/3 batches · 205 applied entities")
+        app.buttons["import-reconcile"].tap()
+        XCTAssertTrue(app.staticTexts["import-reconciliation"].label.contains("Source unchanged · imported 205/205 · no duplicate identities · normal outbox 0"))
+        screenshot("import-resumed-reconciled")
+        app.buttons["import-rollback"].tap()
+        XCTAssertEqual(app.staticTexts["import-progress"].label, "rolled_back · 3/3 batches · 205 applied entities")
+        app.buttons["import-reconcile"].tap()
+        XCTAssertTrue(app.staticTexts["import-reconciliation"].label.contains("Source unchanged · imported 0/0 · no duplicate identities · normal outbox 0"))
+        XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
+        screenshot("import-rolled-back")
+        section("Tasks", app: app)
+        XCTAssertEqual(app.staticTexts["task-title-synthetic:task:a"].label, "Synthetic plan")
+        XCTAssertEqual(app.staticTexts["task-title-synthetic:task:b"].label, "Synthetic Inbox task")
+        app.terminate()
+    }
     func testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator() {
         let app = XCUIApplication()
         app.launchArguments = []

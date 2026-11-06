@@ -1,0 +1,112 @@
+import XCTest
+import NextDomain
+import NextStorage
+@testable import Next
+
+@MainActor final class LegacyVaultImportTests: XCTestCase {
+    private func baseline() throws -> LegacyImportBundle {
+        try LegacyVaultImportAdapter.capture(rootURL: RepositoryWorkspaceModel.bundledImportRoot(resumeFixture: false), sourceKey: "bundled-baseline-v1", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+    }
+    func testBundledBaselineGoldenMappingAndCanonicalBatchesPreserveSourceBytes() async throws {
+        let root = try RepositoryWorkspaceModel.bundledImportRoot(resumeFixture: false)
+        let before = try ReadOnlyLegacySource.capture(root)
+        let bundle = try baseline()
+        let memory = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let preview = try await memory.prepareImport(bundle)
+        XCTAssertEqual(bundle.records.filter { $0.entityType == .task }.count, 12)
+        XCTAssertEqual(bundle.records.filter { $0.entityType == .project }.count, 3)
+        XCTAssertEqual(bundle.records.filter { $0.entityType == .workSession }.count, 2)
+        XCTAssertEqual(Set(bundle.records.filter { $0.entityType == .project }.compactMap { if case let .string(title) = $0.data["title"] { title } else { nil } }), ["Alpha", "Beta", "Orphan"])
+        XCTAssertTrue(try await memory.snapshot().entities.isEmpty)
+        XCTAssertEqual(preview.batches.count, 1)
+        XCTAssertEqual(try JSONDecoder().decode(LegacyImportRequest.self, from: preview.batches[0].requestBytes), preview.batches[0].request)
+        let applied = try await memory.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256)
+        XCTAssertEqual(applied.status, .applied)
+        let snapshot = try await memory.snapshot(), tasks = snapshot.taskProjections
+        func task(_ text: String) throws -> TaskProjection { try XCTUnwrap(tasks.first { $0.content.title.contains(text) }) }
+        let cafe = try task("Café 🧭")
+        XCTAssertNil(cafe.content.projectId)
+        XCTAssertEqual(cafe.content.due, .date(try DateOnly("2026-11-06")))
+        XCTAssertEqual(cafe.content.estimateSeconds, 5400); XCTAssertEqual(cafe.content.spentSeconds, 900)
+        XCTAssertEqual(cafe.content.priority, .p1); XCTAssertEqual(cafe.content.tags, ["focus"])
+        XCTAssertEqual(cafe.content.links, ["https://example.invalid/spec"])
+        let cafeSession = try XCTUnwrap(snapshot.scheduleProjection.sessions.first { $0.taskId == cafe.id })
+        XCTAssertEqual(cafeSession.timing, .legacyLocalUnresolved(localDate: try DateOnly("2026-11-04"), startMinute: 540, endMinute: 630, timeZoneId: "America/New_York"))
+        XCTAssertEqual(try task("Nested child").content.parentId, task("Parent task").id)
+        XCTAssertEqual(try task("Checkbox remains open").content.status, .open)
+        XCTAssertNil(try task("Checkbox remains open").content.completedAt)
+        XCTAssertEqual(try task("Completed item").content.status, .completed)
+        XCTAssertEqual(try task("Completed item").content.completedAt, Instant("2026-11-03T18:00:00Z"))
+        XCTAssertEqual(try task("Weekly series").content.recurrence, .legacyUnlinked(frequency: .weekly, anchor: .completion, timeZoneId: "Europe/London"))
+        XCTAssertEqual(try task("Completed occurrence").content.recurrence, .legacyUnlinked(frequency: .daily, anchor: .scheduled, timeZoneId: nil))
+        XCTAssertEqual(try task("Date-only deadline").content.due, .date(DateOnly("2026-12-01")))
+        let malformed = try task("Malformed fields")
+        XCTAssertNil(malformed.content.priority); XCTAssertNil(malformed.content.estimateSeconds)
+        XCTAssertFalse(tasks.contains { $0.content.title.contains("checkbox embedded in notes") })
+        let alpha = try XCTUnwrap(snapshot.entities.first { if case let .project(p) = $0.visibleContent { p.title == "Alpha" } else { false } })
+        guard case let .project(note) = alpha.visibleContent else { return XCTFail("Project") }
+        XCTAssertTrue(note.notesMarkdown.contains("checkbox embedded in notes")); XCTAssertTrue(note.notesMarkdown.hasPrefix("---"))
+        let duplicateEvidence = bundle.sourceEvidence.filter { $0.originalStableId == "11111111-1111-1111-1111-111111111111" }
+        XCTAssertEqual(duplicateEvidence.count, 3)
+        XCTAssertEqual(Set(duplicateEvidence.map(\.entityId)).count, 3)
+        XCTAssertTrue(duplicateEvidence.allSatisfy { $0.warnings.contains(where: { $0.contains("duplicate_legacy_id") }) })
+        XCTAssertTrue(bundle.excludedSources.contains { $0.rawLine == "- [" })
+        XCTAssertTrue(bundle.excludedSources.contains { $0.explanation.contains("embedded in project notes") })
+        XCTAssertTrue(bundle.exceptions.contains { $0.reason == .interruptedWrite })
+        XCTAssertTrue(bundle.exceptions.contains { $0.reason == .missingProject })
+        XCTAssertTrue(bundle.sourceEvidence.contains { $0.rawLine.contains("Malformed fields") && $0.warnings.contains("unknown_metadata: custom") })
+        let rerun = try await memory.prepareImport(baseline())
+        XCTAssertEqual(rerun, applied)
+        XCTAssertEqual(try await memory.snapshot(), snapshot)
+        let after = try ReadOnlyLegacySource.capture(root)
+        XCTAssertEqual(before.map(\.bytes), after.map(\.bytes)); XCTAssertEqual(before.map(\.sha256), after.map(\.sha256))
+    }
+    func testRemapBeforeHierarchyDuplicateParentsCRLFAndRootIndependentManifest() async throws {
+        let raw = "- [ ] Parent <!-- id: duplicate -->\r\n    - [ ] Child <!-- id: duplicate -->\r\n- [ ] Other <!-- id: duplicate -->\r\n"
+        let artifact = ImportArtifact(id: ImportEncoding.freshID(), relativePath: "General.tasks.md", bytes: Data(raw.utf8), observedModifiedAt: nil)
+        let bundle = try LegacyVaultImportAdapter.map(artifacts: [artifact], sourceKey: "crlf", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+        let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let preview = try await repository.prepareImport(bundle)
+        _ = try await repository.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256)
+        let tasks = try await repository.snapshot().taskProjections
+        XCTAssertEqual(tasks.count, 3)
+        let parent = try XCTUnwrap(tasks.first { $0.content.title == "Parent" })
+        XCTAssertEqual(tasks.first { $0.content.title == "Child" }?.content.parentId, parent.id)
+        XCTAssertNil(tasks.first { $0.content.title == "Other" }?.content.parentId)
+        XCTAssertTrue(bundle.sourceEvidence.allSatisfy { $0.rawLine.hasSuffix("\r") })
+        XCTAssertEqual(bundle.artifacts[0].bytes, Data(raw.utf8))
+        let moved = ImportArtifact(id: ImportEncoding.freshID(), relativePath: artifact.relativePath, bytes: artifact.bytes, observedModifiedAt: try Instant("2027-01-01T00:00:00Z"))
+        XCTAssertEqual(try LegacyImportBundle.manifest(artifacts: [artifact], parserVersion: "1"), LegacyImportBundle.manifest(artifacts: [moved], parserVersion: "1"))
+    }
+    func testSyntheticModelPreviewApplyRestartResumeReconciliationAndRollbackRestoresSeed() async throws {
+        let config = SyntheticWorkspaceConfiguration(runID: "import-model-" + UUID().uuidString, reset: true)
+        let repository = try await SyntheticWorkspaceSeed.open(config)
+        let model = RepositoryWorkspaceModel(repository: repository)
+        await model.refresh()
+        let original = try await repository.snapshot()
+        await model.previewBundledImport(resumeFixture: true)
+        let preview = try XCTUnwrap(model.importJournal)
+        XCTAssertEqual(try await repository.snapshot(), original)
+        await model.applyImport(approvedHash: preview.previewSha256)
+        XCTAssertEqual(model.importJournal?.nextBatch, 1)
+        XCTAssertEqual(model.importJournal?.appliedEntityCount, 100)
+        XCTAssertTrue(model.tasks.contains { model.blockReason($0)?.contains("awaiting import submission") == true })
+        try await repository.close()
+        let resumed = try await SyntheticWorkspaceSeed.open(SyntheticWorkspaceConfiguration(runID: config.runID, reset: false))
+        let reopened = RepositoryWorkspaceModel(repository: resumed)
+        await reopened.refresh()
+        XCTAssertEqual(reopened.importJournal?.batches, preview.batches)
+        await reopened.applyImport(approvedHash: preview.previewSha256)
+        await reopened.applyImport(approvedHash: preview.previewSha256)
+        XCTAssertEqual(reopened.importJournal?.status, .applied)
+        await reopened.reconcileImport()
+        XCTAssertTrue(try XCTUnwrap(reopened.importReconciliation).contains("Source unchanged · imported 205/205 · no duplicate identities"))
+        await reopened.rollbackImport()
+        XCTAssertEqual(try await resumed.snapshot(), original)
+        await reopened.reconcileImport()
+        XCTAssertTrue(try XCTUnwrap(reopened.importReconciliation).contains("imported 0/0"))
+        try await resumed.close()
+        let root = try SyntheticWorkspaceConfiguration(runID: config.runID, reset: false).prepareRoot()
+        try FileManager.default.removeItem(at: root)
+    }
+}

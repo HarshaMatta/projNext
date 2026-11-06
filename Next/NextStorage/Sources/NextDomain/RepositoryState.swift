@@ -12,6 +12,7 @@ package struct RepositoryState: Sendable {
     package var identities: [String: EntityKind] = [:]
     package var outbox: [String: StoredOutbox] = [:]
     package var nextOrder: Int64 = 0
+    package var imports: [String: LegacyImportJournal] = [:]
     package init(binding: WorkspaceBinding) { self.binding = binding }
 
     package var snapshot: RepositorySnapshot {
@@ -60,6 +61,7 @@ package struct RepositoryState: Sendable {
             guard identities[key] == nil else { throw RepositoryError.identityCollision }
         } else {
             guard let existing, existing.kind == request.action.entityKind else { throw RepositoryError.missingReference }
+            guard existing.importProvenance == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             guard !existing.isDeleted else { throw RepositoryError.entityDeleted }
             guard existing.confirmedRevision == request.expectedRevision else { throw RepositoryError.revisionConflict }
         }
@@ -115,6 +117,7 @@ package struct RepositoryState: Sendable {
             confirmed: existing?.confirmed, draft: content, localVersion: (existing?.localVersion ?? 0) + 1)
         for parent in affected where parent != key {
             guard var task = entities[parent], task.kind == .task, !task.isDeleted else { throw RepositoryError.missingReference }
+            guard task.importProvenance == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             task.localVersion += 1; entities[parent] = task
         }
         try validateReferences()
@@ -153,7 +156,7 @@ package struct RepositoryState: Sendable {
         }
     }
 
-    private func validateReferences() throws {
+    package func validateReferences() throws {
         for entity in entities.values where !entity.isDeleted {
             switch entity.visibleContent {
             case let .task(task):
@@ -175,7 +178,7 @@ package struct RepositoryState: Sendable {
 }
 
 /// Uses the same domain reducer as SQLite; it is an actual repository, not a replacement parser/model.
-public actor InMemoryRepository: TaskRepository {
+public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
     private var state: RepositoryState
     public init(binding: WorkspaceBinding) { state = RepositoryState(binding: binding) }
     public func snapshot() -> RepositorySnapshot { state.snapshot }
@@ -187,5 +190,25 @@ public actor InMemoryRepository: TaskRepository {
     }
     public func transition(_ entryId: DomainID, to next: OutboxState, error: JSONValue?) throws {
         var candidate = state; try candidate.transition(entryId, to: next, error: error); state = candidate
+    }
+}
+
+public extension InMemoryRepository {
+    func prepareImport(_ bundle: LegacyImportBundle) throws -> LegacyImportJournal {
+        var candidate = state; let result = try candidate.prepareImport(bundle); state = candidate; return result
+    }
+    func inspectImport(_ sessionId: DomainID?) throws -> [LegacyImportJournal] {
+        state.imports.values.filter { sessionId == nil || $0.bundle.importSessionId == sessionId }.sorted { $0.bundle.importSessionId < $1.bundle.importSessionId }
+    }
+    func applyNextImportBatch(_ sessionId: DomainID, approvedPreviewSha256: String, observedManifestSha256: String?) throws -> LegacyImportJournal {
+        var candidate = state; let result = try candidate.applyImport(sessionId, approvedHash: approvedPreviewSha256, observedManifest: observedManifestSha256)
+        state = candidate; return result
+    }
+    func resumeImport(_ sessionId: DomainID, approvedPreviewSha256: String) throws -> LegacyImportJournal {
+        var candidate = state; let result = try candidate.applyImport(sessionId, approvedHash: approvedPreviewSha256, observedManifest: nil, resuming: true)
+        state = candidate; return result
+    }
+    func rollbackImport(_ sessionId: DomainID) throws -> LegacyImportJournal {
+        var candidate = state; let result = try candidate.rollbackImport(sessionId); state = candidate; return result
     }
 }
