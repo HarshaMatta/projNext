@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 108,
+  "revision": 109,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -110,7 +110,8 @@
     "67277907-6b72-4c0a-9325-9dbe9ecb8d07",
     "a5616e88-bebd-4190-8618-66f2ebd3db99",
     "64cd0c7d-f9cd-4160-a683-bf15f680ad5e",
-    "a74f7809-559f-4dba-a104-60316cebcd9c"
+    "a74f7809-559f-4dba-a104-60316cebcd9c",
+    "0fec968a-d67e-4e1f-a28f-ab9d60f7b607"
   ],
   "tasks": {
     "NX-000": {
@@ -172,18 +173,18 @@
       "reviewer": null
     },
     "NX-004": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": "gemini/nx-004-connectors",
-      "next_action": "Correct evidence provenance and downgrade simulated/untested modes explicitly. Link later correctly attributed local suite results; perform missing disposable Gemini confirmation and real Shortcuts/device experiments only with authorized access. Do not redo completed research or assume merged means accepted.",
+      "status": "claimed",
+      "owner": "HarshaMatta:gemini-flash-connectors-01",
+      "lease_until": "2026-11-06T07:48:31.160932Z",
+      "branch": "gemini/nx-004-evidence-refinement",
+      "next_action": "Address coordinator feedback: correct test receipt provenance and explicitly downgrade simulated/untested modes",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/20",
         "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011"
       ],
-      "updated_at": "2026-11-06T03:23:23.549402Z",
-      "reviewer": "HarshaMatta:coordinator-sol-capability-audit"
+      "updated_at": "2026-11-06T03:48:31.160932Z",
+      "reviewer": null
     },
     "NX-005": {
       "status": "done",
