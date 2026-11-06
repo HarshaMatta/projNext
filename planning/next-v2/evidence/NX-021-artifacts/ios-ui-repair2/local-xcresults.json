@@ -1,0 +1,9 @@
+[
+  {
+    "local_path": "/private/tmp/next-nx021-ios-ui-repair2/artifacts/ios-ui.xcresult",
+    "tree_sha256": "11a3c97d9211f027fed65679a0da593b837d118d305763be26769c816abb32a5",
+    "files": 1598,
+    "bytes": 153019875,
+    "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+  }
+]

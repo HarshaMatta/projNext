@@ -1,0 +1,116 @@
+[
+  {
+    "mutationId": "mutation-import-preview",
+    "importSessionId": "import-demo",
+    "workspaceId": "workspace-demo",
+    "sourceContainerId": "source-vault-demo",
+    "manifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": [
+      {
+        "entityType": "task",
+        "entityId": "legacy-task-demo",
+        "data": {
+          "projectId": "project-demo",
+          "parentId": null,
+          "sortKey": "a1",
+          "title": "Café synthetic plan",
+          "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+          "status": "open",
+          "completedAt": null,
+          "due": {
+            "kind": "date",
+            "date": "2026-11-06"
+          },
+          "priority": "P1",
+          "estimateSeconds": 5400,
+          "spentSeconds": 900,
+          "tags": [
+            "focus"
+          ],
+          "links": [
+            "https://example.invalid/spec"
+          ],
+          "recurrence": {
+            "kind": "legacy_unlinked",
+            "frequency": "daily",
+            "anchor": "scheduled",
+            "timeZoneId": null
+          }
+        }
+      },
+      {
+        "entityType": "work_session",
+        "entityId": "legacy-session-demo",
+        "data": {
+          "taskId": "legacy-task-demo",
+          "timing": {
+            "kind": "legacy_local_unresolved",
+            "localDate": "2026-11-04",
+            "startMinute": 540,
+            "endMinute": 630,
+            "timeZoneId": null
+          }
+        }
+      }
+    ],
+    "sourceEvidence": [],
+    "exceptions": []
+  },
+  {
+    "mutationId": "mutation-import-preview",
+    "importSessionId": "import-demo",
+    "workspaceId": "workspace-demo",
+    "sourceContainerId": "source-vault-demo",
+    "manifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "records": [
+      {
+        "entityType": "task",
+        "entityId": "legacy-task-demo",
+        "data": {
+          "projectId": "project-demo",
+          "parentId": null,
+          "sortKey": "a1",
+          "title": "Café synthetic plan",
+          "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+          "status": "completed",
+          "completedAt": null,
+          "due": {
+            "kind": "date",
+            "date": "2026-11-06"
+          },
+          "priority": "P1",
+          "estimateSeconds": 5400,
+          "spentSeconds": 900,
+          "tags": [
+            "focus"
+          ],
+          "links": [
+            "https://example.invalid/spec"
+          ],
+          "recurrence": {
+            "kind": "legacy_unlinked",
+            "frequency": "daily",
+            "anchor": "scheduled",
+            "timeZoneId": null
+          }
+        }
+      },
+      {
+        "entityType": "work_session",
+        "entityId": "legacy-session-demo",
+        "data": {
+          "taskId": "legacy-task-demo",
+          "timing": {
+            "kind": "legacy_local_unresolved",
+            "localDate": "2026-11-04",
+            "startMinute": 540,
+            "endMinute": 630,
+            "timeZoneId": null
+          }
+        }
+      }
+    ],
+    "sourceEvidence": [],
+    "exceptions": []
+  }
+]

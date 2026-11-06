@@ -1,0 +1,513 @@
+{
+  "final_code_sha": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+  "files": [
+    {
+      "path": "color-focused/report.json",
+      "bytes": 883,
+      "sha256": "6e69c13f4c772ff81225d44c2509823c39dd47af840c07f8ec48e04941133f65"
+    },
+    {
+      "path": "color-focused/summary.json",
+      "bytes": 965,
+      "sha256": "3775cd35bfd66fdce0772540b3d498c46515af8826b8cfdaabc358d405527d53"
+    },
+    {
+      "path": "color-focused/xcodebuild.log.gz",
+      "bytes": 1320,
+      "sha256": "c5d547ee050b2ec351ac5c607411df4056b9087217a7754e037ff3471107441b"
+    },
+    {
+      "path": "final-compile/ios-test-build.log.gz",
+      "bytes": 22265,
+      "sha256": "220e42ad6f137dd37b8e1057964b302c1282fd11654163d39add52b72b291ef6"
+    },
+    {
+      "path": "final-compile/local-xcresults.json",
+      "bytes": 311,
+      "sha256": "d9833a83030acbf72ce3cae65b3f5216923b13c13224049da2f85bb17090dc8b"
+    },
+    {
+      "path": "final-compile/report.json",
+      "bytes": 2221,
+      "sha256": "ad666c514cc25999f685c69bd97da4d3b4928a2f8db124a5bad80fe5e904a8f0"
+    },
+    {
+      "path": "final-compile/storage.log.gz",
+      "bytes": 2026,
+      "sha256": "224fa10d29e680a8d5e3f51e850572632a8275c86fb269f70c81063dedc260b1"
+    },
+    {
+      "path": "finish-ios/ios-hosted-summary.json",
+      "bytes": 1196,
+      "sha256": "bf2a9128fcbc31abf781ed0db2c6ee05bf88997f248add7a2e1e6dde38e5dd9b"
+    },
+    {
+      "path": "finish-ios/ios-hosted-summary.log.gz",
+      "bytes": 587,
+      "sha256": "9312ecce8369746faeaf815af19076c20cae37c9daccecd669c3fce29fb1429e"
+    },
+    {
+      "path": "finish-ios/ios-hosted.log.gz",
+      "bytes": 10183,
+      "sha256": "c36c18289cf86d33fe5ba2bcb9de9093b9c847758564fc7c3c660519c5053b74"
+    },
+    {
+      "path": "finish-ios/ios-ui-attachments.log.gz",
+      "bytes": 1123,
+      "sha256": "2316be26131dbafef3b5d48afc20115d5f93878c93b59387be68719edbb97084"
+    },
+    {
+      "path": "finish-ios/ios-ui-summary.json",
+      "bytes": 1002,
+      "sha256": "af8f1aa461c4a5e25b296991f66cb2f76d5cfc579a4f40a0176d6cfcc76494fc"
+    },
+    {
+      "path": "finish-ios/ios-ui-summary.log.gz",
+      "bytes": 495,
+      "sha256": "ccd06773f611724fea6c0ed9e5559896862c7182306d67c12363bcc1dc610bef"
+    },
+    {
+      "path": "finish-ios/ios-ui.log.gz",
+      "bytes": 5849,
+      "sha256": "2d6c93313848cf557dcb5c6715dc9a9f84f413e504fd58672ef88873e5018018"
+    },
+    {
+      "path": "finish-ios/local-xcresults.json",
+      "bytes": 606,
+      "sha256": "4284a609ac53bf7b20abab846be926bf15b21bf330a912c551d24b99644d4712"
+    },
+    {
+      "path": "finish-ios/report.json",
+      "bytes": 6743,
+      "sha256": "bbcdab6243dedf85c236f123a70fb10e8a9b280e139783b550974b1373045f5f"
+    },
+    {
+      "path": "finish-ios/simulator-boot.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "finish-ios/simulator-bootstatus.log.gz",
+      "bytes": 870,
+      "sha256": "4d405d3ee0ce9af58f366f5b70ae125a15eb6098b19e0b9e45aa872e4c5728e1"
+    },
+    {
+      "path": "finish-ios/simulator-delete.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "finish-ios/simulator-shutdown.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "finish-macos/colorpicker-failure-activities.json",
+      "bytes": 1609,
+      "sha256": "c87b7c291b1eaa7100ae62d35e836f92915f2558f43319b54e179f7db8ff561f"
+    },
+    {
+      "path": "finish-macos/local-xcresults.json",
+      "bytes": 312,
+      "sha256": "ec88a5fe10ae44cfb50411e4d2f3f4a69bd3bc133d896820fc4703a31ba6c91c"
+    },
+    {
+      "path": "finish-macos/macos-full-summary.json",
+      "bytes": 2217,
+      "sha256": "8b5e615245b431f7a2c4af530145669dddf4908196a02ee1b27bfb32149b1cd7"
+    },
+    {
+      "path": "finish-macos/macos-full.log.gz",
+      "bytes": 56941,
+      "sha256": "2c641c1b90c6332807321fa734b1a2fb8f48a4a0e097b77cd2aa15d926f3296b"
+    },
+    {
+      "path": "finish-macos/report.json",
+      "bytes": 1756,
+      "sha256": "9651e9e2905e0d82f8ca3ac2cabb708399c1b8e26c58fb676a3a8786a66fafb4"
+    },
+    {
+      "path": "finish-macos-repair1/local-xcresults.json",
+      "bytes": 320,
+      "sha256": "0c4243dc72d5af06103883b9f46f10b6bc31479ccc03d277a71fc1bb3cfb50f7"
+    },
+    {
+      "path": "finish-macos-repair1/macos-full-summary.json",
+      "bytes": 1835,
+      "sha256": "5b4d28db93727dda70de7f27af45fcc098a0575239f917615184a66210826a25"
+    },
+    {
+      "path": "finish-macos-repair1/macos-full.log.gz",
+      "bytes": 55846,
+      "sha256": "7faa907eb4625bb812986ea59b3e23e88896f216f1c59d81db9bb5bdd55041f7"
+    },
+    {
+      "path": "finish-macos-repair1/report.json",
+      "bytes": 1810,
+      "sha256": "f051c523015ec34528fd7c97e278478f9a31b35349373e44b6c398b0537578e7"
+    },
+    {
+      "path": "frozen-v2-generator.log.gz",
+      "bytes": 595,
+      "sha256": "51a7afc77ad427397c68e6488af630d78be1cf8d907ae621a26d1f1cac7cdb27"
+    },
+    {
+      "path": "frozen-v2-provenance.json",
+      "bytes": 986,
+      "sha256": "63ab9572b055e6b7f4985dddf17910d994ab8be29266d83a37425e1fc66419e7"
+    },
+    {
+      "path": "generated-payloads/baseline-batch-0.json.gz",
+      "bytes": 5100,
+      "sha256": "a16ce43ed33ffa714c1de2b05e63c78dde5f6892a634b9507487571772eff2b6"
+    },
+    {
+      "path": "generated-payloads/manifest.json",
+      "bytes": 2542,
+      "sha256": "cb051c55a15c133d3b5088e855a2186068cd496c5b12d5248d40664996d13f4c"
+    },
+    {
+      "path": "generated-payloads/resume-batch-0.json.gz",
+      "bytes": 13697,
+      "sha256": "5bc6050aaf0b1724f44eb85c5fb93baf4d28f3c9be8d65bc145d0ff8c3111756"
+    },
+    {
+      "path": "generated-payloads/resume-batch-1.json.gz",
+      "bytes": 13715,
+      "sha256": "01bc901498cac95dc0a33001aaa10b582fc4ec453ae6db756d1c02e7d8ebd307"
+    },
+    {
+      "path": "generated-payloads/resume-batch-2.json.gz",
+      "bytes": 1307,
+      "sha256": "24895f892fa0672802bc7b19568bc16ee9c9f310e725d54bc8fee856b0195c1f"
+    },
+    {
+      "path": "generated-payloads/schema-report.json",
+      "bytes": 2108,
+      "sha256": "c17a19beedb7b2491a84c403f9462d327b06cd9d5e7ac69d1727fa9aef157882"
+    },
+    {
+      "path": "ios-final/ios-hosted-summary.json",
+      "bytes": 1195,
+      "sha256": "b3574e86d03cd4520d82a881d127b57c89021258a1d6179570b7d35fd165223a"
+    },
+    {
+      "path": "ios-final/ios-hosted-summary.log.gz",
+      "bytes": 585,
+      "sha256": "82a92ae9ad00a6150a49ff361ae870e7fdb9c4036b1d6c5c82ba19be28a1e66e"
+    },
+    {
+      "path": "ios-final/ios-hosted.log.gz",
+      "bytes": 17003,
+      "sha256": "33bee16fabfd58212621ff49f982d0af0b56c9de3fc7ded6cfbf142f4f87c491"
+    },
+    {
+      "path": "ios-final/ios-ui-attachments.log.gz",
+      "bytes": 1143,
+      "sha256": "e5cc1bac15ac0edebbbfe135a50169523ddb16089078f984601321ffc5898e89"
+    },
+    {
+      "path": "ios-final/ios-ui-summary.json",
+      "bytes": 1660,
+      "sha256": "6b03b68d897e88aef718830c2c10724779af696f1fa31795b24da32f7f4fd152"
+    },
+    {
+      "path": "ios-final/ios-ui-summary.log.gz",
+      "bytes": 717,
+      "sha256": "7594fa18a2f769c91ffea6fb9b9b0de0430798af846fc42eb6ca2ba4544caf3f"
+    },
+    {
+      "path": "ios-final/ios-ui.log.gz",
+      "bytes": 5172,
+      "sha256": "e6d1246340e1d461a4b802871f6fc13e729e399fb04c079cb99bc4875685a487"
+    },
+    {
+      "path": "ios-final/local-xcresults.json",
+      "bytes": 607,
+      "sha256": "291dc1e435e1898a2889509233014d2ca544bd4eed192fbc785d6ab174e4b8f2"
+    },
+    {
+      "path": "ios-final/report.json",
+      "bytes": 6396,
+      "sha256": "d3abcbbc8df0a2997b0ac32476641aa31fa18025552b7fdf1d8a6a0c1bb04fdd"
+    },
+    {
+      "path": "ios-final/simulator-boot.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-final/simulator-bootstatus.log.gz",
+      "bytes": 895,
+      "sha256": "6bae02b90899a6795051898b78e130ffddce1d2bf54f8ef6a857eb7ff03100d7"
+    },
+    {
+      "path": "ios-final/simulator-delete.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-final/simulator-shutdown.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-runtime/ios-hosted-summary.json",
+      "bytes": 1196,
+      "sha256": "69c3f6e8a7a306e19b2ab76ad711e93128532a97ec2a392787566a7d64a38f6a"
+    },
+    {
+      "path": "ios-runtime/ios-hosted-summary.log.gz",
+      "bytes": 586,
+      "sha256": "4239f42970657e70ed5db91d3884235029824ee1ffb46c3c8a86285f8a8a7950"
+    },
+    {
+      "path": "ios-runtime/ios-hosted.log.gz",
+      "bytes": 13857,
+      "sha256": "304d6dc6032d5f939e6cf857888a8655bc04c36c97b107e30e2fd4b63e15ee01"
+    },
+    {
+      "path": "ios-runtime/ios-ui.log.gz",
+      "bytes": 5662,
+      "sha256": "6223843d38268bb43e11bef9ec2101899e2b679058ac083f7ecf73eac8112165"
+    },
+    {
+      "path": "ios-runtime/local-xcresults.json",
+      "bytes": 611,
+      "sha256": "f3a3e0b3774817f770def2676d139d5fa48e636c83f7566b3fa035dbc1c9784a"
+    },
+    {
+      "path": "ios-runtime/report.json",
+      "bytes": 3830,
+      "sha256": "cff9b7ad797b9d8f64850fd449981c46b609ac49e3916df2533f0177b8f1325c"
+    },
+    {
+      "path": "ios-runtime/simulator-boot.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-runtime/simulator-bootstatus.log.gz",
+      "bytes": 876,
+      "sha256": "d9a59f51ec6b4d2838467e5eecfb8ea583ec2b6aacc95fe623ac1c5e879a1bf8"
+    },
+    {
+      "path": "ios-runtime/simulator-delete.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-runtime/simulator-shutdown.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-hosted-summary.json",
+      "bytes": 1196,
+      "sha256": "99b56fa99d590d943c53d1784a356eaf2e126d890bdb5257cc723ac768df001b"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-hosted-summary.log.gz",
+      "bytes": 586,
+      "sha256": "9022cf8b3539734562de3fe7922d2c60f43024e905bbc0e5c0dad40604bec14d"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-hosted.log.gz",
+      "bytes": 7039,
+      "sha256": "88de85c88eeb361ba9767669a9d19af0819b4c2528de704876a1b16e8aee61fd"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-ui-attachments.log.gz",
+      "bytes": 2031,
+      "sha256": "c6e85e504d43bdf6560909703b51f27c1d3f835080e19e65ed3e715c86b965a0"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-ui-summary.json",
+      "bytes": 1520,
+      "sha256": "5ce029a7f1f484af9d5b27cb92fd30263f83847f2ae9805c8c9e5dcfb1b96268"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-ui-summary.log.gz",
+      "bytes": 658,
+      "sha256": "bb680da5ff58f678e6f8d26ed50d5ac38c51343f6103ae9c8e3a372ce3b1dcb8"
+    },
+    {
+      "path": "ios-runtime-repair1/ios-ui.log.gz",
+      "bytes": 5768,
+      "sha256": "bc224ce74a7385c9abc880447c38f48fbca04473d8997dfde760e2ae80b8dca3"
+    },
+    {
+      "path": "ios-runtime-repair1/local-xcresults.json",
+      "bytes": 628,
+      "sha256": "055b0dbd45f877f2590cb1fa11b1bc4102d21ce999b319f718fc3b0daaf90830"
+    },
+    {
+      "path": "ios-runtime-repair1/report.json",
+      "bytes": 6507,
+      "sha256": "c9bb406c13c108d231246f433e289b2b721ad79707eb512996a3df049c83bca0"
+    },
+    {
+      "path": "ios-runtime-repair1/simulator-boot.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-runtime-repair1/simulator-bootstatus.log.gz",
+      "bytes": 819,
+      "sha256": "9c5369cf0c18c989c3c2018481563d4256b579c4a7cd187e6e37eb8bbde28680"
+    },
+    {
+      "path": "ios-runtime-repair1/simulator-delete.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-runtime-repair1/simulator-shutdown.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-ui-repair2/ios-ui-attachments.log.gz",
+      "bytes": 2425,
+      "sha256": "d411a536e2d6d6d5a7380a0e9906507b5850b6caeab48f98229cb4f55a21e8ef"
+    },
+    {
+      "path": "ios-ui-repair2/ios-ui-summary.json",
+      "bytes": 1520,
+      "sha256": "04d8e5436f28960493454bb9a5b41a0de2f8bfdddbe5995323162c84442db6ab"
+    },
+    {
+      "path": "ios-ui-repair2/ios-ui-summary.log.gz",
+      "bytes": 659,
+      "sha256": "09db498131f00e18faba547aedb0ed723628f23c378ba9478260383df7cbcfa3"
+    },
+    {
+      "path": "ios-ui-repair2/ios-ui.log.gz",
+      "bytes": 9092,
+      "sha256": "87624bf31360c4c2b5180f10a144e5c02d2de69e6b2380ff3b74c9b5147a82c2"
+    },
+    {
+      "path": "ios-ui-repair2/local-xcresults.json",
+      "bytes": 311,
+      "sha256": "54254d7d3ca3606afd51c8f4c6b5da237f153cb2d14620d4d00e9d7a71c92a7f"
+    },
+    {
+      "path": "ios-ui-repair2/report.json",
+      "bytes": 5409,
+      "sha256": "2821e32f7ffb189b27266d90c678581a30cc95bb4709f0cd0d8feee2343c1c18"
+    },
+    {
+      "path": "ios-ui-repair2/simulator-boot.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-ui-repair2/simulator-bootstatus.log.gz",
+      "bytes": 764,
+      "sha256": "82a448adeefdd5303534c89452a042a9b475b4399110329078d1b2df0e4e0203"
+    },
+    {
+      "path": "ios-ui-repair2/simulator-delete.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "ios-ui-repair2/simulator-shutdown.log.gz",
+      "bytes": 20,
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64"
+    },
+    {
+      "path": "receipt-index.json",
+      "bytes": 7476,
+      "sha256": "799a3e5f155f4b188daf410a92581b32f0463e410be8c20312256e8380d725c7"
+    },
+    {
+      "path": "reviewed-checks/ios-test-build.log.gz",
+      "bytes": 77474,
+      "sha256": "d7de6ebe317d98f4496a48a17ded3d6c24d44fea7ad5696790b3aab7bb4c8aff"
+    },
+    {
+      "path": "reviewed-checks/local-xcresults.json",
+      "bytes": 314,
+      "sha256": "ebcd4d4eb43e0f2ea691a8fde093c00de043638345d9f93b414688ed7db596bf"
+    },
+    {
+      "path": "reviewed-checks/report.json",
+      "bytes": 2228,
+      "sha256": "3f966826daddb3a52e08adc0cf6911ee4f3a03ca33b6d6dae1ad5676f463e369"
+    },
+    {
+      "path": "reviewed-checks/storage.log.gz",
+      "bytes": 1960,
+      "sha256": "f7c194d247622fe3bb33738843fac00ef0b011ebb0c365cec55068a0bc562315"
+    },
+    {
+      "path": "screenshots/import-partial.png",
+      "bytes": 278633,
+      "sha256": "b5e8052496fa11ad87793687840fb363794a7edc1483d4959777937a89518ddd"
+    },
+    {
+      "path": "screenshots/import-preview-no-live-entities.png",
+      "bytes": 278191,
+      "sha256": "b3cfaf0786942c0bbbd79e1f731cc40b278e3eb066204c7a08e7052fea0a3da3"
+    },
+    {
+      "path": "screenshots/import-resumed-reconciled.png",
+      "bytes": 280599,
+      "sha256": "8807a861a2d467f479a427a2129faf729091aa263d34975146e213bea016f365"
+    },
+    {
+      "path": "screenshots/import-rolled-back.png",
+      "bytes": 268186,
+      "sha256": "9e48b463919a64548d0e1842533186a0a739b68160df3f960640c0bd3a43dac4"
+    },
+    {
+      "path": "screenshots/manifest.json",
+      "bytes": 2382,
+      "sha256": "fe4621456cfa6783b832df92c91d5235cbf5928d42e9dc69b032fbf689b5c229"
+    },
+    {
+      "path": "storage-first/local-xcresults.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "path": "storage-first/report.json",
+      "bytes": 1204,
+      "sha256": "8754a8af01d99bf35f7b8f52e4d7efe5ca350d1fef7c36a99413e3652e16cf5a"
+    },
+    {
+      "path": "storage-first/storage.log.gz",
+      "bytes": 4465,
+      "sha256": "91c57d2e2bc00cd3c3dc6cd8b046eff893385a7c1fef76344b3f308becd8d864"
+    },
+    {
+      "path": "storage-repair1/local-xcresults.json",
+      "bytes": 3,
+      "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    {
+      "path": "storage-repair1/report.json",
+      "bytes": 1210,
+      "sha256": "56f186b2d08f2bfdf1b6de853316e0a4ec29ec1013c881502cecbb3fbc911f6b"
+    },
+    {
+      "path": "storage-repair1/storage.log.gz",
+      "bytes": 2265,
+      "sha256": "97309b2897dc74a4629f8ef284beb0a399f594644b4c005fcd7729f6d68e77c3"
+    },
+    {
+      "path": "tree-identity.json",
+      "bytes": 3325,
+      "sha256": "7ad6052ee6f329302c4e6068f387aa1b877cb74197f4e8b743cb0e67dd85c191"
+    },
+    {
+      "path": "validate-persisted-payloads.py",
+      "bytes": 1882,
+      "sha256": "4393ac0dc5a6e3f11fb51255e72fc38baa1ffbf836d43ffb234a0cb9479d4472"
+    }
+  ],
+  "total_bytes": 1542364,
+  "raw_bundle_index": "receipt-index.json",
+  "scope": "Synthetic-only receipts; raw xcresult bundles remain outside Git with tree hashes."
+}

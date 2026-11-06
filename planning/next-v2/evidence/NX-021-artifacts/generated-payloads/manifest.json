@@ -1,0 +1,50 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+        "deviceName" : "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+        "exportedFileName" : "98E07E92-BFC1-43AC-A627-339C3A11066B.json",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "nx021-baseline-batch-0_0_E427ABCF-D105-464D-9EE9-3B88219FC5EE.json",
+        "timestamp" : 1793987120.975
+      }
+    ],
+    "testIdentifier" : "LegacyVaultImportTests/testBundledBaselineGoldenMappingAndCanonicalBatchesPreserveSourceBytes()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextRepositoryTests/LegacyVaultImportTests/testBundledBaselineGoldenMappingAndCanonicalBatchesPreserveSourceBytes"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+        "deviceName" : "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+        "exportedFileName" : "D1C488F8-9584-4F7D-82BB-A13119236235.json",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "nx021-resume-batch-2_0_DC562E33-B54C-42BF-82FC-AAA637639A1F.json",
+        "timestamp" : 1793987124.245
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+        "deviceName" : "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+        "exportedFileName" : "D8AD97EA-2442-4BBC-9E36-051294F2A501.json",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "nx021-resume-batch-1_0_99C04183-FAA2-44C0-AFEB-AF6809423750.json",
+        "timestamp" : 1793987124.245
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+        "deviceName" : "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+        "exportedFileName" : "D7CE7931-499C-494A-AF96-C41329CA0BF6.json",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "nx021-resume-batch-0_0_BC5F57FF-43DB-46E2-BE40-A549235C7BC9.json",
+        "timestamp" : 1793987124.244
+      }
+    ],
+    "testIdentifier" : "LegacyVaultImportTests/testSyntheticModelPreviewApplyRestartResumeReconciliationAndRollbackRestoresSeed()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextRepositoryTests/LegacyVaultImportTests/testSyntheticModelPreviewApplyRestartResumeReconciliationAndRollbackRestoresSeed"
+  }
+]

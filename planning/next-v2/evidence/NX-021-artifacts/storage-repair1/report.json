@@ -1,0 +1,33 @@
+{
+  "started": "2026-11-06T03:38:09.898110+00:00",
+  "selected_checks": [
+    "storage"
+  ],
+  "results": [
+    {
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextStorage",
+        "--scratch-path",
+        "/private/tmp/next-nx021-storage-repair1/build/storage"
+      ],
+      "exit_code": 1,
+      "timed_out": false,
+      "duration_seconds": 28.229,
+      "log": "/private/tmp/next-nx021-storage-repair1/artifacts/storage.log",
+      "name": "storage",
+      "passed": false,
+      "passed_tests": 0
+    }
+  ],
+  "ios_derived_data": "/private/tmp/next-nx021-storage-repair1/build/ios",
+  "scope": "Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.",
+  "source_sha": "d6dbadeb150bf43c3cd8b129a58e73f9b108ad66",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "exit_code": 1,
+  "completed": "2026-11-06T03:38:38.462888+00:00"
+}

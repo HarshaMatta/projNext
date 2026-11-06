@@ -1,0 +1,9 @@
+[
+  {
+    "local_path": "/private/tmp/next-nx021-reviewed-checks/artifacts/ios-test-build.xcresult",
+    "tree_sha256": "d120f827eecb8df74ad2980db89e6faa30c74d20e846fba294e2dcd55d642c3c",
+    "files": 7,
+    "bytes": 162448,
+    "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+  }
+]
