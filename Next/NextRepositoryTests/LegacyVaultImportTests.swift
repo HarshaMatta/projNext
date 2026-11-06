@@ -4,6 +4,13 @@ import NextStorage
 @testable import Next
 
 @MainActor final class LegacyVaultImportTests: XCTestCase {
+    private func attachPayloads(_ journal: LegacyImportJournal, name: String) {
+        for batch in journal.batches {
+            let attachment = XCTAttachment(data: batch.requestBytes, uniformTypeIdentifier: "public.json")
+            attachment.name = "nx021-\(name)-batch-\(batch.ordinal).json"
+            attachment.lifetime = .keepAlways; add(attachment)
+        }
+    }
     private func baseline() throws -> LegacyImportBundle {
         try LegacyVaultImportAdapter.capture(rootURL: RepositoryWorkspaceModel.bundledImportRoot(resumeFixture: false), sourceKey: "bundled-baseline-v1", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
     }
@@ -11,8 +18,14 @@ import NextStorage
         let root = try RepositoryWorkspaceModel.bundledImportRoot(resumeFixture: false)
         let before = try ReadOnlyLegacySource.capture(root)
         let bundle = try baseline()
-        let memory = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let databaseRoot = FileManager.default.temporaryDirectory.appendingPathComponent("nx021-golden-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: databaseRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: databaseRoot) }
+        let memory = try SQLiteRepository(databaseURL: databaseRoot.appendingPathComponent("preview.sqlite"), binding: SyntheticWorkspaceSeed.binding)
         let preview = try await memory.prepareImport(bundle)
+        let persistedJournals = try await memory.inspectImport(bundle.importSessionId)
+        let persistedPreview = try XCTUnwrap(persistedJournals.first)
+        attachPayloads(persistedPreview, name: "baseline")
         XCTAssertEqual(bundle.records.filter { $0.entityType == .task }.count, 12)
         XCTAssertEqual(bundle.records.filter { $0.entityType == .project }.count, 3)
         XCTAssertEqual(bundle.records.filter { $0.entityType == .workSession }.count, 2)
@@ -62,6 +75,7 @@ import NextStorage
         XCTAssertEqual(afterRerun, snapshot)
         let after = try ReadOnlyLegacySource.capture(root)
         XCTAssertEqual(before.map(\.bytes), after.map(\.bytes)); XCTAssertEqual(before.map(\.sha256), after.map(\.sha256))
+        try await memory.close()
     }
     func testRemapBeforeHierarchyDuplicateParentsCRLFAndRootIndependentManifest() async throws {
         let raw = "- [ ] Parent <!-- id: duplicate -->\r\n    - [ ] Child <!-- id: duplicate -->\r\n- [ ] Other <!-- id: duplicate -->\r\n"
@@ -88,6 +102,9 @@ import NextStorage
         let original = try await repository.snapshot()
         await model.previewBundledImport(resumeFixture: true)
         let preview = try XCTUnwrap(model.importJournal)
+        let persistedJournals = try await repository.inspectImport(preview.bundle.importSessionId)
+        let persistedPreview = try XCTUnwrap(persistedJournals.first)
+        attachPayloads(persistedPreview, name: "resume")
         let afterPreview = try await repository.snapshot()
         XCTAssertEqual(afterPreview, original)
         await model.applyImport(approvedHash: preview.previewSha256)
