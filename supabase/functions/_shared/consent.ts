@@ -60,6 +60,7 @@ export const DEFAULT_CONSENT_LIFETIME_MS = 10 * 60 * 1000; // 10 minutes (600,00
 export class MemoryConsentStore implements ConsentStore {
   #requests = new Map<string, PendingOAuthRequest>();
   #nonces = new Map<string, ConsentRecord>();
+  #consumedRequests = new Set<string>();
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
@@ -72,6 +73,9 @@ export class MemoryConsentStore implements ConsentStore {
     requestedOAuthScopes: readonly string[];
     lifetimeMs?: number;
   }): Promise<PendingOAuthRequest> {
+    if (this.#consumedRequests.has(params.authorizationRequestId)) {
+      throw new Error("Authorization request ID has already been consumed");
+    }
     const time = this.now();
     const expiresAt = time + (params.lifetimeMs ?? DEFAULT_CONSENT_LIFETIME_MS);
     const req: PendingOAuthRequest = Object.freeze({
@@ -92,6 +96,9 @@ export class MemoryConsentStore implements ConsentStore {
     authorizationRequestId: string,
     ownerUserId: string,
   ): Promise<PendingOAuthRequest | null> {
+    if (this.#consumedRequests.has(authorizationRequestId)) {
+      return Promise.resolve(null);
+    }
     const time = this.now();
     const req = this.#requests.get(authorizationRequestId);
     if (!req) return Promise.resolve(null);
@@ -109,6 +116,32 @@ export class MemoryConsentStore implements ConsentStore {
     workspaceId: string;
     lifetimeMs?: number;
   }): Promise<ConsentRecord> {
+    if (this.#consumedRequests.has(params.authorizationRequestId)) {
+      throw new Error("Authorization request has already been consumed");
+    }
+
+    const time = this.now();
+
+    // Idempotency check: if an active unconsumed, unexpired nonce already exists, return it
+    for (const existing of this.#nonces.values()) {
+      if (existing.authorizationRequestId === params.authorizationRequestId) {
+        if (existing.consumed) {
+          throw new Error("Authorization request has already been consumed");
+        }
+        if (existing.expiresAt <= time) {
+          this.#nonces.delete(existing.consentNonce);
+          continue;
+        }
+        if (
+          existing.ownerUserId === params.ownerUserId &&
+          existing.workspaceId === params.workspaceId
+        ) {
+          return existing;
+        }
+        throw new Error("Authorization request workspace or owner mismatch");
+      }
+    }
+
     const pending = await this.getPendingRequest(
       params.authorizationRequestId,
       params.ownerUserId,
@@ -117,7 +150,6 @@ export class MemoryConsentStore implements ConsentStore {
       throw new Error("Invalid or expired authorization request");
     }
 
-    const time = this.now();
     const expiresAt = time + (params.lifetimeMs ?? DEFAULT_CONSENT_LIFETIME_MS);
     const consentNonce = crypto.randomUUID();
 
@@ -172,6 +204,19 @@ export class MemoryConsentStore implements ConsentStore {
     // Mark atomically consumed
     record.consumed = true;
     record.consumedAt = time;
+
+    // Permanently retire authorization request
+    this.#requests.delete(params.authorizationRequestId);
+    this.#consumedRequests.add(params.authorizationRequestId);
+
+    // Invalidate/prune all sibling nonces associated with this authorizationRequestId
+    for (const sibling of this.#nonces.values()) {
+      if (sibling.authorizationRequestId === params.authorizationRequestId) {
+        sibling.consumed = true;
+        sibling.consumedAt = sibling.consumedAt ?? time;
+      }
+    }
+
     return Promise.resolve(record);
   }
 }

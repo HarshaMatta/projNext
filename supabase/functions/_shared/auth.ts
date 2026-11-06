@@ -148,11 +148,15 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
     try {
       const token = match[1];
       const untrustedHeader = decodeProtectedHeader(token);
+      const rawHeader = untrustedHeader as Record<string, unknown>;
       if (
         !["RS256", "ES256"].includes(untrustedHeader.alg ?? "") ||
         typeof untrustedHeader.kid !== "string" || !untrustedHeader.kid ||
         untrustedHeader.kid.length > 256 ||
-        untrustedHeader.jku !== undefined || untrustedHeader.x5u !== undefined
+        rawHeader.jku !== undefined ||
+        rawHeader.x5u !== undefined ||
+        rawHeader.x5c !== undefined ||
+        rawHeader.jwk !== undefined
       ) deny("invalid_token", 401);
       const time = now();
       const { payload } = await jwtVerify(token, keys, {

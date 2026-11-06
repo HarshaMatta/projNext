@@ -91,7 +91,8 @@ export async function verifyAppleIdentityToken(
     if (
       rawHeader.jku !== undefined ||
       rawHeader.x5u !== undefined ||
-      rawHeader.x5c !== undefined
+      rawHeader.x5c !== undefined ||
+      rawHeader.jwk !== undefined
     ) {
       throw new AuthorizationError("invalid_apple_token", 401);
     }

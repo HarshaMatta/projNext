@@ -264,6 +264,38 @@ Deno.test("Apple Sign-In OAuth flow, consent lifecycle, and tenant isolation", a
         const valid = await mockApple.signIdentityToken({ subject: "sub-1" });
         const tampered = valid.slice(0, -4) + "XXXX";
         await denies(() => mockApple.verifyIdentityToken(tampered), 401);
+
+        // Untrusted key distribution headers rejected: jku, x5u, x5c, jwk
+        const testPair = await generateKeyPair("RS256");
+        const testJwk = await exportJWK(testPair.publicKey);
+        const forbiddenAppleHeaders: Record<string, unknown> = {
+          jku: "https://attacker.example.invalid/jwks",
+          x5u: "https://attacker.example.invalid/cert.pem",
+          x5c: ["MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA"],
+          jwk: testJwk,
+        };
+
+        for (const [headerKey, headerVal] of Object.entries(forbiddenAppleHeaders)) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const injectedAppleToken = await new SignJWT({
+            iss: "https://appleid.apple.com",
+            sub: "sub-1",
+            aud: "com.matta.Next",
+            iat: nowSec - 1,
+            exp: nowSec + 600,
+          })
+            .setProtectedHeader({
+              alg: "RS256",
+              kid: mockApple.keyId,
+              [headerKey]: headerVal,
+            })
+            .sign(testPair.privateKey);
+
+          await denies(
+            () => mockApple.verifyIdentityToken(injectedAppleToken),
+            401,
+          );
+        }
       },
     );
 
@@ -824,6 +856,258 @@ Deno.test("Apple Sign-In OAuth flow, consent lifecycle, and tenant isolation", a
         const text = JSON.stringify(body);
         assert(!text.includes("Bearer"), "Response must not contain Bearer");
         assert(!text.includes("ey"), "Response must not contain JWT prefix");
+      },
+    );
+
+    // 17. Consuming consent nonce retires authorization request and invalidates sibling nonces
+    await step(
+      "Consuming consent nonce permanently retires authorization request and invalidates sibling nonces",
+      async () => {
+        const reqId = "auth-req-retire-01";
+        const clientId = "client-retire-assistant";
+        await consentStore.registerPendingRequest({
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          clientId,
+          clientName: "Retirement Assistant",
+          registeredRedirectUri: "https://example.invalid/callback",
+          requestedOAuthScopes: ["read"],
+        });
+
+        // Generate primary consent nonce
+        const consent = await consentStore.createConsentNonce({
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          workspaceId: "workspace-a",
+        });
+
+        // Establish connection to consume the nonce
+        const body = {
+          mutationId: "mut-retire-01",
+          workspaceId: "workspace-a",
+          entityId: "conn-retire-01",
+          action: "create_connection",
+          expectedRevision: 0,
+          data: {
+            provider: "apple",
+            clientId,
+            grant: {
+              capabilities: ["read"],
+              projects: { projectIds: ["project-a"], includeInbox: false },
+            },
+            authorizationRequestId: reqId,
+            consentNonce: consent.consentNonce,
+          },
+        };
+
+        const res = await router(new Request("https://local.example.invalid/v2/connections", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + await token(),
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(body),
+        }));
+        equal(res.status, 200);
+
+        // Verification 1: Subsequent createConsentNonce throws
+        let threw = false;
+        try {
+          await consentStore.createConsentNonce({
+            authorizationRequestId: reqId,
+            ownerUserId: A,
+            workspaceId: "workspace-a",
+          });
+        } catch (err: unknown) {
+          threw = true;
+          assert(err instanceof Error && err.message.includes("consumed"));
+        }
+        assert(threw, "createConsentNonce must throw after request consumption");
+
+        // Verification 2: Subsequent GET /v2/consent/{id} returns 404 not_found
+        const consentReq = new Request(`https://local.example.invalid/v2/consent/${reqId}`, {
+          headers: { authorization: "Bearer " + await token() },
+        });
+        const consentRes = await router(consentReq);
+        equal(consentRes.status, 404);
+        const consentErr = await consentRes.json();
+        equal(consentErr.code, "not_found");
+
+        // Verification 3: Re-registering the spent authorization request ID throws
+        let reregThrew = false;
+        try {
+          await consentStore.registerPendingRequest({
+            authorizationRequestId: reqId,
+            ownerUserId: A,
+            clientId,
+            clientName: "Re-register App",
+            registeredRedirectUri: "https://example.invalid/callback",
+            requestedOAuthScopes: ["read"],
+          });
+        } catch (err: unknown) {
+          reregThrew = true;
+          assert(err instanceof Error && err.message.includes("consumed"));
+        }
+        assert(reregThrew, "registerPendingRequest must reject already consumed authorizationRequestId");
+
+        // Verification 4: Sibling / spent nonce consumption attempt is rejected (null)
+        const siblingConsumed = await consentStore.consumeConsentNonce({
+          nonce: consent.consentNonce,
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          clientId,
+        });
+        equal(siblingConsumed, null);
+
+        // Verification 5: Unknown nonce consumption returns null
+        const unknownConsumed = await consentStore.consumeConsentNonce({
+          nonce: "nonexistent-sibling-nonce",
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          clientId,
+        });
+        equal(unknownConsumed, null);
+      },
+    );
+
+    // 18. Idempotent consent nonce generation and spent request reuse prevention after revocation
+    await step(
+      "Idempotent consent nonce generation and spent request reuse prevention after connection revocation",
+      async () => {
+        const reqId = "auth-req-idemp-01";
+        const clientId = "client-idemp-uuid";
+        await consentStore.registerPendingRequest({
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          clientId,
+          clientName: "Idempotent App",
+          registeredRedirectUri: "https://example.invalid/callback",
+          requestedOAuthScopes: ["read"],
+        });
+
+        // 1. Multiple calls to createConsentNonce return the exact same nonce and record
+        const c1 = await consentStore.createConsentNonce({
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          workspaceId: "workspace-a",
+        });
+
+        const c2 = await consentStore.createConsentNonce({
+          authorizationRequestId: reqId,
+          ownerUserId: A,
+          workspaceId: "workspace-a",
+        });
+
+        equal(c1.consentNonce, c2.consentNonce);
+        equal(c1.expiresAt, c2.expiresAt);
+
+        // 2. HTTP GET /v2/consent/{id} repeatedly returns the same idempotent nonce
+        const reqA = new Request(`https://local.example.invalid/v2/consent/${reqId}`, {
+          headers: { authorization: "Bearer " + await token() },
+        });
+        const resA = await router(reqA);
+        equal(resA.status, 200);
+        const dataA = await resA.json();
+        equal(dataA.consentNonce, c1.consentNonce);
+
+        const reqB = new Request(`https://local.example.invalid/v2/consent/${reqId}`, {
+          headers: { authorization: "Bearer " + await token() },
+        });
+        const resB = await router(reqB);
+        equal(resB.status, 200);
+        const dataB = await resB.json();
+        equal(dataB.consentNonce, c1.consentNonce);
+
+        // 3. Workspace mismatch throws
+        let mismatchThrew = false;
+        try {
+          await consentStore.createConsentNonce({
+            authorizationRequestId: reqId,
+            ownerUserId: A,
+            workspaceId: "workspace-b",
+          });
+        } catch (err: unknown) {
+          mismatchThrew = true;
+          assert(err instanceof Error && err.message.includes("mismatch"));
+        }
+        assert(mismatchThrew, "Workspace mismatch for same request must throw");
+
+        // 4. Establish connection using the nonce
+        const connId = "conn-idemp-revoked";
+        const connBody = {
+          mutationId: "mut-idemp-01",
+          workspaceId: "workspace-a",
+          entityId: connId,
+          action: "create_connection",
+          expectedRevision: 0,
+          data: {
+            provider: "apple",
+            clientId,
+            grant: {
+              capabilities: ["read"],
+              projects: { projectIds: ["project-a"], includeInbox: false },
+            },
+            authorizationRequestId: reqId,
+            consentNonce: c1.consentNonce,
+          },
+        };
+
+        const createRes = await router(new Request("https://local.example.invalid/v2/connections", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + await token(),
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(connBody),
+        }));
+        equal(createRes.status, 200);
+
+        // 5. Owner revokes connection in PostgreSQL
+        await admin`UPDATE next_private.connections SET status = 'revoked', revoked_at = now() WHERE id = ${connId}`;
+
+        // 6. Verify that spent authorizationRequestId cannot be used to recreate connection
+        const retryBody = {
+          mutationId: "mut-idemp-02",
+          workspaceId: "workspace-a",
+          entityId: "conn-idemp-recreated",
+          action: "create_connection",
+          expectedRevision: 0,
+          data: {
+            provider: "apple",
+            clientId,
+            grant: {
+              capabilities: ["read"],
+              projects: { projectIds: ["project-a"], includeInbox: false },
+            },
+            authorizationRequestId: reqId,
+            consentNonce: c1.consentNonce,
+          },
+        };
+
+        const retryRes = await router(new Request("https://local.example.invalid/v2/connections", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer " + await token(),
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(retryBody),
+        }));
+        equal(retryRes.status, 400);
+
+        // 7. Verify GET /v2/consent/{id} returns 404
+        const afterRevokeReq = new Request(`https://local.example.invalid/v2/consent/${reqId}`, {
+          headers: { authorization: "Bearer " + await token() },
+        });
+        const afterRevokeRes = await router(afterRevokeReq);
+        equal(afterRevokeRes.status, 404);
+
+        // 8. Confirm in PostgreSQL that connection remains revoked and no new active connection exists
+        const [statusRow] = await admin`SELECT status FROM next_private.connections WHERE id = ${connId}`;
+        equal(statusRow.status, "revoked");
+        const activeRows = await admin`
+          SELECT id FROM next_private.connections WHERE client_id = ${clientId} AND status = 'active'
+        `;
+        equal(activeRows.length, 0);
       },
     );
   } finally {
