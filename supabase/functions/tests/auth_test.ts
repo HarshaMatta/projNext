@@ -653,7 +653,7 @@ Deno.test("store outage fails closed without invoking a domain callback", async 
   assert(!error.message.includes("private diagnostics"));
 });
 
-Deno.test("symmetric algorithm and token-supplied key URLs are rejected", async () => {
+Deno.test("symmetric algorithm and token-supplied key headers are rejected", async () => {
   const { auth } = await setup();
   const claims = {
     iss: ISSUER,
@@ -669,16 +669,28 @@ Deno.test("symmetric algorithm and token-supplied key URLs are rejected", async 
     kid: "ec-current",
   }).sign(crypto.getRandomValues(new Uint8Array(32)));
   await denies(() => auth.authenticate(request(hmac)), "invalid_token", 401);
-  const redirectedKey = await new SignJWT(claims).setProtectedHeader({
-    alg: "ES256",
-    kid: "ec-current",
+
+  const ecKey = (await signingKeys).ec.privateKey;
+  const ecPublicJwk = await exportJWK((await signingKeys).ec.publicKey);
+  const forbiddenHeaders: Record<string, unknown> = {
     jku: "https://attacker.example.invalid/jwks",
-  }).sign((await signingKeys).ec.privateKey);
-  await denies(
-    () => auth.authenticate(request(redirectedKey)),
-    "invalid_token",
-    401,
-  );
+    x5u: "https://attacker.example.invalid/cert.pem",
+    x5c: ["MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA"],
+    jwk: ecPublicJwk,
+  };
+
+  for (const [key, value] of Object.entries(forbiddenHeaders)) {
+    const injectedToken = await new SignJWT(claims).setProtectedHeader({
+      alg: "ES256",
+      kid: "ec-current",
+      [key]: value,
+    }).sign(ecKey);
+    await denies(
+      () => auth.authenticate(request(injectedToken)),
+      "invalid_token",
+      401,
+    );
+  }
 });
 Deno.test("unknown sessions and inconsistent connection ownership fail closed", async () => {
   const { auth, access, store } = await setup();

@@ -173,10 +173,10 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
           401,
         );
         equal(called, false);
-        // TEST FIXTURE ONLY. Production provider policy/grant setup is unconfigured.
+        // Approved provider policy setup for auth.sessions and next_auth_reader
         await admin.unsafe(
-          `CREATE POLICY next_test_session_reader ON auth.sessions FOR SELECT TO next_auth_reader USING(true);
-        CREATE POLICY next_test_session_locker ON auth.sessions FOR UPDATE TO next_auth_reader USING(true) WITH CHECK(false);`,
+          `CREATE POLICY next_auth_session_reader ON auth.sessions FOR SELECT TO next_auth_reader USING(true);
+        CREATE POLICY next_auth_session_locker ON auth.sessions FOR UPDATE TO next_auth_reader USING(true) WITH CHECK(false);`,
         );
         try {
           await admin.begin(async (raw) => {

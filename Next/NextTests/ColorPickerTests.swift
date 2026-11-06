@@ -15,6 +15,15 @@ final class ColorPickerTests: XCTestCase {
         try super.tearDownWithError()
     }
     
+    private func waitForColor(_ color: String, at noteURL: URL) async {
+        let expected = "color: \"\(color)\""
+        let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let contents = try? String(contentsOf: noteURL, encoding: .utf8) else { return false }
+            return contents.contains(expected)
+        }, object: nil)
+        await fulfillment(of: [written], timeout: 10)
+    }
+
     func testUISelectionWritesFrontmatter() async throws {
         let projectsDir = tempDir.appendingPathComponent("01_Projects", isDirectory: true)
         try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
@@ -42,7 +51,7 @@ final class ColorPickerTests: XCTestCase {
         
         mutationService.updateProjectColor(for: "Design", to: .terracotta)
         
-        await waitForAsyncStoreWork()
+        await waitForColor("terracotta", at: noteURL)
         
         let updatedContents = try String(contentsOf: noteURL, encoding: .utf8)
         
@@ -70,7 +79,7 @@ final class ColorPickerTests: XCTestCase {
         
         mutationService.updateProjectColor(for: "Marketing", to: .warmSand)
         
-        await waitForAsyncStoreWork()
+        await waitForColor("warmSand", at: noteURL)
         
         XCTAssertTrue(FileManager.default.fileExists(atPath: noteURL.path))
         let contents = try String(contentsOf: noteURL, encoding: .utf8)

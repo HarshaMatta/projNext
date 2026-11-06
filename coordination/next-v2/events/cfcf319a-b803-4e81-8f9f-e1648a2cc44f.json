@@ -1,0 +1,13 @@
+{
+  "id": "cfcf319a-b803-4e81-8f9f-e1648a2cc44f",
+  "task": "NX-020",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx020-runtime",
+  "branch": null,
+  "next_action": "Run dedicated iOS hosted/UI runtime tests, then full native regression and exact evidence",
+  "note": "Committed native source 239fb4d: app-owned stable legacy services, static platform Scene graph, shared once-per-process synthetic session/reset, closed invalid launch config, durable-stage view model and post-commit reload gate. Independent static review cleared lifecycle changes. Generic iOS build-for-testing passed app/widget and both new test targets; earlier failed/interrupted receipts retained, no runtime acceptance claimed. Existing storage12 tests passed at byte-identical package tree.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T16:34:36.345242Z",
+  "revision": 96
+}

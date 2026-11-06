@@ -1,0 +1,194 @@
+[
+  {
+    "name": "storage-first",
+    "source_sha": "07861610692b5e2821dba13395efbc08e51c47bd",
+    "exit_code": 1,
+    "report_sha256": "8754a8af01d99bf35f7b8f52e4d7efe5ca350d1fef7c36a99413e3652e16cf5a",
+    "xcresults": []
+  },
+  {
+    "name": "storage-repair1",
+    "source_sha": "d6dbadeb150bf43c3cd8b129a58e73f9b108ad66",
+    "exit_code": 1,
+    "report_sha256": "56f186b2d08f2bfdf1b6de853316e0a4ec29ec1013c881502cecbb3fbc911f6b",
+    "xcresults": []
+  },
+  {
+    "name": "reviewed-checks",
+    "source_sha": "ddce811a4bccc75a7ea5fb204d1a258e493ace75",
+    "exit_code": 0,
+    "report_sha256": "3f966826daddb3a52e08adc0cf6911ee4f3a03ca33b6d6dae1ad5676f463e369",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-reviewed-checks/artifacts/ios-test-build.xcresult",
+        "tree_sha256": "d120f827eecb8df74ad2980db89e6faa30c74d20e846fba294e2dcd55d642c3c",
+        "files": 7,
+        "bytes": 162448,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "ios-runtime",
+    "source_sha": "ddce811a4bccc75a7ea5fb204d1a258e493ace75",
+    "exit_code": 2,
+    "report_sha256": "cff9b7ad797b9d8f64850fd449981c46b609ac49e3916df2533f0177b8f1325c",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-ios-runtime/artifacts/ios-hosted.xcresult",
+        "tree_sha256": "af52f59cc81627ed677682979e82b454094612a30325e2ba4ad5f116bef32dbc",
+        "files": 68,
+        "bytes": 313250,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      },
+      {
+        "local_path": "/private/tmp/next-nx021-ios-runtime/artifacts/ios-ui.xcresult",
+        "tree_sha256": "880974a5c9c4fa123ddda9f599eccaf7c5bc3d6418db51174770c783d4e6f0c4",
+        "files": 473,
+        "bytes": 178392578,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "ios-runtime-repair1",
+    "source_sha": "94f525bba79f5bfd87b5c16bebce2bcdf51e1b43",
+    "exit_code": 1,
+    "report_sha256": "c9bb406c13c108d231246f433e289b2b721ad79707eb512996a3df049c83bca0",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-hosted.xcresult",
+        "tree_sha256": "e51a1dbe22e10db69b69da2150cda296b601ac856e6d066766db9209279e556e",
+        "files": 76,
+        "bytes": 330708,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      },
+      {
+        "local_path": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-ui.xcresult",
+        "tree_sha256": "5fa44a18ebadeaa4208820e2f3d3d8da2f511a10a3a5905d623ec2d156523081",
+        "files": 1534,
+        "bytes": 130326732,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "ios-ui-repair2",
+    "source_sha": "72990c7923db0ce64bc5a189438b7ded7d9f1e0c",
+    "exit_code": 1,
+    "report_sha256": "2821e32f7ffb189b27266d90c678581a30cc95bb4709f0cd0d8feee2343c1c18",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-ios-ui-repair2/artifacts/ios-ui.xcresult",
+        "tree_sha256": "11a3c97d9211f027fed65679a0da593b837d118d305763be26769c816abb32a5",
+        "files": 1598,
+        "bytes": 153019875,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "final-compile",
+    "source_sha": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "exit_code": 0,
+    "report_sha256": "ad666c514cc25999f685c69bd97da4d3b4928a2f8db124a5bad80fe5e904a8f0",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-final-compile/artifacts/ios-test-build.xcresult",
+        "tree_sha256": "f2ce570986745caf88681ead30e0af4d0938c38c28954a6e9726b18a1e9557ba",
+        "files": 7,
+        "bytes": 42941,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "ios-final",
+    "source_sha": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "exit_code": 1,
+    "report_sha256": "d3abcbbc8df0a2997b0ac32476641aa31fa18025552b7fdf1d8a6a0c1bb04fdd",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-ios-final/artifacts/ios-hosted.xcresult",
+        "tree_sha256": "3804ee203a1b98af804cc1012d8fce63e890836daff9c1091ae3b854072dcefa",
+        "files": 78,
+        "bytes": 347287,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      },
+      {
+        "local_path": "/private/tmp/next-nx021-ios-final/artifacts/ios-ui.xcresult",
+        "tree_sha256": "daf9e3c7019c5b9d1f749415dadb0b047c8165a12cd8603fba33a92df60bcde5",
+        "files": 1362,
+        "bytes": 61115513,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "finish-ios",
+    "source_sha": "08da545dfe778e40a67e75b42e31fedad20bcfb4",
+    "exit_code": 0,
+    "report_sha256": "bbcdab6243dedf85c236f123a70fb10e8a9b280e139783b550974b1373045f5f",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-finish-ios/artifacts/ios-hosted.xcresult",
+        "tree_sha256": "1174b47da688cd1b1368c5b0ccbd2e47e3c785523466a1f28f21effbaf68e0f8",
+        "files": 78,
+        "bytes": 337457,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      },
+      {
+        "local_path": "/private/tmp/next-nx021-finish-ios/artifacts/ios-ui.xcresult",
+        "tree_sha256": "de7ca33de387464a63c5890bc5e812741b909398ebcbc408418ddda6de1cade2",
+        "files": 66,
+        "bytes": 3959996,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "finish-macos",
+    "source_sha": "08da545dfe778e40a67e75b42e31fedad20bcfb4",
+    "exit_code": 1,
+    "report_sha256": "9651e9e2905e0d82f8ca3ac2cabb708399c1b8e26c58fb676a3a8786a66fafb4",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-finish-macos/artifacts/macos-full.xcresult",
+        "tree_sha256": "bff024484aea5d1635d73e45b7502dcfea161b52a3edd369c0a0a9c14bafd65c",
+        "files": 2736,
+        "bytes": 69782650,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "finish-macos-repair1",
+    "source_sha": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "exit_code": 0,
+    "report_sha256": "f051c523015ec34528fd7c97e278478f9a31b35349373e44b6c398b0537578e7",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-finish-macos-repair1/artifacts/macos-full.xcresult",
+        "tree_sha256": "218b20b42a0c855e441f1150d5ebb9f8521251388db073371a1568b169c5d1f3",
+        "files": 2648,
+        "bytes": 69113210,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  },
+  {
+    "name": "color-focused",
+    "source_sha": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "exit_code": 0,
+    "report_sha256": "6e69c13f4c772ff81225d44c2509823c39dd47af840c07f8ec48e04941133f65",
+    "xcresults": [
+      {
+        "local_path": "/private/tmp/next-nx021-finish-color-focused.xcresult",
+        "tree_sha256": "bec14e789e2c1f6b28f7fc5f012f02cd17c720c578e3929dc473c08408dd9683",
+        "files": 38,
+        "bytes": 278944,
+        "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+      }
+    ]
+  }
+]

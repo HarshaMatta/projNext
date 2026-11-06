@@ -1,0 +1,9 @@
+[
+  {
+    "local_path": "/private/tmp/next-nx021-finish-macos/artifacts/macos-full.xcresult",
+    "tree_sha256": "bff024484aea5d1635d73e45b7502dcfea161b52a3edd369c0a0a9c14bafd65c",
+    "files": 2736,
+    "bytes": 69782650,
+    "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+  }
+]

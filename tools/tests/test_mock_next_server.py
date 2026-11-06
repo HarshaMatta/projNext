@@ -124,10 +124,11 @@ class TestMockNextServer(unittest.TestCase):
             "receipts": cls.captured_receipts,
         }
 
-        # Write to planning/next-v2/evidence/NX-002/test-receipt.json
-        RECEIPT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with open(RECEIPT_FILE, "w", encoding="utf-8") as f:
-            json.dump(receipt_payload, f, indent=2)
+        # Write to planning/next-v2/evidence/NX-002/test-receipt.json only when requested or missing
+        if os.environ.get("NEXT_RECORD_RECEIPTS") == "1" or not RECEIPT_FILE.exists():
+            RECEIPT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            with open(RECEIPT_FILE, "w", encoding="utf-8") as f:
+                json.dump(receipt_payload, f, indent=2)
 
     def _request(self, method, path, body=None, headers=None, timeout=5.0):
         """Helper to send HTTP request and return (status, json_or_text, response_headers)."""
@@ -631,13 +632,20 @@ class TestMockNextServer(unittest.TestCase):
         Verifies unattended execution while the native Next application process is confirmed
         terminated via pgrep Next.
         """
-        # Step 1: Verify native Next process is closed
+        # Step 1: Verify native desktop Next process is closed (excluding CoreSimulator iOS test runners)
         proc = subprocess.run(["pgrep", "-x", "Next"], capture_output=True, text=True)
-        is_closed = proc.returncode != 0
-        pids = proc.stdout.strip()
+        desktop_pids = []
+        if proc.returncode == 0:
+            for pid in proc.stdout.split():
+                p_info = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True)
+                cmd = p_info.stdout.strip()
+                if "CoreSimulator" not in cmd:
+                    desktop_pids.append(pid)
+        is_closed = len(desktop_pids) == 0
+        pids = " ".join(desktop_pids)
         self.assertTrue(
             is_closed,
-            f"Native Next process must NOT be running during closed-app scheduled test. Found PID(s): {pids}"
+            f"Native desktop Next process must NOT be running during closed-app scheduled test. Found PID(s): {pids}"
         )
 
         # Step 2: Trigger scheduled background execution

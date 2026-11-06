@@ -1,0 +1,13 @@
+{
+  "id": "0fb9a2a6-060a-4fc8-8c57-08665e1e8830",
+  "task": "NX-011",
+  "action": "release",
+  "actor": "HarshaMatta:auth-20261104",
+  "branch": null,
+  "next_action": "PR11 merged local auth starter; remains incomplete. Implement trusted AuthStore provider-session/client binding and PostgreSQL lock/context adapter; configure approved Apple/Supabase callback/consent host only with separate deployment authority, then run AUTH.md two-user first-hostOAuth/Apple/revocation experiment with receipts. Exacttestedcode7f5146449803587c2faa6d9270521e15df90b3b0;32tests/check/lint+PRCIpass.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T00:53:25.721242Z",
+  "revision": 52
+}

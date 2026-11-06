@@ -1,0 +1,13 @@
+{
+  "id": "865caa42-edd1-4d22-bb76-0553c8e1ba69",
+  "task": "NX-020",
+  "action": "note",
+  "actor": "HarshaMatta:storage-v2-local",
+  "branch": null,
+  "next_action": "Verify canonical ingestion, forward migration/rollback, projection parity and iOS Simulator compile",
+  "note": "Coordinator approved bounded v2 association-table migration: keep v1 unchanged, transactional backfill from StoredOutbox, no request-payload rewrite, internal failure injection, old 2f054e8 source frozen synthetic fixture. Architect role requested gpt-6-astra; actual runtime model unavailable. Historical fixture generation passed (1 Swift test). Native package migration/projection suite now running.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T01:39:23.731391Z",
+  "revision": 62
+}

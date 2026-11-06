@@ -1,0 +1,13 @@
+{
+  "id": "29e3508b-8ef0-4862-86b2-23b98a6fdab4",
+  "task": "NX-011",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-sol-auth",
+  "branch": "codex/next-v2-postgres-auth",
+  "next_action": "Preserve existing adapter WIP, integrate accepted schema and finish real PostgreSQL signed-JWT evidence with explicit hosted gaps",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T07:05:21.763422Z",
+  "revision": 77
+}

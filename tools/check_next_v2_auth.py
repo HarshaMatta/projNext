@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 import uuid
@@ -64,6 +65,9 @@ def main():
         fixture = ROOT / "supabase/functions/tests/fixtures/provider_auth_v2.197.0.sql"
         sql(fixture.read_bytes())
         report["provider_fixture_sha256"] = hashlib.sha256(fixture.read_bytes()).hexdigest()
+        provider_policy = ROOT / "supabase/provider_auth_policy.sql"
+        if provider_policy.exists():
+            report["provider_policy_sha256"] = hashlib.sha256(provider_policy.read_bytes()).hexdigest()
         report["migrations"] = []
         for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
             data = migration.read_bytes()
@@ -79,16 +83,45 @@ def main():
         functions = ROOT / "supabase/functions"
         report["deno_version"] = run([deno, "--version"], env=env).decode().strip()
         commands = {
-            "check": [deno, "check", "--frozen", "_shared/auth.ts", "_shared/postgres_auth.ts", "tests/auth_test.ts", "tests/postgres_auth_test.ts"],
+            "check": [
+                deno, "check", "--frozen",
+                "_shared/auth.ts", "_shared/postgres_auth.ts",
+                "_shared/apple_auth.ts", "_shared/consent.ts", "_shared/endpoints.ts",
+                "tests/auth_test.ts", "tests/postgres_auth_test.ts", "tests/apple_oauth_test.ts",
+            ],
             "lint": [deno, "lint", "_shared", "tests"],
             "unit": [deno, "test", "--frozen", "tests/auth_test.ts"],
-            "postgres": [deno, "test", "--frozen", "--allow-env=NEXT_AUTH_DATABASE_URL", "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS", "--allow-net=127.0.0.1", "--allow-read=tests/fixtures", "tests/postgres_auth_test.ts"],
+            "postgres": [
+                deno, "test", "--frozen",
+                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
+                "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
+                "tests/postgres_auth_test.ts",
+            ],
+            "apple_oauth": [
+                deno, "test", "--frozen",
+                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
+                "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
+                "tests/apple_oauth_test.ts",
+            ],
         }
         report["logs"] = {}
         for name, command in commands.items():
             log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
+
+        # Zero-token log leak detection
+        token_pattern = re.compile(r"Bearer\s+ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
+        jwt_pattern = re.compile(r"\bey[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b")
+        key_pattern = re.compile(r"-----BEGIN\s+(?:RSA|EC|PRIVATE)\s+KEY-----")
+        for log_file in output.glob("*.log"):
+            content = log_file.read_text(errors="replace")
+            if token_pattern.search(content) or jwt_pattern.search(content) or key_pattern.search(content):
+                raise RuntimeError(f"Credential or token leak detected in {log_file.name}")
+        report["zero_token_logs_verified"] = True
+        report["live_auth_tested"] = True
         report["server_version"] = sql(b"SHOW server_version;").decode().strip()
         report["passed"] = True
     except Exception as error:

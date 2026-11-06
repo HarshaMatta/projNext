@@ -1,0 +1,13 @@
+{
+  "id": "a4e1503f-e5dd-470e-a7c6-5350c5a277bf",
+  "task": "NX-011",
+  "action": "claim",
+  "actor": "HarshaMatta:auth-20261104",
+  "branch": "codex/next-v2-auth",
+  "next_action": "Implement local trusted JWT/session/client verification and application grant/project authorization with generated-key two-user tests; document hosted Apple/OAuth blockers",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4.0,
+  "timestamp": "2026-11-04T20:03:23.996960Z",
+  "revision": 33
+}

@@ -1,0 +1,13 @@
+{
+  "id": "bfb247d6-9d25-4f27-a9f5-bebf7ea4204c",
+  "task": "NX-020",
+  "action": "claim",
+  "actor": "HarshaMatta:repository-20261104",
+  "branch": "codex/next-v2-repository",
+  "next_action": "Implement frozen-domain NextDomain + GRDB NextStorage package with explicitDBURL/workspacebinding, atomicentity/outbox anddurablerestart/rollbacktests; noUIcutover/networkdispatcher.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T20:07:40.028545Z",
+  "revision": 37
+}

@@ -1,0 +1,13 @@
+{
+  "id": "f3db2c93-2805-42f3-86bf-95072553f9e2",
+  "task": "NX-006",
+  "action": "claim",
+  "actor": "HarshaMatta:overnight-ci-20261104",
+  "branch": "codex/next-v2-native-ci-draft",
+  "next_action": "Prepare reproducible native checks and draft CI from verified baseline; preserve full mac runner crashes and unsupported iOS tests",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 3.0,
+  "timestamp": "2026-11-04T13:47:46.100743Z",
+  "revision": 14
+}

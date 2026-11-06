@@ -106,6 +106,63 @@ import XCTest
         screenshot("synthetic-reopened-conflict")
         app.terminate()
     }
+    func testImportPreviewPartialApplyTerminateResumeReconcileAndRollback() {
+        let runID = "ui-import-" + UUID().uuidString
+        var app = launch(runID, reset: true)
+        func waitForLabel(_ identifier: String, _ value: String, contains: Bool = false) {
+            let predicate = NSPredicate(format: contains ? "label CONTAINS %@" : "label == %@", value)
+            let expectation = XCTNSPredicateExpectation(predicate: predicate, object: app.staticTexts[identifier])
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 15), .completed,
+                           "Expected \(identifier): \(value); repository error: \(app.staticTexts["repository-error"].exists ? app.staticTexts["repository-error"].label : "none")")
+        }
+        func progress(_ value: String) { waitForLabel("import-progress", value) }
+        func tapAction(_ identifier: String) {
+            let button = app.buttons[identifier]
+            let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: button)
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 15), .completed,
+                           "Expected actionable \(identifier); repository error: \(app.staticTexts["repository-error"].exists ? app.staticTexts["repository-error"].label : "none")")
+            button.tap()
+        }
+        func applyNext() {
+            tapAction("import-confirm")
+            waitForLabel("import-confirmation", "Exact preview confirmed")
+            tapAction("import-apply")
+        }
+        section("Import", app: app)
+        app.buttons["import-preview-resume"].tap()
+        XCTAssertTrue(app.staticTexts["import-counts"].waitForExistence(timeout: 15))
+        waitForLabel("import-counts", "205 tasks · 0 projects · 0 unresolved sessions")
+        progress("prepared · 0/3 batches · 0 applied entities")
+        let sourceHash = app.staticTexts["import-source-hash"].label
+        XCTAssertFalse(app.buttons["import-apply"].isEnabled)
+        screenshot("import-preview-no-live-entities")
+        applyNext()
+        progress("applying · 1/3 batches · 100 applied entities")
+        screenshot("import-partial")
+        app.terminate()
+        app = launch(runID, reset: false)
+        section("Import", app: app)
+        XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
+        progress("applying · 1/3 batches · 100 applied entities")
+        XCTAssertFalse(app.buttons["import-apply"].isEnabled)
+        applyNext()
+        progress("applying · 2/3 batches · 200 applied entities")
+        tapAction("import-apply")
+        progress("applied · 3/3 batches · 205 applied entities")
+        tapAction("import-reconcile")
+        waitForLabel("import-reconciliation", "Source unchanged · imported 205/205 · tasks 205/205 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved", contains: true)
+        screenshot("import-resumed-reconciled")
+        tapAction("import-rollback")
+        progress("rolled_back · 3/3 batches · 205 applied entities")
+        tapAction("import-reconcile")
+        waitForLabel("import-reconciliation", "Source unchanged · imported 0/0 · tasks 0/0 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved", contains: true)
+        XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
+        screenshot("import-rolled-back")
+        section("Tasks", app: app)
+        XCTAssertEqual(app.staticTexts["task-title-synthetic:task:a"].label, "Synthetic plan")
+        XCTAssertEqual(app.staticTexts["task-title-synthetic:task:b"].label, "Synthetic Inbox task")
+        app.terminate()
+    }
     func testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator() {
         let app = XCUIApplication()
         app.launchArguments = []

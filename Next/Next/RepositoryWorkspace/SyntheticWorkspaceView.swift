@@ -36,6 +36,7 @@ struct RepositoryWorkspaceView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     let runID: String
     @State private var tab = 0
+    @State private var approvedImportHash: String?
     @State private var editor: TaskEditorSelection?
     var body: some View {
         NavigationStack {
@@ -44,7 +45,7 @@ struct RepositoryWorkspaceView: View {
                     .font(.caption).accessibilityIdentifier("synthetic-workspace")
                 Text("Local Debug data. No server connection.").font(.caption)
                 Picker("Workspace section", selection: $tab) {
-                    Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2)
+                    Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2); Text("Import").tag(3)
                 }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
                 if let error = model.errorMessage {
                     Text(error).foregroundStyle(.red).accessibilityIdentifier("repository-error")
@@ -55,7 +56,8 @@ struct RepositoryWorkspaceView: View {
                 }
                 if tab == 0 { tasks }
                 else if tab == 1 { schedule }
-                else { outbox }
+                else if tab == 2 { outbox }
+                else { importSection }
             }.padding(.horizontal)
             .navigationTitle("Repository workspace")
             .toolbar {
@@ -108,6 +110,72 @@ struct RepositoryWorkspaceView: View {
                 }
             }
         }.listStyle(.plain)
+    }
+    private var importSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.importJournal == nil {
+                Text("Bundled synthetic sources only").font(.caption)
+                Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
+                    .accessibilityIdentifier("import-preview-baseline")
+                Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
+                    .accessibilityIdentifier("import-preview-resume")
+                Spacer()
+            }
+            if let journal = model.importJournal {
+                Text("\(journal.bundle.records.filter { $0.entityType == .task }.count) tasks · \(journal.bundle.records.filter { $0.entityType == .project }.count) projects · \(journal.bundle.records.filter { $0.entityType == .workSession }.count) unresolved sessions")
+                    .font(.caption).accessibilityIdentifier("import-counts")
+                Text("\(journal.status.rawValue) · \(journal.nextBatch)/\(journal.batches.count) batches · \(journal.appliedEntityCount) applied entities")
+                    .font(.caption).accessibilityIdentifier("import-progress")
+                if journal.status == .prepared || journal.status == .applying {
+                    HStack {
+                        Button("Confirm this exact preview") { approvedImportHash = journal.previewSha256 }
+                            .accessibilityIdentifier("import-confirm")
+                            .disabled(journal.bundle.hasBlockingExceptions)
+                        Button(journal.nextBatch == 0 ? "Apply first batch" : "Resume next batch") {
+                            Task { await model.applyImport(approvedHash: approvedImportHash ?? "") }
+                        }.disabled(approvedImportHash != journal.previewSha256 || journal.bundle.hasBlockingExceptions)
+                            .accessibilityIdentifier("import-apply")
+                    }
+                    Text(approvedImportHash == journal.previewSha256 ? "Exact preview confirmed" : "Review counts and evidence, then confirm this preview")
+                        .font(.caption).accessibilityIdentifier("import-confirmation")
+                }
+                if journal.bundle.hasBlockingExceptions {
+                    Text("Import blocked by unsafe source metadata. Original files and individual exception evidence are archived.")
+                        .font(.caption).accessibilityIdentifier("import-blocking-exceptions")
+                }
+                HStack {
+                    Button("Reconcile counts and source hashes") { Task { await model.reconcileImport() } }
+                        .accessibilityIdentifier("import-reconcile")
+                    if journal.status != .rolledBack {
+                        Button("Roll back unchanged local import") { Task { await model.rollbackImport() } }
+                            .accessibilityIdentifier("import-rollback")
+                    }
+                }
+                if let warning = model.importSourceWarning {
+                    Text(warning).font(.caption).accessibilityIdentifier("import-source-warning")
+                }
+                if let reconciliation = model.importReconciliation {
+                    Text(reconciliation).font(.caption).accessibilityIdentifier("import-reconciliation")
+                }
+                List {
+                    Text("Manifest SHA256: \((try? journal.bundle.manifestSha256) ?? "unreadable")").font(.caption)
+                        .accessibilityIdentifier("import-source-hash")
+                    Text("Preview SHA256: \(journal.previewSha256)").font(.caption).textSelection(.enabled)
+                        .accessibilityIdentifier("import-preview-hash")
+                    Text("Local import drafts await submission and confirmed revisions. No server import has run.").font(.caption)
+                    Section("Warnings and preserved source evidence") {
+                        Text("\(journal.bundle.exceptions.count) exceptions · \(journal.bundle.artifacts.count) original files retained")
+                            .accessibilityIdentifier("import-exceptions")
+                        ForEach(journal.bundle.sourceEvidence.filter { !$0.warnings.isEmpty }, id: \.sourceRecordId) { evidence in
+                            Text("\(evidence.sourceRelativePath):\(evidence.sourceLineNumber) · \(evidence.warnings.joined(separator: "; "))").font(.caption)
+                        }
+                        ForEach(journal.bundle.excludedSources, id: \.sourceRecordId) { excluded in
+                            Text("\(excluded.explanation) · \(excluded.sourceLineNumber.map { "line \($0)" } ?? "whole artifact"): \(excluded.rawLine ?? "opaque bytes retained")").font(.caption)
+                        }
+                    }
+                }.listStyle(.plain)
+            }
+        }.buttonStyle(.bordered).disabled(model.isBusy || model.requiresReload)
     }
     private var outbox: some View {
         List {

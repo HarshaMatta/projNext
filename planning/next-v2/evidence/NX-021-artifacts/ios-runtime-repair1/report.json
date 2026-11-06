@@ -1,0 +1,181 @@
+{
+  "started": "2026-11-06T03:55:19.937124+00:00",
+  "selected_checks": [
+    "ios-hosted",
+    "ios-ui"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.941,
+      "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 49.256,
+      "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A",
+        "-derivedDataPath",
+        "/private/tmp/next-nx021-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-hosted.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextRepositoryTests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 62.614,
+      "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-hosted.log",
+      "name": "ios-hosted",
+      "passed": true,
+      "xcresult": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-hosted.xcresult",
+      "passed_tests": 19
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A",
+        "-derivedDataPath",
+        "/private/tmp/next-nx021-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-ui.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextRepositoryUITests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 65,
+      "timed_out": false,
+      "duration_seconds": 220.426,
+      "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-ui.log",
+      "name": "ios-ui",
+      "passed": false,
+      "xcresult": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-ui.xcresult",
+      "passed_tests": 4,
+      "attachments_export": {
+        "command": [
+          "xcrun",
+          "xcresulttool",
+          "export",
+          "attachments",
+          "--path",
+          "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-ui.xcresult",
+          "--output-path",
+          "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots"
+        ],
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_seconds": 0.18,
+        "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/ios-ui-attachments.log",
+        "name": "ios-ui-attachments",
+        "passed": true
+      },
+      "screenshots": [
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/BA95D5C6-21BB-4F6E-AAC3-010BEF63E15B.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/05DA6095-DB78-4366-ACCD-6449DF8427D0.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/14972632-C1B4-4095-A164-E09CB72F558F.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/A640FED5-C252-488E-B6E7-A42AE6D36C5D.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/83A36D69-0AA8-4692-B61A-3FEECA84B29B.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/C092FEF5-46E3-4C21-B9F1-7E823DD3B51F.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/7D13A348-0FA9-4D09-BAD4-AFE3B7CDE058.png",
+        "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/screenshots/D8EE385D-00B2-4E0A-9C40-04228F80E930.png"
+      ]
+    }
+  ],
+  "ios_derived_data": "/private/tmp/next-nx021-ios-derived",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/next-nx021-ios-runtime-repair1/build/storage",
+  "source_sha": "94f525bba79f5bfd87b5c16bebce2bcdf51e1b43",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A",
+    "name": "Next-NX020-aafdb10d-b192-4ce2-b39c-daf9f8cc4fc2",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "exit_code": 1,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.572,
+      "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.243,
+      "log": "/private/tmp/next-nx021-ios-runtime-repair1/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-06T04:00:59.589658+00:00"
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "name": "import-rolled-back.png",
+    "sha256": "9e48b463919a64548d0e1842533186a0a739b68160df3f960640c0bd3a43dac4",
+    "original_attachment": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+      "deviceName": "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+      "exportedFileName": "57463178-715E-42FB-A029-8029A0F7E2FF.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "import-rolled-back_0_219E7F8A-C86F-458E-8BEB-CB7F932E6512.png",
+      "timestamp": 1793987197.32
+    }
+  },
+  {
+    "name": "import-resumed-reconciled.png",
+    "sha256": "8807a861a2d467f479a427a2129faf729091aa263d34975146e213bea016f365",
+    "original_attachment": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+      "deviceName": "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+      "exportedFileName": "1FF4495C-913A-4ABE-BF7D-08285740EBEC.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "import-resumed-reconciled_0_CDC722A9-A38F-428A-AB25-119B91E3D2E8.png",
+      "timestamp": 1793987191.752
+    }
+  },
+  {
+    "name": "import-partial.png",
+    "sha256": "b5e8052496fa11ad87793687840fb363794a7edc1483d4959777937a89518ddd",
+    "original_attachment": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+      "deviceName": "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+      "exportedFileName": "FFB6C4FC-2ABD-4DF0-8D40-2AFE5F813A32.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "import-partial_0_23943D4D-896D-42A9-9633-68B9E3A45B26.png",
+      "timestamp": 1793987172.259
+    }
+  },
+  {
+    "name": "import-preview-no-live-entities.png",
+    "sha256": "b3cfaf0786942c0bbbd79e1f731cc40b278e3eb066204c7a08e7052fea0a3da3",
+    "original_attachment": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "87F1FCC6-AB6C-4E29-8C5B-CDCB56955116",
+      "deviceName": "Next-NX020-75e9683c-44b2-4e7b-be44-417a5688132d",
+      "exportedFileName": "CD9909E4-4779-4E5A-98CA-ED501D48E794.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "import-preview-no-live-entities_0_94503876-1449-4044-8EC0-22A10B4A5142.png",
+      "timestamp": 1793987166.809
+    }
+  }
+]

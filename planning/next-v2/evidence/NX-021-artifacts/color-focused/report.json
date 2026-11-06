@@ -1,0 +1,29 @@
+{
+  "source_sha": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+  "command": [
+    "xcodebuild",
+    "-project",
+    "Next/Next.xcodeproj",
+    "-scheme",
+    "Next",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "platform=macOS",
+    "-derivedDataPath",
+    "/private/tmp/next-nx021-finish-macos/build/macos",
+    "-resultBundlePath",
+    "/private/tmp/next-nx021-finish-color-focused.xcresult",
+    "-only-testing:NextTests/ColorPickerTests",
+    "CODE_SIGNING_ALLOWED=NO",
+    "test"
+  ],
+  "exit_code": 0,
+  "passed_tests": 2,
+  "failed_tests": 0,
+  "passed": true,
+  "xcresult": "/private/tmp/next-nx021-finish-color-focused.xcresult",
+  "log": "/private/tmp/next-nx021-finish-color-focused.log",
+  "log_note": "Direct rtk xcodebuild stdout was filtered; raw xcresult retained and hashed. Final full macOS runner preserves raw log.",
+  "checkout_clean_after": true
+}

@@ -4,6 +4,8 @@
 - Scope and feature branch:
 - PR:
 - Exact tested commit:
+- Actions run attempt / checks link:
+- Xcode result bundle link (if applicable):
 - Integrated commit (reviewer fills after merge):
 
 ## Acceptance

@@ -1,0 +1,13 @@
+{
+  "id": "81caaeea-b08c-4701-bdb8-a31441580f5e",
+  "task": "NX-006",
+  "action": "release",
+  "actor": "HarshaMatta:overnight-ci-20261104",
+  "branch": null,
+  "next_action": "Continue from draft PR5 branch codex/next-v2-native-ci-draft headb7a2e9b. Local focused8/Core4/iOScompile verified at564e12a. Native CI runner not configured, full mac2runnercrashes/iOStestsunsupported remain; agree runner/required checks and NX005 backend stack before completing task.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T13:58:14.878310Z",
+  "revision": 20
+}

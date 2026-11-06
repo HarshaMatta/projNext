@@ -34,6 +34,7 @@ jobs:
           python3 tools/native_checks.py "${arguments[@]}"
       - name: Retain logs, reports and xcresults even when checks fail
         if: always()
+        id: native_artifacts
         uses: actions/upload-artifact@v4
         with:
           name: next-v2-selected-native-${{ github.run_id }}-${{ github.run_attempt }}
@@ -41,3 +42,10 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
+      - name: Link Xcode results
+        if: always() && steps.native_artifacts.outputs.artifact-url != ''
+        env:
+          ARTIFACT_URL: ${{ steps.native_artifacts.outputs.artifact-url }}
+        run: echo "[Download Xcode results and logs]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/test-evidence
+        if: always()

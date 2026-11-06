@@ -1,0 +1,15 @@
+{
+  "id": "cbd26606-a0e8-4bb6-9445-768eec093924",
+  "task": "NX-021",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx021-importer",
+  "branch": null,
+  "next_action": "Complete fresh storage/genericcompile then disposableiOS hosted/UI and finalmacOS; retain allhistoricalfailures and exacttestedreceipts beforePR",
+  "note": "Committed451059d after PMdiagnosed pinnedList clipping: persistent bordered importactions/counts/confirmation/reconcile outsideevidenceList; no thirdblindscrollrepair. Added checkednumericdurationpreflight with durablyarchived blocking perlineexceptions, zero-safe-recordpreviews/zerowirebatches and apply/resume gates. Priorstorage21+hosted19 passed; actualbaseline17 and205split100/100/5 payloads validated frozenLegacyImportRequest. Fresh targetedchecks active.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/451059d"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T04:13:41.361001Z",
+  "revision": 117
+}

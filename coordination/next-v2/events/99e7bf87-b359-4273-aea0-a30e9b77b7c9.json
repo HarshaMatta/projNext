@@ -1,0 +1,13 @@
+{
+  "id": "99e7bf87-b359-4273-aea0-a30e9b77b7c9",
+  "task": "NX-020",
+  "action": "claim",
+  "actor": "HarshaMatta:repository-20261104",
+  "branch": "codex/next-v2-repository",
+  "next_action": "Finalizeexistingboundedstarter: testpendingrestart/exactbytes,workspacebinding,invalidreference rollback andSQLite transactionfailure; fixfailures,PR/evidence andhandoff.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T00:50:40.545159Z",
+  "revision": 48
+}

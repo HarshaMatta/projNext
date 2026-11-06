@@ -1,0 +1,182 @@
+{
+  "started": "2026-11-06T04:14:23.337185+00:00",
+  "selected_checks": [
+    "ios-hosted",
+    "ios-ui"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "6450CE9A-9E53-4B0A-9DF5-BE3C86E24720"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1.064,
+      "log": "/private/tmp/next-nx021-ios-final/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "6450CE9A-9E53-4B0A-9DF5-BE3C86E24720",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 54.733,
+      "log": "/private/tmp/next-nx021-ios-final/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=6450CE9A-9E53-4B0A-9DF5-BE3C86E24720",
+        "-derivedDataPath",
+        "/private/tmp/next-nx021-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx021-ios-final/artifacts/ios-hosted.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextRepositoryTests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 73.748,
+      "log": "/private/tmp/next-nx021-ios-final/artifacts/ios-hosted.log",
+      "name": "ios-hosted",
+      "passed": true,
+      "xcresult": "/private/tmp/next-nx021-ios-final/artifacts/ios-hosted.xcresult",
+      "passed_tests": 20
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=6450CE9A-9E53-4B0A-9DF5-BE3C86E24720",
+        "-derivedDataPath",
+        "/private/tmp/next-nx021-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx021-ios-final/artifacts/ios-ui.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextRepositoryUITests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 65,
+      "timed_out": false,
+      "duration_seconds": 126.151,
+      "log": "/private/tmp/next-nx021-ios-final/artifacts/ios-ui.log",
+      "name": "ios-ui",
+      "passed": false,
+      "xcresult": "/private/tmp/next-nx021-ios-final/artifacts/ios-ui.xcresult",
+      "passed_tests": 4,
+      "attachments_export": {
+        "command": [
+          "xcrun",
+          "xcresulttool",
+          "export",
+          "attachments",
+          "--path",
+          "/private/tmp/next-nx021-ios-final/artifacts/ios-ui.xcresult",
+          "--output-path",
+          "/private/tmp/next-nx021-ios-final/artifacts/screenshots"
+        ],
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_seconds": 0.078,
+        "log": "/private/tmp/next-nx021-ios-final/artifacts/ios-ui-attachments.log",
+        "name": "ios-ui-attachments",
+        "passed": true
+      },
+      "screenshots": [
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/B4590506-047A-47E3-BDB5-72C7FB294723.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/F3BC1086-E9D3-413A-AF10-4BD9C64B6E35.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/8C439307-50BE-4045-9B2C-1908C098877A.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/9F0EFCFC-B3EF-4AB1-8F90-14AC7DAEB324.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/08C779A1-63DE-44AD-80D5-4E34FEDBDB0D.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/8FBA1B8F-DC23-45A8-B679-E62CFD76C771.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/AE2384D3-0715-4479-88D7-22C486A650CA.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/316DB2BB-F567-4CE1-9F6A-21A6D0B3D95A.png",
+        "/private/tmp/next-nx021-ios-final/artifacts/screenshots/6829AFC4-784B-4EB3-931C-45165CD6A61C.png"
+      ]
+    }
+  ],
+  "ios_derived_data": "/private/tmp/next-nx021-ios-derived",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/next-nx021-ios-final/build/storage",
+  "source_sha": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "6450CE9A-9E53-4B0A-9DF5-BE3C86E24720",
+    "name": "Next-NX020-66181c59-ba21-415e-806d-e239f0d9e3d4",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "exit_code": 1,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "6450CE9A-9E53-4B0A-9DF5-BE3C86E24720"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.339,
+      "log": "/private/tmp/next-nx021-ios-final/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "6450CE9A-9E53-4B0A-9DF5-BE3C86E24720"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.245,
+      "log": "/private/tmp/next-nx021-ios-final/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-06T04:18:44.441495+00:00"
+}

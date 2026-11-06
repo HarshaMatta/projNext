@@ -1,0 +1,15 @@
+{
+  "id": "e80dc3d7-beff-479d-b535-1702e8f49146",
+  "task": "NX-011",
+  "action": "request_changes",
+  "actor": "HarshaMatta:pm-sol-integration",
+  "branch": null,
+  "next_action": "",
+  "note": "Local PostgreSQL adapter increment independently reviewed and merged PR17 atbd75bd7f639c7d6490fe649752d2cebcdf0ba571. Returning unfinished task to planned with no owner: complete approved provider policy/grant setup, hosted adapter verification and first-host Apple/OAuth before full acceptance. 32 JWT and18realPG tests/check/lint pass; no NX012 or deployment authorized.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T10:54:45.575495Z",
+  "revision": 83
+}

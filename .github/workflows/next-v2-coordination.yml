@@ -2,17 +2,21 @@ name: Next V2 coordination checks
 on:
   pull_request:
     paths:
+      - '.github/actions/test-evidence/**'
       - 'planning/next-v2/**'
       - 'tools/next_progress.py'
       - 'tools/smoke_next_progress.py'
+      - 'tools/project_board.py'
       - 'tools/tests/**'
       - '.github/workflows/next-v2-coordination.yml'
   push:
     branches: [main]
     paths:
+      - '.github/actions/test-evidence/**'
       - 'planning/next-v2/**'
       - 'tools/next_progress.py'
       - 'tools/smoke_next_progress.py'
+      - 'tools/project_board.py'
       - 'tools/tests/**'
       - '.github/workflows/next-v2-coordination.yml'
 permissions:
@@ -26,3 +30,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s tools/tests -v
+      - uses: ./.github/actions/test-evidence
+        if: always()

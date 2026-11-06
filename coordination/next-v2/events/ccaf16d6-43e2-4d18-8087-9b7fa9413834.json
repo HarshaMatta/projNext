@@ -1,0 +1,15 @@
+{
+  "id": "ccaf16d6-43e2-4d18-8087-9b7fa9413834",
+  "task": "NX-004",
+  "action": "request_changes",
+  "actor": "HarshaMatta:coordinator-sol-capability-audit",
+  "branch": null,
+  "next_action": "Repair PR23 using reviewer-supplied actual fullSHAs and immutable NX020report/log; keep source ancestry separate from actual testedrun. Qualify every untested host/device claim individually. Preserve historicalreceipt; no new research or rerun needed for this correction; live provider/device gates remain open.",
+  "note": "Independent Sol review of PR23cf84d9b2 found3 non-existent fullSHA references and receipt attribution without matching retainedrun; new unverified labels still contradict categorical host/locked-device bullets. Actual knownlocaltestsource bfa9b04212cafb57b1c8cc47d1e33baa308d02f4 with10AppIntentsTests verified fromNX020log/xcresult. No fullacceptance. Preserveexistingincrement and fix exact suppliedevidence.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/23#issuecomment-6676747789"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T04:17:35.820937Z",
+  "revision": 118
+}

@@ -10,7 +10,13 @@ import NextDomain
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var requiresReload = false
-    init(repository: any TaskRepository) { self.repository = repository }
+    @Published private(set) var importJournal: LegacyImportJournal?
+    @Published private(set) var importReconciliation: String?
+    @Published private(set) var importSourceWarning: String?
+    private let importSourceRoot: ((LegacyImportJournal) throws -> URL)?
+    init(repository: any TaskRepository, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+        self.repository = repository; self.importSourceRoot = importSourceRoot
+    }
 
     var tasks: [TaskProjection] { snapshot?.taskProjections ?? [] }
     var projects: [CachedEntity] {
@@ -22,6 +28,7 @@ import NextDomain
     }
     func blockReason(_ task: TaskProjection) -> String? {
         if requiresReload { return "A committed change needs reload before further edits." }
+        if let provenance = task.importProvenance { return provenance.stateDescription }
         if let pending = snapshot?.pendingState(for: task.id) {
             return "\(pending.rawValue): further edits require reconciliation. The local draft is preserved."
         }
@@ -31,9 +38,77 @@ import NextDomain
     func refresh() async {
         guard !isBusy else { return }
         isBusy = true; defer { isBusy = false }
-        do { snapshot = try await repository.snapshot(); errorMessage = nil; requiresReload = false }
+        do { snapshot = try await repository.snapshot()
+            if let importer = repository as? any LegacyImportRepository {
+                importJournal = try await importer.inspectImport(nil).first
+                #if DEBUG
+                checkImportSource()
+                #endif
+            }
+            errorMessage = nil; requiresReload = false }
         catch { errorMessage = String(describing: error) }
     }
+    #if DEBUG
+    static func bundledImportRoot(resumeFixture: Bool) throws -> URL {
+        guard let root = Bundle.main.resourceURL?.appendingPathComponent("ImportFixtures", isDirectory: true) else {
+            throw LegacyImportError.invalidBundle("missing bundled fixture")
+        }
+        return root.appendingPathComponent(resumeFixture ? "resume" : "baseline", isDirectory: true)
+    }
+    private func sourceRoot(_ journal: LegacyImportJournal) throws -> URL {
+        if let importSourceRoot { return try importSourceRoot(journal) }
+        return try Self.bundledImportRoot(resumeFixture: journal.bundle.sourceKey == "bundled-resume-v1")
+    }
+    private func checkImportSource() {
+        guard let journal = importJournal else { importSourceWarning = nil; return }
+        do {
+            let observed = try LegacyVaultImportAdapter.manifest(rootURL: sourceRoot(journal))
+            importSourceWarning = observed == (try journal.bundle.manifestSha256) ? nil : "Source changed. Resume uses the approved archived bytes; current changes are excluded."
+        } catch {
+            importSourceWarning = "Source unavailable. Resume uses the approved archived bytes: \(error)"
+        }
+    }
+    func previewBundledImport(resumeFixture: Bool = false) async {
+        await perform {
+            guard let importer = self.repository as? any LegacyImportRepository, let snapshot = self.snapshot else { throw RepositoryError.missingReference }
+            let root = try Self.bundledImportRoot(resumeFixture: resumeFixture)
+            let bundle = try LegacyVaultImportAdapter.capture(rootURL: root, sourceKey: resumeFixture ? "bundled-resume-v1" : "bundled-baseline-v1", workspaceId: snapshot.binding.workspaceId)
+            self.importJournal = try await importer.prepareImport(bundle)
+            self.importReconciliation = nil
+            self.checkImportSource()
+        }
+    }
+    func applyImport(approvedHash: String) async {
+        await perform {
+            guard let importer = self.repository as? any LegacyImportRepository, let journal = self.importJournal else { throw RepositoryError.missingReference }
+            if journal.nextBatch == 0 {
+                let root = try self.sourceRoot(journal)
+                let observed = try LegacyVaultImportAdapter.manifest(rootURL: root)
+                self.importJournal = try await importer.applyNextImportBatch(journal.bundle.importSessionId,
+                    approvedPreviewSha256: approvedHash, observedManifestSha256: observed)
+            } else {
+                self.checkImportSource()
+                self.importJournal = try await importer.resumeImport(journal.bundle.importSessionId, approvedPreviewSha256: approvedHash)
+            }
+        }
+    }
+    func rollbackImport() async {
+        await perform {
+            guard let importer = self.repository as? any LegacyImportRepository, let journal = self.importJournal else { throw RepositoryError.missingReference }
+            self.importJournal = try await importer.rollbackImport(journal.bundle.importSessionId)
+        }
+    }
+    func reconcileImport() async {
+        await perform {
+            guard let journal = self.importJournal else { throw RepositoryError.missingReference }
+            let root = try self.sourceRoot(journal)
+            let observed = try LegacyVaultImportAdapter.manifest(rootURL: root)
+            let saved = try await self.repository.snapshot()
+            let reconciliation = try journal.reconcile(saved)
+            self.importReconciliation = "Source \(observed == (try journal.bundle.manifestSha256) ? "unchanged" : "changed; archived source retained") · \(reconciliation)"
+        }
+    }
+    #endif
     @discardableResult func add(title: String, description: String, projectID: DomainID?) async -> Bool {
         await perform {
             guard let snapshot = self.snapshot else { throw RepositoryError.missingReference }

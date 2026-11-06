@@ -1,0 +1,4 @@
+- [ ] Parent task <!-- id: 55555555-5555-5555-5555-555555555555 -->
+    - [ ] Nested child <!-- id: 66666666-6666-6666-6666-666666666666 -->
+- [ ] Weekly series [date: 2026-11-04] [time: 11:00-11:30] [repeat: weekly] [repeat-anchor: completion] [timezone: Europe/London] <!-- id: 77777777-7777-7777-7777-777777777777 -->
+- [x] Completed occurrence [date: 2026-11-02] [repeat: daily] [repeat-anchor: scheduled] [completed-at: 2026-11-02T12:30:00Z] <!-- id: 88888888-8888-8888-8888-888888888888 -->

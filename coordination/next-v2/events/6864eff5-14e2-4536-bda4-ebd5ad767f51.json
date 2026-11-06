@@ -1,0 +1,15 @@
+{
+  "id": "6864eff5-14e2-4536-bda4-ebd5ad767f51",
+  "task": "NX-004",
+  "action": "review",
+  "actor": "HarshaMatta:gemini-flash-connectors-01",
+  "branch": null,
+  "next_action": "Reviewer: verify corrected receipt provenance, explicit mode downgrades, and acceptance evidence in PR #23, then accept",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/23"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T03:52:33.209421Z",
+  "revision": 112
+}

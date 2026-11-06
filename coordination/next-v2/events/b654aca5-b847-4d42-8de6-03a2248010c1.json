@@ -1,0 +1,15 @@
+{
+  "id": "b654aca5-b847-4d42-8de6-03a2248010c1",
+  "task": "NX-011",
+  "action": "review",
+  "actor": "HarshaMatta:backend-sol-auth",
+  "branch": null,
+  "next_action": "Separate Sol reviewer checks bounded local adapter and CI; integrate partial scope then release NX011 with hosted provisioning/OAuth prerequisites open",
+  "note": "Preserved WIP adapter and integrated reviewed schema. Exact clean e7b7ad397f9813dc0f9f58ef19cebc018285426f passes Deno2.9.6 check/lint,32JWT tests and18realPG scenarios including RLS negative/test-only positive, revocation/session/grant barriers, rollback/timeouts and poolcleanup. Provider hosted policy/grant and OAuth remain gaps; no NX012.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/17"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T07:13:01.582436Z",
+  "revision": 79
+}
