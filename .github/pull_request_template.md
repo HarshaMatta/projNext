@@ -10,7 +10,11 @@ What problem does this solve and what behavior changes?
 
 ## Validation
 
-Exact tested commit, commands, environment and results. State checks that could not run.
+| Check / command | Tested SHA | Result | Run / artifact URL |
+|---|---|---|---|
+| | | | |
+
+Copy the SHA and attempt URL from each job summary. PR checks may test a merge commit. Record local-only checks and skipped checks explicitly. For native changes link the Xcode run and result bundle.
 
 ## Review and integration
 

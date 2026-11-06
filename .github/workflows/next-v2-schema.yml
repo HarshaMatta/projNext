@@ -2,6 +2,7 @@ name: Next V2 PostgreSQL schema and restore
 on:
   pull_request:
     paths:
+      - '.github/actions/test-evidence/**'
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
       - 'supabase/storage-contract.json'
@@ -11,6 +12,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/actions/test-evidence/**'
       - 'supabase/migrations/**'
       - 'supabase/tests/**'
       - 'supabase/storage-contract.json'
@@ -48,3 +50,5 @@ jobs:
             ${{ runner.temp }}/next-v2-schema/*.log
           if-no-files-found: error
           retention-days: 7
+      - uses: ./.github/actions/test-evidence
+        if: always()
