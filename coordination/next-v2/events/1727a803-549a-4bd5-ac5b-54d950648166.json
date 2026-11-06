@@ -1,0 +1,13 @@
+{
+  "id": "1727a803-549a-4bd5-ac5b-54d950648166",
+  "task": "NX-012",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-mutations-nx012-01",
+  "branch": "codex/nx-012-task-mutations",
+  "next_action": "Implement task mutation transaction engine, sealed batch owner confirmation and PostgreSQL integrity tests",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T19:56:48.641518Z",
+  "revision": 138
+}
