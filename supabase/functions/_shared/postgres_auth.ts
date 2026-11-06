@@ -295,4 +295,141 @@ export class PostgresAuthTransaction implements AuthTransaction {
       revision: await this.advanceConnectionRevision(workspaceId, connectionId),
     };
   }
+
+  async createConnection(params: {
+    connectionId: string;
+    provider: string;
+    clientId: string;
+    grant: ConnectionGrant;
+  }): Promise<{
+    connectionId: string;
+    grantVersion: number;
+    revision: number;
+    sequence: number;
+  }> {
+    const { workspaceId } = this.identity();
+    if (this.#session?.clientId !== null) {
+      throw new Error("Owner session required");
+    }
+    if (
+      !Array.isArray(params.grant.capabilities) ||
+      !params.grant.capabilities.includes("read") ||
+      params.grant.capabilities.some((c) =>
+        !["read", "routine_write", "submit_proposals"].includes(c)
+      ) ||
+      !Array.isArray(params.grant.projectIds) ||
+      typeof params.grant.includeInbox !== "boolean" ||
+      (!params.grant.projectIds.length && !params.grant.includeInbox)
+    ) {
+      throw new TypeError("Invalid connection grant");
+    }
+
+    for (const id of [...new Set(params.grant.projectIds)].sort()) {
+      const project = await this.getResource(id);
+      if (project?.entityType !== "project") {
+        throw new Error("Live owned project required");
+      }
+    }
+
+    await this.sql`INSERT INTO next_private.entities (
+      workspace_id, id, entity_type, revision
+    ) VALUES (
+      ${workspaceId}, ${params.connectionId}, 'connection', 1
+    )`;
+
+    const rows = await this.sql`INSERT INTO next_private.connections (
+      workspace_id, id, provider, client_id, capabilities, include_inbox, grant_version, status
+    ) VALUES (
+      ${workspaceId}, ${params.connectionId}, ${params.provider}, ${params.clientId},
+      ${this.sql.array([...new Set(params.grant.capabilities)])}::text[],
+      ${params.grant.includeInbox}, 1, 'active'
+    ) RETURNING grant_version`;
+
+    for (const id of [...new Set(params.grant.projectIds)].sort()) {
+      await this.sql`INSERT INTO next_private.connection_projects (
+        workspace_id, connection_id, project_id
+      ) VALUES (
+        ${workspaceId}, ${params.connectionId}, ${id}
+      )`;
+    }
+
+    const [seqRow] = await this
+      .sql`SELECT next_private.allocate_sequence(${workspaceId}) AS seq`;
+
+    return {
+      connectionId: params.connectionId,
+      grantVersion: Number(rows[0].grant_version),
+      revision: 1,
+      sequence: Number(seqRow.seq),
+    };
+  }
+
+  async listConnections(): Promise<ConnectionRecord[]> {
+    const { workspaceId, subjectUserId } = this.identity();
+    if (this.#session?.clientId !== null) {
+      throw new Error("Owner session required");
+    }
+    const rows = await this.sql`
+      SELECT c.*, e.revision
+      FROM next_private.connections c
+      JOIN next_private.entities e ON e.workspace_id = c.workspace_id AND e.id = c.id
+      WHERE c.workspace_id = ${workspaceId}
+        AND e.deleted_at IS NULL AND e.purged_at IS NULL
+      ORDER BY e.created_at DESC
+    `;
+    if (!rows.length) return [];
+    const connIds = rows.map((r) => r.id);
+    const projRows = await this.sql`
+      SELECT connection_id, project_id
+      FROM next_private.connection_projects
+      WHERE workspace_id = ${workspaceId} AND connection_id = ANY(${
+      this.sql.array(connIds)
+    }::text[])
+      ORDER BY project_id
+    `;
+    const projsByConn = new Map<string, string[]>();
+    for (const pr of projRows) {
+      const list = projsByConn.get(pr.connection_id) ?? [];
+      list.push(pr.project_id);
+      projsByConn.set(pr.connection_id, list);
+    }
+    return rows.map((r) => ({
+      id: r.id,
+      subjectUserId,
+      workspaceId: r.workspace_id,
+      clientId: r.client_id,
+      status: r.status,
+      revokedAt: r.revoked_at ? r.revoked_at.toISOString() : null,
+      grantVersion: Number(r.grant_version),
+      capabilities: r.capabilities,
+      projectIds: projsByConn.get(r.id) ?? [],
+      includeInbox: r.include_inbox,
+    }));
+  }
+
+  async recordMutationReceipt(params: {
+    receiptId: string;
+    mutationId: string;
+    actorId: string;
+    action: string;
+    entityId: string;
+    entityType: string;
+    beforeRevision: number;
+    afterRevision: number;
+    changeId: string;
+    sequence: number;
+    payloadSha256: string;
+  }): Promise<void> {
+    const { workspaceId } = this.identity();
+    await this.sql`INSERT INTO next_private.mutation_receipts (
+      workspace_id, principal_id, mutation_id, receipt_id, actor_id, action,
+      entity_id, entity_type, before_revision, after_revision, change_id,
+      sequence, outcome, payload_sha256
+    ) VALUES (
+      ${workspaceId}, ${params.actorId}, ${params.mutationId}, ${params.receiptId},
+      ${params.actorId}, ${params.action}, ${params.entityId}, ${params.entityType},
+      ${params.beforeRevision}, ${params.afterRevision}, ${params.changeId},
+      ${params.sequence}, 'applied', ${params.payloadSha256}
+    )`;
+  }
 }
