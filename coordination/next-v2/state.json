@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 107,
+  "revision": 108,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -109,7 +109,8 @@
     "8d8cebe9-4b1c-4695-9dfc-3223c2be7099",
     "67277907-6b72-4c0a-9325-9dbe9ecb8d07",
     "a5616e88-bebd-4190-8618-66f2ebd3db99",
-    "64cd0c7d-f9cd-4160-a683-bf15f680ad5e"
+    "64cd0c7d-f9cd-4160-a683-bf15f680ad5e",
+    "a74f7809-559f-4dba-a104-60316cebcd9c"
   ],
   "tasks": {
     "NX-000": {
@@ -306,14 +307,15 @@
     "NX-021": {
       "status": "in_progress",
       "owner": "HarshaMatta:native-sol-nx021-importer",
-      "lease_until": "2026-11-06T07:36:15.167914Z",
+      "lease_until": "2026-11-06T07:46:02.320024Z",
       "branch": "codex/next-v2-vault-importer",
-      "next_action": "Run serialized storage tests and no-boot iOS build-for-testing, repair focused failures, generate historical v2 fixture provenance",
+      "next_action": "Complete serial hosted/UI runtime and fullmacOS; archive exact receipt hashes and submit ready PR for independent review",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/commit/0786161"
+        "https://github.com/HarshaMatta/projNext/commit/0786161",
+        "https://github.com/HarshaMatta/projNext/commit/ddce811a4bccc75a7ea5fb204d1a258e493ace75"
       ],
-      "updated_at": "2026-11-06T03:36:15.167914Z",
+      "updated_at": "2026-11-06T03:46:02.320024Z",
       "reviewer": null
     },
     "NX-022": {
