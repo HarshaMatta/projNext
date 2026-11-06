@@ -1,0 +1,46 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "A0B6A6CD-6BC0-42CD-9B9B-3BFA84D8250A",
+        "deviceName": "Next-NX020-aafdb10d-b192-4ce2-b39c-daf9f8cc4fc2",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 1,
+      "passedTests": 4,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 1,
+  "finishTime": 1793937654.145,
+  "passedTests": 4,
+  "result": "Failed",
+  "runtimeWarnings": [],
+  "skippedTests": 0,
+  "startTime": 1793937442.829,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertTrue failed",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 1,
+      "testIdentifierString": "RepositoryWorkspaceUITests/testImportPreviewPartialApplyTerminateResumeReconcileAndRollback()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryWorkspaceUITests/testImportPreviewPartialApplyTerminateResumeReconcileAndRollback",
+      "testName": "testImportPreviewPartialApplyTerminateResumeReconcileAndRollback()"
+    }
+  ],
+  "title": "Test - NextRepository",
+  "topInsights": [],
+  "totalTestCount": 5
+}

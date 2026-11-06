@@ -1,0 +1,24 @@
+{
+  "task_id": "NX-004",
+  "timestamp": "2026-11-05T15:53:30.152823+00:00",
+  "tested_sha": "bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
+  "xcode_version": "Xcode 27.1\nBuild version 27A9275",
+  "macos_version": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "suite": "NextTests/AppIntentsTests",
+  "tests_run": 10,
+  "tests_passed": 10,
+  "tests_failed": 0,
+  "test_cases": [
+    "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
+    "testCreateTaskIntentWritesToDiskAndReturnsEntity",
+    "testEntityQueryResolutionByIDAndSearchString",
+    "testFocusFilterIntentAndNotificationScheduling",
+    "testGetTasksForTodayIntentFiltersCorrectly",
+    "testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError",
+    "testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle",
+    "testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask",
+    "testToggleTaskIntentFlipsCompletionAndPersists",
+    "testToggleTaskIntentReResolvesCurrentStateBeforeWrite"
+  ],
+  "status": "PASSED"
+}

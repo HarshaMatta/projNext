@@ -1,0 +1,45 @@
+{
+  "reviewer": "HarshaMatta:overnight-reviewer-20261104",
+  "integrated_main_sha": "36023a9b7d8bcf847d3ee4733e222b0eaa44ca67",
+  "native_result": {
+    "devicesAndConfigurations": [
+      {
+        "device": {
+          "architecture": "arm64",
+          "deviceId": "00006000-001428943606801E",
+          "deviceName": "My Mac",
+          "modelName": "MacBook Pro",
+          "osBuildNumber": "26A434",
+          "osVersion": "27.0.1",
+          "platform": "macOS"
+        },
+        "expectedFailures": 0,
+        "failedTests": 0,
+        "passedTests": 8,
+        "skippedTests": 0,
+        "testPlanConfiguration": {
+          "configurationId": "1",
+          "configurationName": "Test Scheme Action"
+        }
+      }
+    ],
+    "environmentDescription": "Next \u00b7 Built with macOS 27.0.1",
+    "expectedFailures": 0,
+    "failedTests": 0,
+    "finishTime": 1793783213.141,
+    "passedTests": 8,
+    "result": "Passed",
+    "runtimeWarnings": [],
+    "skippedTests": 0,
+    "startTime": 1793783157.938,
+    "statistics": [],
+    "testFailures": [],
+    "title": "Test - Next",
+    "topInsights": [],
+    "totalTestCount": 8
+  },
+  "coordinator_tests_passed": 21,
+  "note": "Independent integrated focused verification; does not replace full baseline with two unexplained window-hosting crashes.",
+  "log_sha256": "4cbf220f9f73ad9798ac66a04a9301cae615a8b68c148080167147322769eb58",
+  "log_file": "integrated-targeted.log.gz"
+}

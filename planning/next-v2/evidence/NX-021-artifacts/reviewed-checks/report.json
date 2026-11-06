@@ -1,0 +1,61 @@
+{
+  "started": "2026-11-06T03:43:19.985003+00:00",
+  "selected_checks": [
+    "storage",
+    "ios-test-build"
+  ],
+  "results": [
+    {
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextStorage",
+        "--scratch-path",
+        "/private/tmp/next-nx021-storage-repair1/build/storage"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 13.07,
+      "log": "/private/tmp/next-nx021-reviewed-checks/artifacts/storage.log",
+      "name": "storage",
+      "passed": true,
+      "passed_tests": 21
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "generic/platform=iOS Simulator",
+        "-derivedDataPath",
+        "/private/tmp/next-nx021-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx021-reviewed-checks/artifacts/ios-test-build.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "build-for-testing"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 68.207,
+      "log": "/private/tmp/next-nx021-reviewed-checks/artifacts/ios-test-build.log",
+      "name": "ios-test-build",
+      "passed": true,
+      "xcresult": "/private/tmp/next-nx021-reviewed-checks/artifacts/ios-test-build.xcresult"
+    }
+  ],
+  "ios_derived_data": "/private/tmp/next-nx021-ios-derived",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/next-nx021-storage-repair1/build/storage",
+  "source_sha": "ddce811a4bccc75a7ea5fb204d1a258e493ace75",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "exit_code": 0,
+  "completed": "2026-11-06T03:44:42.211651+00:00"
+}

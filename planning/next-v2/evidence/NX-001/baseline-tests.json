@@ -1,0 +1,52 @@
+[
+  {
+    "nodeIdentifier": "MigrationBaselineTests/testFieldsKeepDeadlinesDistinctFromScheduledSessions()",
+    "result": "Passed",
+    "durationInSeconds": 0.008667945861816406
+  },
+  {
+    "nodeIdentifier": "MigrationBaselineTests/testHierarchyAndRecurrenceOccurrenceEvidenceSurviveParsing()",
+    "result": "Passed",
+    "durationInSeconds": 0.005465984344482422
+  },
+  {
+    "nodeIdentifier": "MigrationBaselineTests/testMalformedAndPartialInputRemainsAvailableForAnExceptionReport()",
+    "result": "Passed",
+    "durationInSeconds": 0.005738973617553711
+  },
+  {
+    "nodeIdentifier": "MigrationBaselineTests/testReadOnlyParsingPreservesEverySourceAndRepeatedIdentity()",
+    "result": "Passed",
+    "durationInSeconds": 0.011942028999328613
+  },
+  {
+    "nodeIdentifier": "AppRuntimeEnvironmentTests/testHostedDefaultConversationStoreIsEmptyAndIndependent()",
+    "result": "Passed",
+    "durationInSeconds": 0.003248929977416992
+  },
+  {
+    "nodeIdentifier": "AppRuntimeEnvironmentTests/testHostedDefaultResolverCannotRestoreAnAppUserBookmark()",
+    "result": "Passed",
+    "durationInSeconds": 0.0017850399017333984
+  },
+  {
+    "nodeIdentifier": "AppRuntimeEnvironmentTests/testHostedDetectionDoesNotChangeNormalAppLaunch()",
+    "result": "Passed",
+    "durationInSeconds": 0.0007969141006469727
+  },
+  {
+    "nodeIdentifier": "AppRuntimeEnvironmentTests/testHostedWidgetCoordinatorStillPersistsAnInjectedSnapshot()",
+    "result": "Passed",
+    "durationInSeconds": 0.004304051399230957
+  },
+  {
+    "nodeIdentifier": "AIOutputValidationHarnessTests/testAppleFoundationModelsFiveRunHarness()",
+    "result": "Skipped",
+    "durationInSeconds": 0.0058939456939697266
+  },
+  {
+    "nodeIdentifier": "AIOutputValidationHarnessTests/testMacBYOKFiveRunHarness()",
+    "result": "Skipped",
+    "durationInSeconds": 0.10781705379486084
+  }
+]

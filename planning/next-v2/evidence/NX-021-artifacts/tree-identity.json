@@ -1,0 +1,82 @@
+[
+  {
+    "path": "Next/NextStorage",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "35be5846f2b584db4d331d45407a5d4e04e5fffe",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "35be5846f2b584db4d331d45407a5d4e04e5fffe",
+    "unchanged": true
+  },
+  {
+    "path": "Next/Next",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "c54443502857530bd3a4d3cc8fcc99231e8d781b",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "c54443502857530bd3a4d3cc8fcc99231e8d781b",
+    "unchanged": true
+  },
+  {
+    "path": "Next/Next.xcodeproj",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "25530bc5a5548b0c012fb8ae99fd7969df2b74ed",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "25530bc5a5548b0c012fb8ae99fd7969df2b74ed",
+    "unchanged": true
+  },
+  {
+    "path": "Next/nextWidget",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "2ad90684ce054b88feb7c1d306f88a7977929753",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "2ad90684ce054b88feb7c1d306f88a7977929753",
+    "unchanged": true
+  },
+  {
+    "path": "Next/ImportFixtures",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "491ec17d98fb9d4b8f6bf438eef69f5b0c283184",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "491ec17d98fb9d4b8f6bf438eef69f5b0c283184",
+    "unchanged": true
+  },
+  {
+    "path": "Next/NextCore",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "4b688afc08b3afcd6d8fcd60c7e48f62ef8180fc",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "4b688afc08b3afcd6d8fcd60c7e48f62ef8180fc",
+    "unchanged": true
+  },
+  {
+    "path": "planning/next-v2/contracts",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "unchanged": true
+  },
+  {
+    "path": "dev-vault-fixtures/next-v2-baseline",
+    "verified_commit": "451059df2486c9e02a8ebcd6fef7135251c6d99e",
+    "verified_tree": "dabda18d590a71706367174d57a523c9756b5ae8",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "dabda18d590a71706367174d57a523c9756b5ae8",
+    "unchanged": true
+  },
+  {
+    "path": "Next/NextRepositoryTests",
+    "verified_commit": "08da545dfe778e40a67e75b42e31fedad20bcfb4",
+    "verified_tree": "879b2559894d8231a171a6125467bd9c5bae59bd",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "879b2559894d8231a171a6125467bd9c5bae59bd",
+    "unchanged": true
+  },
+  {
+    "path": "Next/NextRepositoryUITests",
+    "verified_commit": "08da545dfe778e40a67e75b42e31fedad20bcfb4",
+    "verified_tree": "650835e563813162c4be831df8c6cdb746fcdd58",
+    "final_tested_commit": "9ec906d910b25ef41bb600e0c510417c63dc5bc3",
+    "final_tree": "650835e563813162c4be831df8c6cdb746fcdd58",
+    "unchanged": true
+  }
+]

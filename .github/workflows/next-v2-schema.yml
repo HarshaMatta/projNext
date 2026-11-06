@@ -1,0 +1,54 @@
+name: Next V2 PostgreSQL schema and restore
+on:
+  pull_request:
+    paths:
+      - '.github/actions/test-evidence/**'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - 'supabase/storage-contract.json'
+      - 'tools/check_next_v2_schema.py'
+      - 'planning/next-v2/contracts/**'
+      - '.github/workflows/next-v2-schema.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/test-evidence/**'
+      - 'supabase/migrations/**'
+      - 'supabase/tests/**'
+      - 'supabase/storage-contract.json'
+      - 'tools/check_next_v2_schema.py'
+      - 'planning/next-v2/contracts/**'
+      - '.github/workflows/next-v2-schema.yml'
+permissions:
+  contents: read
+jobs:
+  postgres-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install frozen schema validation dependencies
+        run: python -m pip install -r planning/next-v2/contracts/requirements-validation.txt
+      - name: Fetch the pinned disposable test engine
+        run: docker pull postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+      - name: Exercise real migrations, tenant constraints and synthetic backup restore
+        shell: bash
+        run: |
+          set -o pipefail
+          python -B tools/check_next_v2_schema.py --output-dir "$RUNNER_TEMP/next-v2-schema" 2>&1 | tee "$RUNNER_TEMP/next-v2-schema-console.log"
+      - name: Retain synthetic check receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-v2-schema-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/next-v2-schema-console.log
+            ${{ runner.temp }}/next-v2-schema/*.json
+            ${{ runner.temp }}/next-v2-schema/*.log
+          if-no-files-found: error
+          retention-days: 7
+      - uses: ./.github/actions/test-evidence
+        if: always()

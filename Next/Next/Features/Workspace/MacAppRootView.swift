@@ -177,6 +177,7 @@ struct MacAppRootView: View {
             walkthroughController.onboardingManager.notifyFolderLinked()
         }
         .task {
+            guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
             store.restoreBookmarkedVaultIfAvailable()
         }
         .onChange(of: store.isInitialized) { _, isInitialized in

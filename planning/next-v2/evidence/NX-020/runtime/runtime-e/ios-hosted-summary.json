@@ -1,0 +1,37 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "D36F3182-F89B-4B3D-A82B-D9074BA4FDB5",
+        "deviceName": "Next-NX020-d9e75c64-6a5d-4ce3-873e-93c4196a1bd8",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 13,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 0,
+  "finishTime": 1793896575.172,
+  "passedTests": 13,
+  "result": "Passed",
+  "runtimeWarnings": [],
+  "skippedTests": 0,
+  "startTime": 1793896530.857,
+  "statistics": [],
+  "testFailures": [],
+  "title": "Test - NextRepository",
+  "topInsights": [],
+  "totalTestCount": 13
+}

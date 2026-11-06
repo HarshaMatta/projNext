@@ -1,0 +1,2007 @@
+{
+  "status": "draft-schema-examples-not-service-tests",
+  "schemaCases": [
+    {
+      "id": "task-field-mapping",
+      "schema": "Task",
+      "valid": true,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "project-notes",
+      "schema": "Project",
+      "valid": true,
+      "value": {
+        "id": "project-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "title": "Alpha",
+        "notesMarkdown": "Synthetic **project notes**",
+        "palette": "matcha",
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "session-separate-from-due",
+      "schema": "WorkSession",
+      "valid": true,
+      "value": {
+        "id": "session-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "taskId": "task-demo-1",
+        "timing": {
+          "kind": "resolved",
+          "startAt": "2026-11-04T14:00:00Z",
+          "endAt": "2026-11-04T15:30:00Z",
+          "timeZoneId": "America/New_York"
+        },
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "legacy-zone-unresolved",
+      "schema": "WorkSession",
+      "valid": true,
+      "value": {
+        "id": "session-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "taskId": "task-demo-1",
+        "timing": {
+          "kind": "legacy_local_unresolved",
+          "localDate": "2026-11-04",
+          "startMinute": 540,
+          "endMinute": 630,
+          "timeZoneId": null
+        },
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "source-record-identity",
+      "schema": "SourceReference",
+      "valid": true,
+      "value": {
+        "id": "source-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "provider": "legacy_markdown",
+        "sourceAccountId": null,
+        "sourceContainerId": "import-vault-demo",
+        "sourceItemId": "manifest-record-1",
+        "url": null,
+        "observedAt": "2026-11-04T13:00:00Z",
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "unlinked-legacy-recurrence",
+      "schema": "Task",
+      "valid": true,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": {
+          "kind": "legacy_unlinked",
+          "frequency": "daily",
+          "anchor": "scheduled",
+          "timeZoneId": null
+        },
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "create-offline-stable-id",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-create-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-new",
+        "action": "create_task",
+        "expectedRevision": 0,
+        "data": {
+          "title": "Synthetic new task",
+          "due": {
+            "kind": "date",
+            "date": "2026-11-06"
+          }
+        }
+      }
+    },
+    {
+      "id": "explicit-clear-due",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {
+          "title": "User corrected title",
+          "due": null
+        }
+      }
+    },
+    {
+      "id": "original-receipt",
+      "schema": "MutationReceipt",
+      "valid": true,
+      "value": {
+        "receiptId": "receipt-update-1",
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "actorId": "actor-demo",
+        "action": "update_task",
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "beforeRevision": 7,
+        "afterRevision": 8,
+        "changeId": "change-8",
+        "sequence": 8,
+        "committedAt": "2026-11-04T13:00:00Z",
+        "outcome": "applied",
+        "payloadSha256": "ab5c03814f989453dc2bd29f60b6f0fc43bbfcf156867128d52033e2f5c15da6"
+      }
+    },
+    {
+      "id": "stale-edit-error",
+      "schema": "MutationConflict",
+      "valid": true,
+      "value": {
+        "code": "revision_conflict",
+        "mutationId": "mutation-update-1",
+        "entityId": "task-demo-1",
+        "expectedRevision": 7,
+        "currentRevision": 8,
+        "message": "Task changed; fetch current revision and reconcile.",
+        "retryable": false
+      }
+    },
+    {
+      "id": "key-payload-mismatch",
+      "schema": "MutationConflict",
+      "valid": true,
+      "value": {
+        "code": "idempotency_payload_mismatch",
+        "mutationId": "mutation-update-1",
+        "message": "Mutation ID already belongs to a different payload.",
+        "retryable": false
+      }
+    },
+    {
+      "id": "delete-tombstone",
+      "schema": "ChangeEvent",
+      "valid": true,
+      "value": {
+        "changeId": "change-9",
+        "workspaceId": "workspace-demo",
+        "sequence": 9,
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "revision": 9,
+        "kind": "tombstone",
+        "record": {
+          "id": "task-demo-1",
+          "workspaceId": "workspace-demo",
+          "revision": 9,
+          "createdAt": "2026-11-04T13:00:00Z",
+          "updatedAt": "2026-11-04T13:00:00Z",
+          "deletedAt": "2026-11-04T13:01:00Z",
+          "projectId": "project-demo",
+          "parentId": null,
+          "sortKey": "a1",
+          "title": "Café synthetic plan",
+          "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+          "status": "open",
+          "completedAt": null,
+          "due": {
+            "kind": "date",
+            "date": "2026-11-06"
+          },
+          "priority": "P1",
+          "estimateSeconds": 5400,
+          "spentSeconds": 900,
+          "tags": [
+            "focus"
+          ],
+          "links": [
+            "https://example.invalid/spec"
+          ],
+          "recurrence": null,
+          "fieldStates": [],
+          "purgeAfter": "2026-12-04T13:01:00Z"
+        }
+      }
+    },
+    {
+      "id": "empty-tail-page",
+      "schema": "ChangePage",
+      "valid": true,
+      "value": {
+        "changes": [],
+        "nextCursor": "opaque-cursor-9",
+        "hasMore": false
+      }
+    },
+    {
+      "id": "snapshot-intermediate",
+      "schema": "SnapshotPage",
+      "valid": true,
+      "value": {
+        "snapshotId": "snapshot-demo",
+        "records": [
+          {
+            "id": "task-demo-1",
+            "workspaceId": "workspace-demo",
+            "revision": 7,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "projectId": "project-demo",
+            "parentId": null,
+            "sortKey": "a1",
+            "title": "Café synthetic plan",
+            "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+            "status": "open",
+            "completedAt": null,
+            "due": {
+              "kind": "date",
+              "date": "2026-11-06"
+            },
+            "priority": "P1",
+            "estimateSeconds": 5400,
+            "spentSeconds": 900,
+            "tags": [
+              "focus"
+            ],
+            "links": [
+              "https://example.invalid/spec"
+            ],
+            "recurrence": null,
+            "fieldStates": [],
+            "purgeAfter": null
+          },
+          {
+            "id": "project-demo",
+            "workspaceId": "workspace-demo",
+            "revision": 1,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "title": "Alpha",
+            "notesMarkdown": "Synthetic **project notes**",
+            "palette": "matcha",
+            "purgeAfter": null
+          },
+          {
+            "id": "session-demo",
+            "workspaceId": "workspace-demo",
+            "revision": 1,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "taskId": "task-demo-1",
+            "timing": {
+              "kind": "resolved",
+              "startAt": "2026-11-04T14:00:00Z",
+              "endAt": "2026-11-04T15:30:00Z",
+              "timeZoneId": "America/New_York"
+            },
+            "purgeAfter": null
+          }
+        ],
+        "nextPageToken": "snapshot-next",
+        "resumeCursor": null
+      }
+    },
+    {
+      "id": "snapshot-final",
+      "schema": "SnapshotPage",
+      "valid": true,
+      "value": {
+        "snapshotId": "snapshot-demo",
+        "records": [
+          {
+            "id": "source-demo",
+            "workspaceId": "workspace-demo",
+            "revision": 1,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "entityType": "task",
+            "entityId": "task-demo-1",
+            "provider": "legacy_markdown",
+            "sourceAccountId": null,
+            "sourceContainerId": "import-vault-demo",
+            "sourceItemId": "manifest-record-1",
+            "url": null,
+            "observedAt": "2026-11-04T13:00:00Z",
+            "purgeAfter": null
+          }
+        ],
+        "nextPageToken": null,
+        "resumeCursor": "opaque-cursor-9"
+      }
+    },
+    {
+      "id": "outbox-pending",
+      "schema": "OutboxEntry",
+      "valid": true,
+      "value": {
+        "clientEntryId": "local-entry-1",
+        "request": {
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "entityId": "task-demo-1",
+          "action": "update_task",
+          "expectedRevision": 7,
+          "data": {
+            "title": "User corrected title",
+            "due": null
+          }
+        },
+        "clientCreatedAt": "2026-11-04T13:00:00Z",
+        "state": "pending",
+        "attempts": 0,
+        "lastError": null
+      }
+    },
+    {
+      "id": "date-not-instant",
+      "schema": "Task",
+      "valid": false,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06T00:00:00Z"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "invalid-calendar-date",
+      "schema": "Task",
+      "valid": false,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-02-30"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "missing-precondition",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "data": {
+          "title": "User corrected title",
+          "due": null
+        }
+      }
+    },
+    {
+      "id": "negative-revision",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": -1,
+        "data": {
+          "title": "User corrected title",
+          "due": null
+        }
+      }
+    },
+    {
+      "id": "create-requires-absent-entity",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-create-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-new",
+        "action": "create_task",
+        "expectedRevision": 1,
+        "data": {
+          "title": "Synthetic new task",
+          "due": {
+            "kind": "date",
+            "date": "2026-11-06"
+          }
+        }
+      }
+    },
+    {
+      "id": "no-runtime-line-number",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {
+          "sourceLineNumber": 3
+        }
+      }
+    },
+    {
+      "id": "empty-patch",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {}
+      }
+    },
+    {
+      "id": "no-overflow-clock",
+      "schema": "WorkSession",
+      "valid": false,
+      "value": {
+        "id": "session-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "taskId": "task-demo-1",
+        "timing": {
+          "kind": "legacy_local_unresolved",
+          "localDate": "2026-11-04",
+          "startMinute": 540,
+          "endMinute": 1441,
+          "timeZoneId": null
+        },
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "negative-effort",
+      "schema": "Task",
+      "valid": false,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06"
+        },
+        "priority": "P1",
+        "estimateSeconds": -60,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "preserved-checkbox-mismatch-provenance",
+      "schema": "ImportRecordEvidence",
+      "valid": true,
+      "value": {
+        "importSessionId": "import-session-demo",
+        "sourceContainerId": "import-vault-demo",
+        "sourceRecordId": "manifest-record-mismatch",
+        "entityId": "task-demo-mismatch",
+        "sourceRelativePath": "General.tasks.md",
+        "sourceLineNumber": 4,
+        "sourceFileSha256": "c4ea7b0896c74d8ea4af79daef1ab1a5ab93027984c80795d77542b6ffb9e652",
+        "sourceLineSha256": "7ed74d5da56150d6b7e827328ea2d0f2ec3201bbb15d563ae3fead3ec3a69894",
+        "rawArtifactRef": "artifact-synthetic-general-ledger",
+        "rawLine": "- [ ] Checkbox remains open [status: completed] <!-- id: 22222222-2222-2222-2222-222222222222 -->",
+        "originalStableId": "22222222-2222-2222-2222-222222222222",
+        "checkboxCompleted": false,
+        "explicitStatus": "completed",
+        "warnings": [
+          "completionMismatch"
+        ],
+        "observedFileModifiedAt": null
+      }
+    },
+    {
+      "id": "personal-workspace-profile",
+      "schema": "Profile",
+      "valid": true,
+      "value": {
+        "principal": {
+          "kind": "owner",
+          "subjectUserId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "workspaceId": "workspace-demo",
+          "connectionId": null,
+          "clientId": null,
+          "actorId": "owner:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        },
+        "workspace": {
+          "id": "workspace-demo",
+          "ownerUserId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "kind": "personal",
+          "createdAt": "2026-11-04T13:00:00Z"
+        }
+      }
+    },
+    {
+      "id": "active-explicit-project-grant",
+      "schema": "Connection",
+      "valid": true,
+      "value": {
+        "id": "connection-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "provider": "chatgpt",
+        "clientId": "client-demo",
+        "grant": {
+          "capabilities": [
+            "read",
+            "routine_write",
+            "submit_proposals"
+          ],
+          "projects": {
+            "projectIds": [
+              "project-demo"
+            ],
+            "includeInbox": false
+          }
+        },
+        "grantVersion": 1,
+        "status": "active",
+        "revokedAt": null,
+        "schedule": null
+      }
+    },
+    {
+      "id": "protected-effect-plan",
+      "schema": "EffectPlan",
+      "valid": true,
+      "value": {
+        "id": "plan-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "effects": [
+          {
+            "mutationId": "mutation-update-1",
+            "workspaceId": "workspace-demo",
+            "entityId": "task-demo-1",
+            "action": "update_task",
+            "expectedRevision": 7,
+            "data": {
+              "title": "User corrected title",
+              "due": null
+            }
+          }
+        ],
+        "payloadSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "origin": "connector",
+        "connectionId": "connection-demo",
+        "runId": null,
+        "requiresReview": true,
+        "reviewReasons": [
+          "protected_field"
+        ],
+        "proposalId": "proposal-demo",
+        "status": "awaiting_review",
+        "targetEntityIds": [
+          "task-demo-1"
+        ]
+      }
+    },
+    {
+      "id": "pending-owner-proposal",
+      "schema": "Proposal",
+      "valid": true,
+      "value": {
+        "id": "proposal-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "planId": "plan-demo",
+        "payloadSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "targetEntityIds": [
+          "task-demo-1"
+        ],
+        "sourceReferenceIds": [
+          "source-demo"
+        ],
+        "status": "pending",
+        "reviewReasons": [
+          "protected_field"
+        ],
+        "decisionAt": null,
+        "approvedByUserId": null
+      }
+    },
+    {
+      "id": "month-end-explicit-series",
+      "schema": "RecurrenceRule",
+      "valid": true,
+      "value": {
+        "id": "rule-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "purgeAfter": null,
+        "frequency": "monthly",
+        "interval": 1,
+        "anchor": "scheduled",
+        "timeZoneId": "America/New_York",
+        "anchorLocalDate": "2026-01-31",
+        "anchorDayOfMonth": 31,
+        "editPolicy": "future_uncompleted",
+        "monthEndPolicy": "clamp",
+        "dstGapPolicy": "first_valid_local_time",
+        "dstFoldPolicy": "earlier_instant",
+        "template": {
+          "taskData": {
+            "title": "Monthly synthetic task",
+            "due": null
+          },
+          "sessions": []
+        }
+      }
+    },
+    {
+      "id": "run-awaiting-approval",
+      "schema": "Run",
+      "valid": true,
+      "value": {
+        "id": "run-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "connectionId": "connection-demo",
+        "occurrenceKey": "window-2026-11-04-0900",
+        "scheduledFor": "2026-11-04T13:00:00Z",
+        "startedAt": "2026-11-04T13:00:00Z",
+        "finishedAt": null,
+        "status": "awaiting_approval",
+        "effectPlanId": "plan-demo",
+        "counts": {
+          "observed": 2,
+          "applied": 0,
+          "proposed": 2,
+          "rejected": 0
+        },
+        "errorCode": null,
+        "sourceHealth": "healthy"
+      }
+    },
+    {
+      "id": "three-window-one-owner",
+      "schema": "RunSchedule",
+      "valid": true,
+      "value": {
+        "owner": "next",
+        "timeZoneId": "America/New_York",
+        "localWindows": [
+          "09:00",
+          "13:00",
+          "18:00"
+        ],
+        "enabled": true,
+        "missedRunPolicy": "record_missed_no_catchup_after_next_window"
+      }
+    },
+    {
+      "id": "lifetime-minimal-tombstone",
+      "schema": "MinimalTombstone",
+      "valid": true,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "entityType": "task",
+        "revision": 10,
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "purgedAt": "2026-12-04T13:00:00Z",
+        "scopeProjectIds": [
+          "project-demo"
+        ]
+      }
+    },
+    {
+      "id": "bound-consent-details",
+      "schema": "ConsentDetails",
+      "valid": true,
+      "value": {
+        "authorizationRequestId": "oauth-request-demo",
+        "clientId": "client-demo",
+        "clientName": "Synthetic connector",
+        "registeredRedirectUri": "https://example.invalid/oauth/callback",
+        "requestedOAuthScopes": [
+          "openid"
+        ],
+        "consentNonce": "nonce-demo",
+        "expiresAt": "2026-11-04T13:10:00Z"
+      }
+    },
+    {
+      "id": "create-project",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-create-project",
+        "workspaceId": "workspace-demo",
+        "entityId": "project-new",
+        "action": "create_project",
+        "expectedRevision": 0,
+        "data": {
+          "title": "Synthetic project",
+          "notesMarkdown": "Preserve **notes**"
+        }
+      }
+    },
+    {
+      "id": "update-project",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-update-project",
+        "workspaceId": "workspace-demo",
+        "entityId": "project-demo",
+        "action": "update_project",
+        "expectedRevision": 1,
+        "data": {
+          "title": "Renamed project"
+        }
+      }
+    },
+    {
+      "id": "guarded-project-deletion",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-guarded-project-deletion",
+        "workspaceId": "workspace-demo",
+        "entityId": "project-demo",
+        "action": "delete_project",
+        "expectedRevision": 1,
+        "data": {
+          "impactHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "taskDisposition": "move_to_inbox"
+        }
+      }
+    },
+    {
+      "id": "restore-same-task",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-restore-same-task",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "restore_task",
+        "expectedRevision": 9
+      }
+    },
+    {
+      "id": "edit-session",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-edit-session",
+        "workspaceId": "workspace-demo",
+        "entityId": "session-demo",
+        "action": "update_session",
+        "expectedRevision": 1,
+        "data": {
+          "timing": {
+            "kind": "resolved",
+            "startAt": "2026-11-04T15:00:00Z",
+            "endAt": "2026-11-04T16:00:00Z",
+            "timeZoneId": "America/New_York"
+          }
+        }
+      }
+    },
+    {
+      "id": "explicit-owner-reenable",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-explicit-owner-reenable",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "set_field_protection",
+        "expectedRevision": 7,
+        "data": {
+          "fields": [
+            "title"
+          ],
+          "enabled": false
+        }
+      }
+    },
+    {
+      "id": "explicit-future-series-edit",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-explicit-future-series-edit",
+        "workspaceId": "workspace-demo",
+        "entityId": "rule-demo",
+        "action": "update_recurrence",
+        "expectedRevision": 1,
+        "data": {
+          "scope": "future_uncompleted",
+          "changes": {
+            "frequency": "weekly"
+          }
+        }
+      }
+    },
+    {
+      "id": "owner-revocation",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-owner-revocation",
+        "workspaceId": "workspace-demo",
+        "entityId": "connection-demo",
+        "action": "revoke_connection",
+        "expectedRevision": 1
+      }
+    },
+    {
+      "id": "owner-narrow-grant",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-owner-narrow-grant",
+        "workspaceId": "workspace-demo",
+        "entityId": "connection-demo",
+        "action": "update_connection_grant",
+        "expectedRevision": 1,
+        "data": {
+          "grant": {
+            "capabilities": [
+              "read"
+            ],
+            "projects": {
+              "projectIds": [
+                "project-demo"
+              ],
+              "includeInbox": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "bound-connection-consent",
+      "schema": "MutationRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-bound-connection-consent",
+        "workspaceId": "workspace-demo",
+        "entityId": "connection-new",
+        "action": "create_connection",
+        "expectedRevision": 0,
+        "data": {
+          "provider": "chatgpt",
+          "clientId": "client-demo",
+          "grant": {
+            "capabilities": [
+              "read",
+              "routine_write",
+              "submit_proposals"
+            ],
+            "projects": {
+              "projectIds": [
+                "project-demo"
+              ],
+              "includeInbox": false
+            }
+          },
+          "authorizationRequestId": "oauth-request-demo",
+          "consentNonce": "nonce-demo"
+        }
+      }
+    },
+    {
+      "id": "write-grant-without-read",
+      "schema": "Connection",
+      "valid": false,
+      "value": {
+        "id": "connection-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "provider": "chatgpt",
+        "clientId": "client-demo",
+        "grant": {
+          "capabilities": [
+            "routine_write"
+          ],
+          "projects": {
+            "projectIds": [
+              "project-demo"
+            ],
+            "includeInbox": false
+          }
+        },
+        "grantVersion": 1,
+        "status": "active",
+        "revokedAt": null,
+        "schedule": null
+      }
+    },
+    {
+      "id": "empty-project-grant",
+      "schema": "Connection",
+      "valid": false,
+      "value": {
+        "id": "connection-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "provider": "chatgpt",
+        "clientId": "client-demo",
+        "grant": {
+          "capabilities": [
+            "read",
+            "routine_write",
+            "submit_proposals"
+          ],
+          "projects": {
+            "projectIds": [],
+            "includeInbox": false
+          }
+        },
+        "grantVersion": 1,
+        "status": "active",
+        "revokedAt": null,
+        "schedule": null
+      }
+    },
+    {
+      "id": "filesystem-path-not-domain-id",
+      "schema": "Task",
+      "valid": false,
+      "value": {
+        "id": "vault/path#5",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "spaces-not-domain-id",
+      "schema": "Task",
+      "valid": false,
+      "value": {
+        "id": " task ",
+        "workspaceId": "workspace-demo",
+        "revision": 7,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Café synthetic plan",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "cannot-spoof-owner",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {
+          "title": "User corrected title",
+          "due": null
+        },
+        "actorKind": "owner"
+      }
+    },
+    {
+      "id": "cannot-patch-protection",
+      "schema": "MutationRequest",
+      "valid": false,
+      "value": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {
+          "fieldStates": [
+            {
+              "field": "title",
+              "protected": false
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "duplicate-run-windows",
+      "schema": "RunSchedule",
+      "valid": false,
+      "value": {
+        "owner": "next",
+        "timeZoneId": "America/New_York",
+        "localWindows": [
+          "09:00",
+          "09:00",
+          "18:00"
+        ],
+        "enabled": true,
+        "missedRunPolicy": "record_missed_no_catchup_after_next_window"
+      }
+    },
+    {
+      "id": "no-plaintext-in-tombstone",
+      "schema": "MinimalTombstone",
+      "valid": false,
+      "value": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "entityType": "task",
+        "revision": 10,
+        "deletedAt": "2026-11-04T13:00:00Z",
+        "purgedAt": "2026-12-04T13:00:00Z",
+        "scopeProjectIds": [
+          "project-demo"
+        ],
+        "title": "purged content"
+      }
+    },
+    {
+      "id": "no-plaintext-in-receipt",
+      "schema": "MutationReceipt",
+      "valid": false,
+      "value": {
+        "receiptId": "receipt-update-1",
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "actorId": "actor-demo",
+        "action": "update_task",
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "beforeRevision": 7,
+        "afterRevision": 8,
+        "changeId": "change-8",
+        "sequence": 8,
+        "committedAt": "2026-11-04T13:00:00Z",
+        "outcome": "applied",
+        "payloadSha256": "ab5c03814f989453dc2bd29f60b6f0fc43bbfcf156867128d52033e2f5c15da6",
+        "requestPayload": {
+          "title": "purged"
+        }
+      }
+    },
+    {
+      "id": "purged-plan-cannot-retain-effects",
+      "schema": "EffectPlan",
+      "valid": false,
+      "value": {
+        "id": "plan-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "effects": [
+          {
+            "mutationId": "mutation-update-1",
+            "workspaceId": "workspace-demo",
+            "entityId": "task-demo-1",
+            "action": "update_task",
+            "expectedRevision": 7,
+            "data": {
+              "title": "User corrected title",
+              "due": null
+            }
+          }
+        ],
+        "payloadSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "origin": "connector",
+        "connectionId": "connection-demo",
+        "runId": null,
+        "requiresReview": true,
+        "reviewReasons": [
+          "protected_field"
+        ],
+        "proposalId": "proposal-demo",
+        "status": "purged",
+        "targetEntityIds": [
+          "task-demo-1"
+        ]
+      }
+    },
+    {
+      "id": "no-cursor-before-snapshot-complete",
+      "schema": "SnapshotPage",
+      "valid": false,
+      "value": {
+        "snapshotId": "snapshot-demo",
+        "records": [
+          {
+            "id": "task-demo-1",
+            "workspaceId": "workspace-demo",
+            "revision": 7,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "projectId": "project-demo",
+            "parentId": null,
+            "sortKey": "a1",
+            "title": "Café synthetic plan",
+            "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+            "status": "open",
+            "completedAt": null,
+            "due": {
+              "kind": "date",
+              "date": "2026-11-06"
+            },
+            "priority": "P1",
+            "estimateSeconds": 5400,
+            "spentSeconds": 900,
+            "tags": [
+              "focus"
+            ],
+            "links": [
+              "https://example.invalid/spec"
+            ],
+            "recurrence": null,
+            "fieldStates": [],
+            "purgeAfter": null
+          },
+          {
+            "id": "project-demo",
+            "workspaceId": "workspace-demo",
+            "revision": 1,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "title": "Alpha",
+            "notesMarkdown": "Synthetic **project notes**",
+            "palette": "matcha",
+            "purgeAfter": null
+          },
+          {
+            "id": "session-demo",
+            "workspaceId": "workspace-demo",
+            "revision": 1,
+            "createdAt": "2026-11-04T13:00:00Z",
+            "updatedAt": "2026-11-04T13:00:00Z",
+            "deletedAt": null,
+            "taskId": "task-demo-1",
+            "timing": {
+              "kind": "resolved",
+              "startAt": "2026-11-04T14:00:00Z",
+              "endAt": "2026-11-04T15:30:00Z",
+              "timeZoneId": "America/New_York"
+            },
+            "purgeAfter": null
+          }
+        ],
+        "nextPageToken": "snapshot-next",
+        "resumeCursor": "premature"
+      }
+    },
+    {
+      "id": "url-shaped-external-client-id",
+      "schema": "Connection",
+      "valid": true,
+      "value": {
+        "id": "connection-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "provider": "chatgpt",
+        "clientId": "https://oauth-client.example.invalid/client.json",
+        "grant": {
+          "capabilities": [
+            "read",
+            "routine_write",
+            "submit_proposals"
+          ],
+          "projects": {
+            "projectIds": [
+              "project-demo"
+            ],
+            "includeInbox": false
+          }
+        },
+        "grantVersion": 1,
+        "status": "active",
+        "revokedAt": null,
+        "schedule": null
+      }
+    },
+    {
+      "id": "provider-opaque-source-identifiers",
+      "schema": "SourceReference",
+      "valid": true,
+      "value": {
+        "id": "source-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "provider": "legacy_markdown",
+        "sourceAccountId": "account/provider|42",
+        "sourceContainerId": "https://provider.example.invalid/folder/one",
+        "sourceItemId": "external/path#item",
+        "url": null,
+        "observedAt": "2026-11-04T13:00:00Z",
+        "purgeAfter": null
+      }
+    },
+    {
+      "id": "external-id-no-control-characters",
+      "schema": "Connection",
+      "valid": false,
+      "value": {
+        "id": "connection-demo",
+        "workspaceId": "workspace-demo",
+        "revision": 1,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "provider": "chatgpt",
+        "clientId": "client\nforged",
+        "grant": {
+          "capabilities": [
+            "read",
+            "routine_write",
+            "submit_proposals"
+          ],
+          "projects": {
+            "projectIds": [
+              "project-demo"
+            ],
+            "includeInbox": false
+          }
+        },
+        "grantVersion": 1,
+        "status": "active",
+        "revokedAt": null,
+        "schedule": null
+      }
+    },
+    {
+      "id": "cross-type-domain-id-collision",
+      "schema": "MutationConflict",
+      "valid": true,
+      "value": {
+        "code": "entity_id_conflict",
+        "mutationId": "mutation-create-1",
+        "entityId": "task-demo-new",
+        "message": "Entity ID already reserved in this workspace.",
+        "retryable": false
+      }
+    },
+    {
+      "id": "owner-import-preserves-legacy-canonical-states",
+      "schema": "LegacyImportRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-import-preview",
+        "importSessionId": "import-demo",
+        "workspaceId": "workspace-demo",
+        "sourceContainerId": "source-vault-demo",
+        "manifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "records": [
+          {
+            "entityType": "task",
+            "entityId": "legacy-task-demo",
+            "data": {
+              "projectId": "project-demo",
+              "parentId": null,
+              "sortKey": "a1",
+              "title": "Café synthetic plan",
+              "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+              "status": "open",
+              "completedAt": null,
+              "due": {
+                "kind": "date",
+                "date": "2026-11-06"
+              },
+              "priority": "P1",
+              "estimateSeconds": 5400,
+              "spentSeconds": 900,
+              "tags": [
+                "focus"
+              ],
+              "links": [
+                "https://example.invalid/spec"
+              ],
+              "recurrence": {
+                "kind": "legacy_unlinked",
+                "frequency": "daily",
+                "anchor": "scheduled",
+                "timeZoneId": null
+              }
+            }
+          },
+          {
+            "entityType": "work_session",
+            "entityId": "legacy-session-demo",
+            "data": {
+              "taskId": "legacy-task-demo",
+              "timing": {
+                "kind": "legacy_local_unresolved",
+                "localDate": "2026-11-04",
+                "startMinute": 540,
+                "endMinute": 630,
+                "timeZoneId": null
+              }
+            }
+          }
+        ],
+        "sourceEvidence": [],
+        "exceptions": []
+      }
+    },
+    {
+      "id": "routine-task-cannot-forge-series-membership",
+      "schema": "CreateTaskData",
+      "valid": false,
+      "value": {
+        "title": "Forged occurrence",
+        "recurrence": {
+          "kind": "linked",
+          "ruleId": "rule-demo",
+          "occurrenceKey": "alternate-key",
+          "occurrenceIndex": 0
+        }
+      }
+    },
+    {
+      "id": "routine-session-cannot-inject-unresolved-clock",
+      "schema": "CreateSessionData",
+      "valid": false,
+      "value": {
+        "taskId": "task-demo-1",
+        "timing": {
+          "kind": "legacy_local_unresolved",
+          "localDate": "2026-11-04",
+          "startMinute": 540,
+          "endMinute": 630,
+          "timeZoneId": null
+        }
+      }
+    },
+    {
+      "id": "legacy-historical-completion-with-unknown-time",
+      "schema": "LegacyImportRequest",
+      "valid": true,
+      "value": {
+        "mutationId": "mutation-import-preview",
+        "importSessionId": "import-demo",
+        "workspaceId": "workspace-demo",
+        "sourceContainerId": "source-vault-demo",
+        "manifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "records": [
+          {
+            "entityType": "task",
+            "entityId": "legacy-task-demo",
+            "data": {
+              "projectId": "project-demo",
+              "parentId": null,
+              "sortKey": "a1",
+              "title": "Café synthetic plan",
+              "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+              "status": "completed",
+              "completedAt": null,
+              "due": {
+                "kind": "date",
+                "date": "2026-11-06"
+              },
+              "priority": "P1",
+              "estimateSeconds": 5400,
+              "spentSeconds": 900,
+              "tags": [
+                "focus"
+              ],
+              "links": [
+                "https://example.invalid/spec"
+              ],
+              "recurrence": {
+                "kind": "legacy_unlinked",
+                "frequency": "daily",
+                "anchor": "scheduled",
+                "timeZoneId": null
+              }
+            }
+          },
+          {
+            "entityType": "work_session",
+            "entityId": "legacy-session-demo",
+            "data": {
+              "taskId": "legacy-task-demo",
+              "timing": {
+                "kind": "legacy_local_unresolved",
+                "localDate": "2026-11-04",
+                "startMinute": 540,
+                "endMinute": 630,
+                "timeZoneId": null
+              }
+            }
+          }
+        ],
+        "sourceEvidence": [],
+        "exceptions": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "identical-retry",
+      "kind": "identical_retry",
+      "requests": [
+        {
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "entityId": "task-demo-1",
+          "action": "update_task",
+          "expectedRevision": 7,
+          "data": {
+            "title": "User corrected title",
+            "due": null
+          }
+        },
+        {
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "entityId": "task-demo-1",
+          "action": "update_task",
+          "expectedRevision": 7,
+          "data": {
+            "title": "User corrected title",
+            "due": null
+          }
+        }
+      ],
+      "receipts": [
+        {
+          "receiptId": "receipt-update-1",
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "actorId": "actor-demo",
+          "action": "update_task",
+          "entityType": "task",
+          "entityId": "task-demo-1",
+          "beforeRevision": 7,
+          "afterRevision": 8,
+          "changeId": "change-8",
+          "sequence": 8,
+          "committedAt": "2026-11-04T13:00:00Z",
+          "outcome": "applied",
+          "payloadSha256": "ab5c03814f989453dc2bd29f60b6f0fc43bbfcf156867128d52033e2f5c15da6"
+        },
+        {
+          "receiptId": "receipt-update-1",
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "actorId": "actor-demo",
+          "action": "update_task",
+          "entityType": "task",
+          "entityId": "task-demo-1",
+          "beforeRevision": 7,
+          "afterRevision": 8,
+          "changeId": "change-8",
+          "sequence": 8,
+          "committedAt": "2026-11-04T13:00:00Z",
+          "outcome": "applied",
+          "payloadSha256": "ab5c03814f989453dc2bd29f60b6f0fc43bbfcf156867128d52033e2f5c15da6"
+        }
+      ],
+      "expected": "Original receipt and unchanged committed revision/sequence; no additional write."
+    },
+    {
+      "id": "payload-mismatch",
+      "kind": "payload_mismatch",
+      "requests": [
+        {
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "entityId": "task-demo-1",
+          "action": "update_task",
+          "expectedRevision": 7,
+          "data": {
+            "title": "User corrected title",
+            "due": null
+          }
+        },
+        {
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "entityId": "task-demo-1",
+          "action": "update_task",
+          "expectedRevision": 7,
+          "data": {
+            "title": "Different payload",
+            "due": null
+          }
+        }
+      ],
+      "originalReceipt": {
+        "receiptId": "receipt-update-1",
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "actorId": "actor-demo",
+        "action": "update_task",
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "beforeRevision": 7,
+        "afterRevision": 8,
+        "changeId": "change-8",
+        "sequence": 8,
+        "committedAt": "2026-11-04T13:00:00Z",
+        "outcome": "applied",
+        "payloadSha256": "ab5c03814f989453dc2bd29f60b6f0fc43bbfcf156867128d52033e2f5c15da6"
+      },
+      "error": {
+        "code": "idempotency_payload_mismatch",
+        "mutationId": "mutation-update-1",
+        "message": "Mutation ID already belongs to a different payload.",
+        "retryable": false
+      },
+      "expected": "409; original receipt, state, and sequence unchanged."
+    },
+    {
+      "id": "stale-client-edit",
+      "kind": "stale_revision",
+      "request": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {
+          "title": "User corrected title",
+          "due": null
+        }
+      },
+      "currentTask": {
+        "id": "task-demo-1",
+        "workspaceId": "workspace-demo",
+        "revision": 8,
+        "createdAt": "2026-11-04T13:00:00Z",
+        "updatedAt": "2026-11-04T13:00:00Z",
+        "deletedAt": null,
+        "projectId": "project-demo",
+        "parentId": null,
+        "sortKey": "a1",
+        "title": "Concurrent correction",
+        "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+        "status": "open",
+        "completedAt": null,
+        "due": {
+          "kind": "date",
+          "date": "2026-11-06"
+        },
+        "priority": "P1",
+        "estimateSeconds": 5400,
+        "spentSeconds": 900,
+        "tags": [
+          "focus"
+        ],
+        "links": [
+          "https://example.invalid/spec"
+        ],
+        "recurrence": null,
+        "fieldStates": [],
+        "purgeAfter": null
+      },
+      "error": {
+        "code": "revision_conflict",
+        "mutationId": "mutation-update-1",
+        "entityId": "task-demo-1",
+        "expectedRevision": 7,
+        "currentRevision": 8,
+        "message": "Task changed; fetch current revision and reconcile.",
+        "retryable": false
+      },
+      "expected": "409; outbox conflict retained; no silent overwrite or automatic payload rewrite."
+    },
+    {
+      "id": "deleted-entity-offline-replay",
+      "kind": "deleted_replay",
+      "request": {
+        "mutationId": "mutation-update-1",
+        "workspaceId": "workspace-demo",
+        "entityId": "task-demo-1",
+        "action": "update_task",
+        "expectedRevision": 7,
+        "data": {
+          "title": "User corrected title",
+          "due": null
+        }
+      },
+      "tombstone": {
+        "changeId": "change-9",
+        "workspaceId": "workspace-demo",
+        "sequence": 9,
+        "entityType": "task",
+        "entityId": "task-demo-1",
+        "revision": 9,
+        "kind": "tombstone",
+        "record": {
+          "id": "task-demo-1",
+          "workspaceId": "workspace-demo",
+          "revision": 9,
+          "createdAt": "2026-11-04T13:00:00Z",
+          "updatedAt": "2026-11-04T13:00:00Z",
+          "deletedAt": "2026-11-04T13:01:00Z",
+          "projectId": "project-demo",
+          "parentId": null,
+          "sortKey": "a1",
+          "title": "Café synthetic plan",
+          "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+          "status": "open",
+          "completedAt": null,
+          "due": {
+            "kind": "date",
+            "date": "2026-11-06"
+          },
+          "priority": "P1",
+          "estimateSeconds": 5400,
+          "spentSeconds": 900,
+          "tags": [
+            "focus"
+          ],
+          "links": [
+            "https://example.invalid/spec"
+          ],
+          "recurrence": null,
+          "fieldStates": [],
+          "purgeAfter": "2026-12-04T13:01:00Z"
+        }
+      },
+      "error": {
+        "code": "entity_deleted",
+        "mutationId": "mutation-update-1",
+        "entityId": "task-demo-1",
+        "deletedRevision": 9,
+        "message": "Deleted task cannot be recreated by stale update.",
+        "retryable": false
+      },
+      "expected": "409; keep tombstone, never resurrect via offline replay."
+    },
+    {
+      "id": "cursor-expiry-with-pending-edit",
+      "kind": "cursor_expiry",
+      "pendingOutbox": {
+        "clientEntryId": "local-entry-1",
+        "request": {
+          "mutationId": "mutation-update-1",
+          "workspaceId": "workspace-demo",
+          "entityId": "task-demo-1",
+          "action": "update_task",
+          "expectedRevision": 7,
+          "data": {
+            "title": "User corrected title",
+            "due": null
+          }
+        },
+        "clientCreatedAt": "2026-11-04T13:00:00Z",
+        "state": "pending",
+        "attempts": 0,
+        "lastError": null
+      },
+      "error": {
+        "code": "cursor_expired",
+        "snapshotRequired": true,
+        "message": "Acquire fresh snapshot; preserve unacknowledged edits."
+      },
+      "pages": [
+        {
+          "snapshotId": "snapshot-demo",
+          "records": [
+            {
+              "id": "task-demo-1",
+              "workspaceId": "workspace-demo",
+              "revision": 7,
+              "createdAt": "2026-11-04T13:00:00Z",
+              "updatedAt": "2026-11-04T13:00:00Z",
+              "deletedAt": null,
+              "projectId": "project-demo",
+              "parentId": null,
+              "sortKey": "a1",
+              "title": "Café synthetic plan",
+              "descriptionMarkdown": "Imported synthetic task; original source retained separately.",
+              "status": "open",
+              "completedAt": null,
+              "due": {
+                "kind": "date",
+                "date": "2026-11-06"
+              },
+              "priority": "P1",
+              "estimateSeconds": 5400,
+              "spentSeconds": 900,
+              "tags": [
+                "focus"
+              ],
+              "links": [
+                "https://example.invalid/spec"
+              ],
+              "recurrence": null,
+              "fieldStates": [],
+              "purgeAfter": null
+            },
+            {
+              "id": "project-demo",
+              "workspaceId": "workspace-demo",
+              "revision": 1,
+              "createdAt": "2026-11-04T13:00:00Z",
+              "updatedAt": "2026-11-04T13:00:00Z",
+              "deletedAt": null,
+              "title": "Alpha",
+              "notesMarkdown": "Synthetic **project notes**",
+              "palette": "matcha",
+              "purgeAfter": null
+            },
+            {
+              "id": "session-demo",
+              "workspaceId": "workspace-demo",
+              "revision": 1,
+              "createdAt": "2026-11-04T13:00:00Z",
+              "updatedAt": "2026-11-04T13:00:00Z",
+              "deletedAt": null,
+              "taskId": "task-demo-1",
+              "timing": {
+                "kind": "resolved",
+                "startAt": "2026-11-04T14:00:00Z",
+                "endAt": "2026-11-04T15:30:00Z",
+                "timeZoneId": "America/New_York"
+              },
+              "purgeAfter": null
+            }
+          ],
+          "nextPageToken": "snapshot-next",
+          "resumeCursor": null
+        },
+        {
+          "snapshotId": "snapshot-demo",
+          "records": [
+            {
+              "id": "source-demo",
+              "workspaceId": "workspace-demo",
+              "revision": 1,
+              "createdAt": "2026-11-04T13:00:00Z",
+              "updatedAt": "2026-11-04T13:00:00Z",
+              "deletedAt": null,
+              "entityType": "task",
+              "entityId": "task-demo-1",
+              "provider": "legacy_markdown",
+              "sourceAccountId": null,
+              "sourceContainerId": "import-vault-demo",
+              "sourceItemId": "manifest-record-1",
+              "url": null,
+              "observedAt": "2026-11-04T13:00:00Z",
+              "purgeAfter": null
+            }
+          ],
+          "nextPageToken": null,
+          "resumeCursor": "opaque-cursor-9"
+        }
+      ],
+      "expected": "Refresh canonical snapshot and continue changes; preserve exact pending mutation identity/payload for conflict-aware replay."
+    }
+  ]
+}

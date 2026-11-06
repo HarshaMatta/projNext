@@ -1,0 +1,98 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "0FFF1BD3-0AAB-4FBF-A696-1282FA2BC0B5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-invalid_0_0F812AD9-4F6A-45B6-A5E0-CC24F1579B5D.png",
+        "timestamp" : 1793896905.176
+      }
+    ],
+    "testIdentifier" : "RepositoryWorkspaceUITests/testInvalidSyntheticConfigurationShowsClosedRoot()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryWorkspaceUITests/testInvalidSyntheticConfigurationShowsClosedRoot"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "149E6749-E933-4BAD-8A3D-0B3138B00D2F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "normal-disposable-simulator_0_75BB6728-C133-4C26-987D-457C65F977F0.png",
+        "timestamp" : 1793896910.478
+      }
+    ],
+    "testIdentifier" : "RepositoryWorkspaceUITests/testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryWorkspaceUITests/testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "18B1126D-ACD9-48F5-9CFB-F1C820435D3F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-reopened-conflict_0_45867B4E-B6CB-4CC6-BE3B-A4BCC5F77E69.png",
+        "timestamp" : 1793896950.998
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "E745BC87-AC28-4485-BF44-8E99FF4A73D3.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-conflict_0_3F60834C-D79E-4AC6-95F3-66E8A96EA6C4.png",
+        "timestamp" : 1793896942.758
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "1D4CF444-0010-4EBE-A15E-AF682499AAF7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-pending_0_F7BB0CBB-8BA5-4802-8DF0-A9F5026AB6C6.png",
+        "timestamp" : 1793896930.729
+      }
+    ],
+    "testIdentifier" : "RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "27D17849-70F8-45ED-9498-12ACE0092A86.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-additions-outbox_0_58CB1768-0337-4081-BA78-D89CA081D25B.png",
+        "timestamp" : 1793896983.099
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "7A658F86-84D6-49C0-9F70-8F6C1435CEAB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-schedule_0_FC2A035D-2875-469F-8D86-DD8E73179981.png",
+        "timestamp" : 1793896958.827
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "3947927D-EB24-4570-B166-B57E07234DFA",
+        "deviceName" : "Next-NX020-58d5001f-6860-411f-84cf-e77c89f4c57b",
+        "exportedFileName" : "17491D86-39F3-48A3-B148-F95C269330AA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "synthetic-tasks_0_E4704BA6-C03F-42F6-B180-87AE388FE4D9.png",
+        "timestamp" : 1793896956.991
+      }
+    ],
+    "testIdentifier" : "RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject()",
+    "testIdentifierURL" : "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject"
+  }
+]

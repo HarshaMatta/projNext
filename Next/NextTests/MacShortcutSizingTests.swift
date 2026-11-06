@@ -39,6 +39,8 @@ final class MacShortcutSizingTests: XCTestCase {
             backing: .buffered,
             defer: false
         )
+        // ARC owns this window; close must not release it a second time.
+        window.isReleasedWhenClosed = false
         let hostingController = NSHostingController(rootView: contentView)
         window.contentViewController = hostingController
         window.setContentSize(NSSize(width: 1200, height: 800))
@@ -116,6 +118,8 @@ final class MacShortcutSizingTests: XCTestCase {
             backing: .buffered,
             defer: false
         )
+        // ARC owns this window; close must not release it a second time.
+        window.isReleasedWhenClosed = false
         let hostingController = NSHostingController(rootView: view)
         window.contentViewController = hostingController
         window.setContentSize(NSSize(width: 1100, height: 760))

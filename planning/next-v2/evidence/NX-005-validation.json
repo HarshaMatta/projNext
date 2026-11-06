@@ -1,0 +1,29 @@
+{
+  "tested_code_sha": "1aa66da11fef130ce326b9d5a750dc3aede557e7",
+  "contract_status": "freeze-candidate-awaiting-independent-review",
+  "environment": {
+    "python": "3.14.5",
+    "jsonschema": "4.26.0",
+    "openapi_spec_validator": "0.7.2"
+  },
+  "results": {
+    "openapi_valid": true,
+    "component_schemas": 127,
+    "payload_cases": 64,
+    "retained_scenarios": 5,
+    "reference_policy_vectors": 59,
+    "tooling_tests_passed": 23
+  },
+  "commands": [
+    "rtk proxy env PYTHONPATH=/private/tmp/next-v2-contract-validator python3 -B tools/validate_next_v2_contract.py",
+    "rtk proxy python3 -B -m unittest discover -s tools/tests -v"
+  ],
+  "scope": "Schema, reference-vector and tooling validation only; no live database/JWT/provider/native execution for this contract candidate.",
+  "sha256": {
+    "planning/next-v2/contracts/openapi.draft.json": "bb90bad47f7733f1fae85f07cab4ed960397ac5b7653be7f288bbfa7f22fde97",
+    "planning/next-v2/contracts/examples.draft.json": "749f5fea3d788ef5b65528a7675810b8a900501d29696179e49b8a9452e10327",
+    "planning/next-v2/contracts/policy-cases.json": "7ca06f04adf11d0e7ac931b453e2d911be25c247664dc1dd1fa21eb229565051",
+    "tools/validate_next_v2_contract.py": "1d7cf3ff5560f6029b2d5f49fdf51a49b9979b082f6c415702178ea6017eb3b5",
+    "planning/next-v2/tasks.json": "5cc6a34cfe178bb0a654e4c88d8e2bfda77c394133f12e8172978cb9ac93315d"
+  }
+}

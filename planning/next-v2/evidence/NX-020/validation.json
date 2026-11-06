@@ -1,0 +1,92 @@
+{
+  "task_id": "NX-020",
+  "scope": "Native local foundation increment; full task remains incomplete",
+  "tested_source_sha": "86a54c22c3eb28aee6b8f7ee456d01f5ea078d10",
+  "source_clean_at_validation": true,
+  "validation_date_utc": "2026-11-05",
+  "configured_role_model": "gpt-6.1-sol",
+  "actual_model": "unknown",
+  "agent_label": "native-sol-v2",
+  "preserved_implementation": true,
+  "evidence_only_follow_up": true,
+  "environment": {
+    "macos": "27.0.1 (26A434)",
+    "xcode": "27.1 (27A9275)",
+    "swift": "6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)",
+    "ios_simulator_sdk": "27.1"
+  },
+  "declared_minimums": {
+    "ios": "18.0",
+    "macos": "15.0"
+  },
+  "grdb_version": "7.12.0",
+  "grdb_revision": "92a554cd0d5e8d67cb18993c6054e73fe42c066c",
+  "macos": {
+    "command": [
+      "rtk",
+      "proxy",
+      "swift",
+      "test",
+      "--package-path",
+      "Next/NextStorage",
+      "--scratch-path",
+      "/private/tmp/next-v2-storage-build"
+    ],
+    "working_directory": ".",
+    "exit_code": 0,
+    "compressed_log": "storage-tests.log.gz",
+    "log_sha256_uncompressed": "3ead2d3be4536b57b036e54142672f3d5f06238ead716cc6ba1a87b8681189fd",
+    "swift_testing_tests": 12,
+    "parameterized_tests": 2,
+    "backend_cases_per_parameterized_test": 2,
+    "xctest_tests": 0,
+    "original_five_tests_preserved": true
+  },
+  "ios_simulator": {
+    "command": [
+      "rtk",
+      "proxy",
+      "xcodebuild",
+      "-scheme",
+      "NextStorage-Package",
+      "-destination",
+      "generic/platform=iOS Simulator",
+      "-derivedDataPath",
+      "/private/tmp/next-storage-v2-ios-derived",
+      "CODE_SIGNING_ALLOWED=NO",
+      "build"
+    ],
+    "working_directory": "Next/NextStorage",
+    "exit_code": 0,
+    "compressed_log": "ios-simulator-build.log.gz",
+    "log_sha256_uncompressed": "b5cf3a80d9ef5537eec5dd22e9c7245e6ab8463844815c89d3f4490b86a28178",
+    "architectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "architecture_check": [
+      "rtk",
+      "proxy",
+      "lipo",
+      "-info",
+      "/private/tmp/next-storage-v2-ios-derived/Build/Products/Debug-iphonesimulator/NextStorage.o"
+    ],
+    "runtime_tests_run": false
+  },
+  "fixture_provenance": "Next/NextStorage/Tests/NextStorageTests/Fixtures/provenance.json",
+  "fixture_hashes_verified": 5,
+  "forward_v2_migration_rehearsal": true,
+  "injected_migration_rollback": true,
+  "canonical_ingestion": true,
+  "pure_projection_parity": true,
+  "ui_cutover": false,
+  "network_dispatch": false,
+  "receipt_or_feed_application": false,
+  "personal_vault_access": false,
+  "unavailable_required_checks": [],
+  "limits": [
+    "Package compile is not iOS runtime or app UI verification.",
+    "App integration remains required for full NX-020 acceptance.",
+    "Current SQLite writer rewrites cache/outbox rows per transaction; production performance is not measured."
+  ]
+}

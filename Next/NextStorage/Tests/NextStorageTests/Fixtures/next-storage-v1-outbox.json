@@ -1,0 +1,61 @@
+[
+  {
+    "attempts" : 1,
+    "clientCreatedAt" : "2026-11-04T20:00:00Z",
+    "clientEntryId" : "entry-session",
+    "request" : {
+      "action" : "update_session",
+      "data" : {
+        "timing" : {
+          "endAt" : "2026-11-04T17:00:00Z",
+          "kind" : "resolved",
+          "startAt" : "2026-11-04T16:00:00Z",
+          "timeZoneId" : "America/New_York"
+        }
+      },
+      "entityId" : "session-demo",
+      "expectedRevision" : 1,
+      "mutationId" : "mutation-session",
+      "workspaceId" : "workspace-demo"
+    },
+    "requestBytes" : "eyJhY3Rpb24iOiJ1cGRhdGVfc2Vzc2lvbiIsImRhdGEiOnsidGltaW5nIjp7ImVuZEF0IjoiMjAyNi0xMS0wNFQxNzowMDowMFoiLCJraW5kIjoicmVzb2x2ZWQiLCJzdGFydEF0IjoiMjAyNi0xMS0wNFQxNjowMDowMFoiLCJ0aW1lWm9uZUlkIjoiQW1lcmljYS9OZXdfWW9yayJ9fSwiZW50aXR5SWQiOiJzZXNzaW9uLWRlbW8iLCJleHBlY3RlZFJldmlzaW9uIjoxLCJtdXRhdGlvbklkIjoibXV0YXRpb24tc2Vzc2lvbiIsIndvcmtzcGFjZUlkIjoid29ya3NwYWNlLWRlbW8ifQ==",
+    "state" : "pending"
+  },
+  {
+    "attempts" : 1,
+    "clientCreatedAt" : "2026-11-04T20:00:00Z",
+    "clientEntryId" : "entry-legacy",
+    "lastError" : {
+      "code" : "revision_conflict"
+    },
+    "request" : {
+      "action" : "update_task",
+      "data" : {
+        "title" : "Synthetic preserved draft café 🧭"
+      },
+      "entityId" : "task-legacy",
+      "expectedRevision" : 7,
+      "mutationId" : "mutation-legacy",
+      "workspaceId" : "workspace-demo"
+    },
+    "requestBytes" : "eyJhY3Rpb24iOiJ1cGRhdGVfdGFzayIsImRhdGEiOnsidGl0bGUiOiJTeW50aGV0aWMgcHJlc2VydmVkIGRyYWZ0IGNhZsOpIPCfp60ifSwiZW50aXR5SWQiOiJ0YXNrLWxlZ2FjeSIsImV4cGVjdGVkUmV2aXNpb24iOjcsIm11dGF0aW9uSWQiOiJtdXRhdGlvbi1sZWdhY3kiLCJ3b3Jrc3BhY2VJZCI6IndvcmtzcGFjZS1kZW1vIn0=",
+    "state" : "conflict"
+  },
+  {
+    "attempts" : 0,
+    "clientCreatedAt" : "2026-11-04T20:00:00Z",
+    "clientEntryId" : "entry-project",
+    "request" : {
+      "action" : "create_project",
+      "data" : {
+        "title" : "Synthetic local project"
+      },
+      "entityId" : "project-local",
+      "expectedRevision" : 0,
+      "mutationId" : "mutation-project",
+      "workspaceId" : "workspace-demo"
+    },
+    "requestBytes" : "eyJhY3Rpb24iOiJjcmVhdGVfcHJvamVjdCIsImRhdGEiOnsidGl0bGUiOiJTeW50aGV0aWMgbG9jYWwgcHJvamVjdCJ9LCJlbnRpdHlJZCI6InByb2plY3QtbG9jYWwiLCJleHBlY3RlZFJldmlzaW9uIjowLCJtdXRhdGlvbklkIjoibXV0YXRpb24tcHJvamVjdCIsIndvcmtzcGFjZUlkIjoid29ya3NwYWNlLWRlbW8ifQ==",
+    "state" : "pending"
+  }
+]

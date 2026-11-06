@@ -1,0 +1,355 @@
+import Foundation
+import GRDB
+import NextDomain
+
+/// A caller-selected, single-account/workspace cache. No default app/vault path or network client.
+public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
+    private let database: DatabaseQueue
+    private let binding: WorkspaceBinding
+
+    public init(databaseURL: URL, binding: WorkspaceBinding) throws {
+        try self.init(databaseURL: databaseURL, binding: binding, afterV2Backfill: nil)
+    }
+
+    // Internal failure seam runs inside the migration transaction, never in a production caller flow.
+    init(databaseURL: URL, binding: WorkspaceBinding,
+         afterV2Backfill: (@Sendable (Database) throws -> Void)?,
+         afterV3Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
+        guard databaseURL.isFileURL, !databaseURL.hasDirectoryPath else { throw RepositoryError.invalidValue("database URL") }
+        var configuration = Configuration(); configuration.busyMode = .timeout(5)
+        let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
+        // Check the partition before any schema migration can touch a different account's cache.
+        try database.read { db in
+            if try db.tableExists("next_binding") {
+                try Self.requireBinding(db, binding: binding)
+            } else {
+                let tables = try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+                guard tables.isEmpty else { throw RepositoryError.unrecognizedDatabase }
+            }
+        }
+        var migrator = DatabaseMigrator()
+        migrator.registerMigration("next_storage_v1") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_binding (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1), subject TEXT NOT NULL, workspace_id TEXT NOT NULL
+                );
+                CREATE TABLE next_identity (id TEXT PRIMARY KEY, kind TEXT NOT NULL);
+                CREATE TABLE next_entity (
+                    id TEXT PRIMARY KEY REFERENCES next_identity(id), kind TEXT NOT NULL,
+                    local_version INTEGER NOT NULL CHECK(local_version > 0), payload BLOB NOT NULL
+                );
+                CREATE INDEX next_entity_kind ON next_entity(kind);
+                CREATE TABLE next_outbox (
+                    entry_id TEXT PRIMARY KEY, mutation_id TEXT NOT NULL UNIQUE,
+                    ordinal INTEGER NOT NULL UNIQUE, state TEXT NOT NULL,
+                    attempts INTEGER NOT NULL CHECK(attempts >= 0), payload BLOB NOT NULL
+                );
+                CREATE INDEX next_outbox_pending ON next_outbox(state, ordinal);
+                """)
+        }
+        migrator.registerMigration("next_storage_v2") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_outbox_affected (
+                    entry_id TEXT NOT NULL REFERENCES next_outbox(entry_id) ON DELETE CASCADE,
+                    entity_id TEXT NOT NULL REFERENCES next_identity(id),
+                    PRIMARY KEY(entry_id, entity_id)
+                );
+                CREATE INDEX next_outbox_affected_entity ON next_outbox_affected(entity_id);
+                """)
+            // Decode only the historical association set. Do not rewrite outbox payload or request bytes.
+            for row in try Row.fetchAll(db, sql: "SELECT entry_id, payload FROM next_outbox ORDER BY ordinal") {
+                let stored = try JSONDecoder().decode(StoredOutbox.self, from: row["payload"])
+                let entryId: String = row["entry_id"]
+                guard entryId == stored.item.clientEntryId.rawValue,
+                      stored.affectedIds.contains(stored.item.request.entityId.rawValue) else {
+                    throw RepositoryError.invalidValue("outbox associations")
+                }
+                try Self.saveAssociations(stored, db: db)
+            }
+            try afterV2Backfill?(db)
+        }
+        migrator.registerMigration("next_storage_v3") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_import_session (
+                    session_id TEXT PRIMARY KEY, source_key TEXT NOT NULL UNIQUE,
+                    source_container_id TEXT NOT NULL UNIQUE, preview_sha256 TEXT NOT NULL,
+                    archive BLOB NOT NULL, next_batch INTEGER NOT NULL CHECK(next_batch >= 0), status TEXT NOT NULL
+                );
+                CREATE TABLE next_import_artifact (
+                    artifact_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES next_import_session(session_id),
+                    relative_path TEXT NOT NULL, sha256 TEXT NOT NULL, payload BLOB NOT NULL,
+                    UNIQUE(session_id, relative_path)
+                );
+                CREATE TABLE next_import_record (
+                    source_record_id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES next_import_session(session_id),
+                    entity_id TEXT NOT NULL UNIQUE, evidence BLOB NOT NULL
+                );
+                CREATE TABLE next_import_batch (
+                    session_id TEXT NOT NULL REFERENCES next_import_session(session_id), ordinal INTEGER NOT NULL,
+                    mutation_id TEXT NOT NULL UNIQUE, request_bytes BLOB NOT NULL, PRIMARY KEY(session_id, ordinal)
+                );
+                CREATE TABLE next_import_provenance (
+                    entity_id TEXT PRIMARY KEY REFERENCES next_identity(id), session_id TEXT NOT NULL REFERENCES next_import_session(session_id),
+                    source_record_id TEXT NOT NULL REFERENCES next_import_record(source_record_id), payload BLOB NOT NULL
+                );
+                """)
+            try afterV3Schema?(db)
+        }
+        try migrator.migrate(database)
+        try database.write { db in
+            if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_binding") == 0 {
+                try db.execute(sql: "INSERT INTO next_binding(singleton, subject, workspace_id) VALUES(1, ?, ?)",
+                               arguments: [binding.subject.uuidString, binding.workspaceId.rawValue])
+            }
+            try Self.requireBinding(db, binding: binding)
+            var state = try Self.load(db, binding: binding)
+            if state.recoverUncertainSends() { try Self.save(state, db: db) }
+        }
+        self.database = database; self.binding = binding
+    }
+
+    public func snapshot() throws -> RepositorySnapshot {
+        let binding = binding
+        return try database.read { db in try Self.load(db, binding: binding).snapshot }
+    }
+
+    public func cacheConfirmed(_ records: [DomainRecord]) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding); try state.cache(records); try Self.save(state, db: db)
+        }
+    }
+
+    /// Atomic bootstrap for caller-owned disposable workspaces; reopened drafts/outbox are never replaced.
+    public func seedIfEmpty(_ records: [DomainRecord]) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            guard state.entities.isEmpty, state.identities.isEmpty, state.outbox.isEmpty else { return }
+            try state.cache(records)
+            try Self.save(state, db: db)
+        }
+    }
+
+    @discardableResult public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let item = try state.stage(request, entryId: entryId, createdAt: createdAt)
+            try Self.save(state, db: db) // Entity, identity registry and exact outbox payload commit together.
+            return item
+        }
+    }
+
+    public func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) throws {
+        let binding = binding
+        try database.write { db in
+            var candidate = try Self.load(db, binding: binding)
+            try candidate.transition(entryId, to: state, error: error); try Self.save(candidate, db: db)
+        }
+    }
+
+    public func close() throws { try database.close() }
+
+    private static func requireBinding(_ db: Database, binding: WorkspaceBinding) throws {
+        guard let row = try Row.fetchOne(db, sql: "SELECT subject, workspace_id FROM next_binding WHERE singleton=1"),
+              UUID(uuidString: row["subject"]) == binding.subject,
+              row["workspace_id"] as String == binding.workspaceId.rawValue else { throw RepositoryError.bindingMismatch }
+    }
+
+    private static func load(_ db: Database, binding: WorkspaceBinding) throws -> RepositoryState {
+        try requireBinding(db, binding: binding)
+        var state = RepositoryState(binding: binding)
+        let decoder = JSONDecoder()
+        for row in try Row.fetchAll(db, sql: "SELECT id, kind FROM next_identity") {
+            let id: String = row["id"], kind: String = row["kind"]
+            guard let type = EntityKind(rawValue: kind) else { throw RepositoryError.invalidValue("identity registry") }
+            _ = try DomainID(id); state.identities[id] = type
+        }
+        for row in try Row.fetchAll(db, sql: "SELECT id, kind, local_version, payload FROM next_entity") {
+            let entity = try decoder.decode(CachedEntity.self, from: row["payload"])
+            let id: String = row["id"], kind: String = row["kind"], version: Int64 = row["local_version"]
+            guard entity.id.rawValue == id, entity.kind.rawValue == kind, entity.localVersion == version,
+                  entity.workspaceId == binding.workspaceId, entity.confirmed != nil || entity.draft != nil,
+                  version > 0, version < Int64.max, state.identities[id] == entity.kind,
+                  entity.confirmed == nil || (entity.confirmed!.metadata.id == entity.id && entity.confirmed!.metadata.workspaceId == binding.workspaceId && entity.confirmed!.kind == entity.kind),
+                  entity.draft == nil || entity.draft!.kind == entity.kind else { throw RepositoryError.invalidValue("cached entity") }
+            state.entities[id] = entity
+        }
+        for row in try Row.fetchAll(db, sql: "SELECT entry_id, mutation_id, ordinal, state, attempts, payload FROM next_outbox ORDER BY ordinal") {
+            let stored = try decoder.decode(StoredOutbox.self, from: row["payload"])
+            let id: String = row["entry_id"], mutation: String = row["mutation_id"], ordinal: Int64 = row["ordinal"]
+            let status: String = row["state"], attempts: Int64 = row["attempts"]
+            guard stored.item.clientEntryId.rawValue == id, stored.item.request.mutationId.rawValue == mutation,
+                  stored.order == ordinal, ordinal >= 0, ordinal < Int64.max,
+                  stored.item.state.rawValue == status, stored.item.attempts == attempts, attempts >= 0,
+                  stored.item.request.workspaceId == binding.workspaceId,
+                  try decoder.decode(MutationRequest.self, from: stored.item.requestBytes) == stored.item.request else { throw RepositoryError.invalidValue("outbox row") }
+            let associations = try String.fetchAll(db,
+                sql: "SELECT entity_id FROM next_outbox_affected WHERE entry_id = ?", arguments: [id])
+            guard Set(associations) == stored.affectedIds,
+                  stored.affectedIds.contains(stored.item.request.entityId.rawValue) else {
+                throw RepositoryError.invalidValue("outbox associations")
+            }
+            state.outbox[id] = stored; state.nextOrder = max(state.nextOrder, ordinal + 1)
+        }
+        for row in try Row.fetchAll(db, sql: "SELECT * FROM next_import_session") {
+            var journal = try decoder.decode(LegacyImportJournal.self, from: row["archive"])
+            let id: String = row["session_id"], statusText: String = row["status"]
+            guard journal.bundle.importSessionId.rawValue == id, journal.bundle.sourceKey == row["source_key"] as String,
+                  journal.bundle.sourceContainerId.rawValue == row["source_container_id"] as String,
+                  journal.previewSha256 == row["preview_sha256"] as String, journal.nextBatch == 0, journal.status == .prepared,
+                  journal.bundle.workspaceId == binding.workspaceId, let status = LegacyImportStatus(rawValue: statusText) else {
+                throw LegacyImportError.invalidBundle("stored journal")
+            }
+            journal.nextBatch = row["next_batch"]; journal.status = status; try journal.validate()
+            let artifacts = try Row.fetchAll(db, sql: "SELECT * FROM next_import_artifact WHERE session_id = ?", arguments: [id])
+            let records = try Row.fetchAll(db, sql: "SELECT * FROM next_import_record WHERE session_id = ?", arguments: [id])
+            let batches = try Row.fetchAll(db, sql: "SELECT * FROM next_import_batch WHERE session_id = ? ORDER BY ordinal", arguments: [id])
+            guard artifacts.count == journal.bundle.artifacts.count, records.count == journal.bundle.sourceEvidence.count,
+                  batches.count == journal.batches.count else { throw LegacyImportError.invalidBundle("stored archive counts") }
+            for artifact in journal.bundle.artifacts {
+                guard let stored = artifacts.first(where: { $0["artifact_id"] as String == artifact.id.rawValue }),
+                      stored["relative_path"] as String == artifact.relativePath, stored["sha256"] as String == artifact.sha256,
+                      try decoder.decode(ImportArtifact.self, from: stored["payload"]) == artifact else { throw LegacyImportError.invalidBundle("stored artifact") }
+            }
+            for evidence in journal.bundle.sourceEvidence {
+                guard let stored = records.first(where: { $0["source_record_id"] as String == evidence.sourceRecordId.rawValue }),
+                      stored["entity_id"] as String == evidence.entityId.rawValue,
+                      try decoder.decode(ImportRecordEvidence.self, from: stored["evidence"]) == evidence else { throw LegacyImportError.invalidBundle("stored mapping") }
+            }
+            for (index, batch) in journal.batches.enumerated() {
+                guard batches[index]["ordinal"] as Int == index, batches[index]["mutation_id"] as String == batch.request.mutationId.rawValue,
+                      batches[index]["request_bytes"] as Data == batch.requestBytes else { throw LegacyImportError.invalidBundle("stored payload") }
+            }
+            state.imports[id] = journal
+        }
+        for row in try Row.fetchAll(db, sql: "SELECT * FROM next_import_provenance") {
+            let id: String = row["entity_id"], session: String = row["session_id"]
+            let provenance = try decoder.decode(LocalImportProvenance.self, from: row["payload"])
+            guard let journal = state.imports[session], provenance.importSessionId.rawValue == session,
+                  provenance.sourceRecordId.rawValue == row["source_record_id"] as String,
+                  journal.bundle.sourceEvidence.contains(where: { $0.entityId.rawValue == id && $0.sourceRecordId == provenance.sourceRecordId }),
+                  state.identities[id] != nil else { throw LegacyImportError.invalidBundle("stored provenance") }
+            if let entity = state.entities[id], entity.importProvenance != provenance { throw LegacyImportError.invalidBundle("entity provenance") }
+        }
+        for entity in state.entities.values where entity.importProvenance != nil {
+            guard try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_import_provenance WHERE entity_id = ?", arguments: [entity.id.rawValue]) == 1 else {
+                throw LegacyImportError.invalidBundle("missing provenance")
+            }
+        }
+        try state.validateReferences()
+        return state
+    }
+
+    private static func saveAssociations(_ row: StoredOutbox, db: Database) throws {
+        for id in row.affectedIds.sorted() {
+            try db.execute(sql: "INSERT INTO next_outbox_affected(entry_id, entity_id) VALUES(?, ?)",
+                           arguments: [row.item.clientEntryId.rawValue, id])
+        }
+    }
+
+    private static func save(_ state: RepositoryState, db: Database) throws {
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        // Load/reduce/save all happen inside one SQLite write transaction, including between store instances.
+        for (id, kind) in state.identities {
+            try db.execute(sql: "INSERT OR IGNORE INTO next_identity(id, kind) VALUES(?, ?)", arguments: [id, kind.rawValue])
+        }
+        // Preserve unchanged historical payload BLOBs byte-for-byte, including frozen outbox rows.
+        for row in try Row.fetchAll(db, sql: "SELECT entry_id FROM next_outbox") {
+            let id: String = row["entry_id"]
+            if state.outbox[id] == nil { try db.execute(sql: "DELETE FROM next_outbox WHERE entry_id = ?", arguments: [id]) }
+        }
+        for row in try Row.fetchAll(db, sql: "SELECT id FROM next_entity") {
+            let id: String = row["id"]
+            if state.entities[id] == nil { try db.execute(sql: "DELETE FROM next_entity WHERE id = ?", arguments: [id]) }
+        }
+        for entity in state.entities.values {
+            let current = try Data.fetchOne(db, sql: "SELECT payload FROM next_entity WHERE id = ?", arguments: [entity.id.rawValue])
+            if let current, try JSONDecoder().decode(CachedEntity.self, from: current) == entity { continue }
+            try db.execute(sql: "INSERT INTO next_entity(id, kind, local_version, payload) VALUES(?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, local_version=excluded.local_version, payload=excluded.payload",
+                           arguments: [entity.id.rawValue, entity.kind.rawValue, entity.localVersion, try encoder.encode(entity)])
+        }
+        for row in state.outbox.values.sorted(by: { $0.order < $1.order }) {
+            let id = row.item.clientEntryId.rawValue
+            let current = try Data.fetchOne(db, sql: "SELECT payload FROM next_outbox WHERE entry_id = ?", arguments: [id])
+            if let current, try JSONDecoder().decode(StoredOutbox.self, from: current) == row { continue }
+            try db.execute(sql: "DELETE FROM next_outbox WHERE entry_id = ?", arguments: [id])
+            try db.execute(sql: "INSERT INTO next_outbox(entry_id, mutation_id, ordinal, state, attempts, payload) VALUES(?, ?, ?, ?, ?, ?)",
+                arguments: [id, row.item.request.mutationId.rawValue, row.order, row.item.state.rawValue, row.item.attempts, try encoder.encode(row)])
+            try saveAssociations(row, db: db)
+        }
+        try saveImports(state, db: db)
+    }
+
+    private static func saveImports(_ state: RepositoryState, db: Database) throws {
+        for journal in state.imports.values {
+            let id = journal.bundle.importSessionId.rawValue
+            if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_import_session WHERE session_id = ?", arguments: [id]) == 0 {
+                var archive = journal; archive.nextBatch = 0; archive.status = .prepared
+                try db.execute(sql: "INSERT INTO next_import_session VALUES(?, ?, ?, ?, ?, ?, ?)",
+                    arguments: [id, journal.bundle.sourceKey, journal.bundle.sourceContainerId.rawValue, journal.previewSha256,
+                                try ImportEncoding.canonical(archive), journal.nextBatch, journal.status.rawValue])
+                for artifact in journal.bundle.artifacts {
+                    try db.execute(sql: "INSERT INTO next_import_artifact VALUES(?, ?, ?, ?, ?)", arguments:
+                        [artifact.id.rawValue, id, artifact.relativePath, artifact.sha256, try ImportEncoding.canonical(artifact)])
+                }
+                for evidence in journal.bundle.sourceEvidence {
+                    try db.execute(sql: "INSERT INTO next_import_record VALUES(?, ?, ?, ?)", arguments:
+                        [evidence.sourceRecordId.rawValue, id, evidence.entityId.rawValue, try ImportEncoding.canonical(evidence)])
+                }
+                for batch in journal.batches {
+                    try db.execute(sql: "INSERT INTO next_import_batch VALUES(?, ?, ?, ?)", arguments:
+                        [id, batch.ordinal, batch.request.mutationId.rawValue, batch.requestBytes])
+                }
+            } else {
+                try db.execute(sql: "UPDATE next_import_session SET next_batch = ?, status = ? WHERE session_id = ?",
+                    arguments: [journal.nextBatch, journal.status.rawValue, id])
+            }
+        }
+        for entity in state.entities.values {
+            if let provenance = entity.importProvenance {
+                try db.execute(sql: "INSERT OR IGNORE INTO next_import_provenance VALUES(?, ?, ?, ?)", arguments:
+                    [entity.id.rawValue, provenance.importSessionId.rawValue, provenance.sourceRecordId.rawValue, try ImportEncoding.canonical(provenance)])
+            }
+        }
+    }
+
+    public func prepareImport(_ bundle: LegacyImportBundle) throws -> LegacyImportJournal {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding); let result = try state.prepareImport(bundle)
+            try Self.save(state, db: db); return result
+        }
+    }
+    public func inspectImport(_ sessionId: DomainID?) throws -> [LegacyImportJournal] {
+        let binding = binding
+        return try database.read { db in
+            try Self.load(db, binding: binding).imports.values.filter { sessionId == nil || $0.bundle.importSessionId == sessionId }
+                .sorted { $0.bundle.importSessionId < $1.bundle.importSessionId }
+        }
+    }
+    public func applyNextImportBatch(_ sessionId: DomainID, approvedPreviewSha256: String, observedManifestSha256: String?) throws -> LegacyImportJournal {
+        try applyImport(sessionId, approvedPreviewSha256: approvedPreviewSha256, observedManifestSha256: observedManifestSha256)
+    }
+    // Transaction seam exercises crash/failure before commit without exposing it to the app.
+    func applyImport(_ sessionId: DomainID, approvedPreviewSha256: String, observedManifestSha256: String?,
+                     resuming: Bool = false, afterSave: (@Sendable (Database) throws -> Void)? = nil) throws -> LegacyImportJournal {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let result = try state.applyImport(sessionId, approvedHash: approvedPreviewSha256, observedManifest: observedManifestSha256, resuming: resuming)
+            try Self.save(state, db: db); try afterSave?(db); return result
+        }
+    }
+    public func resumeImport(_ sessionId: DomainID, approvedPreviewSha256: String) throws -> LegacyImportJournal {
+        try applyImport(sessionId, approvedPreviewSha256: approvedPreviewSha256, observedManifestSha256: nil, resuming: true)
+    }
+    public func rollbackImport(_ sessionId: DomainID) throws -> LegacyImportJournal {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding); let result = try state.rollbackImport(sessionId)
+            try Self.save(state, db: db); return result
+        }
+    }
+}

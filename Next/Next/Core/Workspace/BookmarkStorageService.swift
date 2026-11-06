@@ -6,6 +6,7 @@ import AppKit
 @MainActor
 final class BookmarkStorageService: BookmarkStoring {
     private let defaults: UserDefaults
+    private let legacyDefaults: UserDefaults?
     private let storageKey: String
     private var activeScopedURL: URL?
     
@@ -14,10 +15,12 @@ final class BookmarkStorageService: BookmarkStoring {
     #endif
 
     init(
-        defaults: UserDefaults = UserDefaults(suiteName: "group.com.matta.Next") ?? .standard,
+        defaults: UserDefaults? = nil,
         storageKey: String = "Next.vaultBookmarkData"
     ) {
-        self.defaults = defaults
+        self.defaults = defaults ?? AppRuntimeEnvironment.bookmarkDefaults
+        // An injected suite is an explicit storage boundary, not a hint to read/write the app user's preferences.
+        self.legacyDefaults = defaults == nil && !AppRuntimeEnvironment.isHostedUnitTest ? .standard : nil
         self.storageKey = storageKey
     }
 
@@ -30,7 +33,7 @@ final class BookmarkStorageService: BookmarkStoring {
         worker: any VaultWorkering,
         scheduler: any RolloverScheduling
     ) {
-        guard let bookmarkData = defaults.data(forKey: storageKey) ?? UserDefaults.standard.data(forKey: storageKey) else { return }
+        guard let bookmarkData = defaults.data(forKey: storageKey) ?? legacyDefaults?.data(forKey: storageKey) else { return }
 
         do {
             var isStale = false
@@ -119,7 +122,7 @@ final class BookmarkStorageService: BookmarkStoring {
             relativeTo: nil
         )
         defaults.set(bookmarkData, forKey: storageKey)
-        UserDefaults.standard.set(bookmarkData, forKey: storageKey)
+        legacyDefaults?.set(bookmarkData, forKey: storageKey)
     }
 
     private func prepareVaultAndReload(

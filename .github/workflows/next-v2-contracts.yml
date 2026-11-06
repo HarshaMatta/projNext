@@ -1,0 +1,52 @@
+name: Next V2 contract examples and policy vectors
+
+on:
+  pull_request:
+    paths:
+      - '.github/actions/test-evidence/**'
+      - 'planning/next-v2/contracts/**'
+      - 'tools/validate_next_v2_contract.py'
+      - '.github/workflows/next-v2-contracts.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/actions/test-evidence/**'
+      - 'planning/next-v2/contracts/**'
+      - 'tools/validate_next_v2_contract.py'
+      - '.github/workflows/next-v2-contracts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  contract-examples:
+    # Schema/reference-vector checks only: no backend, JWT, native-sync or provider runtime claim.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: planning/next-v2/contracts/requirements-validation.txt
+      - name: Install pinned validation-only dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m pip install --disable-pip-version-check -r planning/next-v2/contracts/requirements-validation.txt 2>&1 | tee "$RUNNER_TEMP/next-v2-contract-dependencies.log"
+      - name: Validate actual frozen schemas, examples and reference policy cases
+        shell: bash
+        run: |
+          set -o pipefail
+          python -B tools/validate_next_v2_contract.py 2>&1 | tee "$RUNNER_TEMP/next-v2-contract-validation.log"
+      - name: Retain validator evidence on success or failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-v2-contract-validation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/next-v2-contract-*.log
+          if-no-files-found: error
+          retention-days: 7
+      - uses: ./.github/actions/test-evidence
+        if: always()

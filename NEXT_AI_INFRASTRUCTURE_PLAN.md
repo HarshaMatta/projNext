@@ -1,3 +1,5 @@
+> **V2 planning update (2026-11-03):** For the structured-storage and assistant-integration rebuild, start at [the Next V2 delivery hub](planning/next-v2/README.md). This document is retained as historical context; its checkboxes are not the live V2 progress tracker.
+
 # Next — Hybrid AI Infrastructure: Implementation Plan
 *(Quality-first revision of Artifact 4)*
 
@@ -427,3 +429,4 @@ What *is* adopted without reservation: prefix-cache alignment (static-first prom
 ## 6. Next Step
 
 This is implementation-ready for a coding agent. The natural next artifact is a Codex prompt scoped to one slice at a time — likely starting with `MarkdownTaskParser` + `IntentRouter` (no networking, easy to test in isolation) before touching `HybridAIProvider` and the Settings UI. Want that prompt built next?
+

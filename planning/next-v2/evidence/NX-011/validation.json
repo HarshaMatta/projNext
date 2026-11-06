@@ -1,0 +1,41 @@
+{
+  "task": "NX-011",
+  "tested_code_sha": "7f5146449803587c2faa6d9270521e15df90b3b0",
+  "source_clean": true,
+  "timestamp_utc": "2026-11-04T20:28:26.609294+00:00",
+  "deno": [
+    "deno 2.9.6 (stable, release, aarch64-apple-darwin)",
+    "v8 15.0.245.2-rusty",
+    "typescript 6.0.3"
+  ],
+  "jose": "6.2.15",
+  "results": [
+    {
+      "name": "check",
+      "command": "deno check --frozen _shared/auth.ts tests/auth_test.ts",
+      "exit_code": 0,
+      "log_sha256": "5b15385112c860631b2d1195a02d20db4597a3729c4847035fcb737ece327a04"
+    },
+    {
+      "name": "lint",
+      "command": "deno lint _shared/auth.ts tests/auth_test.ts",
+      "exit_code": 0,
+      "log_sha256": "0ac7c2631e5af776de63c5209860d6c55979825c853537ecee2289736c3856fd"
+    },
+    {
+      "name": "tests",
+      "command": "deno test --frozen tests/auth_test.ts",
+      "exit_code": 0,
+      "log_sha256": "6e78f444e19c4b7fadf6a41359106107942d028cdc3e5d8578be0dec824e0e81"
+    }
+  ],
+  "tests_passed": 32,
+  "tests_failed": 0,
+  "uses_real_jose_signatures": true,
+  "store": "synthetic transactional in-memory test double",
+  "postgres_adapter_tested": false,
+  "hosted_oauth_tested": false,
+  "apple_sign_in_tested": false,
+  "deployment_performed": false,
+  "source_changed": false
+}

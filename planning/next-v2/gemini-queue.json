@@ -1,0 +1,6 @@
+{
+  "requested_model": "gemini-3.8-flash",
+  "max_pending_reviews": 2,
+  "priority": ["NX-006", "NX-004", "NX-002", "NX-003", "NX-023", "NX-031", "NX-033", "NX-034"],
+  "scope": "CI, provider experiments, bounded UI and connector implementation against approved contracts. Architecture, auth and migration decisions remain with the coordinator/architect."
+}

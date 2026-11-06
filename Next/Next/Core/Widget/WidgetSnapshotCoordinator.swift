@@ -16,10 +16,13 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
 
     init(
         builder: WidgetSnapshotBuilder = WidgetSnapshotBuilder(),
-        store: WidgetSnapshotStore = WidgetSnapshotStore()
+        store: WidgetSnapshotStore? = nil
     ) {
         self.builder = builder
-        self.store = store
+        self.store = store ?? (AppRuntimeEnvironment.isHostedUnitTest
+            ? WidgetSnapshotStore(fileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("Next-hosted-widget-\(UUID().uuidString).json"))
+            : WidgetSnapshotStore())
     }
 
     func refresh(state: any WorkspaceStateApplying) {
@@ -35,6 +38,7 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
             return
         }
 
+        guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
         affectedKinds(previous: previous, next: next).forEach {
             WidgetCenter.shared.reloadTimelines(ofKind: $0.rawValue)
         }

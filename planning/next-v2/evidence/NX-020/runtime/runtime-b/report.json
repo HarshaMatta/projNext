@@ -1,0 +1,89 @@
+{
+  "started": "2026-11-05T16:21:23.688998+00:00",
+  "selected_checks": [
+    "ios-hosted",
+    "ios-ui"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "F4E5E660-4664-4981-8546-F9682B581FE9"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1.018,
+      "log": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "F4E5E660-4664-4981-8546-F9682B581FE9",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 54.136,
+      "log": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    }
+  ],
+  "scope": "Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.",
+  "source_sha": "a94d1c9567482a3d97b70656b6d48cca3ec13a3e",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "F4E5E660-4664-4981-8546-F9682B581FE9",
+    "name": "Next-NX020-d5b36a7e-b0bd-451d-b557-99c6f496b912",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "active_check": "ios-hosted",
+  "error": "KeyboardInterrupt",
+  "exit_code": 2,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "F4E5E660-4664-4981-8546-F9682B581FE9"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.595,
+      "log": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "F4E5E660-4664-4981-8546-F9682B581FE9"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.24,
+      "log": "/private/tmp/next-nx020-runtime-b/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-05T16:22:47.136001+00:00"
+}

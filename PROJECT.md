@@ -1,3 +1,5 @@
+> **V2 planning update (2026-11-03):** For the structured-storage and assistant-integration rebuild, start at [the Next V2 delivery hub](planning/next-v2/README.md). This document is retained as historical context; its checkboxes are not the live V2 progress tracker.
+
 # Project: Next macOS Native App
 
 ## Architecture
@@ -31,3 +33,4 @@ The application is a local-first markdown vault-backed productivity app. We are 
 - `Next/Next/Features/Schedule/MacScheduleView.swift`
 - `Next/Next/Features/AI/MacAIInspectorView.swift`
 - `Next/Next/Features/Workspace/MacSidebarView.swift`
+

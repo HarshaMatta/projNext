@@ -1,31 +1,84 @@
 import SwiftUI
+import Combine
 
 @main
 struct NextApp: App {
-    @StateObject private var appearanceController = AppearanceController()
-    @StateObject private var workspaceStore = WorkspaceStore()
-    @StateObject private var walkthroughController = WalkthroughController()
-    @StateObject private var handoffController = HandoffController()
+    private let route: RepositoryLaunchRoute
+    @StateObject private var launchServices: RouteServices<LegacyAppServices>
+    #if DEBUG
+    @StateObject private var syntheticSession = SyntheticWorkspaceSession()
+    #endif
     #if os(macOS)
     @State private var selectedTab: WorkspaceTab = .todo
     #endif
 
     init() {
-        AppGroupBookmarkMigration.migrateIfNeeded()
-        KeychainCredentialMigration.migrateIfNeeded()
+        let route = RepositoryLaunchRoute.select(arguments: ProcessInfo.processInfo.arguments,
+                                                  environment: ProcessInfo.processInfo.environment)
+        self.route = route
+        _launchServices = StateObject(wrappedValue: RouteServices(route: route, makeLegacy: LegacyAppServices.init))
     }
 
     var body: some Scene {
         #if os(macOS)
-        WindowGroup {
+        WindowGroup { rootContent }
+        .commands {
+            if route == .normal {
+                NextMacCommands(store: workspaceStore, appearanceController: appearanceController, selectedTab: $selectedTab)
+            }
+        }
+        Settings {
+            if route == .normal {
+                SettingsSheet()
+                    .locationThemed()
+                    .environmentObject(appearanceController)
+                    .environmentObject(walkthroughController)
+                    .preferredColorScheme(appearanceController.preferredColorScheme)
+                    .frame(width: 560, height: 760)
+            }
+        }
+        MenuBarExtra("Next", systemImage: "checkmark.circle", isInserted: .constant(route == .normal)) {
+            if route == .normal {
+                MenuBarExtraContentView(workspaceStore: workspaceStore).locationThemed()
+            }
+        }.menuBarExtraStyle(.window)
+        #else
+        WindowGroup { rootContent }
+        #endif
+    }
+
+    @ViewBuilder private var rootContent: some View {
+        switch route {
+        case .normal: legacyContent
+        case .hostedTest:
+            Color.clear.accessibilityIdentifier("hosted-test-root")
+        case let .invalid(reason):
+            Text("Synthetic workspace unavailable: \(reason)")
+                .padding().accessibilityIdentifier("synthetic-invalid")
+        #if DEBUG
+        case let .synthetic(configuration):
+            SyntheticWorkspaceRoot(configuration: configuration, session: syntheticSession)
+        #endif
+        }
+    }
+
+    // Evaluated only inside normal View/Commands branches; the installed App owns all services.
+    private var appearanceController: AppearanceController { launchServices.legacy!.appearanceController }
+    private var workspaceStore: WorkspaceStore { launchServices.legacy!.workspaceStore }
+    private var walkthroughController: WalkthroughController { launchServices.legacy!.walkthroughController }
+    private var handoffController: HandoffController { launchServices.legacy!.handoffController }
+
+    private var legacyContent: some View {
+        #if os(macOS)
             ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
                 .frame(minWidth: 840, minHeight: 560)
+                .accessibilityIdentifier("legacy-workspace")
                 .id(appearanceController.themeRefreshID)
                 .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
-                .sheet(isPresented: $appearanceController.isSettingsPresented) {
+                .sheet(isPresented: Binding(get: { appearanceController.isSettingsPresented }, set: { appearanceController.isSettingsPresented = $0 })) {
                     SettingsSheet()
                         .locationThemed()
                         .environmentObject(appearanceController)
@@ -42,38 +95,15 @@ struct NextApp: App {
                 .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
                     handoffController.continueActivity(activity)
                 }
-        }
-        .commands {
-            NextMacCommands(
-                store: workspaceStore,
-                appearanceController: appearanceController,
-                selectedTab: $selectedTab
-            )
-        }
-
-        Settings {
-            SettingsSheet()
-                .locationThemed()
-                .environmentObject(appearanceController)
-                .environmentObject(walkthroughController)
-                .preferredColorScheme(appearanceController.preferredColorScheme)
-                .frame(width: 560, height: 760)
-        }
-
-        MenuBarExtra("Next", systemImage: "checkmark.circle") {
-            MenuBarExtraContentView(workspaceStore: workspaceStore)
-                .locationThemed()
-        }
-        .menuBarExtraStyle(.window)
         #else
-        WindowGroup {
             ContentView(workspaceStore: workspaceStore)
+                .accessibilityIdentifier("legacy-workspace")
                 .id(appearanceController.themeRefreshID)
                 .locationThemed()
                 .environmentObject(appearanceController)
                 .environmentObject(walkthroughController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)
-                .sheet(isPresented: $appearanceController.isSettingsPresented) {
+                .sheet(isPresented: Binding(get: { appearanceController.isSettingsPresented }, set: { appearanceController.isSettingsPresented = $0 })) {
                     SettingsSheet()
                         .locationThemed()
                         .environmentObject(appearanceController)
@@ -92,7 +122,38 @@ struct NextApp: App {
                 .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
                     handoffController.continueActivity(activity)
                 }
-        }
         #endif
+    }
+}
+
+/// The actual @main App installs one StateObject holder. Non-normal routes never invoke the factory.
+@MainActor final class RouteServices<Services: ObservableObject>: ObservableObject {
+    let legacy: Services?
+    private var observation: AnyCancellable?
+    init(route: RepositoryLaunchRoute, makeLegacy: () -> Services) {
+        legacy = route == .normal ? makeLegacy() : nil
+        observation = legacy?.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+}
+
+@MainActor final class LegacyAppServices: ObservableObject {
+    let appearanceController: AppearanceController
+    let workspaceStore: WorkspaceStore
+    let walkthroughController: WalkthroughController
+    let handoffController: HandoffController
+    private var observations: [AnyCancellable] = []
+    init() {
+        AppGroupBookmarkMigration.migrateIfNeeded()
+        KeychainCredentialMigration.migrateIfNeeded()
+        appearanceController = AppearanceController()
+        workspaceStore = WorkspaceStore()
+        walkthroughController = WalkthroughController()
+        handoffController = HandoffController()
+        observations = [appearanceController.objectWillChange.eraseToAnyPublisher(),
+                        workspaceStore.objectWillChange.eraseToAnyPublisher(),
+                        walkthroughController.objectWillChange.eraseToAnyPublisher(),
+                        handoffController.objectWillChange.eraseToAnyPublisher()].map { publisher in
+            publisher.sink { [weak self] _ in self?.objectWillChange.send() }
+        }
     }
 }

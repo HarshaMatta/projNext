@@ -1,0 +1,22 @@
+{
+  "synthetic": true,
+  "schema_version": 1,
+  "expected_ledger_task_count": 12,
+  "expected_duplicate_id_rows": 3,
+  "ledgers": {
+    "General.tasks.md": 6,
+    "01_Projects/Alpha.tasks.md": 4,
+    "01_Projects/Beta.tasks.md": 1,
+    "01_Projects/Orphan.tasks.md": 1
+  },
+  "files": {
+    "General.tasks.md": "c4ea7b0896c74d8ea4af79daef1ab1a5ab93027984c80795d77542b6ffb9e652",
+    "01_Projects/Alpha.md": "5b8c3a746410b39dca302abe2855c3a770a24aca19b457813a63fb1e1aa366b6",
+    "01_Projects/Alpha.tasks.md": "a7dd57a9b02dfd7e861b0af09a68aae0719b7530e9861ac0ee392a9e35f31796",
+    "01_Projects/Beta.md": "4aa316a5cda615e612863ca596faf07b6ed21e0e60240b3a79e2f8744d453504",
+    "01_Projects/Beta.tasks.md": "2e00bce376c10025b0d102a71ce7cf3a7d8b71a1807f4b58d8520e4832ab828e",
+    "01_Projects/Orphan.tasks.md": "138dc5f65e8e0dcb7d3191e8682a8b12f96f04bd711a7b37888e8fa632b8441f",
+    "01_Projects/Alpha.tasks.md.tmp": "12410b97364570d25544c41ea805f58bc0929ccfbfdbed69ae63c6b9f546c825",
+    "README.md": "4028ff1c8fc8e694196e2bb0ad13798ed200fcaea4960a0e0f5621198fc9a6f9"
+  }
+}
