@@ -1,0 +1,55 @@
+{
+  "source_sha": "08da545dfe778e40a67e75b42e31fedad20bcfb4",
+  "source": "XCTest keepAlways exact requestBytes exported from persisted SQLite import journals",
+  "schema_path": "planning/next-v2/contracts/openapi.draft.json",
+  "schema_sha256": "a4021fc20cb6443f036d55884b0590991b9be28506d853defb8550ffc478813c",
+  "schema_ref": "#/components/schemas/LegacyImportRequest",
+  "validator": "jsonschema.Draft202012Validator with FormatChecker",
+  "jsonschema_version": "4.26.0",
+  "service_calls": false,
+  "files": [
+    {
+      "name": "nx021-baseline-batch-0_0_E427ABCF-D105-464D-9EE9-3B88219FC5EE.json",
+      "path": "/private/tmp/next-nx021-finish-attachments/98E07E92-BFC1-43AC-A627-339C3A11066B.json",
+      "sha256": "02da393376454afea37a1b23e1e44bc404aefc0473353a421dc451dc6c2999ae",
+      "record_count": 17,
+      "kind_counts": {
+        "project": 3,
+        "task": 12,
+        "work_session": 2
+      },
+      "passed": true
+    },
+    {
+      "name": "nx021-resume-batch-2_0_DC562E33-B54C-42BF-82FC-AAA637639A1F.json",
+      "path": "/private/tmp/next-nx021-finish-attachments/D1C488F8-9584-4F7D-82BB-A13119236235.json",
+      "sha256": "cf230504993f2adc4f906a4d910057bbfc6bfa08e6656f4da5740d8a0044f42c",
+      "record_count": 5,
+      "kind_counts": {
+        "task": 5
+      },
+      "passed": true
+    },
+    {
+      "name": "nx021-resume-batch-1_0_99C04183-FAA2-44C0-AFEB-AF6809423750.json",
+      "path": "/private/tmp/next-nx021-finish-attachments/D8AD97EA-2442-4BBC-9E36-051294F2A501.json",
+      "sha256": "0a1bac0d8f71dde8922762f12218e08c75ab2235af1429156e5b9693f0873016",
+      "record_count": 100,
+      "kind_counts": {
+        "task": 100
+      },
+      "passed": true
+    },
+    {
+      "name": "nx021-resume-batch-0_0_BC5F57FF-43DB-46E2-BE40-A549235C7BC9.json",
+      "path": "/private/tmp/next-nx021-finish-attachments/D7CE7931-499C-494A-AF96-C41329CA0BF6.json",
+      "sha256": "7092691938b356b479948dd5e191256bbf355631b08fc91e02811d8783cb9b79",
+      "record_count": 100,
+      "kind_counts": {
+        "task": 100
+      },
+      "passed": true
+    }
+  ],
+  "passed": true
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "local_path": "/private/tmp/next-nx021-ios-final/artifacts/ios-hosted.xcresult",
+    "tree_sha256": "3804ee203a1b98af804cc1012d8fce63e890836daff9c1091ae3b854072dcefa",
+    "files": 78,
+    "bytes": 347287,
+    "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+  },
+  {
+    "local_path": "/private/tmp/next-nx021-ios-final/artifacts/ios-ui.xcresult",
+    "tree_sha256": "daf9e3c7019c5b9d1f749415dadb0b047c8165a12cd8603fba33a92df60bcde5",
+    "files": 1362,
+    "bytes": 61115513,
+    "method": "SHA256(sorted relative path + NUL + size + NUL + file SHA256 + LF)"
+  }
+]
