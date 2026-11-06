@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 109,
+  "revision": 110,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -111,7 +111,8 @@
     "a5616e88-bebd-4190-8618-66f2ebd3db99",
     "64cd0c7d-f9cd-4160-a683-bf15f680ad5e",
     "a74f7809-559f-4dba-a104-60316cebcd9c",
-    "0fec968a-d67e-4e1f-a28f-ab9d60f7b607"
+    "0fec968a-d67e-4e1f-a28f-ab9d60f7b607",
+    "cd8a6c6d-6de0-4eb4-9c93-943cda167111"
   ],
   "tasks": {
     "NX-000": {
@@ -173,9 +174,9 @@
       "reviewer": null
     },
     "NX-004": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:gemini-flash-connectors-01",
-      "lease_until": "2026-11-06T07:48:31.160932Z",
+      "lease_until": "2026-11-06T07:48:39.304130Z",
       "branch": "gemini/nx-004-evidence-refinement",
       "next_action": "Address coordinator feedback: correct test receipt provenance and explicitly downgrade simulated/untested modes",
       "blocker": "",
@@ -183,7 +184,7 @@
         "https://github.com/HarshaMatta/projNext/pull/20",
         "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011"
       ],
-      "updated_at": "2026-11-06T03:48:31.160932Z",
+      "updated_at": "2026-11-06T03:48:39.304130Z",
       "reviewer": null
     },
     "NX-005": {
