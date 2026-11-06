@@ -269,3 +269,50 @@ private enum UIInjectedFailure: Error { case interrupted }
     var wrong = RepositoryState(binding: WorkspaceBinding(subject: UUID(), workspaceId: try uid("workspace-demo")))
     do { _ = try wrong.commitAction(next, operationId: op("wrong")); Issue.record("Expected binding mismatch") } catch RepositoryError.bindingMismatch {}
 }
+
+private func inboxImportBundle() throws -> LegacyImportBundle {
+    let job = try uid("inbox-import"), artifact = try ImportArtifact(id: uid("inbox-artifact"), relativePath: "General.tasks.md", bytes: Data("- [ ] Imported Inbox\n".utf8), observedModifiedAt: nil)
+    let data: JSONObject = ["title": .string("Imported Inbox"), "descriptionMarkdown": .string(""), "projectId": .null, "parentId": .null, "sortKey": .string("legacy"), "status": .string("open"), "completedAt": .null, "due": .null, "priority": .null, "estimateSeconds": .null, "spentSeconds": .null, "tags": .array([]), "links": .array([]), "recurrence": .null]
+    let record = try ImportEntity(entityType: .task, entityId: uid("inbox-imported-task"), data: data)
+    let evidence = try ImportRecordEvidence(importSessionId: job, sourceContainerId: uid("inbox-container"), sourceRecordId: uid("inbox-source"), entityId: record.entityId,
+        artifact: artifact, sourceLineNumber: 0, rawLine: "- [ ] Imported Inbox", originalStableId: nil, warnings: [])
+    return LegacyImportBundle(importSessionId: job, sourceContainerId: try uid("inbox-container"), workspaceId: try testBinding().workspaceId, sourceKey: "inbox-source-key", parserVersion: "test-1", artifacts: [artifact], records: [record], sourceEvidence: [evidence], exceptions: [])
+}
+@Test(arguments: [false, true]) func uiImportApplyRespectsStructuralScopesWithoutChangingJournal(sqlite: Bool) async throws {
+    try await withUIStore(sqlite) { repo, root in
+        let importer = try #require(repo as? any LegacyImportRepository), bundle = try inboxImportBundle()
+        let imported = try await importer.prepareImport(bundle)
+        let preview = try await repo.preview(.reorderSiblings(scope: TaskUIOrderingScope(projectId: nil, parentId: nil), orderedIds: [uid("inbox")]))
+        _ = try await repo.commit(preview, operationId: op("inbox-order"))
+        let before = try await repo.snapshot()
+        await uReject(.pendingMutationRequiresReconciliation) {
+            _ = try await importer.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: imported.previewSha256, observedManifestSha256: bundle.manifestSha256)
+        }
+        #expect(try await repo.snapshot() == before)
+        #expect(try await importer.inspectImport(bundle.importSessionId).first == imported)
+        if sqlite {
+            let db = try DatabaseQueue(path: root.appendingPathComponent("cache.sqlite").path)
+            try await db.read { (db: Database) throws -> Void in
+                #expect(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_identity WHERE id='inbox-imported-task'") == 0)
+                #expect(try Data.fetchOne(db, sql: "SELECT request_bytes FROM next_import_batch WHERE session_id='inbox-import'") == imported.batches[0].requestBytes)
+            }; try db.close()
+        }
+        _ = try await repo.cancel(op("inbox-order"))
+        _ = try await importer.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: imported.previewSha256, observedManifestSha256: bundle.manifestSha256)
+        for action in [TaskUIAction.deleteTask(taskId: try uid("inbox-imported-task")), .moveSubtree(taskId: try uid("a"), projectId: nil, parentId: try uid("inbox-imported-task"), orderedSiblingIds: [try uid("a")])] {
+            await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(action) }
+        }
+        await uReject(.pendingMutationRequiresReconciliation) { try await stage(repo, edit("child-import", mutation: "import-parent", fields: ["title": .string("Blocked"), "parentId": .string("inbox-imported-task")], creating: true)) }
+    }
+}
+
+@Test(arguments: [OutboxState.pending, .conflict, .permissionRequired]) func uiNormalOutboxStatesBlockStructuralPreview(state: OutboxState) async throws {
+    try await withUIStore(false) { repo, _ in
+        let request = try edit("a", mutation: "normal")
+        try await stage(repo, request)
+        if state != .pending { try await repo.transition(uid("entry-normal"), to: state, error: .object(["code": .string(state.rawValue)])) }
+        let before = try await repo.snapshot()
+        await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(rootReorder()) }
+        #expect(try await repo.snapshot() == before)
+    }
+}

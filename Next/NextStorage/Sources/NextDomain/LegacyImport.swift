@@ -343,6 +343,7 @@ package extension RepositoryState {
             guard !resuming, try observedManifest == journal.bundle.manifestSha256 else { throw LegacyImportError.staleSource }
         }
         let batch = journal.batches[journal.nextBatch]
+        try guardImportMembership(batch.request.records)
         for record in batch.request.records {
             let key = record.entityId.rawValue
             guard identities[key] == nil else { throw RepositoryError.identityCollision }
@@ -354,7 +355,7 @@ package extension RepositoryState {
         }
         try validateReferences()
         journal.nextBatch += 1; journal.status = journal.nextBatch == journal.batches.count ? .applied : .applying
-        imports[id.rawValue] = journal; invalidateUIActions(); return journal
+        imports[id.rawValue] = journal; return journal
     }
     mutating func rollbackImport(_ id: DomainID) throws -> LegacyImportJournal {
         guard var journal = imports[id.rawValue] else { throw LegacyImportError.sessionNotFound }

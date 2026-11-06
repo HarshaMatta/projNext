@@ -297,6 +297,21 @@ package extension RepositoryState {
             throw RepositoryError.pendingMutationRequiresReconciliation
         }
     }
+    func guardImportMembership(_ records: [ImportEntity]) throws {
+        var scopes: Set<TaskUIMembershipScope> = []
+        for record in records {
+            switch try record.content() {
+            case let .task(task):
+                scopes.insert(.siblings(TaskUIOrderingScope(projectId: task.projectId, parentId: task.parentId)))
+                if let project = task.projectId { scopes.insert(.projectTasks(project)) }
+            case let .session(session): scopes.insert(.taskSessions(session.taskId))
+            case .project: break
+            }
+        }
+        guard !uiActions.values.contains(where: { row in row.holdsGuards && row.group.preview.memberships.contains { scopes.contains($0.scope) } }) else {
+            throw RepositoryError.pendingMutationRequiresReconciliation
+        }
+    }
     func checkWriteGuard(_ guardValue: TaskUIWriteGuard, request: MutationRequest) throws {
         guard guardValue.entityId == request.entityId, guardValue.confirmedRevision == request.expectedRevision,
               let entity = entities[request.entityId.rawValue], entity.confirmedRevision == guardValue.confirmedRevision,
