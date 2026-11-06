@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 133,
+  "revision": 134,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -135,7 +135,8 @@
     "816fd6c9-548b-475a-974a-1a2f65c860a1",
     "3c55b1e2-fef9-4dd2-984d-2057abe69f0a",
     "9b3d00ee-36cd-4fc8-8201-860e567e6be0",
-    "4b6a0f1f-cc12-4854-b070-fd8298891293"
+    "4b6a0f1f-cc12-4854-b070-fd8298891293",
+    "feef4a07-e9ab-4571-bbbb-39ebd8e7f933"
   ],
   "tasks": {
     "NX-000": {
@@ -200,9 +201,9 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-004": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:HarshaMatta:gemini-nx004-evidence",
-      "lease_until": "2026-11-06T23:46:58.568365Z",
+      "lease_until": "2026-11-06T23:47:06.729084Z",
       "branch": "gemini/nx-004-evidence-refinement",
       "next_action": "Repair PR23 evidence using reviewer-supplied full SHAs and qualify unverified modes",
       "blocker": "",
@@ -212,7 +213,7 @@
         "https://github.com/HarshaMatta/projNext/pull/23",
         "https://github.com/HarshaMatta/projNext/pull/23#issuecomment-6676747789"
       ],
-      "updated_at": "2026-11-06T19:46:58.568365Z",
+      "updated_at": "2026-11-06T19:47:06.729084Z",
       "reviewer": null
     },
     "NX-005": {
