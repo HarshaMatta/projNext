@@ -1,0 +1,15 @@
+{
+  "id": "80289a52-2632-41f7-9a75-44915885505d",
+  "task": "NX-011",
+  "action": "review",
+  "actor": "HarshaMatta:backend-auth-worker-01",
+  "branch": null,
+  "next_action": "Reviewer: verify identity, provider policy, Apple OAuth evidence, and merge",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/52"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T18:00:56.551399Z",
+  "revision": 124
+}
