@@ -109,42 +109,53 @@ import XCTest
     func testImportPreviewPartialApplyTerminateResumeReconcileAndRollback() {
         let runID = "ui-import-" + UUID().uuidString
         var app = launch(runID, reset: true)
+        func waitForLabel(_ identifier: String, _ value: String, contains: Bool = false) {
+            let predicate = NSPredicate(format: contains ? "label CONTAINS %@" : "label == %@", value)
+            let expectation = XCTNSPredicateExpectation(predicate: predicate, object: app.staticTexts[identifier])
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 15), .completed,
+                           "Expected \(identifier): \(value); repository error: \(app.staticTexts["repository-error"].exists ? app.staticTexts["repository-error"].label : "none")")
+        }
+        func progress(_ value: String) { waitForLabel("import-progress", value) }
+        func tapAction(_ identifier: String) {
+            let button = app.buttons[identifier]
+            let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: button)
+            XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 15), .completed,
+                           "Expected actionable \(identifier); repository error: \(app.staticTexts["repository-error"].exists ? app.staticTexts["repository-error"].label : "none")")
+            button.tap()
+        }
         func applyNext() {
-            XCTAssertTrue(app.buttons["import-confirm"].isHittable)
-            app.buttons["import-confirm"].tap()
-            XCTAssertEqual(app.staticTexts["import-confirmation"].label, "Exact preview confirmed")
-            XCTAssertTrue(app.buttons["import-apply"].isEnabled)
-            XCTAssertTrue(app.buttons["import-apply"].isHittable)
-            app.buttons["import-apply"].tap()
+            tapAction("import-confirm")
+            waitForLabel("import-confirmation", "Exact preview confirmed")
+            tapAction("import-apply")
         }
         section("Import", app: app)
         app.buttons["import-preview-resume"].tap()
         XCTAssertTrue(app.staticTexts["import-counts"].waitForExistence(timeout: 15))
-        XCTAssertEqual(app.staticTexts["import-counts"].label, "205 tasks · 0 projects · 0 unresolved sessions")
-        XCTAssertEqual(app.staticTexts["import-progress"].label, "prepared · 0/3 batches · 0 applied entities")
+        waitForLabel("import-counts", "205 tasks · 0 projects · 0 unresolved sessions")
+        progress("prepared · 0/3 batches · 0 applied entities")
         let sourceHash = app.staticTexts["import-source-hash"].label
         XCTAssertFalse(app.buttons["import-apply"].isEnabled)
         screenshot("import-preview-no-live-entities")
         applyNext()
-        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 1/3 batches · 100 applied entities")
+        progress("applying · 1/3 batches · 100 applied entities")
         screenshot("import-partial")
         app.terminate()
         app = launch(runID, reset: false)
         section("Import", app: app)
         XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
-        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 1/3 batches · 100 applied entities")
+        progress("applying · 1/3 batches · 100 applied entities")
         XCTAssertFalse(app.buttons["import-apply"].isEnabled)
         applyNext()
-        XCTAssertEqual(app.staticTexts["import-progress"].label, "applying · 2/3 batches · 200 applied entities")
-        XCTAssertTrue(app.buttons["import-apply"].isEnabled); app.buttons["import-apply"].tap()
-        XCTAssertEqual(app.staticTexts["import-progress"].label, "applied · 3/3 batches · 205 applied entities")
-        app.buttons["import-reconcile"].tap()
-        XCTAssertTrue(app.staticTexts["import-reconciliation"].label.contains("Source unchanged · imported 205/205 · tasks 205/205 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved"))
+        progress("applying · 2/3 batches · 200 applied entities")
+        tapAction("import-apply")
+        progress("applied · 3/3 batches · 205 applied entities")
+        tapAction("import-reconcile")
+        waitForLabel("import-reconciliation", "Source unchanged · imported 205/205 · tasks 205/205 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved", contains: true)
         screenshot("import-resumed-reconciled")
-        app.buttons["import-rollback"].tap()
-        XCTAssertEqual(app.staticTexts["import-progress"].label, "rolled_back · 3/3 batches · 205 applied entities")
-        app.buttons["import-reconcile"].tap()
-        XCTAssertTrue(app.staticTexts["import-reconciliation"].label.contains("Source unchanged · imported 0/0 · tasks 0/0 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved"))
+        tapAction("import-rollback")
+        progress("rolled_back · 3/3 batches · 205 applied entities")
+        tapAction("import-reconcile")
+        waitForLabel("import-reconciliation", "Source unchanged · imported 0/0 · tasks 0/0 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved", contains: true)
         XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
         screenshot("import-rolled-back")
         section("Tasks", app: app)

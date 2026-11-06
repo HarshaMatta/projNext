@@ -78,9 +78,12 @@ import NextStorage
         try await memory.close()
     }
     func testRemapBeforeHierarchyDuplicateParentsCRLFAndRootIndependentManifest() async throws {
-        let raw = "- [ ] Parent <!-- id: duplicate -->\r\n    - [ ] Child <!-- id: duplicate -->\r\n- [ ] Other <!-- id: duplicate -->\r\n"
+        let raw = "- [ ] Parent <!-- id: 22222222-2222-2222-2222-222222222222 -->\r\n    - [ ] Child <!-- id: 22222222-2222-2222-2222-222222222222 -->\r\n- [ ] Other <!-- id: 22222222-2222-2222-2222-222222222222 -->\r\n"
         let artifact = ImportArtifact(id: ImportEncoding.freshID(), relativePath: "General.tasks.md", bytes: Data(raw.utf8), observedModifiedAt: nil)
         let bundle = try LegacyVaultImportAdapter.map(artifacts: [artifact], sourceKey: "crlf", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+        XCTAssertEqual(bundle.sourceEvidence.count, 3)
+        XCTAssertTrue(bundle.sourceEvidence.allSatisfy { $0.originalStableId == "22222222-2222-2222-2222-222222222222" })
+        XCTAssertEqual(Set(bundle.sourceEvidence.map(\.entityId)).count, 3)
         let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
         let preview = try await repository.prepareImport(bundle)
         _ = try await repository.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256)
