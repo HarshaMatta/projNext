@@ -250,6 +250,10 @@ package extension RepositoryState {
             guard existing.group.preview == preview else { throw RepositoryError.payloadMismatch }; return existing
         }
         guard preview.binding == binding else { throw RepositoryError.bindingMismatch }
+        guard preview.guards.allSatisfy({ capture in
+            guard let entity = entities[capture.entityId.rawValue] else { return false }
+            return !entity.isDeleted && entity.confirmedRevision == capture.confirmedRevision && entity.localVersion == capture.localVersion
+        }), preview.memberships.allSatisfy({ membership($0.scope) == $0.memberIds }) else { throw RepositoryError.revisionConflict }
         guard try previewAction(preview.action) == preview else { throw RepositoryError.revisionConflict }
         let bytes = try ImportEncoding.canonical(preview)
         let group = LocalTaskActionGroup(operationId: operationId, preview: preview, payloadBytes: bytes, localConfirmationHash: ImportEncoding.sha256(bytes))

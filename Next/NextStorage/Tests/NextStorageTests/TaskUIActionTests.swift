@@ -299,15 +299,15 @@ private func inboxImportBundle() throws -> LegacyImportBundle {
         }
         _ = try await repo.cancel(op("inbox-order"))
         _ = try await importer.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: imported.previewSha256, observedManifestSha256: bundle.manifestSha256)
-        for action in [TaskUIAction.deleteTask(taskId: try uid("inbox-imported-task")), .moveSubtree(taskId: try uid("a"), projectId: nil, parentId: try uid("inbox-imported-task"), orderedSiblingIds: [try uid("a")])] {
+        for action in [TaskUIAction.deleteTask(taskId: try uid("inbox-imported-task")), .moveSubtree(taskId: try uid("inbox"), projectId: nil, parentId: try uid("inbox-imported-task"), orderedSiblingIds: [try uid("inbox")])] {
             await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(action) }
         }
         await uReject(.pendingMutationRequiresReconciliation) { try await stage(repo, edit("child-import", mutation: "import-parent", fields: ["title": .string("Blocked"), "parentId": .string("inbox-imported-task")], creating: true)) }
     }
 }
 
-@Test(arguments: [OutboxState.pending, .conflict, .permissionRequired]) func uiNormalOutboxStatesBlockStructuralPreview(state: OutboxState) async throws {
-    try await withUIStore(false) { repo, _ in
+@Test(arguments: [false, true], [OutboxState.pending, .inFlight, .conflict, .permissionRequired]) func uiNormalOutboxStatesBlockStructuralPreview(sqlite: Bool, state: OutboxState) async throws {
+    try await withUIStore(sqlite) { repo, _ in
         let request = try edit("a", mutation: "normal")
         try await stage(repo, request)
         if state != .pending { try await repo.transition(uid("entry-normal"), to: state, error: .object(["code": .string(state.rawValue)])) }
