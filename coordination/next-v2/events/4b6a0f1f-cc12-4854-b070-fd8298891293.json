@@ -1,0 +1,13 @@
+{
+  "id": "4b6a0f1f-cc12-4854-b070-fd8298891293",
+  "task": "NX-004",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx004-evidence",
+  "branch": "gemini/nx-004-evidence-refinement",
+  "next_action": "Repair PR23 evidence using reviewer-supplied full SHAs and qualify unverified modes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T19:46:58.568365Z",
+  "revision": 133
+}
