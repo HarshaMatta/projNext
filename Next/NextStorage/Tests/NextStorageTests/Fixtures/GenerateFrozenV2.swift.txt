@@ -1,0 +1,13 @@
+import Foundation
+import Testing
+import NextDomain
+import NextStorage
+@Test func generateNX021FrozenV2() async throws {
+    let destination = URL(fileURLWithPath: "/private/tmp/next-nx021-frozen-v2/generated.sqlite")
+    let source = try #require(Bundle.module.url(forResource: "next-storage-v1", withExtension: "sqlite", subdirectory: "Fixtures"))
+    try FileManager.default.copyItem(at: source, to: destination)
+    let binding = WorkspaceBinding(subject: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!, workspaceId: try DomainID("workspace-demo"))
+    let repository = try SQLiteRepository(databaseURL: destination, binding: binding)
+    #expect(try await repository.snapshot().outbox.count == 3)
+    try await repository.close()
+}

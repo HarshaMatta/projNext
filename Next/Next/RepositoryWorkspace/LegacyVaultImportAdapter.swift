@@ -20,10 +20,9 @@ nonisolated enum LegacyVaultImportAdapter {
         let artifactByPath = Dictionary(uniqueKeysWithValues: artifacts.map { ($0.relativePath, $0) })
         var texts: [String: String] = [:]
         for artifact in artifacts {
-            guard let text = String(data: artifact.bytes, encoding: .utf8) else { throw LegacyImportError.invalidBundle("non-UTF8 input: " + artifact.relativePath) }
-            texts[artifact.relativePath] = text
+            texts[artifact.relativePath] = String(data: artifact.bytes, encoding: .utf8)
         }
-        func omit(_ artifact: ImportArtifact, _ line: Int, _ raw: String, _ reason: ImportException.Reason, _ explanation: String) {
+        func omit(_ artifact: ImportArtifact, _ line: Int?, _ raw: String?, _ reason: ImportException.Reason, _ explanation: String) {
             let id = ImportEncoding.freshID()
             exceptions.append(ImportException(sourceRecordId: id, rawArtifactRef: artifact.id, reason: reason))
             excluded.append(ImportExcludedSource(sourceRecordId: id, rawArtifactRef: artifact.id, sourceLineNumber: line, rawLine: raw, explanation: explanation))
@@ -47,13 +46,14 @@ nonisolated enum LegacyVaultImportAdapter {
             let note = artifactByPath[notePath], ledger = artifactByPath[ledgerPath]
             guard let artifact = note ?? ledger else { continue }
             let id = ImportEncoding.freshID(); projectIds[name] = id
+            guard let artifactText = texts[artifact.relativePath] else { throw LegacyImportError.invalidBundle("undecodable project source: " + artifact.relativePath) }
             let text = note.flatMap { texts[$0.relativePath] } ?? ""
             let palette = frontmatter.colorValue(from: text)
             records.append(try ImportEntity(entityType: .project, entityId: id,
                 data: ["title": .string(name), "notesMarkdown": .string(text), "palette": palette.map(JSONValue.string) ?? .null]))
             var warnings = frontmatter.allValues(from: text).sorted { $0.key < $1.key }.map { "frontmatter: \($0.key)=\($0.value)" }
             if note == nil { warnings.append("missing_project: title recovered from ledger filename; no title merge") }
-            let entry = source(id, artifact, 0, texts[artifact.relativePath]!.components(separatedBy: "\n")[0], nil, warnings)
+            let entry = source(id, artifact, 0, artifactText.components(separatedBy: "\n")[0], nil, warnings)
             evidence.append(entry)
             if note == nil { exceptions.append(ImportException(sourceRecordId: entry.sourceRecordId, rawArtifactRef: artifact.id, reason: .missingProject)) }
         }
@@ -63,7 +63,13 @@ nonisolated enum LegacyVaultImportAdapter {
             let ledger = path == "General.tasks.md" || (path.hasPrefix("01_Projects/") && path.split(separator: "/").count == 2 && path.hasSuffix(".tasks.md"))
             let project = path == "General.tasks.md" ? "General" : routeName(path)
             let isNote = projectPaths.contains(path) && !path.hasSuffix(".tasks.md")
-            for (line, raw) in texts[path]!.components(separatedBy: "\n").enumerated() where !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard let text = texts[path] else {
+                if ledger || isNote { throw LegacyImportError.invalidBundle("undecodable ledger/note: " + path) }
+                let interrupted = path.hasSuffix(".tmp") || path.lowercased().contains("journal")
+                omit(artifact, nil, nil, interrupted ? .interruptedWrite : .unparsed, "Opaque binary artifact retained byte-for-byte; no text interpretation")
+                continue
+            }
+            for (line, raw) in text.components(separatedBy: "\n").enumerated() where !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 if ledger {
                     if let task = parser.parseTaskLine(rawLine: raw, fileURL: URL(fileURLWithPath: "/legacy-source/" + path), lineNumber: line,
                         fileModificationDate: artifact.observedModifiedAt?.date, projectTitle: project, isGeneralTask: path == "General.tasks.md") {

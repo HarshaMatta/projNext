@@ -1,0 +1,11 @@
+{
+  "source_commit": "bfa9b04212cafb57b1c8cc47d1e33baa308d02f4",
+  "source_package_tree": "2f221686f29e50dce875b21fb66677c14cd559bc",
+  "fixture_sha256": "7914f6e8926b1e6f6d8123f1e562b8a49d67bd2e7efc3347fc547cff78ed69c7",
+  "generator_sha256": "48230f6065e995f65514748c26cca141224fcdd9faadb85850354492b791ac96",
+  "frozen_v1_sha256_unchanged": "2a98b19a8577c57e92cf317b9a78d87093d156c108a64b073be9a8ec5b70d39f",
+  "generation": "Exact historical package extracted with git archive bfa9b04 Next/NextStorage; added only GenerateFrozenV2 test. Historical SQLiteRepository opens untouched frozen v1 copy and migrates through v2; no table/marker removal. Synthetic workspace-demo account only.",
+  "command": "swift test --package-path /private/tmp/next-nx021-frozen-v2/Next/NextStorage --scratch-path /private/tmp/next-nx021-frozen-v2/build --filter generateNX021FrozenV2",
+  "generator_log_sha256": "c186ec6ba319dd4f48dcd14528416c22cde39b62acedb3f80fcce6363b6f5447",
+  "passed_tests": 1
+}

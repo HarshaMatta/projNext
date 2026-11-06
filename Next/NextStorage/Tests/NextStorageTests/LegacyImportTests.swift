@@ -219,11 +219,60 @@ private enum ImportInjectedFailure: Error { case interrupted }
     }
     let repository = try SQLiteRepository(databaseURL: url, binding: importBinding())
     let original = try await repository.snapshot()
-    _ = try await repository.prepareImport(importBundle(tasks: 3))
+    let preview = try await repository.prepareImport(importBundle(tasks: 3))
     #expect(try await repository.snapshot() == original)
     try await inspector.read { (db: Database) throws -> Void in
         #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
         #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3"])
     }
+    _ = try await repository.applyNextImportBatch(preview.bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: preview.bundle.manifestSha256)
+    try await inspector.read { (db: Database) throws -> Void in
+        #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
+    }
+    _ = try await repository.rollbackImport(preview.bundle.importSessionId)
+    #expect(try await repository.snapshot() == original)
+    try await inspector.read { (db: Database) throws -> Void in
+        #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
+    }
     try await repository.close(); try inspector.close()
+}
+
+@Test func frozenImportSchemaExamplesRoundTripAsExactCanonicalObjects() throws {
+    let url = try #require(Bundle.module.url(forResource: "legacy-import-canonical-examples", withExtension: "json", subdirectory: "Fixtures"))
+    let data = try Data(contentsOf: url)
+    let examples = try JSONDecoder().decode([LegacyImportRequest].self, from: data)
+    let original = try JSONDecoder().decode([JSONValue].self, from: data)
+    #expect(examples.count == 2)
+    for (example, json) in zip(examples, original) {
+        #expect(try JSONDecoder().decode(JSONValue.self, from: ImportEncoding.canonical(example)) == json)
+        for record in example.records { _ = try record.content() }
+    }
+}
+
+@Test func reconciliationRejectsSameCountIdentityKindContentProvenanceAndBaselineMismatches() throws {
+    let bundle = try importBundle(tasks: 3)
+    var initial = RepositoryState(binding: try importBinding())
+    let request = try MutationRequest(mutationId: DomainID("existing-mutation"), workspaceId: bundle.workspaceId, entityId: DomainID("existing-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Preexisting")])
+    _ = try initial.stage(request, entryId: DomainID("existing-entry"), createdAt: Instant("2026-11-05T00:00:00Z"))
+    let preview = try initial.prepareImport(bundle)
+    let applied = try initial.applyImport(bundle.importSessionId, approvedHash: preview.previewSha256, observedManifest: bundle.manifestSha256)
+    #expect(try applied.reconcile(initial.snapshot).contains("tasks 3/3 · projects 1/1 · sessions 1/1"))
+    for scenario in 0..<5 {
+        var state = initial
+        let key = "import-task-0", entity = state.entities[key]!
+        switch scenario {
+        case 0:
+            state.entities.removeValue(forKey: key)
+            let moved = try DomainID("wrong-identity")
+            state.entities[moved.rawValue] = CachedEntity(id: moved, workspaceId: entity.workspaceId, kind: entity.kind, confirmed: nil, draft: entity.draft, localVersion: 1, importProvenance: entity.importProvenance)
+        case 1:
+            state.entities[key] = CachedEntity(id: entity.id, workspaceId: entity.workspaceId, kind: .project, confirmed: nil,
+                draft: .project(try ProjectContent(json: ["title": .string("Wrong kind"), "notesMarkdown": .string(""), "palette": .null])), localVersion: 1, importProvenance: entity.importProvenance)
+        case 2: state.entities[key]!.draft = .task(try TaskContent(json: importTask("Changed")))
+        case 3: state.entities[key]!.importProvenance = LocalImportProvenance(importSessionId: bundle.importSessionId, sourceRecordId: try DomainID("wrong-source"), batchOrdinal: 0)
+        default: state.entities["existing-task"]!.localVersion += 1
+        }
+        do { _ = try applied.reconcile(state.snapshot); Issue.record("Expected mismatch in scenario \(scenario)") }
+        catch LegacyImportError.invalidBundle {}
+    }
 }

@@ -12,7 +12,11 @@ import NextDomain
     @Published private(set) var requiresReload = false
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
-    init(repository: any TaskRepository) { self.repository = repository }
+    @Published private(set) var importSourceWarning: String?
+    private let importSourceRoot: ((LegacyImportJournal) throws -> URL)?
+    init(repository: any TaskRepository, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+        self.repository = repository; self.importSourceRoot = importSourceRoot
+    }
 
     var tasks: [TaskProjection] { snapshot?.taskProjections ?? [] }
     var projects: [CachedEntity] {
@@ -37,6 +41,9 @@ import NextDomain
         do { snapshot = try await repository.snapshot()
             if let importer = repository as? any LegacyImportRepository {
                 importJournal = try await importer.inspectImport(nil).first
+                #if DEBUG
+                checkImportSource()
+                #endif
             }
             errorMessage = nil; requiresReload = false }
         catch { errorMessage = String(describing: error) }
@@ -48,6 +55,19 @@ import NextDomain
         }
         return root.appendingPathComponent(resumeFixture ? "resume" : "baseline", isDirectory: true)
     }
+    private func sourceRoot(_ journal: LegacyImportJournal) throws -> URL {
+        if let importSourceRoot { return try importSourceRoot(journal) }
+        return try Self.bundledImportRoot(resumeFixture: journal.bundle.sourceKey == "bundled-resume-v1")
+    }
+    private func checkImportSource() {
+        guard let journal = importJournal else { importSourceWarning = nil; return }
+        do {
+            let observed = try LegacyVaultImportAdapter.manifest(rootURL: sourceRoot(journal))
+            importSourceWarning = observed == (try journal.bundle.manifestSha256) ? nil : "Source changed. Resume uses the approved archived bytes; current changes are excluded."
+        } catch {
+            importSourceWarning = "Source unavailable. Resume uses the approved archived bytes: \(error)"
+        }
+    }
     func previewBundledImport(resumeFixture: Bool = false) async {
         await perform {
             guard let importer = self.repository as? any LegacyImportRepository, let snapshot = self.snapshot else { throw RepositoryError.missingReference }
@@ -55,17 +75,19 @@ import NextDomain
             let bundle = try LegacyVaultImportAdapter.capture(rootURL: root, sourceKey: resumeFixture ? "bundled-resume-v1" : "bundled-baseline-v1", workspaceId: snapshot.binding.workspaceId)
             self.importJournal = try await importer.prepareImport(bundle)
             self.importReconciliation = nil
+            self.checkImportSource()
         }
     }
     func applyImport(approvedHash: String) async {
         await perform {
             guard let importer = self.repository as? any LegacyImportRepository, let journal = self.importJournal else { throw RepositoryError.missingReference }
             if journal.nextBatch == 0 {
-                let root = try Self.bundledImportRoot(resumeFixture: journal.bundle.sourceKey == "bundled-resume-v1")
+                let root = try self.sourceRoot(journal)
                 let observed = try LegacyVaultImportAdapter.manifest(rootURL: root)
                 self.importJournal = try await importer.applyNextImportBatch(journal.bundle.importSessionId,
                     approvedPreviewSha256: approvedHash, observedManifestSha256: observed)
             } else {
+                self.checkImportSource()
                 self.importJournal = try await importer.resumeImport(journal.bundle.importSessionId, approvedPreviewSha256: approvedHash)
             }
         }
@@ -79,15 +101,11 @@ import NextDomain
     func reconcileImport() async {
         await perform {
             guard let journal = self.importJournal else { throw RepositoryError.missingReference }
-            let root = try Self.bundledImportRoot(resumeFixture: journal.bundle.sourceKey == "bundled-resume-v1")
+            let root = try self.sourceRoot(journal)
             let observed = try LegacyVaultImportAdapter.manifest(rootURL: root)
             let saved = try await self.repository.snapshot()
-            let imported = saved.entities.filter { $0.importProvenance?.importSessionId == journal.bundle.importSessionId }
-            let expected = journal.status == .rolledBack ? 0 : journal.appliedEntityCount
-            guard Set(imported.map(\.id)).count == imported.count, imported.count == expected else {
-                throw LegacyImportError.invalidBundle("reconciliation counts")
-            }
-            self.importReconciliation = "Source \(observed == (try journal.bundle.manifestSha256) ? "unchanged" : "changed; archived source retained") · imported \(imported.count)/\(expected) · no duplicate identities · normal outbox \(saved.outbox.count)"
+            let reconciliation = try journal.reconcile(saved)
+            self.importReconciliation = "Source \(observed == (try journal.bundle.manifestSha256) ? "unchanged" : "changed; archived source retained") · \(reconciliation)"
         }
     }
     #endif

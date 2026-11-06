@@ -38,7 +38,8 @@ public enum ReadOnlyLegacySource {
             guard values.isRegularFile == true else { throw LegacyImportError.invalidBundle("non-regular source") }
             let relative = String(url.path.dropFirst(root.path.count + 1))
             let bytes = try Data(contentsOf: url)
-            let modified = try values.contentModificationDate.map { try Instant($0.ISO8601Format(.iso8601(timeZone: .gmt, includingFractionalSeconds: true))) }
+            let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let modified = try values.contentModificationDate.map { try Instant(formatter.string(from: $0)) }
             artifacts.append(ImportArtifact(id: ImportEncoding.freshID(), relativePath: relative, bytes: bytes, observedModifiedAt: modified))
         }
         if let traversalError { throw traversalError }

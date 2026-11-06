@@ -145,6 +145,9 @@ struct RepositoryWorkspaceView: View {
                     }
                     Button("Reconcile counts and source hashes") { Task { await model.reconcileImport() } }
                         .accessibilityIdentifier("import-reconcile")
+                    if let warning = model.importSourceWarning {
+                        Text(warning).accessibilityIdentifier("import-source-warning")
+                    }
                     if let reconciliation = model.importReconciliation {
                         Text(reconciliation).accessibilityIdentifier("import-reconciliation")
                     }
@@ -155,7 +158,7 @@ struct RepositoryWorkspaceView: View {
                             Text("\(evidence.sourceRelativePath):\(evidence.sourceLineNumber) · \(evidence.warnings.joined(separator: "; "))").font(.caption)
                         }
                         ForEach(journal.bundle.excludedSources, id: \.sourceRecordId) { excluded in
-                            Text("\(excluded.explanation) · line \(excluded.sourceLineNumber): \(excluded.rawLine)").font(.caption)
+                            Text("\(excluded.explanation) · \(excluded.sourceLineNumber.map { "line \($0)" } ?? "whole artifact"): \(excluded.rawLine ?? "opaque bytes retained")").font(.caption)
                         }
                     }
                 }

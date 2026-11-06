@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NX-020 synthetic-only runtime proof. All native commands run serially.
+"""NX-020/NX-021 synthetic-only runtime proof. All native commands run serially.
 
 Requires a clean committed checkout, Xcode 27.1 (27A9275), and iOS 26.5.
 Creates and deletes its own unique simulator; never uses an existing device.
@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--ios-derived-data', type=Path, help='Optional task-owned cache outside checkout; serialize all uses')
+    parser.add_argument('--storage-scratch-path', type=Path, help='Optional task-owned storage cache outside checkout; serialize all uses')
     parser.add_argument('--checks', nargs='+', choices=CHECKS, default=CHECKS)
     parser.add_argument('--timeout-seconds', type=int, default=1200)
     args = parser.parse_args()
@@ -42,10 +43,13 @@ def main():
     ios_derived_data = args.ios_derived_data.expanduser().resolve() if args.ios_derived_data else output / 'build/ios'
     if ios_derived_data == ROOT or ROOT in ios_derived_data.parents:
         parser.error('Derived data must be outside the checkout')
+    storage_scratch_path = args.storage_scratch_path.expanduser().resolve() if args.storage_scratch_path else output / 'build/storage'
+    if storage_scratch_path == ROOT or ROOT in storage_scratch_path.parents:
+        parser.error('Storage scratch path must be outside the checkout')
     artifacts = output / 'artifacts'; artifacts.mkdir()
     report_path = artifacts / 'report.json'
     report = {'started': datetime.now(timezone.utc).isoformat(), 'selected_checks': args.checks,
-              'results': [], 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository only; no vault import, server sync, or full V2 UI claim.'}
+              'results': [], 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
     device = None
     def recorded(command, name, timeout=None):
         result = run_logged(command, artifacts / (name + '.log'), timeout or args.timeout_seconds)
@@ -89,7 +93,7 @@ def main():
                 result['passed'] = result['passed'] and bundle.exists()
             elif check == 'storage':
                 result = recorded(['swift', 'test', '--package-path', str(ROOT / 'Next/NextStorage'),
-                                   '--scratch-path', str(output / 'build/storage')], check)
+                                   '--scratch-path', str(storage_scratch_path)], check)
                 import re
                 matches = re.findall(r'Test run with (\d+) tests? (?:in .*? )?passed', Path(result['log']).read_text(errors='replace'))
                 result['passed_tests'] = int(matches[-1]) if matches else 0

@@ -1,6 +1,6 @@
 import Foundation
 
-package struct StoredOutbox: Codable, Sendable {
+package struct StoredOutbox: Equatable, Codable, Sendable {
     package var item: OutboxItem
     package let affectedIds: Set<String>
     package let order: Int64

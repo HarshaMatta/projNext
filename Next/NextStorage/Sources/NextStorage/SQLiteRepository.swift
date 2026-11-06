@@ -273,7 +273,7 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository {
         for row in state.outbox.values.sorted(by: { $0.order < $1.order }) {
             let id = row.item.clientEntryId.rawValue
             let current = try Data.fetchOne(db, sql: "SELECT payload FROM next_outbox WHERE entry_id = ?", arguments: [id])
-            if let current, try encoder.encode(JSONDecoder().decode(StoredOutbox.self, from: current)) == encoder.encode(row) { continue }
+            if let current, try JSONDecoder().decode(StoredOutbox.self, from: current) == row { continue }
             try db.execute(sql: "DELETE FROM next_outbox WHERE entry_id = ?", arguments: [id])
             try db.execute(sql: "INSERT INTO next_outbox(entry_id, mutation_id, ordinal, state, attempts, payload) VALUES(?, ?, ?, ?, ?, ?)",
                 arguments: [id, row.item.request.mutationId.rawValue, row.order, row.item.state.rawValue, row.item.attempts, try encoder.encode(row)])

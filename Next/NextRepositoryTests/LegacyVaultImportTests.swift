@@ -103,7 +103,7 @@ import NextStorage
         await reopened.applyImport(approvedHash: preview.previewSha256)
         XCTAssertEqual(reopened.importJournal?.status, .applied)
         await reopened.reconcileImport()
-        XCTAssertTrue(try XCTUnwrap(reopened.importReconciliation).contains("Source unchanged · imported 205/205 · no duplicate identities"))
+        XCTAssertTrue(try XCTUnwrap(reopened.importReconciliation).contains("Source unchanged · imported 205/205 · tasks 205/205 · projects 0/0 · sessions 0/0"))
         await reopened.rollbackImport()
         let afterRollback = try await resumed.snapshot()
         XCTAssertEqual(afterRollback, original)
@@ -113,4 +113,88 @@ import NextStorage
         let root = try SyntheticWorkspaceConfiguration(runID: config.runID, reset: false).prepareRunRoot()
         try FileManager.default.removeItem(at: root)
     }
+    func testOpaqueUnknownBinaryPreservedButUndecodableLedgerBlocks() async throws {
+        let text = ImportArtifact(id: ImportEncoding.freshID(), relativePath: "General.tasks.md", bytes: Data("- [ ] Valid task\n".utf8), observedModifiedAt: nil)
+        let opaque = ImportArtifact(id: ImportEncoding.freshID(), relativePath: ".DS_Store", bytes: Data([0xff, 0x00, 0x81]), observedModifiedAt: nil)
+        let interrupted = ImportArtifact(id: ImportEncoding.freshID(), relativePath: "write-journal.tmp", bytes: Data([0xff, 0xfe]), observedModifiedAt: nil)
+        let bundle = try LegacyVaultImportAdapter.map(artifacts: [text, opaque, interrupted], sourceKey: "opaque", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+        XCTAssertEqual(bundle.records.count, 1)
+        XCTAssertEqual(bundle.artifacts[1].bytes, opaque.bytes)
+        XCTAssertEqual(bundle.excludedSources.filter { $0.rawLine == nil && $0.sourceLineNumber == nil }.count, 2)
+        let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        _ = try await repository.prepareImport(bundle)
+        let bad = ImportArtifact(id: ImportEncoding.freshID(), relativePath: "General.tasks.md", bytes: opaque.bytes, observedModifiedAt: nil)
+        XCTAssertThrowsError(try LegacyVaultImportAdapter.map(artifacts: [bad], sourceKey: "bad", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId))
+    }
+    func testRefreshAndResumeWarnAutomaticallyAndRetainArchivedPayload() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("nx021-source-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("General.tasks.md")
+        try Data((0..<205).map { "- [ ] Source task \($0)" }.joined(separator: "\n").utf8).write(to: source)
+        let bundle = try LegacyVaultImportAdapter.capture(rootURL: root, sourceKey: "temporary-synthetic", workspaceId: SyntheticWorkspaceSeed.binding.workspaceId)
+        let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let preview = try await repository.prepareImport(bundle)
+        _ = try await repository.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256)
+        try Data("- [ ] Later source change".utf8).write(to: source)
+        let model = RepositoryWorkspaceModel(repository: repository, importSourceRoot: { _ in root })
+        await model.refresh()
+        XCTAssertTrue(try XCTUnwrap(model.importSourceWarning).contains("Source changed"))
+        await model.applyImport(approvedHash: preview.previewSha256)
+        XCTAssertEqual(model.importJournal?.nextBatch, 2)
+        XCTAssertEqual(model.importJournal?.batches, preview.batches)
+        XCTAssertFalse(model.tasks.contains { $0.content.title == "Later source change" })
+        try FileManager.default.removeItem(at: source)
+        await model.applyImport(approvedHash: preview.previewSha256)
+        // An empty directory is a changed source; a missing root is unavailable.
+        try FileManager.default.removeItem(at: root)
+        let relaunched = RepositoryWorkspaceModel(repository: repository, importSourceRoot: { _ in root })
+        await relaunched.refresh()
+        XCTAssertTrue(try XCTUnwrap(relaunched.importSourceWarning).contains("Source unavailable"))
+        XCTAssertEqual(relaunched.importJournal?.status, .applied)
+        XCTAssertEqual(relaunched.importJournal?.batches, preview.batches)
+    }
+
+    func testImportCommitThenRefreshFailureRequiresReloadAndDoesNotReplayIdentityCreation() async throws {
+        let base = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let repository = ImportRefreshFailureRepository(base: base)
+        let model = RepositoryWorkspaceModel(repository: repository)
+        await model.refresh(); await model.previewBundledImport(resumeFixture: true)
+        let preview = try XCTUnwrap(model.importJournal)
+        await model.applyImport(approvedHash: preview.previewSha256)
+        XCTAssertTrue(model.requiresReload)
+        XCTAssertEqual(model.importJournal?.nextBatch, 1)
+        await model.applyImport(approvedHash: preview.previewSha256)
+        let saved = try await base.snapshot()
+        XCTAssertEqual(saved.entities.count, 100)
+        await model.refresh()
+        XCTAssertFalse(model.requiresReload)
+        XCTAssertEqual(model.importJournal?.nextBatch, 1)
+        await model.applyImport(approvedHash: preview.previewSha256)
+        let resumed = try await base.snapshot()
+        XCTAssertEqual(resumed.entities.count, 200)
+        XCTAssertEqual(Set(resumed.entities.map(\.id)).count, 200)
+    }
+
+}
+
+private actor ImportRefreshFailureRepository: TaskRepository, LegacyImportRepository {
+    let base: InMemoryRepository
+    var failNextSnapshot = false
+    init(base: InMemoryRepository) { self.base = base }
+    func snapshot() async throws -> RepositorySnapshot {
+        if failNextSnapshot { failNextSnapshot = false; throw RepositoryError.invalidValue("injected refresh failure") }
+        return await base.snapshot()
+    }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem { try await base.stage(request, entryId: entryId, createdAt: createdAt) }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+    func prepareImport(_ bundle: LegacyImportBundle) async throws -> LegacyImportJournal { try await base.prepareImport(bundle) }
+    func inspectImport(_ sessionId: DomainID?) async throws -> [LegacyImportJournal] { try await base.inspectImport(sessionId) }
+    func applyNextImportBatch(_ sessionId: DomainID, approvedPreviewSha256: String, observedManifestSha256: String?) async throws -> LegacyImportJournal {
+        let saved = try await base.applyNextImportBatch(sessionId, approvedPreviewSha256: approvedPreviewSha256, observedManifestSha256: observedManifestSha256)
+        failNextSnapshot = true; return saved
+    }
+    func resumeImport(_ sessionId: DomainID, approvedPreviewSha256: String) async throws -> LegacyImportJournal { try await base.resumeImport(sessionId, approvedPreviewSha256: approvedPreviewSha256) }
+    func rollbackImport(_ sessionId: DomainID) async throws -> LegacyImportJournal { try await base.rollbackImport(sessionId) }
 }

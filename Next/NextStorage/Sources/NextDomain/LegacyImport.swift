@@ -112,8 +112,9 @@ public struct ImportException: Equatable, Codable, Sendable {
 
 public struct ImportExcludedSource: Equatable, Codable, Sendable {
     public let sourceRecordId: DomainID, rawArtifactRef: DomainID
-    public let sourceLineNumber: Int, rawLine: String, explanation: String
-    public init(sourceRecordId: DomainID, rawArtifactRef: DomainID, sourceLineNumber: Int, rawLine: String, explanation: String) {
+    public let sourceLineNumber: Int?
+    public let rawLine: String?, explanation: String
+    public init(sourceRecordId: DomainID, rawArtifactRef: DomainID, sourceLineNumber: Int?, rawLine: String?, explanation: String) {
         self.sourceRecordId = sourceRecordId; self.rawArtifactRef = rawArtifactRef
         self.sourceLineNumber = sourceLineNumber; self.rawLine = rawLine; self.explanation = explanation
     }
@@ -177,11 +178,17 @@ public struct LegacyImportBundle: Equatable, Codable, Sendable {
             guard artifactById[exception.rawArtifactRef] != nil else { throw LegacyImportError.invalidBundle("exception artifact") }
         }
         for excluded in excludedSources {
-            guard let artifact = artifactById[excluded.rawArtifactRef], let text = String(data: artifact.bytes, encoding: .utf8),
-                  text.components(separatedBy: "\n").indices.contains(excluded.sourceLineNumber),
-                  text.components(separatedBy: "\n")[excluded.sourceLineNumber] == excluded.rawLine,
+            guard let artifact = artifactById[excluded.rawArtifactRef],
                   exceptions.contains(where: { $0.sourceRecordId == excluded.sourceRecordId && $0.rawArtifactRef == excluded.rawArtifactRef }) else {
                 throw LegacyImportError.invalidBundle("excluded source")
+            }
+            if let line = excluded.sourceLineNumber, let raw = excluded.rawLine {
+                guard let text = String(data: artifact.bytes, encoding: .utf8),
+                      text.components(separatedBy: "\n").indices.contains(line), text.components(separatedBy: "\n")[line] == raw else {
+                    throw LegacyImportError.invalidBundle("excluded source line")
+                }
+            } else if excluded.sourceLineNumber != nil || excluded.rawLine != nil {
+                throw LegacyImportError.invalidBundle("opaque artifact evidence")
             }
         }
         guard !exceptions.contains(where: \.blocking) else { throw LegacyImportError.invalidBundle("blocking exception") }
@@ -229,13 +236,15 @@ public struct LocalImportProvenance: Equatable, Codable, Sendable {
 public struct LegacyImportJournal: Equatable, Codable, Sendable {
     public let bundle: LegacyImportBundle
     public let previewSha256: String
+    public let baselineEntities: [CachedEntity], baselineOutbox: [OutboxItem]
     public let batches: [LegacyImportBatch]
     public package(set) var nextBatch: Int
     public package(set) var status: LegacyImportStatus
     public var appliedEntityCount: Int { batches.prefix(nextBatch).reduce(0) { $0 + $1.request.records.count } }
-    package init(bundle: LegacyImportBundle) throws {
+    package init(bundle: LegacyImportBundle, baseline: RepositorySnapshot) throws {
         let ordered = try bundle.validatedOrder()
-        self.bundle = bundle; previewSha256 = try ImportEncoding.sha256(ImportEncoding.canonical(bundle))
+        self.bundle = bundle; baselineEntities = baseline.entities; baselineOutbox = baseline.outbox
+        previewSha256 = try Self.approvalHash(bundle, entities: baseline.entities, outbox: baseline.outbox)
         nextBatch = 0; status = .prepared
         var batches: [LegacyImportBatch] = []
         for start in stride(from: 0, to: ordered.count, by: 100) {
@@ -248,9 +257,36 @@ public struct LegacyImportJournal: Equatable, Codable, Sendable {
         }
         self.batches = batches
     }
+    private static func approvalHash(_ bundle: LegacyImportBundle, entities: [CachedEntity], outbox: [OutboxItem]) throws -> String {
+        struct Approval: Encodable { let bundle: LegacyImportBundle; let entities: [CachedEntity]; let outbox: [OutboxItem] }
+        return try ImportEncoding.sha256(ImportEncoding.canonical(Approval(bundle: bundle, entities: entities, outbox: outbox)))
+    }
+    /// Reconcile the approved mapping per kind, contents and provenance, plus preexisting state.
+    public func reconcile(_ snapshot: RepositorySnapshot) throws -> String {
+        guard snapshot.binding.workspaceId == bundle.workspaceId else { throw RepositoryError.bindingMismatch }
+        let expected = status == .rolledBack ? [] : batches.prefix(nextBatch).flatMap { $0.request.records }
+        let actual = snapshot.entities.filter { $0.importProvenance?.importSessionId == bundle.importSessionId }
+        guard Set(actual.map(\.id)) == Set(expected.map(\.entityId)) else { throw LegacyImportError.invalidBundle("reconciliation mapping IDs") }
+        for record in expected {
+            guard let entity = actual.first(where: { $0.id == record.entityId }), entity.kind == record.entityType,
+                  entity.visibleContent == (try record.content()), entity.confirmed == nil, entity.localVersion == 1,
+                  let source = bundle.sourceEvidence.first(where: { $0.entityId == record.entityId }),
+                  entity.importProvenance?.sourceRecordId == source.sourceRecordId,
+                  entity.importProvenance?.batchOrdinal == batches.first(where: { $0.request.records.contains(record) })?.ordinal else {
+                throw LegacyImportError.invalidBundle("reconciliation content/kind/provenance")
+            }
+        }
+        guard baselineEntities.allSatisfy({ snapshot.entity($0.id) == $0 }), snapshot.outbox == baselineOutbox else {
+            throw LegacyImportError.invalidBundle("preexisting entities or outbox changed")
+        }
+        func counts(_ kind: EntityKind) -> String {
+            "\(actual.filter { $0.kind == kind }.count)/\(expected.filter { $0.entityType == kind }.count)"
+        }
+        return "imported \(actual.count)/\(expected.count) · tasks \(counts(.task)) · projects \(counts(.project)) · sessions \(counts(.workSession)) · exact mapping/provenance matched · preexisting \(baselineEntities.count) entities and \(baselineOutbox.count) outbox rows preserved"
+    }
     package func validate() throws {
         let order = try bundle.validatedOrder()
-        guard previewSha256 == ImportEncoding.sha256(try ImportEncoding.canonical(bundle)),
+        guard previewSha256 == (try Self.approvalHash(bundle, entities: baselineEntities, outbox: baselineOutbox)),
               (0...batches.count).contains(nextBatch), !batches.isEmpty,
               (status != .prepared || nextBatch == 0), (status != .applied || nextBatch == batches.count),
               batches.flatMap({ $0.request.records }) == order,
@@ -285,7 +321,7 @@ package extension RepositoryState {
             return existing
         }
         guard imports[bundle.importSessionId.rawValue] == nil else { throw RepositoryError.identityCollision }
-        let journal = try LegacyImportJournal(bundle: bundle)
+        let journal = try LegacyImportJournal(bundle: bundle, baseline: snapshot)
         imports[bundle.importSessionId.rawValue] = journal; return journal
     }
     mutating func applyImport(_ id: DomainID, approvedHash: String, observedManifest: String?, resuming: Bool = false) throws -> LegacyImportJournal {
