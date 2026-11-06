@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 115,
+  "revision": 116,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -117,7 +117,8 @@
     "6864eff5-14e2-4536-bda4-ebd5ad767f51",
     "ff0fa699-b130-4211-ae47-5400fc6e1f34",
     "475ecb77-ec12-474d-91ae-f9802051f544",
-    "d8c0514a-836c-4be5-bb24-a55731869712"
+    "d8c0514a-836c-4be5-bb24-a55731869712",
+    "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0"
   ],
   "tasks": {
     "NX-000": {
@@ -168,14 +169,16 @@
       "reviewer": "HarshaMatta:reviewer-01"
     },
     "NX-003": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:gemini-flash-muse-01",
-      "lease_until": "2026-11-06T07:55:07.561822Z",
+      "lease_until": null,
       "branch": "gemini/nx-003-muse",
-      "next_action": "Review developer submission requirements, distinguish consumer Muse from Muse Code, verify ordinary-write permission persistence and background execution on disposable Next test endpoint, and document personal chat boundaries",
+      "next_action": "Reviewer: verify Meta Muse connector evidence, ordinary-write permission receipts, closed-app scheduled run, and personal chat boundaries in PR #25, then accept",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-06T03:55:07.561822Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/25"
+      ],
+      "updated_at": "2026-11-06T04:05:24.557383Z",
       "reviewer": null
     },
     "NX-004": {
