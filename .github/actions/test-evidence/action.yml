@@ -1,0 +1,20 @@
+name: Publish tested commit and run
+description: Add verifiable links for the checkout and this attempt to the job summary
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PRIOR_STATUS: ${{ job.status }}
+      run: |
+        set -eu
+        sha=$(git rev-parse --verify HEAD)
+        repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        {
+          echo "### Test evidence"
+          echo "- Tested checkout: [$sha]($repo/commit/$sha)"
+          if [[ -n "$PR_HEAD" ]]; then echo "- PR head: [$PR_HEAD]($repo/commit/$PR_HEAD)"; fi
+          echo "- Job status before this summary: $PRIOR_STATUS"
+          echo "- [Run attempt and downloadable artifacts]($repo/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT)"
+        } >> "$GITHUB_STEP_SUMMARY"

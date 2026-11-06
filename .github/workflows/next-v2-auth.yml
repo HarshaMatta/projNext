@@ -2,6 +2,7 @@ name: Next V2 authentication checks
 on:
   pull_request:
     paths:
+      - '.github/actions/test-evidence/**'
       - 'supabase/functions/**'
       - 'supabase/migrations/**'
       - 'tools/check_next_v2_auth.py'
@@ -9,6 +10,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/actions/test-evidence/**'
       - 'supabase/functions/**'
       - 'supabase/migrations/**'
       - 'tools/check_next_v2_auth.py'
@@ -42,3 +44,5 @@ jobs:
             ${{ runner.temp }}/next-v2-auth/*.log
           if-no-files-found: error
           retention-days: 7
+      - uses: ./.github/actions/test-evidence
+        if: always()

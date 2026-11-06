@@ -3,12 +3,14 @@ name: Next V2 contract examples and policy vectors
 on:
   pull_request:
     paths:
+      - '.github/actions/test-evidence/**'
       - 'planning/next-v2/contracts/**'
       - 'tools/validate_next_v2_contract.py'
       - '.github/workflows/next-v2-contracts.yml'
   push:
     branches: [main]
     paths:
+      - '.github/actions/test-evidence/**'
       - 'planning/next-v2/contracts/**'
       - 'tools/validate_next_v2_contract.py'
       - '.github/workflows/next-v2-contracts.yml'
@@ -46,3 +48,5 @@ jobs:
           path: ${{ runner.temp }}/next-v2-contract-*.log
           if-no-files-found: error
           retention-days: 7
+      - uses: ./.github/actions/test-evidence
+        if: always()
