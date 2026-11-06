@@ -354,7 +354,7 @@ package extension RepositoryState {
         }
         try validateReferences()
         journal.nextBatch += 1; journal.status = journal.nextBatch == journal.batches.count ? .applied : .applying
-        imports[id.rawValue] = journal; return journal
+        imports[id.rawValue] = journal; invalidateUIActions(); return journal
     }
     mutating func rollbackImport(_ id: DomainID) throws -> LegacyImportJournal {
         guard var journal = imports[id.rawValue] else { throw LegacyImportError.sessionNotFound }
