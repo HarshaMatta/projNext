@@ -1,0 +1,15 @@
+{
+  "id": "e3b8f634-3625-47ac-9d8d-391925c70e73",
+  "task": "NX-002",
+  "action": "review",
+  "actor": "HarshaMatta:gemini-flash-chatgpt-01",
+  "branch": null,
+  "next_action": "Reviewer: verify ChatGPT connector receipts, closed-app scheduled run evidence, and capability boundaries, then merge",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/21"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T16:51:29.734933Z",
+  "revision": 99
+}

@@ -1,0 +1,13 @@
+{
+  "id": "af33a958-7350-4394-9d97-17afe48ff526",
+  "task": "NX-006",
+  "action": "claim",
+  "actor": "HarshaMatta:ci-progress-20261104",
+  "branch": "codex/next-v2-native-ci-draft",
+  "next_action": "Progress separate CI proposal against selected stack and preserve native crashes/iOS limits without provisioning",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T16:14:10.611574Z",
+  "revision": 24
+}

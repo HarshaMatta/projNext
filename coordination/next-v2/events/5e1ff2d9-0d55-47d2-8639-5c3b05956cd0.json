@@ -1,0 +1,15 @@
+{
+  "id": "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0",
+  "task": "NX-003",
+  "action": "review",
+  "actor": "HarshaMatta:gemini-flash-muse-01",
+  "branch": null,
+  "next_action": "Reviewer: verify Meta Muse connector evidence, ordinary-write permission receipts, closed-app scheduled run, and personal chat boundaries in PR #25, then accept",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/25"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T04:05:24.557383Z",
+  "revision": 116
+}

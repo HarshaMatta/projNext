@@ -1,0 +1,13 @@
+{
+  "id": "ca437783-5c13-4d95-8b10-9ef22b20eed8",
+  "task": "NX-005",
+  "action": "claim",
+  "actor": "HarshaMatta:contracts-finalize-20261104",
+  "branch": "codex/next-v2-contract-draft",
+  "next_action": "Complete agreed personal-workspace Supabase Apple-auth GRDB contracts, protected corrections, review policy, retention, recurrence and all API surfaces",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T16:14:07.271203Z",
+  "revision": 23
+}

@@ -1,0 +1,13 @@
+{
+  "id": "93fe3554-e3a8-49b8-ac3a-7a3b9c0bd2a3",
+  "task": "NX-011",
+  "action": "note",
+  "actor": "HarshaMatta:auth-20261104",
+  "branch": null,
+  "next_action": "Finish integration/setup docs and exact tested code evidence; push PR for independent review, preserve partial hosted-flow acceptance blocker.",
+  "note": "Local actual JOSE JWT middleware and live application-grant authorization implemented; Deno generated-key tests pass30/30, lint passes. Authoritative session/store ports explicit; hosted Apple/OAuth and production store adapter are not claimed verified.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T20:16:32.921591Z",
+  "revision": 41
+}

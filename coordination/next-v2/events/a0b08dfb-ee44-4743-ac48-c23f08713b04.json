@@ -1,0 +1,15 @@
+{
+  "id": "a0b08dfb-ee44-4743-ac48-c23f08713b04",
+  "task": "NX-002",
+  "action": "release",
+  "actor": "HarshaMatta:overnight-integration-20261104",
+  "branch": null,
+  "next_action": "Partial evidence and exact synthetic experiment are in PR 3, commit 1c4a0e674ec9bc4fd4ceb8c48ac3c847c7c1c4e4; provide an authorized disposable endpoint and ChatGPT Work web Next connection, then run interactive and scheduled cases with receipts",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/3"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T08:46:52.456164Z",
+  "revision": 9
+}

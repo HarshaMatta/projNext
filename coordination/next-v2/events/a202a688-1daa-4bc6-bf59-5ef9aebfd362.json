@@ -1,0 +1,15 @@
+{
+  "id": "a202a688-1daa-4bc6-bf59-5ef9aebfd362",
+  "task": "NX-005",
+  "action": "release",
+  "actor": "HarshaMatta:overnight-contracts-20261104",
+  "branch": null,
+  "next_action": "Continue draft PR6 at396bd09cc240369b316e963aa903b9f15caffe2b. Resolve explicit security, hosting, tenancy, approvals, retention and recurrence decisions; complete missing contract surfaces; authority/offline policy is not accepted. Do not start dependent implementation or freeze this partial draft.",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/6"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T13:58:11.589720Z",
+  "revision": 19
+}

@@ -1,0 +1,13 @@
+{
+  "id": "7bf4b064-46b5-4e4b-903d-635efc5e9683",
+  "task": "NX-001",
+  "action": "claim",
+  "actor": "HarshaMatta:overnight-native-20261104",
+  "branch": "codex/next-v2-native-baseline",
+  "next_action": "Isolate hosted tests, inventory V1 persistence and add synthetic migration fixtures with macOS/iOS baseline evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 8.0,
+  "timestamp": "2026-11-04T08:42:50.397166Z",
+  "revision": 4
+}

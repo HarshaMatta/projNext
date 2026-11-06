@@ -1,0 +1,15 @@
+{
+  "id": "7636d0cc-636d-44ff-b527-87710a718583",
+  "task": "NX-005",
+  "action": "note",
+  "actor": "HarshaMatta:overnight-contracts-20261104",
+  "branch": null,
+  "next_action": "Independent draft review; resolve hosting/auth/tenant/approval/retention/recurrence policy and missing proposal/connection/run/project/list/session APIs before freeze",
+  "note": "Partial unaccepted OpenAPI core draft at396bd09cc240369b316e963aa903b9f15caffe2b:43schemas26payloadcases5scenario checks pass;21coordinator tests pass. No service/auth/sync behavior tested. PR6 remains draft.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/6"
+  ],
+  "lease_hours": 3.0,
+  "timestamp": "2026-11-04T13:58:08.270474Z",
+  "revision": 18
+}

@@ -1,0 +1,13 @@
+{
+  "id": "3d3e1075-7049-45e7-913c-670bcec13ab5",
+  "task": "NX-006",
+  "action": "claim",
+  "actor": "HarshaMatta:schema-ci-20261104",
+  "branch": "codex/next-v2-schema",
+  "next_action": "Add actual isolated PostgreSQL migration/restore CI now that the backend stack is frozen; preserve native runner and iOS limits",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-04T20:15:09.499027Z",
+  "revision": 39
+}

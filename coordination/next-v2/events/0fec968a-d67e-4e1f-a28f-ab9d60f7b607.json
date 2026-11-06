@@ -1,0 +1,13 @@
+{
+  "id": "0fec968a-d67e-4e1f-a28f-ab9d60f7b607",
+  "task": "NX-004",
+  "action": "claim",
+  "actor": "HarshaMatta:gemini-flash-connectors-01",
+  "branch": "gemini/nx-004-evidence-refinement",
+  "next_action": "Address coordinator feedback: correct test receipt provenance and explicitly downgrade simulated/untested modes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T03:48:31.160932Z",
+  "revision": 109
+}

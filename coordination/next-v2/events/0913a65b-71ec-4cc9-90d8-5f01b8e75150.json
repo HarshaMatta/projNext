@@ -1,0 +1,13 @@
+{
+  "id": "0913a65b-71ec-4cc9-90d8-5f01b8e75150",
+  "task": "NX-010",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-sol-schema",
+  "branch": "codex/next-v2-schema-completion",
+  "next_action": "Fix reviewed DELETE/reinsert preview resurrection and prove regression without changing auth WIP",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T06:56:42.688778Z",
+  "revision": 73
+}

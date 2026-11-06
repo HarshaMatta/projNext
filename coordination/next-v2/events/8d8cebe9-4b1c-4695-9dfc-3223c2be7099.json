@@ -1,0 +1,13 @@
+{
+  "id": "8d8cebe9-4b1c-4695-9dfc-3223c2be7099",
+  "task": "NX-021",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx021-importer",
+  "branch": "codex/next-v2-vault-importer",
+  "next_action": "Implement approved synthetic read-only importer, durable local preview/apply/resume/rollback and native evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T03:23:17.560621Z",
+  "revision": 104
+}

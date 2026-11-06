@@ -1,0 +1,13 @@
+{
+  "id": "33537be8-4062-45a2-b44a-cd383d53049e",
+  "task": "NX-020",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-v2",
+  "branch": "codex/next-v2-storage-v2",
+  "next_action": "Resume preserved 86a54c2; rerun macOS tests and iOS Simulator compile, refresh evidence and PR without UI cutover",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T06:42:41.874796Z",
+  "revision": 63
+}

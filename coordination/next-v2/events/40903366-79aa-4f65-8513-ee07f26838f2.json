@@ -1,0 +1,13 @@
+{
+  "id": "40903366-79aa-4f65-8513-ee07f26838f2",
+  "task": "NX-020",
+  "action": "claim",
+  "actor": "HarshaMatta:storage-v2-local",
+  "branch": "codex/next-v2-storage-v2",
+  "next_action": "Implement transactional v1-to-v2 association migration, frozen canonical ingestion fixtures and pure native projections",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T01:34:50.361388Z",
+  "revision": 60
+}

@@ -1,0 +1,15 @@
+{
+  "id": "64cd0c7d-f9cd-4160-a683-bf15f680ad5e",
+  "task": "NX-021",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx021-importer",
+  "branch": null,
+  "next_action": "Run serialized storage tests and no-boot iOS build-for-testing, repair focused failures, generate historical v2 fixture provenance",
+  "note": "Initial read-only adapter, canonical archive/batches, shared reducer, SQLite v3 and synthetic UI/tests committed at 0786161. Native verification starting; no pass claim yet.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/0786161"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T03:36:15.167914Z",
+  "revision": 107
+}

@@ -1,0 +1,15 @@
+{
+  "id": "f0129ed5-cf9d-4c63-9e38-f0c6eff00891",
+  "task": "NX-020",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx020-runtime",
+  "branch": null,
+  "next_action": "Resolve native build/test findings, then run full regression and record exact runtime artifacts",
+  "note": "Implementation checkpoint c711e45716ece7ede2219c46ab815606c406ef6d: isolated Debug route before legacy service construction; repository view model/UI; atomic SQLite empty-only seed; dedicated iOS hosted/UI targets; standalone clean-source disposable simulator runner. Native verification started; no runtime support claimed yet.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/c711e45716ece7ede2219c46ab815606c406ef6d"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T16:18:27.898156Z",
+  "revision": 95
+}

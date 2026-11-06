@@ -1,0 +1,13 @@
+{
+  "id": "680debd3-bc8e-4ffb-8b28-a57a8496cd0a",
+  "task": "NX-020",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx020-runtime",
+  "branch": "codex/next-v2-synthetic-runtime",
+  "next_action": "Implement isolated Debug synthetic repository workspace and iOS runtime verification",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T16:08:39.234942Z",
+  "revision": 92
+}

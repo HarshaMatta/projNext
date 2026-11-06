@@ -1,0 +1,13 @@
+{
+  "id": "ff0fa699-b130-4211-ae47-5400fc6e1f34",
+  "task": "NX-003",
+  "action": "claim",
+  "actor": "HarshaMatta:gemini-flash-muse-01",
+  "branch": "gemini/nx-003-muse",
+  "next_action": "Review developer submission requirements, distinguish consumer Muse from Muse Code, verify ordinary-write permission persistence and background execution on disposable Next test endpoint, and document personal chat boundaries",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T03:54:47.615288Z",
+  "revision": 113
+}

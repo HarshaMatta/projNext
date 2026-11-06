@@ -1,0 +1,15 @@
+{
+  "id": "0abea2c4-de30-4de3-949a-72ca5befaa5b",
+  "task": "NX-006",
+  "action": "review",
+  "actor": "HarshaMatta:gemini-flash-ci-01",
+  "branch": null,
+  "next_action": "Reviewer: verify native runner receipts, contract validator and secret-free CI jobs, then merge",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/18"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T14:01:07.734072Z",
+  "revision": 86
+}

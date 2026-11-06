@@ -1,0 +1,13 @@
+{
+  "id": "8aea032b-9867-4113-9eae-25fcc533788f",
+  "task": "NX-002",
+  "action": "claim",
+  "actor": "HarshaMatta:overnight-integration-20261104",
+  "branch": "codex/next-v2-chatgpt-spike",
+  "next_action": "Record current official integration evidence, exact synthetic experiment and target-account/endpoint blockers",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 8.0,
+  "timestamp": "2026-11-04T08:42:53.435746Z",
+  "revision": 5
+}

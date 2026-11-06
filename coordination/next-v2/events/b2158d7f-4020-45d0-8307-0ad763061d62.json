@@ -1,0 +1,16 @@
+{
+  "id": "b2158d7f-4020-45d0-8307-0ad763061d62",
+  "action": "claim",
+  "task": "NX-000",
+  "actor": "HarshaMatta:codex-plan",
+  "branch": "plan/next-v2-delivery",
+  "next_action": "Review plan and coordination protocol; record remote smoke test and merge PR before acceptance",
+  "note": "Planning deliverable prepared; implementation has not begun",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/1",
+    "https://github.com/HarshaMatta/projNext/commit/d5a3e10c057da62a4a3f364b6b414225ea052153"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-03T19:52:18.136053Z",
+  "revision": 1
+}

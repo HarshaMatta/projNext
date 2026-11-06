@@ -1,0 +1,15 @@
+{
+  "id": "b46239f0-97b9-47df-93e3-5d454070c47c",
+  "task": "NX-010",
+  "action": "request_changes",
+  "actor": "HarshaMatta:pm-sol-review",
+  "branch": null,
+  "next_action": "",
+  "note": "Independent Sol review confirmed P1: gateway DELETE+INSERT can replace an invalidated immutable import preview and restore cleared payload/readiness. Hold merge; fix replacement path and add regression before review resubmission.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/15#pullrequestreview-5780956373"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T06:56:17.899561Z",
+  "revision": 72
+}

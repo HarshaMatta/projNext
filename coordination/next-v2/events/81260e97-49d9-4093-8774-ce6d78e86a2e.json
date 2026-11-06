@@ -1,0 +1,15 @@
+{
+  "id": "81260e97-49d9-4093-8774-ce6d78e86a2e",
+  "task": "NX-004",
+  "action": "review",
+  "actor": "HarshaMatta:gemini-flash-connectors-01",
+  "branch": null,
+  "next_action": "Reviewer: verify Gemini MCP confirmation boundaries, Apple Shortcuts App Intent receipts, and locked-device error mappings, then merge",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/20"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-05T15:55:34.495141Z",
+  "revision": 90
+}
