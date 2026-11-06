@@ -800,6 +800,8 @@ class MCPHandler:
             {
                 "name": "list_tasks",
                 "description": "List active tasks in the Next V2 workspace with optional project and status filters.",
+                "category": "read",
+                "sensitivity": "read",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -812,6 +814,8 @@ class MCPHandler:
             {
                 "name": "get_task",
                 "description": "Retrieve full details and current revision of a specific task.",
+                "category": "read",
+                "sensitivity": "read",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -823,6 +827,8 @@ class MCPHandler:
             {
                 "name": "create_task",
                 "description": "Atomically create a new task in the Next workspace.",
+                "category": "ordinary_write",
+                "sensitivity": "ordinary_write",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -838,6 +844,8 @@ class MCPHandler:
             {
                 "name": "update_task",
                 "description": "Atomically update fields of an existing task using its expected revision.",
+                "category": "ordinary_write",
+                "sensitivity": "ordinary_write",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -852,6 +860,23 @@ class MCPHandler:
             {
                 "name": "complete_task",
                 "description": "Atomically mark an existing task as completed.",
+                "category": "ordinary_write",
+                "sensitivity": "ordinary_write",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "mutationId": {"type": "string"},
+                        "entityId": {"type": "string"},
+                        "expectedRevision": {"type": "integer"}
+                    },
+                    "required": ["mutationId", "entityId", "expectedRevision"]
+                }
+            },
+            {
+                "name": "delete_task",
+                "description": "Permanently delete an existing task from the workspace. Requires explicit user confirmation.",
+                "category": "sensitive_write",
+                "sensitivity": "sensitive_write",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -914,6 +939,17 @@ class MCPHandler:
                 "workspaceId": ws_id,
                 "entityId": args.get("entityId"),
                 "action": "complete_task",
+                "expectedRevision": args.get("expectedRevision")
+            }
+            status, res = self.store.apply_mutation(mut_req)
+            return status == 200, res
+
+        elif name == "delete_task":
+            mut_req = {
+                "mutationId": args.get("mutationId", f"mut-{uuid.uuid4().hex[:8]}"),
+                "workspaceId": ws_id,
+                "entityId": args.get("entityId"),
+                "action": "delete_task",
                 "expectedRevision": args.get("expectedRevision")
             }
             status, res = self.store.apply_mutation(mut_req)
@@ -1002,7 +1038,7 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
     def check_context_boundary(self) -> bool:
         """Verify simulated context scope boundary."""
         context_scope = self.headers.get("X-Context-Scope", "")
-        if context_scope == "private-unshared":
+        if context_scope in ("private-unshared", "private-unshared-chat", "personal-chat-private"):
             self.send_json(403, {
                 "code": "inaccessible_context",
                 "message": "Access to unshared conversation context is denied.",
@@ -1116,12 +1152,19 @@ class NextMockHTTPHandler(http.server.BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
 
-        # Simulation Lever: Denied Approval
+        # Simulation Lever: Denied Approval / Sensitive Write Check
         sim_approval = self.headers.get("X-Simulate-Approval") or query.get("simulate_approval", [""])[0]
         if sim_approval == "deny":
             self.send_json(403, {
                 "code": "approval_denied",
                 "message": "User denied confirmation / approval rejected.",
+                "retryable": False
+            })
+            return
+        if sim_approval == "prompt" or (self.headers.get("X-Write-Sensitivity") == "sensitive" and sim_approval != "approved"):
+            self.send_json(403, {
+                "code": "approval_required",
+                "message": "Sensitive write requires interactive user approval.",
                 "retryable": False
             })
             return
