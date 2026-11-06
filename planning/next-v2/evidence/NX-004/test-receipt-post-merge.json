@@ -1,0 +1,40 @@
+{
+  "task_id": "NX-004",
+  "timestamp": "2026-11-06T03:45:00.000000+00:00",
+  "tested_commit": "8ada1f7e3cbb91a56114ebc25d88f62f3c713b10",
+  "merged_commit": "3f15f86602cf3c9f28a3818e690f05f426214154",
+  "full_suite_reference_commit": "bfa9b043b35be066d5b03517174db9c849187db1",
+  "baseline_commit": "bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
+  "suite": "NextTests/AppIntentsTests",
+  "tests_run": 10,
+  "tests_passed": 10,
+  "tests_failed": 0,
+  "toolchain": {
+    "xcode": "Xcode 27.1 (Build 27A9275)",
+    "macos": "macOS 27.0.1 (Build 26A434)",
+    "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"
+  },
+  "provenance_notes": {
+    "baseline_state": "bd75bd7 baseline contained 7 tests in AppIntentsTests.",
+    "pr20_additions": "Commit 8ada1f7 added 3 new tests (testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask, testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError, testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle), bringing the suite to 10 tests.",
+    "historical_receipt_note": "The original test-receipt.json cited bd75bd7 as the worktree base; this post-merge receipt accurately records the tested PR commit 8ada1f7 and merge commit 3f15f86."
+  },
+  "scope_and_limitations": {
+    "locked_device_execution": "Simulated in-process error mapping only via StaticBookmarkResolver returning NSFileReadNoPermissionError. Proves CreateTaskIntent catches error and maps to TaskIntentError.missingBookmark. Physical device lock state, Keychain key eviction, and iOS Shortcuts notification center prompts remain unverified.",
+    "time_triggered_shortcuts": "Direct perform() parameter ingestion only. Proves intent accepts explicit title, projectTitle, scheduledDate, and scheduledTimeWindow parameters. Background Shortcuts automation daemon (com.apple.shortcuts.runtime) execution when Next is closed remains unverified.",
+    "gemini_mcp_confirmation": "Documented developer platform & security policy based on official Google documentation. Live third-party custom MCP host confirmation and scheduled background execution remain unverified pending an authorized remote endpoint."
+  },
+  "test_cases": [
+    "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
+    "testCreateTaskIntentWritesToDiskAndReturnsEntity",
+    "testEntityQueryResolutionByIDAndSearchString",
+    "testFocusFilterIntentAndNotificationScheduling",
+    "testGetTasksForTodayIntentFiltersCorrectly",
+    "testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError",
+    "testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle",
+    "testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask",
+    "testToggleTaskIntentFlipsCompletionAndPersists",
+    "testToggleTaskIntentReResolvesCurrentStateBeforeWrite"
+  ],
+  "status": "PASSED"
+}
