@@ -1,0 +1,13 @@
+{
+  "id": "8450b7ee-129e-496f-87a3-e6d87620f5b4",
+  "task": "NX-021",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx021-finish",
+  "branch": "codex/next-v2-vault-importer",
+  "next_action": "Preserve completed importer at 451059d; repair bounded UI waits and real UUID hierarchy test; run final hosted/UI and macOS evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T17:42:11.199303Z",
+  "revision": 119
+}
