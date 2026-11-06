@@ -1,0 +1,13 @@
+{
+  "id": "418ab9a2-991e-4b41-b2a2-73a51606d829",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Repair relevant child-membership invalidation; committed focused storage checks and generic iOS compile; update PR56 partial evidence",
+  "note": "Independent PR1 review found affected malformed external-child cache insertion can miss project-filtered membership invalidation and leave structural overlay pending. Same owner repairing base-only component invalidation and memory/SQLite regressions before merge; PR2 remains held. Configured Sol/high actual model unknown.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T20:06:27.227091Z",
+  "revision": 141
+}
