@@ -124,7 +124,12 @@ package extension RepositoryState {
         var patches: [DomainID: JSONObject] = [:], deleted: Set<DomainID> = [], retainedSessions: Set<DomainID> = []
         var scopes: Set<TaskUIMembershipScope> = [], contexts: Set<DomainID> = []
         func task(_ id: DomainID) throws -> TaskContent {
-            guard case let .task(value) = try eligible(id, kind: .task).visibleContent else { throw RepositoryError.missingReference }; return value
+            guard case let .task(value) = try eligible(id, kind: .task).visibleContent else { throw RepositoryError.missingReference }
+            if let parent = value.parentId {
+                guard let entity = entities[parent.rawValue], !entity.isDeleted, case let .task(parentTask) = entity.visibleContent,
+                      parentTask.projectId == value.projectId else { throw RepositoryError.invalidValue("parent project") }
+            }
+            return value
         }
         func reference(_ id: DomainID?, kind: EntityKind) throws {
             if let id { _ = try eligible(id, kind: kind, context: true); contexts.insert(id) }
@@ -141,6 +146,8 @@ package extension RepositoryState {
             guard ids.count == Set(ids).count, Set(ids) == Set(expected) else { throw RepositoryError.invalidValue("complete sibling order") }
             scopes.insert(.siblings(scope))
             try reference(scope.projectId, kind: .project); try reference(scope.parentId, kind: .task)
+            if let parent = scope.parentId, case let .task(parentTask) = entities[parent.rawValue]!.visibleContent,
+               parentTask.projectId != scope.projectId { throw RepositoryError.invalidValue("parent project") }
             for (index, id) in ids.enumerated() { patch(id, ["sortKey": .string(String(format: "ui1:%016llx", Int64(index + 1)))]) }
         }
         func subtree(_ root: DomainID) throws -> [DomainID] {
@@ -203,6 +210,8 @@ package extension RepositoryState {
             _ = try eligible(id, kind: .project); deleted.insert(id); scopes.insert(.projectTasks(id))
             let members = membership(.projectTasks(id))
             var roots: [DomainID] = []
+            // Traverse from roots so a malformed cross-project child cannot survive with a hidden parent.
+            for member in members where try task(member).parentId == nil { _ = try subtree(member) }
             for member in members {
                 let value = try task(member)
                 guard value.parentId == nil || members.contains(value.parentId!) else { throw RepositoryError.invalidValue("parent project") }
@@ -316,6 +325,14 @@ package extension RepositoryState {
             throw RepositoryError.pendingMutationRequiresReconciliation
         }
     }
+    mutating func stageGuarded(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) throws -> OutboxItem {
+        // A persisted local command can replay even after its own staging incremented localVersion.
+        if outbox.values.contains(where: { $0.item.request.mutationId == request.mutationId }) {
+            return try stage(request, entryId: entryId, createdAt: createdAt)
+        }
+        try checkWriteGuard(guardValue, request: request)
+        return try stage(request, entryId: entryId, createdAt: createdAt)
+    }
     func checkWriteGuard(_ guardValue: TaskUIWriteGuard, request: MutationRequest) throws {
         guard guardValue.entityId == request.entityId, guardValue.confirmedRevision == request.expectedRevision,
               let entity = entities[request.entityId.rawValue], entity.confirmedRevision == guardValue.confirmedRevision,
@@ -335,7 +352,7 @@ extension InMemoryRepository: TaskUIActionRepository {
         var candidate = state; let result = try candidate.cancelAction(operationId); state = candidate; return result
     }
     public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) throws -> OutboxItem {
-        var candidate = state; try candidate.checkWriteGuard(guardValue, request: request)
-        let item = try candidate.stage(request, entryId: entryId, createdAt: createdAt); state = candidate; return item
+        var candidate = state
+        let item = try candidate.stageGuarded(request, entryId: entryId, createdAt: createdAt, guarding: guardValue); state = candidate; return item
     }
 }

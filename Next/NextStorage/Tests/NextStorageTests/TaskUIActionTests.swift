@@ -174,7 +174,10 @@ private func rootReorder() throws -> TaskUIAction { .reorderSiblings(scope: Task
         await uReject(.revisionConflict) { _ = try await repo.stage(edit("a", mutation: "stale-editor", revision: 2), entryId: uid("stale-entry"), createdAt: Instant("2026-11-06T12:00:00Z"), guarding: TaskUIWriteGuard(entityId: uid("a"), confirmedRevision: 2, localVersion: 1)) }
         #expect(try await repo.snapshot() == before)
         let fresh = try #require(before.entity(uid("a")))
-        _ = try await repo.stage(edit("a", mutation: "fresh-editor", revision: 2, fields: ["descriptionMarkdown": .string("Dirty only")]), entryId: uid("fresh-entry"), createdAt: Instant("2026-11-06T12:00:00Z"), guarding: TaskUIWriteGuard(entityId: uid("a"), confirmedRevision: 2, localVersion: fresh.localVersion))
+        let request = try edit("a", mutation: "fresh-editor", revision: 2, fields: ["descriptionMarkdown": .string("Dirty only")])
+        let captured = TaskUIWriteGuard(entityId: try uid("a"), confirmedRevision: 2, localVersion: fresh.localVersion)
+        let staged = try await repo.stage(request, entryId: uid("fresh-entry"), createdAt: Instant("2026-11-06T12:00:00Z"), guarding: captured)
+        #expect(try await repo.stage(request, entryId: uid("replay-entry"), createdAt: Instant("2026-11-06T12:00:00Z"), guarding: captured) == staged)
         #expect(try content(try await repo.snapshot(), "a").title == "New base")
         #expect(try content(try await repo.snapshot(), "a").descriptionMarkdown == "Dirty only")
     }
@@ -313,6 +316,19 @@ private func inboxImportBundle() throws -> LegacyImportBundle {
         if state != .pending { try await repo.transition(uid("entry-normal"), to: state, error: .object(["code": .string(state.rawValue)])) }
         let before = try await repo.snapshot()
         await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(rootReorder()) }
+        #expect(try await repo.snapshot() == before)
+    }
+}
+
+@Test(arguments: [false, true]) func uiMalformedCrossProjectParentageCannotHideOrReorderExternalChildren(sqlite: Bool) async throws {
+    try await withUIStore(sqlite) { repo, _ in
+        // Cache ingestion verifies same-workspace references; action preview must additionally
+        // reject malformed cross-project parentage rather than silently hiding its parent.
+        try await repo.cacheConfirmed([uTask("malformed", project: "q", parent: "a")])
+        let before = try await repo.snapshot()
+        await uReject(.invalidValue("parent project")) { _ = try await repo.preview(.deleteProject(projectId: uid("p"), disposition: .trashTasks)) }
+        await uReject(.invalidValue("parent project")) { _ = try await repo.preview(.deleteTask(taskId: uid("malformed"))) }
+        await uReject(.invalidValue("parent project")) { _ = try await repo.preview(.reorderSiblings(scope: TaskUIOrderingScope(projectId: uid("q"), parentId: uid("a")), orderedIds: [uid("malformed")])) }
         #expect(try await repo.snapshot() == before)
     }
 }

@@ -171,8 +171,8 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
     public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding); try state.checkWriteGuard(guardValue, request: request)
-            let result = try state.stage(request, entryId: entryId, createdAt: createdAt); try Self.save(state, db: db); return result
+            var state = try Self.load(db, binding: binding)
+            let result = try state.stageGuarded(request, entryId: entryId, createdAt: createdAt, guarding: guardValue); try Self.save(state, db: db); return result
         }
     }
     public func preview(_ action: TaskUIAction) throws -> TaskUIActionPreview {
