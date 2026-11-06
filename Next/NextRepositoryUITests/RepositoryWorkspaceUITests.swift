@@ -109,6 +109,17 @@ import XCTest
     func testImportPreviewPartialApplyTerminateResumeReconcileAndRollback() {
         let runID = "ui-import-" + UUID().uuidString
         var app = launch(runID, reset: true)
+        // Disabled controls can be visible while isHittable is false. Check the viewport separately.
+        func revealDisabledControl(_ element: XCUIElement) {
+            func visible() -> Bool {
+                guard element.exists else { return false }
+                let frame = element.frame
+                return !frame.isEmpty && frame.intersects(app.frame)
+            }
+            for _ in 0..<8 { if visible() { return }; app.swipeUp() }
+            for _ in 0..<8 { if visible() { return }; app.swipeDown() }
+            XCTAssertTrue(visible(), "Disabled import control must be visible before its enabled-state assertion")
+        }
         func top() { app.swipeDown(); app.swipeDown() }
         func tap(_ identifier: String) {
             top(); let button = app.buttons[identifier]; reveal(button, app: app); button.tap()
@@ -126,7 +137,7 @@ import XCTest
         XCTAssertEqual(app.staticTexts["import-counts"].label, "205 tasks · 0 projects · 0 unresolved sessions")
         progress("prepared · 0/3 batches · 0 applied entities")
         let sourceHash = app.staticTexts["import-source-hash"].label
-        reveal(app.buttons["import-apply"], app: app)
+        revealDisabledControl(app.buttons["import-apply"])
         XCTAssertFalse(app.buttons["import-apply"].isEnabled)
         screenshot("import-preview-no-live-entities")
         tap("import-confirm"); tap("import-apply")
@@ -137,7 +148,7 @@ import XCTest
         section("Import", app: app)
         XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
         progress("applying · 1/3 batches · 100 applied entities")
-        reveal(app.buttons["import-apply"], app: app)
+        revealDisabledControl(app.buttons["import-apply"])
         XCTAssertFalse(app.buttons["import-apply"].isEnabled)
         tap("import-confirm"); tap("import-apply")
         progress("applying · 2/3 batches · 200 applied entities")
