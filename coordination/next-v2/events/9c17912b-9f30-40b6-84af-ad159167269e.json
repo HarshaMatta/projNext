@@ -1,0 +1,15 @@
+{
+  "id": "9c17912b-9f30-40b6-84af-ad159167269e",
+  "task": "NX-021",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx021-finish",
+  "branch": null,
+  "next_action": "Finish full macOS result; archive receipts and source equivalence; create ready PR for separate review",
+  "note": "Clean 08da545dfe778e40a67e75b42e31fedad20bcfb4: final disposable iOS hosted20/UI5 PASS including import restart/resume/reconcile/rollback; shutdown/delete0. Four exact persisted SQLite payload attachments pass frozen LegacyImportRequest schema (baseline17 and205 split100/100/5). Full macOS suite running once, artifacts /private/tmp/next-nx021-finish-macos. No production edits since451.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/08da545dfe778e40a67e75b42e31fedad20bcfb4"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T17:50:14.325022Z",
+  "revision": 123
+}

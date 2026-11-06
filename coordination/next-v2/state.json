@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 116,
+  "revision": 127,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -118,7 +118,18 @@
     "ff0fa699-b130-4211-ae47-5400fc6e1f34",
     "475ecb77-ec12-474d-91ae-f9802051f544",
     "d8c0514a-836c-4be5-bb24-a55731869712",
-    "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0"
+    "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0",
+    "cbd26606-a0e8-4bb6-9445-768eec093924",
+    "ccaf16d6-43e2-4d18-8087-9b7fa9413834",
+    "8450b7ee-129e-496f-87a3-e6d87620f5b4",
+    "90075b36-f935-4a44-8cdb-af9d54a37217",
+    "67e090cb-9da0-409d-9b1c-22868a75fb17",
+    "1e92c3fd-d61b-4c60-a01b-683590462a3d",
+    "9c17912b-9f30-40b6-84af-ad159167269e",
+    "80289a52-2632-41f7-9a75-44915885505d",
+    "7537803d-67b2-430f-a125-ffa5fe88cbd6",
+    "7b70d8f8-ad26-47a9-a097-ec8eb6da9974",
+    "c9bd1289-7520-46b2-939f-79ab6fa96884"
   ],
   "tasks": {
     "NX-000": {
@@ -182,19 +193,20 @@
       "reviewer": null
     },
     "NX-004": {
-      "status": "in_review",
-      "owner": "HarshaMatta:gemini-flash-connectors-01",
+      "status": "planned",
+      "owner": null,
       "lease_until": null,
       "branch": "gemini/nx-004-evidence-refinement",
-      "next_action": "Reviewer: verify corrected receipt provenance, explicit mode downgrades, and acceptance evidence in PR #23, then accept",
+      "next_action": "Repair PR23 using reviewer-supplied actual fullSHAs and immutable NX020report/log; keep source ancestry separate from actual testedrun. Qualify every untested host/device claim individually. Preserve historicalreceipt; no new research or rerun needed for this correction; live provider/device gates remain open.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/20",
         "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011",
-        "https://github.com/HarshaMatta/projNext/pull/23"
+        "https://github.com/HarshaMatta/projNext/pull/23",
+        "https://github.com/HarshaMatta/projNext/pull/23#issuecomment-6676747789"
       ],
-      "updated_at": "2026-11-06T03:52:33.209421Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T04:17:35.820937Z",
+      "reviewer": "HarshaMatta:coordinator-sol-capability-audit"
     },
     "NX-005": {
       "status": "done",
@@ -249,19 +261,20 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "planned",
-      "owner": null,
+      "status": "in_review",
+      "owner": "HarshaMatta:backend-auth-worker-01",
       "lease_until": null,
       "branch": "codex/next-v2-postgres-auth",
-      "next_action": "Local PostgreSQL adapter increment independently reviewed and merged PR17 atbd75bd7f639c7d6490fe649752d2cebcdf0ba571. Returning unfinished task to planned with no owner: complete approved provider policy/grant setup, hosted adapter verification and first-host Apple/OAuth before full acceptance. 32 JWT and18realPG tests/check/lint pass; no NX012 or deployment authorized.",
+      "next_action": "Reviewer: verify identity, provider policy, Apple OAuth evidence, and merge",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/11",
         "https://github.com/HarshaMatta/projNext/pull/17",
-        "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571"
+        "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
+        "https://github.com/HarshaMatta/projNext/pull/52"
       ],
-      "updated_at": "2026-11-05T10:54:45.575495Z",
-      "reviewer": "HarshaMatta:pm-sol-integration"
+      "updated_at": "2026-11-06T18:00:56.551399Z",
+      "reviewer": null
     },
     "NX-012": {
       "status": "planned",
@@ -316,18 +329,23 @@
       "reviewer": "HarshaMatta:coordinator-sol-nx020-integration"
     },
     "NX-021": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:native-sol-nx021-importer",
-      "lease_until": "2026-11-06T07:46:02.320024Z",
+      "status": "done",
+      "owner": "HarshaMatta:native-sol-nx021-finish",
+      "lease_until": null,
       "branch": "codex/next-v2-vault-importer",
-      "next_action": "Complete serial hosted/UI runtime and fullmacOS; archive exact receipt hashes and submit ready PR for independent review",
+      "next_action": "NX-023 dependency-ready: migrate normal task/project UI onto repository after reviewing accepted local importer/provenance; preserve later server import submission/sync/receipt gates and synthetic-only validation until separately authorized.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/0786161",
-        "https://github.com/HarshaMatta/projNext/commit/ddce811a4bccc75a7ea5fb204d1a258e493ace75"
+        "https://github.com/HarshaMatta/projNext/commit/ddce811a4bccc75a7ea5fb204d1a258e493ace75",
+        "https://github.com/HarshaMatta/projNext/commit/451059d",
+        "https://github.com/HarshaMatta/projNext/commit/08da545dfe778e40a67e75b42e31fedad20bcfb4",
+        "https://github.com/HarshaMatta/projNext/pull/53",
+        "https://github.com/HarshaMatta/projNext/commit/c0e087b6f0321dc12e473525c3e694e6e8188e05",
+        "https://github.com/HarshaMatta/projNext/pull/53#issuecomment-6692210379"
       ],
-      "updated_at": "2026-11-06T03:46:02.320024Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T18:25:32.761500Z",
+      "reviewer": "HarshaMatta:coordinator-sol-nx021-integration"
     },
     "NX-022": {
       "status": "planned",

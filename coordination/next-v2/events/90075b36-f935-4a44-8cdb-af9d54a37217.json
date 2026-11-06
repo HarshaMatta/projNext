@@ -1,0 +1,13 @@
+{
+  "id": "90075b36-f935-4a44-8cdb-af9d54a37217",
+  "task": "NX-021",
+  "action": "start",
+  "actor": "HarshaMatta:native-sol-nx021-finish",
+  "branch": null,
+  "next_action": "",
+  "note": "Expired claimant stopped by coordinator; preserving all existing importer code and historical test receipts at 451059df2486c9e02a8ebcd6fef7135251c6d99e. Finish only, no regeneration.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T17:42:14.500903Z",
+  "revision": 120
+}
