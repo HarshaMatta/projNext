@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 116,
+  "revision": 117,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -118,7 +118,8 @@
     "ff0fa699-b130-4211-ae47-5400fc6e1f34",
     "475ecb77-ec12-474d-91ae-f9802051f544",
     "d8c0514a-836c-4be5-bb24-a55731869712",
-    "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0"
+    "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0",
+    "cbd26606-a0e8-4bb6-9445-768eec093924"
   ],
   "tasks": {
     "NX-000": {
@@ -318,15 +319,16 @@
     "NX-021": {
       "status": "in_progress",
       "owner": "HarshaMatta:native-sol-nx021-importer",
-      "lease_until": "2026-11-06T07:46:02.320024Z",
+      "lease_until": "2026-11-06T08:13:41.361001Z",
       "branch": "codex/next-v2-vault-importer",
-      "next_action": "Complete serial hosted/UI runtime and fullmacOS; archive exact receipt hashes and submit ready PR for independent review",
+      "next_action": "Complete fresh storage/genericcompile then disposableiOS hosted/UI and finalmacOS; retain allhistoricalfailures and exacttestedreceipts beforePR",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/0786161",
-        "https://github.com/HarshaMatta/projNext/commit/ddce811a4bccc75a7ea5fb204d1a258e493ace75"
+        "https://github.com/HarshaMatta/projNext/commit/ddce811a4bccc75a7ea5fb204d1a258e493ace75",
+        "https://github.com/HarshaMatta/projNext/commit/451059d"
       ],
-      "updated_at": "2026-11-06T03:46:02.320024Z",
+      "updated_at": "2026-11-06T04:13:41.361001Z",
       "reviewer": null
     },
     "NX-022": {
