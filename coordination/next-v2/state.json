@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 117,
+  "revision": 118,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -119,7 +119,8 @@
     "475ecb77-ec12-474d-91ae-f9802051f544",
     "d8c0514a-836c-4be5-bb24-a55731869712",
     "5e1ff2d9-0d55-47d2-8639-5c3b05956cd0",
-    "cbd26606-a0e8-4bb6-9445-768eec093924"
+    "cbd26606-a0e8-4bb6-9445-768eec093924",
+    "ccaf16d6-43e2-4d18-8087-9b7fa9413834"
   ],
   "tasks": {
     "NX-000": {
@@ -183,19 +184,20 @@
       "reviewer": null
     },
     "NX-004": {
-      "status": "in_review",
-      "owner": "HarshaMatta:gemini-flash-connectors-01",
+      "status": "planned",
+      "owner": null,
       "lease_until": null,
       "branch": "gemini/nx-004-evidence-refinement",
-      "next_action": "Reviewer: verify corrected receipt provenance, explicit mode downgrades, and acceptance evidence in PR #23, then accept",
+      "next_action": "Repair PR23 using reviewer-supplied actual fullSHAs and immutable NX020report/log; keep source ancestry separate from actual testedrun. Qualify every untested host/device claim individually. Preserve historicalreceipt; no new research or rerun needed for this correction; live provider/device gates remain open.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/20",
         "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011",
-        "https://github.com/HarshaMatta/projNext/pull/23"
+        "https://github.com/HarshaMatta/projNext/pull/23",
+        "https://github.com/HarshaMatta/projNext/pull/23#issuecomment-6676747789"
       ],
-      "updated_at": "2026-11-06T03:52:33.209421Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T04:17:35.820937Z",
+      "reviewer": "HarshaMatta:coordinator-sol-capability-audit"
     },
     "NX-005": {
       "status": "done",
