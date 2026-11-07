@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ sys.dont_write_bytecode = True
 from native_checks import EXPECTED_XCODE, capture, execute_check, run_logged, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECKS = ['storage', 'core', 'macos-full', 'ios-build', 'ios-test-build', 'ios-hosted', 'ios-ui']
+CHECKS = ['storage', 'core', 'macos-full', 'ios-build', 'ios-test-build', 'ios-hosted', 'ios-ui', 'macos-hosted']
 RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-26-5'
 
 
@@ -29,10 +30,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--ios-derived-data', type=Path, help='Optional task-owned cache outside checkout; serialize all uses')
+    parser.add_argument('--macos-derived-data', type=Path, help='Optional serialized macos-hosted cache outside checkout')
+    parser.add_argument('--ui-test', action='append', default=[], help='Optional UI class/testMethod selection, retained in report')
     parser.add_argument('--storage-scratch-path', type=Path, help='Optional task-owned storage cache outside checkout; serialize all uses')
     parser.add_argument('--checks', nargs='+', choices=CHECKS, default=CHECKS)
     parser.add_argument('--timeout-seconds', type=int, default=1200)
     args = parser.parse_args()
+    if args.ui_test and ('ios-ui' not in args.checks or any(not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*/test[A-Za-z0-9_]+', value) for value in args.ui_test)):
+        parser.error('--ui-test requires ios-ui and class/testMethod names')
     if platform.system() != 'Darwin' or args.timeout_seconds < 1:
         parser.error('Requires macOS and a positive timeout')
     output = args.output_dir.expanduser().resolve() if args.output_dir else Path(tempfile.mkdtemp(prefix='next-nx020-runtime-'))
@@ -46,10 +51,13 @@ def main():
     storage_scratch_path = args.storage_scratch_path.expanduser().resolve() if args.storage_scratch_path else output / 'build/storage'
     if storage_scratch_path == ROOT or ROOT in storage_scratch_path.parents:
         parser.error('Storage scratch path must be outside the checkout')
+    macos_derived_data = args.macos_derived_data.expanduser().resolve() if args.macos_derived_data else output / 'build/macos'
+    if macos_derived_data == ROOT or ROOT in macos_derived_data.parents:
+        parser.error('Mac derived data must be outside checkout')
     artifacts = output / 'artifacts'; artifacts.mkdir()
     report_path = artifacts / 'report.json'
     report = {'started': datetime.now(timezone.utc).isoformat(), 'selected_checks': args.checks,
-              'results': [], 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
+              'results': [], 'ui_tests': args.ui_test, 'macos_derived_data': str(macos_derived_data), 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
     device = None
     def recorded(command, name, timeout=None):
         result = run_logged(command, artifacts / (name + '.log'), timeout or args.timeout_seconds)
@@ -94,18 +102,23 @@ def main():
             elif check == 'storage':
                 result = recorded(['swift', 'test', '--package-path', str(ROOT / 'Next/NextStorage'),
                                    '--scratch-path', str(storage_scratch_path)], check)
-                import re
                 matches = re.findall(r'Test run with (\d+) tests? (?:in .*? )?passed', Path(result['log']).read_text(errors='replace'))
                 result['passed_tests'] = int(matches[-1]) if matches else 0
                 result['passed'] = result['passed'] and result['passed_tests'] > 0
             else:
                 bundle = artifacts / (check + '.xcresult')
-                target = 'NextRepositoryTests' if check == 'ios-hosted' else 'NextRepositoryUITests'
-                command = ['xcodebuild', '-project', str(ROOT / 'Next/Next.xcodeproj'), '-scheme', 'NextRepository',
-                           '-configuration', 'Debug', '-destination', 'platform=iOS Simulator,id=' + device,
-                           '-derivedDataPath', str(ios_derived_data), '-resultBundlePath', str(bundle),
+                target = 'NextTests/RepositoryTaskWindowTests' if check == 'macos-hosted' else ('NextRepositoryTests' if check == 'ios-hosted' else 'NextRepositoryUITests')
+                scheme = 'Next' if check == 'macos-hosted' else 'NextRepository'
+                destination = 'platform=macOS' if check == 'macos-hosted' else 'platform=iOS Simulator,id=' + device
+                derived_data = macos_derived_data if check == 'macos-hosted' else ios_derived_data
+                command = ['xcodebuild', '-project', str(ROOT / 'Next/Next.xcodeproj'), '-scheme', scheme,
+                           '-configuration', 'Debug', '-destination', destination,
+                           '-derivedDataPath', str(derived_data), '-resultBundlePath', str(bundle),
                            '-parallel-testing-enabled', 'NO', '-maximum-concurrent-test-simulator-destinations', '1',
                            '-only-testing:' + target, 'CODE_SIGNING_ALLOWED=NO', 'test']
+                if check == 'ios-ui' and args.ui_test:
+                    command = [arg for arg in command if not arg.startswith('-only-testing:')]
+                    command[-1:-1] = ['-only-testing:NextRepositoryUITests/' + value for value in args.ui_test]
                 result = recorded(command, check); result['xcresult'] = str(bundle)
                 if bundle.exists():
                     extraction = recorded(['xcrun', 'xcresulttool', 'get', 'test-results', 'summary', '--path', str(bundle)], check + '-summary')
@@ -116,7 +129,7 @@ def main():
                         result['passed'] = result['passed'] and result['passed_tests'] > 0 and summary.get('failedTests', 0) == 0
                     else:
                         result['passed'] = False; result['verification_error'] = 'Missing test summary'
-                    if check == 'ios-ui':
+                    if check in ['ios-ui', 'macos-hosted']:
                         attachments = artifacts / 'screenshots'
                         export = recorded(['xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(bundle),
                                            '--output-path', str(attachments)], 'ios-ui-attachments')

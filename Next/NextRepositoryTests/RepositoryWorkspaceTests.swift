@@ -127,7 +127,9 @@ import NextStorage
             if state != .pending { try await repository.transition(item.clientEntryId, to: state, error: .object(["code": .string("synthetic_test")])) }
             await model.refresh()
             XCTAssertEqual(model.snapshot?.outbox.first?.state, state)
-            XCTAssertTrue(model.blockReason(model.tasks[0])?.contains(state.rawValue) == true)
+            let reason = model.blockReason(model.tasks[0]) ?? ""
+            XCTAssertTrue(reason.contains("draft"))
+            switch state { case .pending: XCTAssertTrue(reason.contains("synchronization")); case .inFlight: XCTAssertTrue(reason.contains("Sending")); case .conflict: XCTAssertTrue(reason.contains("conflict")); case .permissionRequired: XCTAssertTrue(reason.contains("permission")) }
             let saved = await model.toggle(SyntheticWorkspaceSeed.conflictTaskID)
             XCTAssertFalse(saved)
         }

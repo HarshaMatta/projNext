@@ -13,7 +13,8 @@ import NextDomain
         started = true
         do {
             let repository = try await SyntheticWorkspaceSeed.open(configuration)
-            let ready = RepositoryWorkspaceModel(repository: repository)
+            let boundary: any TaskRepository = configuration.failNextWrite ? SyntheticFailureRepository(base: repository) : repository
+            let ready = RepositoryWorkspaceModel(repository: boundary)
             await ready.refresh(); model = ready
         } catch { failure = String(describing: error) }
     }

@@ -26,7 +26,7 @@ struct RepositoryTodoWorkspace: View {
                 .modifier(TaskWorkspaceKeyboard(navigate: navigate, edit: editSelection, complete: completeSelection, delete: deleteSelection, reorder: reorderSelection, escape: { selected = nil }))
                 .onChange(of: selected) { _, id in if let id { proxy.scrollTo(id, anchor: .center) } }
             }.accessibilityIdentifier("task-list")
-            BottomQuickCaptureBar { editor = model.beginTaskEditor() }.accessibilityIdentifier("add-task")
+            BottomQuickCaptureBar { editor = model.beginTaskEditor() }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
             HStack {
                 Text("\(model.tasks.count) tasks").font(.caption).foregroundStyle(Color.inkSecondary)
                 Spacer()
@@ -86,6 +86,9 @@ struct RepositoryTodoWorkspace: View {
             }
             .dropDestination(for: String.self) { items, _ in
                 guard let id = items.first else { return false }; Task { confirmation = await model.prepareMove(id, project: group.projectID) }; return true
+            }
+            if let reason = group.blockedReason {
+                Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("project-blocked-\(group.id)")
             }
             if expandedGroups.contains(group.id) {
                 let rows = outline(group)

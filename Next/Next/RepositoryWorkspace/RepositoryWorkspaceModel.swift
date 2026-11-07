@@ -36,7 +36,7 @@ import NextDomain
         if requiresReload { return "A committed change needs reload before further edits." }
         if let provenance = task.importProvenance { return provenance.stateDescription }
         if let pending = snapshot?.pendingState(for: task.id) {
-            return "\(pending.rawValue): further edits require reconciliation. The local draft is preserved."
+            return Self.pendingExplanation(pending)
         }
         if task.confirmedRevision == nil { return "Awaiting a confirmed revision." }
         return recordBlockReason(task.id)
@@ -194,12 +194,14 @@ extension RepositoryWorkspaceModel {
         if requiresReload { return "Saved changes need reload before further edits." }
         guard let snapshot, let entity = snapshot.entity(id) else { return "Record unavailable." }
         if let provenance = entity.importProvenance { return provenance.stateDescription }
-        if let pending = snapshot.pendingState(for: id) { return "\(pending.rawValue): draft preserved; reconciliation required." }
+        if let pending = snapshot.pendingState(for: id) { return Self.pendingExplanation(pending) }
         if entity.confirmedRevision == nil { return "Awaiting confirmation. Further edits are blocked." }
         if entity.isDeleted { return "Record is deleted." }
         if let group = snapshot.actionGroups.first(where: { row in
             row.holdsGuards && (reference ? row.group.preview.affectedIds.contains(id) : row.group.preview.guards.contains { $0.entityId == id })
-        }) { return "Local action \(group.status.rawValue). Inspect or cancel it before editing." }
+        }) {
+            return group.status == .conflict ? "A local action conflicts with current data. Inspect or cancel its preserved proposal in Local actions." : "A local action is pending. Inspect or cancel it in Local actions before editing."
+        }
         return nil
     }
     var taskRows: [TaskRowValue] {
@@ -438,6 +440,14 @@ extension RepositoryWorkspaceModel {
     }
     func togglePresented(_ id: TaskPresentationID) async {
         do { _ = await toggle(try DomainID(id.rawValue)) } catch { errorMessage = String(describing: error) }
+    }
+    static func pendingExplanation(_ state: OutboxState) -> String {
+        switch state {
+        case .pending: "Saved locally; synchronization pending. Open the editor to view your preserved draft."
+        case .inFlight: "Sending changes. Editing is paused; your draft remains viewable in the editor."
+        case .conflict: "Changes conflict with newer data. Open the editor to view your preserved draft."
+        case .permissionRequired: "Editing needs permission. Your preserved draft remains viewable in the editor."
+        }
     }
     static func recurrenceText(_ value: RecurrenceMembership) -> String {
         switch value {

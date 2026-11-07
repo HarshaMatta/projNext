@@ -52,6 +52,14 @@ struct PresentedTaskRow: View {
                 } trailing: {
                     Button(action: edit) { Image(systemName: "pencil").frame(width: 44, height: 44) }
                         .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
+                    Menu {
+                        Button("Move up") { reorder(-1) }
+                        Button("Move down") { reorder(1) }
+                        Divider()
+                        Button("Delete task only…", role: .destructive) { delete(false) }
+                        Button("Delete with subtasks…", role: .destructive) { delete(true) }
+                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                        .disabled(busy || value.blockedReason != nil).accessibilityLabel("Actions for \(value.title)").accessibilityIdentifier("task-actions-\(value.id.rawValue)")
                 } updateModelCompletion: { select(); toggle() }
             }
             HStack(spacing: 8) {

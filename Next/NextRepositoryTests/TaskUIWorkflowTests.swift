@@ -209,7 +209,7 @@ import NextStorage
         XCTAssertEqual(try SyntheticWorkspaceSeed.records().count, 6)
         let args = ["Next", "--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "ui-test", "--next-v2-synthetic-ui-fixtures"]
         XCTAssertEqual(RepositoryLaunchRoute.select(arguments: args, environment: [:]), .synthetic(.init(runID: "ui-test", reset: false, uiFixtures: true)))
-        for invalid in [args + ["--next-v2-synthetic-ui-fixtures"], ["Next", "--next-v2-synthetic-ui-fixtures"], args.map { $0 == "ui-test" ? "../vault" : $0 }] {
+        for invalid in [args + ["--next-v2-synthetic-fail-next-write", "--next-v2-synthetic-fail-next-write"], ["Next", "--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "fail", "--next-v2-synthetic-fail-next-write"], args + ["--next-v2-synthetic-ui-fixtures"], ["Next", "--next-v2-synthetic-ui-fixtures"], args.map { $0 == "ui-test" ? "../vault" : $0 }] {
             guard case .invalid = RepositoryLaunchRoute.select(arguments: invalid, environment: [:]) else { XCTFail("Expected closed route"); continue }
         }
         XCTAssertEqual(PaperTheme.isolatedLocationTheme(for: .synthetic(.init(runID: "theme", reset: false))), .cupertino)
