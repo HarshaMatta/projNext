@@ -122,12 +122,13 @@ Deno.test("transactional mutation HTTP gateway against real PostgreSQL", async (
     who: "owner" | "connector" | "other" = "owner",
     handler = app,
     planId?: string,
+    claims: Record<string, unknown> = {},
   ) {
     const response = await handler(
       new Request("https://local.example.invalid" + path, {
         method: path.endsWith("/protection") ? "PUT" : "POST",
         headers: {
-          authorization: "Bearer " + await token(who),
+          authorization: "Bearer " + await token(who, claims),
           "Content-Type": "application/json",
           ...(planId ? { "X-Effect-Plan-Id": planId } : {}),
         },
@@ -203,6 +204,20 @@ Deno.test("transactional mutation HTTP gateway against real PostgreSQL", async (
       }
     });
     assert(passed, "Failed mutation scenario: " + name);
+  }
+  async function purgeReviewMetadata(ids: string[]) {
+    await admin.begin(async (raw) => {
+      const sql = raw as TransactionQuery;
+      await sql`UPDATE next_private.entities SET revision=revision+1,updated_at=now(),
+        deleted_at=now()-interval '31 days',purge_after=now()-interval '1 day',purged_at=now()
+        WHERE workspace_id='workspace-a' AND id=ANY(${sql.array(ids)}::text[])`;
+      await sql`DELETE FROM next_private.proposals WHERE workspace_id='workspace-a' AND id=ANY(${
+        sql.array(ids)
+      }::text[])`;
+      await sql`DELETE FROM next_private.effect_plans WHERE workspace_id='workspace-a' AND id=ANY(${
+        sql.array(ids)
+      }::text[])`;
+    });
   }
   async function blocked(name: string) {
     const end = Date.now() + 4000;
@@ -748,6 +763,8 @@ Deno.test("transactional mutation HTTP gateway against real PostgreSQL", async (
             .status,
           409,
         );
+        // Re-preparing a known operation needs a new logical ID, preserving its original group binding.
+        effects[0] = { ...effects[0], mutationId: "delegated-fresh" };
         const prepared = await prepare("fresh-grant", effects, "connector");
         equal(prepared.status, 200);
         const applied = await send(
@@ -915,6 +932,249 @@ Deno.test("transactional mutation HTTP gateway against real PostgreSQL", async (
         } catch (e) {
           assert(e instanceof postgres.PostgresError && e.code === "42501");
         }
+      },
+    );
+    await step(
+      "proposal-only alias can be approved after its durable submission receipt",
+      async () => {
+        await admin`UPDATE next_private.connections SET capabilities=ARRAY['read','submit_proposals'],grant_version=grant_version+1 WHERE id='connection-a'`;
+        const command = update("task-a", "proposed-alias", 1, {
+          title: "Approved proposal-only edit",
+        });
+        const prepared = await prepare("proposal-only", [command], "connector");
+        equal(prepared.status, 202);
+        const submitted = await send(
+          command,
+          "/v2/mutations",
+          "connector",
+          app,
+          "proposal-only",
+        );
+        equal(submitted.status, 202);
+        equal(submitted.body.proposalId, prepared.body.proposalId);
+        const approved = await decide(submitted, "proposal-only", [command]);
+        equal(approved.status, 200);
+        equal((await task("task-a")).title, "Approved proposal-only edit");
+        const before = await counts();
+        equal(
+          await send(
+            command,
+            "/v2/mutations",
+            "connector",
+            app,
+            "proposal-only",
+          ),
+          submitted,
+        );
+        equal(await counts(), before);
+      },
+    );
+    await step(
+      "known multi-task effects cannot be repackaged into an automatically applied singleton",
+      async () => {
+        const effects = [create("known-one"), create("known-two")];
+        const prepared = await prepare("known-group", effects, "connector");
+        equal(prepared.status, 202);
+        const before = await counts();
+        const split = await prepare("split-single", [effects[0]], "connector");
+        equal(split.status, 400);
+        equal(split.body.code, "invalid_effect_plan");
+        equal(await counts(), before);
+        assert(!await task("known-one"));
+        assert(!await task("known-two"));
+      },
+    );
+    await step(
+      "prepare, policy and decision receipts survive actual plan and proposal entity purge",
+      async () => {
+        const prepared = await prepare("purge-prepared", [
+          create("draft-only"),
+        ]);
+        equal(prepared.status, 200);
+        await purgeReviewMetadata(["purge-prepared"]);
+        const replayed = await prepare("purge-prepared", [
+          create("draft-only"),
+        ]);
+        equal(replayed.status, 200);
+        equal(replayed.body.receipt, prepared.body.receipt);
+        equal(replayed.body.record.status, "purged");
+        equal(replayed.body.record.effects, []);
+
+        const effects = [create("purged-one"), create("purged-two")];
+        const review = await prepare("purge-reviewed", effects);
+        equal(review.status, 202);
+        const approved = await decide(review, "purge-reviewed", effects);
+        equal(approved.status, 200);
+        await purgeReviewMetadata(["purge-reviewed", review.body.proposalId]);
+        equal(await prepare("purge-reviewed", effects), review);
+        const decisionReplay = await decide(review, "purge-reviewed", effects);
+        equal(decisionReplay.status, 200);
+        equal(decisionReplay.body.receipt, approved.body.receipt);
+        equal(decisionReplay.body.record.status, "purged");
+
+        const batchEffects = [create("purge-batch-task")];
+        await prepare("purge-batch", batchEffects);
+        const apply = {
+          mutationId: "apply-purge-batch",
+          expectedRevision: 1,
+          payloadSha256: await payloadHash(batchEffects),
+        };
+        const batch = await send(apply, "/v2/effect-plans/purge-batch/apply");
+        equal(batch.status, 200);
+        await purgeReviewMetadata(["purge-batch"]);
+        await admin`DELETE FROM next_private.change_events`;
+        await admin`DELETE FROM next_private.task_history`;
+        const before = await counts();
+        equal(await send(apply, "/v2/effect-plans/purge-batch/apply"), batch);
+        equal(await prepare("purge-reviewed", effects), review);
+        equal(
+          (await decide(review, "purge-reviewed", effects)).body.receipt,
+          approved.body.receipt,
+        );
+        equal(await counts(), before);
+      },
+    );
+    await step(
+      "effect IDs are principal-scoped across two connectors and the owner",
+      async () => {
+        const id = "shared-principal-key";
+        equal(
+          (await send(
+            update("task-inbox", id, 1, { title: "Owner namespace" }),
+          )).status,
+          200,
+        );
+        await admin`UPDATE next_private.connections SET capabilities=ARRAY['read','submit_proposals'],grant_version=grant_version+1 WHERE id='connection-a'`;
+        const firstCommand = update("task-a", id, 1, { title: "Connector A" });
+        await prepare("namespace-first", [firstCommand], "connector");
+        const firstSubmit = await send(
+          firstCommand,
+          "/v2/mutations",
+          "connector",
+          app,
+          "namespace-first",
+        );
+        equal(firstSubmit.status, 202);
+        equal(
+          (await decide(firstSubmit, "namespace-first", [firstCommand])).status,
+          200,
+        );
+        const secondClient = "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          secondSession = "30000000-0000-4000-8000-000000000001";
+        await admin.begin(async (raw) => {
+          const sql = raw as TransactionQuery;
+          await sql`INSERT INTO auth.sessions(id,user_id,not_after,oauth_client_id) VALUES (${secondSession}::uuid,${USER}::uuid,now()+interval '1 hour',${secondClient}::uuid)`;
+          await sql`INSERT INTO next_private.entities(workspace_id,id,entity_type) VALUES ('workspace-a','connection-second','connection')`;
+          await sql`INSERT INTO next_private.connections(workspace_id,id,provider,client_id,capabilities,include_inbox)
+          VALUES ('workspace-a','connection-second','synthetic',${secondClient},ARRAY['read','submit_proposals'],false)`;
+          await sql`INSERT INTO next_private.connection_projects(workspace_id,connection_id,project_id) VALUES ('workspace-a','connection-second','project-a')`;
+        });
+        const claims = { session_id: secondSession, client_id: secondClient };
+        const secondCommand = update("task-a", id, 2, { title: "Connector B" });
+        const secondPrepare = await send(
+          {
+            mutationId: "prepare-namespace-second",
+            planId: "namespace-second",
+            workspaceId: "workspace-a",
+            expectedRevision: 0,
+            effects: [secondCommand],
+          },
+          "/v2/effect-plans",
+          "connector",
+          app,
+          undefined,
+          claims,
+        );
+        equal(secondPrepare.status, 202);
+        const secondSubmit = await send(
+          secondCommand,
+          "/v2/mutations",
+          "connector",
+          app,
+          "namespace-second",
+          claims,
+        );
+        equal(secondSubmit.status, 202);
+        equal(
+          (await decide(secondSubmit, "namespace-second", [secondCommand]))
+            .status,
+          200,
+        );
+        const rows =
+          await admin`SELECT principal_id,action FROM next_private.mutation_receipts WHERE mutation_id=${id} ORDER BY principal_id`;
+        equal(rows.length, 3);
+        const child =
+          await admin`SELECT r.* FROM next_private.plan_effect_receipts l
+        JOIN next_private.mutation_receipts r USING(workspace_id,principal_id,mutation_id)
+        WHERE l.plan_id IN ('namespace-first','namespace-second')`;
+        equal(child.length, 2);
+        assert(
+          child.every((r) =>
+            r.mutation_id !== id && r.principal_id === r.actor_id
+          ),
+        );
+        equal(new Set(child.map((r) => r.mutation_id)).size, 2);
+        const [field] =
+          await admin`SELECT last_writer_kind,last_mutation_id FROM next_private.field_states WHERE task_id='task-a' AND field='title'`;
+        equal(field.last_writer_kind, "assistant");
+        equal(field.last_mutation_id, id);
+        const before = await counts();
+        equal(
+          await send(
+            firstCommand,
+            "/v2/mutations",
+            "connector",
+            app,
+            "namespace-first",
+          ),
+          firstSubmit,
+        );
+        equal(
+          await send(
+            secondCommand,
+            "/v2/mutations",
+            "connector",
+            app,
+            "namespace-second",
+            claims,
+          ),
+          secondSubmit,
+        );
+        equal(await counts(), before);
+      },
+    );
+    await step(
+      "apply and decision envelope IDs cannot collide with reserved effects",
+      async () => {
+        const effects = [create("envelope-task", "reserved-effect")];
+        await prepare("envelope-plan", effects);
+        const before = await counts();
+        const applied = await send({
+          mutationId: "reserved-effect",
+          expectedRevision: 1,
+          payloadSha256: await payloadHash(effects),
+        }, "/v2/effect-plans/envelope-plan/apply");
+        equal(applied.status, 409);
+        equal(applied.body.code, "idempotency_payload_mismatch");
+        equal(await counts(), before);
+        const reviewedEffects = [
+          create("envelope-one", "reserved-decision"),
+          create("envelope-two"),
+        ];
+        const prepared = await prepare("envelope-reviewed", reviewedEffects);
+        equal(prepared.status, 202);
+        const after = await counts();
+        const decision = await decide(
+          prepared,
+          "envelope-reviewed",
+          reviewedEffects,
+          "accept",
+          "reserved-decision",
+        );
+        equal(decision.status, 409);
+        equal(await counts(), after);
+        assert(!await task("envelope-task"));
+        assert(!await task("envelope-one"));
       },
     );
   } finally {

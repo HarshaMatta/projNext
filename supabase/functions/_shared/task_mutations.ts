@@ -17,6 +17,7 @@ type Entry = {
   before: ObjectValue | null;
   after: ObjectValue;
   fields: string[];
+  executionId: string;
 };
 type Staged = { entries: Entry[]; scopes: Scope[]; reasons: string[] };
 const FIELDS = [
@@ -222,7 +223,7 @@ export class TaskMutationEngine {
       const plans = receipt.entityType === "effect_plan"
         ? [{ plan_id: String(receipt.entityId) }]
         : await this
-          .sql`SELECT plan_id FROM next_private.proposals WHERE workspace_id=${this.workspace} AND id=${
+          .sql`SELECT plan_id FROM next_private.mutation_plan_seals WHERE workspace_id=${this.workspace} AND proposal_id=${
           String(receipt.entityId)
         }`;
       for (const plan of plans) {
@@ -314,6 +315,8 @@ export class TaskMutationEngine {
   private async stage(
     effects: ObjectValue[],
     access = this.access,
+    planId: string | null = null,
+    approving = false,
   ): Promise<Staged> {
     const entries: Entry[] = [], scopes: Scope[] = [], reasons: string[] = [];
     const staged = new Map<string, ObjectValue>();
@@ -330,8 +333,42 @@ export class TaskMutationEngine {
         command.action === "set_field_protection" &&
         access.actorKind !== "owner"
       ) denied();
-      if (await this.readReceipt(String(command.mutationId), access.actorId)) {
+      const hash = await payloadHash(command);
+      const bindings = await this
+        .sql`SELECT * FROM next_private.plan_operation_bindings
+        WHERE workspace_id=${this.workspace} AND principal_id=${access.actorId}
+          AND (mutation_id=${String(command.mutationId)} OR child_mutation_id=${
+        String(command.mutationId)
+      })`;
+      const binding = bindings[0];
+      if (planId !== null) {
+        if (
+          !binding || binding.plan_id !== planId ||
+          binding.mutation_id !== command.mutationId
+        ) invalid("invalid_effect_plan");
+        if (binding.payload_sha256 !== hash) mismatch(command.mutationId);
+      } else if (binding) {
+        if (
+          binding.mutation_id === command.mutationId &&
+          binding.payload_sha256 !== hash
+        ) mismatch(command.mutationId);
         invalid("invalid_effect_plan");
+      }
+      let executionId = String(command.mutationId);
+      const existing = await this.readReceipt(executionId, access.actorId);
+      if (existing) {
+        const seals = planId === null ? [] : await this
+          .sql`SELECT proposal_id FROM next_private.mutation_plan_seals
+          WHERE workspace_id=${this.workspace} AND plan_id=${planId}`;
+        if (
+          !approving || !binding || existing.action !== "submit_proposal" ||
+          existing.entityId !== seals[0]?.proposal_id ||
+          existing.payloadSha256 !== hash
+        ) invalid("invalid_effect_plan");
+        executionId = String(binding.child_mutation_id);
+        if (await this.readReceipt(executionId, access.actorId)) {
+          invalid("invalid_effect_plan");
+        }
       }
       const id = String(command.entityId);
       const before = await load(id);
@@ -489,7 +526,7 @@ export class TaskMutationEngine {
         after.projectId !== before.projectId
       ) reasons.push("project_change");
       staged.set(id, after);
-      entries.push({ command, before, after, fields });
+      entries.push({ command, before, after, fields, executionId });
     }
     if (staged.size > 1) reasons.push("multi_task");
     if (
@@ -565,7 +602,7 @@ export class TaskMutationEngine {
       }
       const hash = await payloadHash(command);
       const receipt = await this.record(
-        String(command.mutationId),
+        entry.executionId,
         String(command.action),
         id,
         "task",
@@ -611,14 +648,14 @@ export class TaskMutationEngine {
     if (this.access.actorKind === "connector") {
       if (!planId) invalid("invalid_effect_plan");
       const plan = await this.loadPlan(planId);
-      await this.origin(plan);
+      await this.origin(plan, String(command.mutationId));
       if (
         plan.principal_id !== this.access.actorId ||
         !Array.isArray(plan.effects) || plan.effects.length !== 1 ||
         await payloadHash(plan.effects[0] as Json) !== hash ||
         !["prepared", "awaiting_review"].includes(String(plan.status))
       ) invalid("invalid_effect_plan");
-      const staged = await this.stage([command]);
+      const staged = await this.stage([command], this.access, planId);
       if (plan.status === "awaiting_review") {
         return await this.awaitReview(
           planId,
@@ -627,7 +664,7 @@ export class TaskMutationEngine {
           staged.scopes,
         );
       }
-      if (staged.reasons.length) return this.deferDirect(command, hash, staged);
+      if (staged.reasons.length) invalid("invalid_effect_plan");
       const receipts = await this.persist(staged);
       await this.setPlanStatus(planId, "applied");
       await this.link(planId, receipts);
@@ -662,12 +699,30 @@ export class TaskMutationEngine {
     if (!rows.length) missing();
     return rows[0];
   }
-  private async planRecord(id: string): Promise<ObjectValue> {
-    const p = await this.loadPlan(id);
+  private async planRecord(id: string, replay = false): Promise<ObjectValue> {
+    let p: Row;
+    if (!replay) p = await this.loadPlan(id);
+    else {
+      const metadata = await this
+        .sql`SELECT s.*,e.revision,e.created_at,e.updated_at,e.deleted_at,e.purged_at
+        FROM next_private.mutation_plan_seals s JOIN next_private.entities e ON e.workspace_id=s.workspace_id AND e.id=s.plan_id
+        WHERE s.workspace_id=${this.workspace} AND s.plan_id=${id}`;
+      if (!metadata.length) missing();
+      if (metadata[0].purged_at !== null) {
+        p = { ...metadata[0], effects: [], status: "purged" };
+      } else {
+        const live = await this
+          .sql`SELECT p.*,e.revision,e.created_at,e.updated_at,e.deleted_at
+          FROM next_private.effect_plans p JOIN next_private.entities e USING(workspace_id,id)
+          WHERE p.workspace_id=${this.workspace} AND p.id=${id}`;
+        if (!live.length) missing();
+        p = live[0];
+      }
+    }
     const targets = await this
       .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${id} ORDER BY target_id`;
     const proposals = await this
-      .sql`SELECT id FROM next_private.proposals WHERE workspace_id=${this.workspace} AND plan_id=${id}`;
+      .sql`SELECT proposal_id AS id FROM next_private.mutation_plan_seals WHERE workspace_id=${this.workspace} AND plan_id=${id}`;
     return {
       id,
       workspaceId: this.workspace,
@@ -687,15 +742,34 @@ export class TaskMutationEngine {
       targetEntityIds: targets.map((r) => r.target_id),
     };
   }
-  private async proposalRecord(id: string): Promise<ObjectValue> {
+  private async proposalRecord(
+    id: string,
+    replay = false,
+  ): Promise<ObjectValue> {
     const rows = await this
       .sql`SELECT p.*,e.revision,e.created_at,e.updated_at,e.deleted_at
       FROM next_private.proposals p JOIN next_private.entities e USING(workspace_id,id)
-      WHERE p.workspace_id=${this.workspace} AND p.id=${id} AND e.purged_at IS NULL`;
-    if (!rows.length) missing();
-    const p = rows[0];
+      WHERE p.workspace_id=${this.workspace} AND p.id=${id} AND e.purged_at IS NULL AND (${replay} OR e.deleted_at IS NULL)`;
+    let p: Row | undefined = rows[0];
+    if (!p && replay) {
+      const metadata = await this
+        .sql`SELECT s.*,e.revision,e.created_at,e.updated_at,e.deleted_at
+        FROM next_private.mutation_plan_seals s JOIN next_private.entities e ON e.workspace_id=s.workspace_id AND e.id=s.proposal_id
+        WHERE s.workspace_id=${this.workspace} AND s.proposal_id=${id} AND e.purged_at IS NOT NULL`;
+      if (metadata.length) {
+        p = {
+          ...metadata[0],
+          status: "purged",
+          decision_at: null,
+          approved_by_user_id: null,
+        };
+      }
+    }
+    if (!p) missing();
     const targets = await this
-      .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${p.plan_id} ORDER BY target_id`;
+      .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${
+      String(p.plan_id)
+    } ORDER BY target_id`;
     return {
       id,
       workspaceId: this.workspace,
@@ -703,18 +777,18 @@ export class TaskMutationEngine {
       createdAt: iso(p.created_at),
       updatedAt: iso(p.updated_at),
       deletedAt: iso(p.deleted_at),
-      planId: p.plan_id,
-      payloadSha256: p.payload_sha256,
+      planId: String(p.plan_id),
+      payloadSha256: String(p.payload_sha256),
       targetEntityIds: targets.map((t) => t.target_id),
       sourceReferenceIds: [],
-      status: p.status,
-      reviewReasons: p.review_reasons,
+      status: String(p.status),
+      reviewReasons: p.review_reasons as Json,
       decisionAt: iso(p.decision_at),
       approvedByUserId: nullable(p.approved_by_user_id),
     };
   }
   private async policy(id: string, receipt: Receipt): Promise<ObjectValue> {
-    const record = await this.proposalRecord(id);
+    const record = await this.proposalRecord(id, true);
     return {
       code: "proposal_required",
       message: "Exact owner confirmation required",
@@ -754,7 +828,10 @@ export class TaskMutationEngine {
     );
     return { status: 202, body: await this.policy(id, receipt) };
   }
-  private async origin(plan: Row): Promise<AuthorizedAccess> {
+  private async origin(
+    plan: Row,
+    mutationId: string,
+  ): Promise<AuthorizedAccess> {
     if (
       !plan.principal_id || plan.status === "invalidated" ||
       plan.status === "purged" || plan.run_id !== null
@@ -785,7 +862,7 @@ export class TaskMutationEngine {
     const c = rows[0];
     if (Number(c.grant_version) !== Number(plan.prepared_grant_version)) {
       conflict({
-        mutationId: "plan-grant",
+        mutationId,
         entityId: String(c.id),
         expectedRevision: Number(plan.prepared_grant_version),
       }, Number(c.grant_version));
@@ -833,38 +910,50 @@ export class TaskMutationEngine {
       await this
         .sql`INSERT INTO next_private.plan_targets(workspace_id,plan_id,target_id) VALUES (${this.workspace},${id},${target})`;
     }
-    if (!requires) return null;
-    const proposalId = crypto.randomUUID();
-    await this.freshEntity(proposalId, "proposal", mutationId);
+    const proposalId = requires ? crypto.randomUUID() : null;
+    if (proposalId !== null) {
+      await this.freshEntity(proposalId, "proposal", mutationId);
+      await this
+        .sql`INSERT INTO next_private.proposals(workspace_id,id,plan_id,payload_sha256,status,review_reasons)
+        VALUES (${this.workspace},${proposalId},${id},${hash},'pending',${
+        this.sql.array(staged.reasons)
+      }::text[])`;
+    }
     await this
-      .sql`INSERT INTO next_private.proposals(workspace_id,id,plan_id,payload_sha256,status,review_reasons)
-      VALUES (${this.workspace},${proposalId},${id},${hash},'pending',${
+      .sql`INSERT INTO next_private.mutation_plan_seals(workspace_id,plan_id,principal_id,payload_sha256,
+      origin,connection_id,run_id,prepared_grant_version,requires_review,review_reasons,proposal_id)
+      VALUES (${this.workspace},${id},${this.access.actorId},${hash},${
+      this.access.actorKind === "owner" ? "owner" : "connector"
+    },
+        ${this.access.connectionId},NULL,${this.access.grantVersion},${requires},${
       this.sql.array(staged.reasons)
-    }::text[])`;
+    }::text[],${proposalId})`;
+    for (let ordinal = 0; ordinal < effects.length; ordinal++) {
+      const effect = effects[ordinal];
+      let child: string;
+      do {
+        child = "exec:" + crypto.randomUUID();
+      } while (
+        effects.some((e) => e.mutationId === child) ||
+        await this.reservedOperation(child) || await this.readReceipt(child)
+      );
+      await this.sql`INSERT INTO next_private.plan_operation_bindings
+        (workspace_id,principal_id,mutation_id,plan_id,ordinal,payload_sha256,child_mutation_id)
+        VALUES (${this.workspace},${this.access.actorId},${
+        String(effect.mutationId)
+      },${id},${ordinal},${await payloadHash(effect)},${child})`;
+    }
     return proposalId;
   }
-  private async deferDirect(
-    command: ObjectValue,
-    hash: string,
-    staged: Staged,
-  ) {
-    const planId = crypto.randomUUID();
-    const proposalId =
-      (await this.seal(planId, [command], staged, command.mutationId))!;
-    await this.eventOnly(planId, "effect_plan", await this.planRecord(planId));
-    const record = await this.proposalRecord(proposalId);
-    const receipt = await this.record(
-      String(command.mutationId),
-      "submit_proposal",
-      proposalId,
-      "proposal",
-      0,
-      1,
-      hash,
-      record,
-      staged.scopes,
-    );
-    return { status: 202, body: await this.policy(proposalId, receipt) };
+  private async reservedOperation(id: string) {
+    const rows = await this
+      .sql`SELECT mutation_id FROM next_private.plan_operation_bindings
+      WHERE workspace_id=${this.workspace} AND principal_id=${this.access.actorId}
+        AND (mutation_id=${id} OR child_mutation_id=${id})`;
+    return rows.length > 0;
+  }
+  private async envelopeAvailable(id: string) {
+    if (await this.reservedOperation(id)) mismatch(id);
   }
   async prepare(request: ObjectValue) {
     if (request.workspaceId !== this.workspace) denied();
@@ -879,11 +968,12 @@ export class TaskMutationEngine {
         : {
           status: 200,
           body: {
-            record: await this.planRecord(String(replay.entityId)),
+            record: await this.planRecord(String(replay.entityId), true),
             receipt: replay,
           },
         };
     }
+    await this.envelopeAvailable(String(request.mutationId));
     const effects = request.effects as ObjectValue[];
     const staged = await this.stage(effects);
     const id = String(request.planId);
@@ -928,11 +1018,15 @@ export class TaskMutationEngine {
     await this
       .sql`UPDATE next_private.effect_plans SET status=${status} WHERE workspace_id=${this.workspace} AND id=${id}`;
   }
-  private async link(id: string, receipts: Receipt[]) {
+  private async link(
+    id: string,
+    receipts: Receipt[],
+    principal = this.access.actorId,
+  ) {
     for (let i = 0; i < receipts.length; i++) {
       await this
         .sql`INSERT INTO next_private.plan_effect_receipts(workspace_id,plan_id,ordinal,principal_id,mutation_id)
-        VALUES (${this.workspace},${id},${i},${String(receipts[i].actorId)},${
+        VALUES (${this.workspace},${id},${i},${principal},${
         String(receipts[i].mutationId)
       })`;
     }
@@ -961,9 +1055,10 @@ export class TaskMutationEngine {
         }
         : { status: 200, body: await this.batch(id, replay) };
     }
+    await this.envelopeAvailable(String(request.mutationId));
     const plan = await this.loadPlan(id);
     if (plan.principal_id !== this.access.actorId) denied();
-    const origin = await this.origin(plan);
+    const origin = await this.origin(plan, String(request.mutationId));
     if (request.expectedRevision !== Number(plan.revision)) {
       conflict({ ...request, entityId: id }, Number(plan.revision));
     }
@@ -971,7 +1066,7 @@ export class TaskMutationEngine {
       request.payloadSha256 !== plan.payload_sha256 ||
       !["prepared", "awaiting_review"].includes(String(plan.status))
     ) invalid("invalid_effect_plan");
-    const staged = await this.stage(plan.effects as ObjectValue[], origin);
+    const staged = await this.stage(plan.effects as ObjectValue[], origin, id);
     if (plan.status === "awaiting_review") {
       return await this.awaitReview(
         id,
@@ -985,7 +1080,7 @@ export class TaskMutationEngine {
     }
     const receipts = await this.persist(staged, origin);
     await this.setPlanStatus(id, "applied");
-    await this.link(id, receipts);
+    await this.link(id, receipts, origin.actorId);
     const receipt = await this.record(
       String(request.mutationId),
       "apply_effect_plan",
@@ -1006,9 +1101,10 @@ export class TaskMutationEngine {
     if (replay) {
       return {
         status: 200,
-        body: { record: await this.proposalRecord(id), receipt: replay },
+        body: { record: await this.proposalRecord(id, true), receipt: replay },
       };
     }
+    await this.envelopeAvailable(String(request.mutationId));
     const proposal = await this.proposalRecord(id);
     if (request.expectedRevision !== proposal.revision) {
       conflict({ ...request, entityId: id }, Number(proposal.revision));
@@ -1023,14 +1119,19 @@ export class TaskMutationEngine {
       plan.status !== "awaiting_review" ||
       request.payloadSha256 !== plan.payload_sha256
     ) invalid("invalid_effect_plan");
-    const origin = await this.origin(plan);
+    const origin = await this.origin(plan, String(request.mutationId));
     let scopes: Scope[];
     if (request.decision === "accept") {
-      const staged = await this.stage(plan.effects as ObjectValue[], origin);
+      const staged = await this.stage(
+        plan.effects as ObjectValue[],
+        origin,
+        String(plan.id),
+        true,
+      );
       scopes = staged.scopes;
       // Explicit owner approval authorizes precisely these effects, retaining origin/protection.
       const receipts = await this.persist(staged, origin);
-      await this.link(String(plan.id), receipts);
+      await this.link(String(plan.id), receipts, origin.actorId);
     } else {
       const original = await this
         .sql`SELECT DISTINCT s.project_id FROM next_private.mutation_receipt_scopes s
