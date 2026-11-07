@@ -1,0 +1,1073 @@
+import { AuthorizationError, type AuthorizedAccess } from "./auth.ts";
+import { DomainError, invalid } from "./domain_error.ts";
+import {
+  type Json,
+  object,
+  type ObjectValue,
+  payloadHash,
+  validateMutation,
+} from "./mutation_json.ts";
+import { PostgresAuthTransaction } from "./postgres_auth.ts";
+
+type Row = Record<string, unknown>;
+type Receipt = ObjectValue;
+type Scope = string | null;
+type Entry = {
+  command: ObjectValue;
+  before: ObjectValue | null;
+  after: ObjectValue;
+  fields: string[];
+};
+type Staged = { entries: Entry[]; scopes: Scope[]; reasons: string[] };
+const FIELDS = [
+  "title",
+  "descriptionMarkdown",
+  "status",
+  "due",
+  "priority",
+  "estimateSeconds",
+  "spentSeconds",
+  "tags",
+  "links",
+  "projectId",
+  "parentId",
+  "sortKey",
+  "recurrence",
+  "sessionTiming",
+];
+const iso = (v: unknown): string | null =>
+  v == null ? null : new Date(v as string).toISOString();
+const nullable = (v: unknown): string | null => v == null ? null : String(v);
+const distinct = <T>(values: T[]) => [...new Set(values)];
+function denied(): never {
+  throw new AuthorizationError("forbidden", 403);
+}
+function missing(): never {
+  throw new DomainError(404, {
+    code: "not_found",
+    message: "Resource unavailable",
+    retryable: false,
+  });
+}
+function mismatch(id: Json): never {
+  throw new DomainError(409, {
+    code: "idempotency_payload_mismatch",
+    mutationId: id,
+    message: "Mutation ID already belongs to a different payload",
+    retryable: false,
+  });
+}
+function conflict(command: ObjectValue, current: number): never {
+  throw new DomainError(409, {
+    code: "revision_conflict",
+    mutationId: command.mutationId,
+    entityId: command.entityId,
+    expectedRevision: command.expectedRevision,
+    currentRevision: current,
+    message: "Resource changed; fetch current state and reconcile",
+    retryable: false,
+  });
+}
+
+/** Runs only inside the verified auth transaction. No nested transactions or direct client SQL. */
+export class TaskMutationEngine {
+  readonly sql;
+  readonly workspace: string;
+  private timestamp = "";
+  constructor(
+    private tx: PostgresAuthTransaction,
+    readonly access: AuthorizedAccess,
+  ) {
+    this.sql = tx.sql;
+    this.workspace = access.workspaceId;
+  }
+  private async now(): Promise<string> {
+    if (!this.timestamp) {
+      const [row] = await this.sql`SELECT clock_timestamp() AS value`;
+      this.timestamp = iso(row.value)!;
+    }
+    return this.timestamp;
+  }
+  private projectScope(project: Scope, access = this.access) {
+    if (
+      !access.projectScope.allOwned &&
+      (project === null
+        ? !access.projectScope.includeInbox
+        : !access.projectScope.projectIds.includes(project))
+    ) denied();
+  }
+  private authorizeScopes(scopes: Scope[], access = this.access) {
+    for (const scope of distinct(scopes)) this.projectScope(scope, access);
+  }
+  private async entity(id: string): Promise<Row | null> {
+    const rows = await this.sql`SELECT * FROM next_private.entities
+      WHERE workspace_id=${this.workspace} AND id=${id}`;
+    return rows[0] ?? null;
+  }
+  private async task(id: string): Promise<ObjectValue | null> {
+    const rows = await this.sql`SELECT t.*, t.due_date::text AS due_date,
+      e.revision,e.created_at,e.updated_at,e.deleted_at,e.purge_after
+      FROM next_private.tasks t JOIN next_private.entities e USING(workspace_id,id)
+      WHERE t.workspace_id=${this.workspace} AND t.id=${id} AND e.purged_at IS NULL`;
+    if (!rows.length) return null;
+    const t = rows[0];
+    const states = await this
+      .sql`SELECT field,last_writer_kind,last_mutation_id,protected,protected_at
+      FROM next_private.field_states WHERE workspace_id=${this.workspace} AND task_id=${id} ORDER BY field`;
+    const recurrence: Json = t.recurrence_kind === "linked"
+      ? {
+        kind: "linked",
+        ruleId: t.rule_id,
+        occurrenceKey: t.occurrence_key,
+        occurrenceIndex: Number(t.occurrence_index),
+      }
+      : t.recurrence_kind === "legacy_unlinked"
+      ? {
+        kind: "legacy_unlinked",
+        frequency: t.legacy_frequency,
+        anchor: t.legacy_anchor,
+        timeZoneId: t.legacy_time_zone_id,
+      }
+      : null;
+    return {
+      id: t.id,
+      workspaceId: this.workspace,
+      revision: Number(t.revision),
+      createdAt: iso(t.created_at),
+      updatedAt: iso(t.updated_at),
+      deletedAt: iso(t.deleted_at),
+      purgeAfter: iso(t.purge_after),
+      projectId: t.project_id,
+      parentId: t.parent_id,
+      sortKey: t.sort_key,
+      title: t.title,
+      descriptionMarkdown: t.description_markdown,
+      status: t.status,
+      completedAt: iso(t.completed_at),
+      due: t.due_kind === "date"
+        ? { kind: "date", date: t.due_date }
+        : t.due_kind === "instant"
+        ? { kind: "instant", at: iso(t.due_at) }
+        : null,
+      priority: t.priority,
+      estimateSeconds: t.estimate_seconds == null
+        ? null
+        : Number(t.estimate_seconds),
+      spentSeconds: t.spent_seconds == null ? null : Number(t.spent_seconds),
+      tags: t.tags,
+      links: t.links,
+      recurrence,
+      fieldStates: states.map((f) => ({
+        field: f.field,
+        lastWriterKind: f.last_writer_kind,
+        lastMutationId: f.last_mutation_id,
+        protected: f.protected,
+        protectedAt: iso(f.protected_at),
+      })),
+    };
+  }
+  private receipt(row: Row): Receipt {
+    return {
+      receiptId: String(row.receipt_id),
+      mutationId: String(row.mutation_id),
+      workspaceId: this.workspace,
+      actorId: String(row.actor_id),
+      action: String(row.action),
+      entityType: String(row.entity_type),
+      entityId: String(row.entity_id),
+      beforeRevision: Number(row.before_revision),
+      afterRevision: Number(row.after_revision),
+      changeId: String(row.change_id),
+      sequence: Number(row.sequence),
+      committedAt: iso(row.committed_at),
+      outcome: "applied",
+      payloadSha256: String(row.payload_sha256),
+    };
+  }
+  private async readReceipt(
+    id: string,
+    principal = this.access.actorId,
+  ): Promise<Receipt | null> {
+    const rows = await this.sql`SELECT * FROM next_private.mutation_receipts
+      WHERE workspace_id=${this.workspace} AND principal_id=${principal} AND mutation_id=${id}`;
+    return rows.length ? this.receipt(rows[0]) : null;
+  }
+  private async currentTaskScope(id: string) {
+    const current = await this.entity(id);
+    if (!current || current.entity_type !== "task") return;
+    if (current.scope_inbox) this.projectScope(null);
+    const projects = await this
+      .sql`SELECT project_id FROM next_private.entity_project_scopes
+      WHERE workspace_id=${this.workspace} AND entity_id=${id}`;
+    this.authorizeScopes(projects.map((r) => String(r.project_id)));
+    const live = await this.task(id);
+    if (live) this.projectScope(live.projectId as Scope);
+    else if (!current.scope_inbox && !projects.length) denied();
+  }
+  private async replay(id: string, hash: string): Promise<Receipt | null> {
+    const receipt = await this.readReceipt(id);
+    if (!receipt) return null;
+    // Always recheck retained authorization before exposing original minimal metadata.
+    const scopes = await this
+      .sql`SELECT project_id FROM next_private.mutation_receipt_scopes
+      WHERE workspace_id=${this.workspace} AND principal_id=${this.access.actorId} AND mutation_id=${id}`;
+    if (!scopes.length) denied(); // Legacy receipts without authoritative scope metadata fail closed.
+    await this.authorizeScopes(scopes.map((r) => nullable(r.project_id)));
+    if (receipt.entityType === "task") {
+      await this.currentTaskScope(String(receipt.entityId));
+    }
+    if (
+      receipt.entityType === "effect_plan" || receipt.entityType === "proposal"
+    ) {
+      const plans = receipt.entityType === "effect_plan"
+        ? [{ plan_id: String(receipt.entityId) }]
+        : await this
+          .sql`SELECT plan_id FROM next_private.proposals WHERE workspace_id=${this.workspace} AND id=${
+          String(receipt.entityId)
+        }`;
+      for (const plan of plans) {
+        const targets = await this
+          .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${plan.plan_id}`;
+        for (const target of targets) {
+          await this.currentTaskScope(target.target_id);
+        }
+      }
+    }
+    if (receipt.payloadSha256 !== hash) mismatch(id);
+    return receipt;
+  }
+  private async record(
+    id: string,
+    action: string,
+    entityId: string,
+    kind: string,
+    before: number,
+    after: number,
+    hash: string,
+    record: ObjectValue,
+    scopes: Scope[],
+    actor = this.access.actorId,
+  ): Promise<Receipt> {
+    const now = await this.now();
+    const changeId = crypto.randomUUID();
+    const [sequence] = await this
+      .sql`SELECT next_private.allocate_sequence(${this.workspace}) AS value`;
+    await this.sql`INSERT INTO next_private.change_events
+      (workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)
+      VALUES (${this.workspace},${changeId},${sequence.value},${entityId},${after},'upsert',
+        ${
+      this.sql.json(record)
+    },${now},${now}::timestamptz+interval '2160 hours')`;
+    const receiptId = crypto.randomUUID();
+    await this.sql`INSERT INTO next_private.mutation_receipts
+      (workspace_id,principal_id,mutation_id,receipt_id,actor_id,action,entity_id,entity_type,
+       before_revision,after_revision,change_id,sequence,committed_at,payload_sha256)
+      VALUES (${this.workspace},${actor},${id},${receiptId},${actor},${action},${entityId},${kind},
+        ${before},${after},${changeId},${sequence.value},${now},${hash})`;
+    for (const scope of distinct(scopes)) {
+      await this.sql`INSERT INTO next_private.mutation_receipt_scopes
+        (workspace_id,principal_id,mutation_id,project_id) VALUES (${this.workspace},${actor},${id},${scope})`;
+    }
+    return (await this.readReceipt(id, actor))!;
+  }
+  private async revision(
+    id: string,
+    expected: number,
+    command: ObjectValue,
+    scope?: Scope,
+  ) {
+    const rows = await this
+      .sql`UPDATE next_private.entities SET revision=revision+1,updated_at=${await this
+      .now()},
+      scope_inbox=CASE WHEN ${scope === undefined} THEN scope_inbox ELSE ${
+      scope === null
+    } END
+      WHERE workspace_id=${this.workspace} AND id=${id} AND revision=${expected}
+        AND deleted_at IS NULL AND purged_at IS NULL RETURNING revision`;
+    if (!rows.length) {
+      conflict(command, Number((await this.entity(id))?.revision ?? expected));
+    }
+  }
+  private async freshEntity(
+    id: string,
+    kind: string,
+    mutationId: Json,
+    scope?: Scope,
+  ) {
+    if (await this.entity(id)) {
+      throw new DomainError(409, {
+        code: "entity_id_conflict",
+        mutationId,
+        entityId: id,
+        message: "Entity ID is already reserved",
+        retryable: false,
+      });
+    }
+    const now = await this.now();
+    await this
+      .sql`INSERT INTO next_private.entities(workspace_id,id,entity_type,created_at,updated_at,scope_inbox)
+      VALUES (${this.workspace},${id},${kind},${now},${now},${
+      kind === "task" && scope === null
+    })`;
+  }
+
+  private async stage(
+    effects: ObjectValue[],
+    access = this.access,
+  ): Promise<Staged> {
+    const entries: Entry[] = [], scopes: Scope[] = [], reasons: string[] = [];
+    const staged = new Map<string, ObjectValue>();
+    const load = async (id: string) => staged.get(id) ?? await this.task(id);
+    const now = await this.now();
+    for (const command of effects) {
+      validateMutation(command);
+      if (command.workspaceId !== this.workspace) denied();
+      if (
+        !access.capabilities.includes("routine_write") &&
+        !access.capabilities.includes("submit_proposals")
+      ) denied();
+      if (
+        command.action === "set_field_protection" &&
+        access.actorKind !== "owner"
+      ) denied();
+      if (await this.readReceipt(String(command.mutationId), access.actorId)) {
+        invalid("invalid_effect_plan");
+      }
+      const id = String(command.entityId);
+      const before = await load(id);
+      const metadata = await this.entity(id);
+      let after: ObjectValue;
+      let fields: string[];
+      if (command.action === "create_task") {
+        if (metadata || staged.has(id)) {
+          throw new DomainError(409, {
+            code: "entity_id_conflict",
+            mutationId: command.mutationId,
+            entityId: id,
+            message: "Entity ID is already reserved",
+            retryable: false,
+          });
+        }
+        const data = object(command.data);
+        after = {
+          id,
+          workspaceId: this.workspace,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          purgeAfter: null,
+          parentId: null,
+          projectId: null,
+          sortKey: id,
+          title: "",
+          descriptionMarkdown: "",
+          status: "open",
+          completedAt: null,
+          due: null,
+          priority: null,
+          estimateSeconds: null,
+          spentSeconds: null,
+          tags: [],
+          links: [],
+          recurrence: null,
+          fieldStates: [],
+          ...data,
+        };
+        fields = [...FIELDS];
+      } else {
+        if (metadata?.deleted_at || metadata?.purged_at || before?.deletedAt) {
+          this.projectScope(
+            before
+              ? before.projectId as Scope
+              : metadata?.scope_inbox
+              ? null
+              : "",
+            access,
+          );
+          throw new DomainError(409, {
+            code: "entity_deleted",
+            mutationId: command.mutationId,
+            entityId: id,
+            deletedRevision: Number(metadata?.revision ?? before?.revision),
+            message: "Deleted task cannot be edited",
+            retryable: false,
+          });
+        }
+        if (!before) missing();
+        this.projectScope(before.projectId as Scope, access);
+        if (command.expectedRevision !== before.revision) {
+          conflict(command, Number(before.revision));
+        }
+        if (Number(before.revision) >= Number.MAX_SAFE_INTEGER) invalid();
+        after = structuredClone(before);
+        after.revision = Number(before.revision) + 1;
+        after.updatedAt = now;
+        scopes.push(before.projectId as Scope);
+        if (command.action === "update_task") {
+          const data = object(command.data);
+          fields = Object.keys(data);
+          Object.assign(after, data);
+        } else if (command.action === "set_field_protection") {
+          fields = object(command.data).fields as string[];
+        } else {
+          fields = ["status"];
+          if (command.action === "complete_task") {
+            if (before.status !== "completed" && before.recurrence !== null) {
+              invalid("invalid_recurrence");
+            }
+            after.status = "completed";
+            after.completedAt = before.status === "completed"
+              ? before.completedAt
+              : now;
+          } else {
+            after.status = "open";
+            after.completedAt = null;
+          }
+        }
+      }
+      this.projectScope(after.projectId as Scope, access);
+      scopes.push(after.projectId as Scope);
+      if (after.projectId !== null) {
+        const project = await this.entity(String(after.projectId));
+        if (
+          !project || project.entity_type !== "project" || project.deleted_at ||
+          project.purged_at
+        ) invalid("invalid_project_reference");
+      }
+      // Walk the staged graph, including earlier creates and reparents in this group.
+      const seen = new Set([id]);
+      let parent = after.parentId;
+      while (parent !== null) {
+        if (seen.has(String(parent))) invalid();
+        seen.add(String(parent));
+        const task = await load(String(parent));
+        if (!task || task.deletedAt) invalid();
+        this.projectScope(task.projectId as Scope, access);
+        scopes.push(task.projectId as Scope);
+        parent = task.parentId;
+      }
+      const states = new Map(
+        (after.fieldStates as ObjectValue[]).map((f) => [String(f.field), f]),
+      );
+      for (const field of fields) {
+        const old = states.get(field);
+        if (access.actorKind === "connector" && old?.protected) {
+          reasons.push("protected_field");
+        }
+        const state: ObjectValue = old ? structuredClone(old) : {
+          field,
+          lastWriterKind: access.actorKind === "connector"
+            ? "assistant"
+            : "owner",
+          lastMutationId: command.mutationId,
+          protected: false,
+          protectedAt: null,
+        };
+        if (command.action === "set_field_protection") {
+          state.protected = object(command.data).enabled;
+          state.protectedAt = state.protected ? now : null;
+        } else {
+          if (
+            access.actorKind === "owner" && old?.lastWriterKind === "assistant"
+          ) {
+            state.protected = true;
+            state.protectedAt = now;
+          }
+          state.lastWriterKind = access.actorKind === "connector"
+            ? "assistant"
+            : "owner";
+          state.lastMutationId = command.mutationId;
+        }
+        states.set(field, state);
+      }
+      after.fieldStates = [...states.values()].sort((a, b) =>
+        String(a.field).localeCompare(String(b.field))
+      );
+      if (
+        access.actorKind === "connector" && before &&
+        after.projectId !== before.projectId
+      ) reasons.push("project_change");
+      staged.set(id, after);
+      entries.push({ command, before, after, fields });
+    }
+    if (staged.size > 1) reasons.push("multi_task");
+    if (
+      access.actorKind === "connector" &&
+      !access.capabilities.includes("routine_write")
+    ) reasons.push("proposal_only_grant");
+    return { entries, scopes: distinct(scopes), reasons: distinct(reasons) };
+  }
+
+  private async persist(
+    staged: Staged,
+    access = this.access,
+  ): Promise<Receipt[]> {
+    const receipts: Receipt[] = [];
+    for (const entry of staged.entries) {
+      const { command, before, after: a, fields } = entry;
+      const id = String(a.id);
+      if (!before) {
+        await this.freshEntity(
+          id,
+          "task",
+          command.mutationId,
+          a.projectId as Scope,
+        );
+      } else {await this.revision(
+          id,
+          Number(before.revision),
+          command,
+          a.projectId as Scope,
+        );}
+      const due = a.due === null ? null : object(a.due);
+      if (!before) {
+        await this
+          .sql`INSERT INTO next_private.tasks(workspace_id,id,sort_key,title)
+          VALUES (${this.workspace},${id},${String(a.sortKey)},${
+          String(a.title)
+        })`;
+      }
+      await this.sql`UPDATE next_private.tasks SET project_id=${a
+        .projectId as Scope},parent_id=${a.parentId as Scope},
+        sort_key=${String(a.sortKey)},title=${
+        String(a.title)
+      },description_markdown=${String(a.descriptionMarkdown)},
+        status=${String(a.status)},completed_at=${a
+        .completedAt as Scope},due_kind=${due ? String(due.kind) : null},
+        due_date=${due?.kind === "date" ? String(due.date) : null},due_at=${
+        due?.kind === "instant" ? String(due.at) : null
+      },
+        priority=${a.priority as Scope},estimate_seconds=${a.estimateSeconds as
+        | number
+        | null},spent_seconds=${a.spentSeconds as number | null},
+        tags=${this.sql.array(a.tags as string[])}::text[],links=${
+        this.sql.array(a.links as string[])
+      }::text[]
+        WHERE workspace_id=${this.workspace} AND id=${id}`;
+      // Scope markers survive task content removal and support authorized minimal replay.
+      await this
+        .sql`DELETE FROM next_private.entity_project_scopes WHERE workspace_id=${this.workspace} AND entity_id=${id}`;
+      if (a.projectId !== null) {
+        await this
+          .sql`INSERT INTO next_private.entity_project_scopes(workspace_id,entity_id,project_id)
+        VALUES (${this.workspace},${id},${String(a.projectId)})`;
+      }
+      for (const state of a.fieldStates as ObjectValue[]) {
+        await this
+          .sql`INSERT INTO next_private.field_states(workspace_id,task_id,field,last_writer_kind,last_mutation_id,protected,protected_at)
+          VALUES (${this.workspace},${id},${String(state.field)},${
+          String(state.lastWriterKind)
+        },${state.lastMutationId as Scope},
+            ${Boolean(state.protected)},${state.protectedAt as Scope})
+          ON CONFLICT(workspace_id,task_id,field) DO UPDATE SET last_writer_kind=EXCLUDED.last_writer_kind,
+            last_mutation_id=EXCLUDED.last_mutation_id,protected=EXCLUDED.protected,protected_at=EXCLUDED.protected_at`;
+      }
+      const hash = await payloadHash(command);
+      const receipt = await this.record(
+        String(command.mutationId),
+        String(command.action),
+        id,
+        "task",
+        Number(before?.revision ?? 0),
+        Number(a.revision),
+        hash,
+        a,
+        staged.scopes,
+        access.actorId,
+      );
+      const now = await this.now();
+      await this
+        .sql`INSERT INTO next_private.task_history(workspace_id,id,task_id,actor_id,actor_kind,
+        before_revision,after_revision,changed_fields,record,changed_at,expires_at)
+        VALUES (${this.workspace},${crypto.randomUUID()},${id},${access.actorId},${
+        access.actorKind === "connector" ? "assistant" : "owner"
+      },
+          ${Number(before?.revision ?? 0)},${Number(a.revision)},${
+        this.sql.array(fields)
+      }::text[],${this.sql.json(a)},
+          ${now},${now}::timestamptz+interval '2160 hours')`;
+      receipts.push(receipt);
+    }
+    return receipts;
+  }
+
+  async mutate(
+    command: ObjectValue,
+    planId: string | null,
+  ): Promise<{ status: number; body: ObjectValue }> {
+    if (command.workspaceId !== this.workspace) denied();
+    const hash = await payloadHash(command);
+    const replay = await this.replay(String(command.mutationId), hash);
+    if (replay) {
+      if (replay.action === "submit_proposal") {
+        return {
+          status: 202,
+          body: await this.policy(String(replay.entityId), replay),
+        };
+      }
+      return { status: 200, body: replay };
+    }
+    if (this.access.actorKind === "connector") {
+      if (!planId) invalid("invalid_effect_plan");
+      const plan = await this.loadPlan(planId);
+      await this.origin(plan);
+      if (
+        plan.principal_id !== this.access.actorId ||
+        !Array.isArray(plan.effects) || plan.effects.length !== 1 ||
+        await payloadHash(plan.effects[0] as Json) !== hash ||
+        !["prepared", "awaiting_review"].includes(String(plan.status))
+      ) invalid("invalid_effect_plan");
+      const staged = await this.stage([command]);
+      if (plan.status === "awaiting_review") {
+        return await this.awaitReview(
+          planId,
+          String(command.mutationId),
+          hash,
+          staged.scopes,
+        );
+      }
+      if (staged.reasons.length) return this.deferDirect(command, hash, staged);
+      const receipts = await this.persist(staged);
+      await this.setPlanStatus(planId, "applied");
+      await this.link(planId, receipts);
+      // The plan transition has its own feed event; its seal-preparation receipt remains immutable.
+      await this.eventOnly(
+        planId,
+        "effect_plan",
+        await this.planRecord(planId),
+      );
+      return { status: 200, body: receipts[0] };
+    }
+    const staged = await this.stage([command]);
+    return { status: 200, body: (await this.persist(staged))[0] };
+  }
+
+  private async eventOnly(id: string, _kind: string, record: ObjectValue) {
+    const [seq] = await this
+      .sql`SELECT next_private.allocate_sequence(${this.workspace}) AS value`;
+    const now = await this.now();
+    await this
+      .sql`INSERT INTO next_private.change_events(workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)
+      VALUES (${this.workspace},${crypto.randomUUID()},${seq.value},${id},${
+      Number(record.revision)
+    },'upsert',${this.sql.json(record)},
+        ${now},${now}::timestamptz+interval '2160 hours')`;
+  }
+  private async loadPlan(id: string): Promise<Row> {
+    const rows = await this
+      .sql`SELECT p.*,e.revision,e.created_at,e.updated_at,e.deleted_at
+      FROM next_private.effect_plans p JOIN next_private.entities e USING(workspace_id,id)
+      WHERE p.workspace_id=${this.workspace} AND p.id=${id} AND e.deleted_at IS NULL AND e.purged_at IS NULL`;
+    if (!rows.length) missing();
+    return rows[0];
+  }
+  private async planRecord(id: string): Promise<ObjectValue> {
+    const p = await this.loadPlan(id);
+    const targets = await this
+      .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${id} ORDER BY target_id`;
+    const proposals = await this
+      .sql`SELECT id FROM next_private.proposals WHERE workspace_id=${this.workspace} AND plan_id=${id}`;
+    return {
+      id,
+      workspaceId: this.workspace,
+      revision: Number(p.revision),
+      createdAt: iso(p.created_at),
+      updatedAt: iso(p.updated_at),
+      deletedAt: iso(p.deleted_at),
+      effects: p.effects as Json,
+      payloadSha256: String(p.payload_sha256),
+      origin: String(p.origin),
+      connectionId: nullable(p.connection_id),
+      runId: nullable(p.run_id),
+      requiresReview: Boolean(p.requires_review),
+      reviewReasons: p.review_reasons as Json,
+      proposalId: proposals[0]?.id ?? null,
+      status: String(p.status),
+      targetEntityIds: targets.map((r) => r.target_id),
+    };
+  }
+  private async proposalRecord(id: string): Promise<ObjectValue> {
+    const rows = await this
+      .sql`SELECT p.*,e.revision,e.created_at,e.updated_at,e.deleted_at
+      FROM next_private.proposals p JOIN next_private.entities e USING(workspace_id,id)
+      WHERE p.workspace_id=${this.workspace} AND p.id=${id} AND e.purged_at IS NULL`;
+    if (!rows.length) missing();
+    const p = rows[0];
+    const targets = await this
+      .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${p.plan_id} ORDER BY target_id`;
+    return {
+      id,
+      workspaceId: this.workspace,
+      revision: Number(p.revision),
+      createdAt: iso(p.created_at),
+      updatedAt: iso(p.updated_at),
+      deletedAt: iso(p.deleted_at),
+      planId: p.plan_id,
+      payloadSha256: p.payload_sha256,
+      targetEntityIds: targets.map((t) => t.target_id),
+      sourceReferenceIds: [],
+      status: p.status,
+      reviewReasons: p.review_reasons,
+      decisionAt: iso(p.decision_at),
+      approvedByUserId: nullable(p.approved_by_user_id),
+    };
+  }
+  private async policy(id: string, receipt: Receipt): Promise<ObjectValue> {
+    const record = await this.proposalRecord(id);
+    return {
+      code: "proposal_required",
+      message: "Exact owner confirmation required",
+      reasons: record.reviewReasons,
+      proposalId: id,
+      retryable: false,
+      creationReceipt: receipt,
+    };
+  }
+  private async awaitReview(
+    planId: string,
+    mutationId: string,
+    hash: string,
+    scopes: Scope[],
+  ) {
+    const proposals = await this
+      .sql`SELECT id FROM next_private.proposals WHERE workspace_id=${this.workspace}
+      AND plan_id=${planId} AND status='pending'`;
+    if (proposals.length !== 1) invalid("invalid_effect_plan");
+    const id = String(proposals[0].id), before = await this.proposalRecord(id);
+    await this.revision(id, Number(before.revision), {
+      mutationId,
+      entityId: id,
+      expectedRevision: before.revision,
+    });
+    const record = await this.proposalRecord(id);
+    const receipt = await this.record(
+      mutationId,
+      "submit_proposal",
+      id,
+      "proposal",
+      Number(before.revision),
+      Number(record.revision),
+      hash,
+      record,
+      scopes,
+    );
+    return { status: 202, body: await this.policy(id, receipt) };
+  }
+  private async origin(plan: Row): Promise<AuthorizedAccess> {
+    if (
+      !plan.principal_id || plan.status === "invalidated" ||
+      plan.status === "purged" || plan.run_id !== null
+    ) invalid("invalid_effect_plan");
+    if (plan.origin === "owner") {
+      if (
+        plan.principal_id !== `owner:${this.access.subjectUserId}` ||
+        plan.connection_id !== null
+      ) denied();
+      return {
+        ...this.access,
+        actorId: String(plan.principal_id),
+        actorKind: "owner",
+        connectionId: null,
+        grantVersion: null,
+        capabilities: ["read", "routine_write", "submit_proposals"],
+        projectScope: { allOwned: true, projectIds: [], includeInbox: true },
+      };
+    }
+    const rows = await this
+      .sql`SELECT * FROM next_private.connections WHERE workspace_id=${this.workspace}
+      AND id=${
+      String(plan.connection_id)
+    } AND status='active' AND revoked_at IS NULL FOR UPDATE`;
+    if (
+      !rows.length || plan.principal_id !== `connector:${plan.connection_id}`
+    ) denied();
+    const c = rows[0];
+    if (Number(c.grant_version) !== Number(plan.prepared_grant_version)) {
+      conflict({
+        mutationId: "plan-grant",
+        entityId: String(c.id),
+        expectedRevision: Number(plan.prepared_grant_version),
+      }, Number(c.grant_version));
+    }
+    const projects = await this
+      .sql`SELECT project_id FROM next_private.connection_projects
+      WHERE workspace_id=${this.workspace} AND connection_id=${String(c.id)}`;
+    if (!c.capabilities.includes("read")) denied();
+    return {
+      ...this.access,
+      actorId: String(plan.principal_id),
+      actorKind: "connector",
+      connectionId: String(c.id),
+      grantVersion: Number(c.grant_version),
+      capabilities: c.capabilities,
+      projectScope: {
+        allOwned: false,
+        projectIds: projects.map((p) => p.project_id),
+        includeInbox: c.include_inbox,
+      },
+    };
+  }
+  private async seal(
+    id: string,
+    effects: ObjectValue[],
+    staged: Staged,
+    mutationId: Json,
+  ): Promise<string | null> {
+    await this.freshEntity(id, "effect_plan", mutationId);
+    const hash = await payloadHash(effects);
+    const requires = staged.reasons.length > 0;
+    await this
+      .sql`INSERT INTO next_private.effect_plans(workspace_id,id,payload_sha256,origin,connection_id,run_id,
+      requires_review,review_reasons,status,effects,principal_id,prepared_grant_version)
+      VALUES (${this.workspace},${id},${hash},${
+      this.access.actorKind === "owner" ? "owner" : "connector"
+    },${this.access.connectionId},NULL,
+        ${requires},${this.sql.array(staged.reasons)}::text[],${
+      requires ? "awaiting_review" : "prepared"
+    },${this.sql.json(effects)},
+        ${this.access.actorId},${this.access.grantVersion})`;
+    for (
+      const target of distinct(effects.map((e) => String(e.entityId))).sort()
+    ) {
+      await this
+        .sql`INSERT INTO next_private.plan_targets(workspace_id,plan_id,target_id) VALUES (${this.workspace},${id},${target})`;
+    }
+    if (!requires) return null;
+    const proposalId = crypto.randomUUID();
+    await this.freshEntity(proposalId, "proposal", mutationId);
+    await this
+      .sql`INSERT INTO next_private.proposals(workspace_id,id,plan_id,payload_sha256,status,review_reasons)
+      VALUES (${this.workspace},${proposalId},${id},${hash},'pending',${
+      this.sql.array(staged.reasons)
+    }::text[])`;
+    return proposalId;
+  }
+  private async deferDirect(
+    command: ObjectValue,
+    hash: string,
+    staged: Staged,
+  ) {
+    const planId = crypto.randomUUID();
+    const proposalId =
+      (await this.seal(planId, [command], staged, command.mutationId))!;
+    await this.eventOnly(planId, "effect_plan", await this.planRecord(planId));
+    const record = await this.proposalRecord(proposalId);
+    const receipt = await this.record(
+      String(command.mutationId),
+      "submit_proposal",
+      proposalId,
+      "proposal",
+      0,
+      1,
+      hash,
+      record,
+      staged.scopes,
+    );
+    return { status: 202, body: await this.policy(proposalId, receipt) };
+  }
+  async prepare(request: ObjectValue) {
+    if (request.workspaceId !== this.workspace) denied();
+    const hash = await payloadHash(request);
+    const replay = await this.replay(String(request.mutationId), hash);
+    if (replay) {
+      return replay.action === "submit_proposal"
+        ? {
+          status: 202,
+          body: await this.policy(String(replay.entityId), replay),
+        }
+        : {
+          status: 200,
+          body: {
+            record: await this.planRecord(String(replay.entityId)),
+            receipt: replay,
+          },
+        };
+    }
+    const effects = request.effects as ObjectValue[];
+    const staged = await this.stage(effects);
+    const id = String(request.planId);
+    const proposalId = await this.seal(id, effects, staged, request.mutationId);
+    const record = await this.planRecord(id);
+    if (proposalId) {
+      await this.eventOnly(id, "effect_plan", record);
+      const proposal = await this.proposalRecord(proposalId);
+      const receipt = await this.record(
+        String(request.mutationId),
+        "submit_proposal",
+        proposalId,
+        "proposal",
+        0,
+        1,
+        hash,
+        proposal,
+        staged.scopes,
+      );
+      return { status: 202, body: await this.policy(proposalId, receipt) };
+    }
+    const receipt = await this.record(
+      String(request.mutationId),
+      "prepare_effect_plan",
+      id,
+      "effect_plan",
+      0,
+      1,
+      hash,
+      record,
+      staged.scopes,
+    );
+    return { status: 200, body: { record, receipt } };
+  }
+  private async setPlanStatus(id: string, status: string) {
+    const plan = await this.loadPlan(id);
+    await this.revision(id, Number(plan.revision), {
+      mutationId: "plan-state",
+      entityId: id,
+      expectedRevision: Number(plan.revision),
+    });
+    await this
+      .sql`UPDATE next_private.effect_plans SET status=${status} WHERE workspace_id=${this.workspace} AND id=${id}`;
+  }
+  private async link(id: string, receipts: Receipt[]) {
+    for (let i = 0; i < receipts.length; i++) {
+      await this
+        .sql`INSERT INTO next_private.plan_effect_receipts(workspace_id,plan_id,ordinal,principal_id,mutation_id)
+        VALUES (${this.workspace},${id},${i},${String(receipts[i].actorId)},${
+        String(receipts[i].mutationId)
+      })`;
+    }
+  }
+  private async batch(id: string, receipt: Receipt): Promise<ObjectValue> {
+    const rows = await this
+      .sql`SELECT r.* FROM next_private.plan_effect_receipts p
+      JOIN next_private.mutation_receipts r USING(workspace_id,principal_id,mutation_id)
+      WHERE p.workspace_id=${this.workspace} AND p.plan_id=${id} ORDER BY p.ordinal`;
+    if (!rows.length) invalid("invalid_effect_plan");
+    return {
+      planId: id,
+      receipts: rows.map((r) => this.receipt(r)),
+      committedAt: receipt.committedAt,
+      planReceipt: receipt,
+    };
+  }
+  async apply(id: string, request: ObjectValue) {
+    const hash = await payloadHash({ planId: id, ...request });
+    const replay = await this.replay(String(request.mutationId), hash);
+    if (replay) {
+      return replay.action === "submit_proposal"
+        ? {
+          status: 202,
+          body: await this.policy(String(replay.entityId), replay),
+        }
+        : { status: 200, body: await this.batch(id, replay) };
+    }
+    const plan = await this.loadPlan(id);
+    if (plan.principal_id !== this.access.actorId) denied();
+    const origin = await this.origin(plan);
+    if (request.expectedRevision !== Number(plan.revision)) {
+      conflict({ ...request, entityId: id }, Number(plan.revision));
+    }
+    if (
+      request.payloadSha256 !== plan.payload_sha256 ||
+      !["prepared", "awaiting_review"].includes(String(plan.status))
+    ) invalid("invalid_effect_plan");
+    const staged = await this.stage(plan.effects as ObjectValue[], origin);
+    if (plan.status === "awaiting_review") {
+      return await this.awaitReview(
+        id,
+        String(request.mutationId),
+        hash,
+        staged.scopes,
+      );
+    }
+    if (staged.reasons.length || plan.requires_review) {
+      invalid("invalid_effect_plan");
+    }
+    const receipts = await this.persist(staged, origin);
+    await this.setPlanStatus(id, "applied");
+    await this.link(id, receipts);
+    const receipt = await this.record(
+      String(request.mutationId),
+      "apply_effect_plan",
+      id,
+      "effect_plan",
+      Number(plan.revision),
+      Number(plan.revision) + 1,
+      hash,
+      await this.planRecord(id),
+      staged.scopes,
+    );
+    return { status: 200, body: await this.batch(id, receipt) };
+  }
+  async decide(id: string, request: ObjectValue) {
+    if (this.access.actorKind !== "owner") denied();
+    const hash = await payloadHash({ proposalId: id, ...request });
+    const replay = await this.replay(String(request.mutationId), hash);
+    if (replay) {
+      return {
+        status: 200,
+        body: { record: await this.proposalRecord(id), receipt: replay },
+      };
+    }
+    const proposal = await this.proposalRecord(id);
+    if (request.expectedRevision !== proposal.revision) {
+      conflict({ ...request, entityId: id }, Number(proposal.revision));
+    }
+    if (
+      proposal.planId !== request.planId ||
+      proposal.payloadSha256 !== request.payloadSha256 ||
+      proposal.status !== "pending"
+    ) invalid("invalid_effect_plan");
+    const plan = await this.loadPlan(String(proposal.planId));
+    if (
+      plan.status !== "awaiting_review" ||
+      request.payloadSha256 !== plan.payload_sha256
+    ) invalid("invalid_effect_plan");
+    const origin = await this.origin(plan);
+    let scopes: Scope[];
+    if (request.decision === "accept") {
+      const staged = await this.stage(plan.effects as ObjectValue[], origin);
+      scopes = staged.scopes;
+      // Explicit owner approval authorizes precisely these effects, retaining origin/protection.
+      const receipts = await this.persist(staged, origin);
+      await this.link(String(plan.id), receipts);
+    } else {
+      const original = await this
+        .sql`SELECT DISTINCT s.project_id FROM next_private.mutation_receipt_scopes s
+        JOIN next_private.mutation_receipts r USING(workspace_id,principal_id,mutation_id)
+        WHERE r.workspace_id=${this.workspace} AND r.entity_id=${id}`;
+      scopes = original.map((r) => nullable(r.project_id));
+    }
+    await this.setPlanStatus(
+      String(plan.id),
+      request.decision === "accept" ? "applied" : "rejected",
+    );
+    await this.eventOnly(
+      String(plan.id),
+      "effect_plan",
+      await this.planRecord(String(plan.id)),
+    );
+    await this.revision(id, Number(proposal.revision), {
+      ...request,
+      entityId: id,
+    });
+    await this.sql`UPDATE next_private.proposals SET status=${
+      request.decision === "accept" ? "accepted" : "rejected"
+    },
+      decision_at=${await this
+      .now()},approved_by_user_id=${this.access.subjectUserId}::uuid WHERE workspace_id=${this.workspace} AND id=${id}`;
+    const record = await this.proposalRecord(id);
+    const receipt = await this.record(
+      String(request.mutationId),
+      "decide_proposal",
+      id,
+      "proposal",
+      Number(proposal.revision),
+      Number(proposal.revision) + 1,
+      hash,
+      record,
+      scopes,
+    );
+    return { status: 200, body: { record, receipt } };
+  }
+}

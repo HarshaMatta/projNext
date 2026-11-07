@@ -4,6 +4,7 @@ import {
   jwtVerify,
   type JWTVerifyGetKey,
 } from "jose";
+import { DomainError } from "./domain_error.ts";
 
 const DOMAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 const USER_ID =
@@ -57,6 +58,8 @@ export interface DatabaseIdentity {
 }
 /** Production adapter must lock session/connection until callback completion and rollback on error. */
 export interface AuthTransaction {
+  /** Trusted mutation routes serialize before any resource locks. */
+  lockMutationWorkspace?(): Promise<void>;
   lockSession(
     id: string,
     verifiedSubjectUserId: string,
@@ -76,6 +79,8 @@ export interface AuthStore {
   transaction<T>(body: (tx: AuthTransaction) => Promise<T>): Promise<T>;
 }
 export type AccessRequest = {
+  /** Internal route instruction; never copied from a client payload. */
+  mutation?: boolean;
   action: "read" | "list" | "routine_write" | "submit_proposals" | "owner";
   selectedWorkspaceId?: string;
   resourceIds?: readonly string[];
@@ -87,6 +92,7 @@ export type AccessRequest = {
   listProjectId?: string | null;
 };
 export interface AuthorizedAccess extends DatabaseIdentity {
+  readonly capabilities: readonly Capability[];
   readonly actorId: string;
   readonly actorKind: "owner" | "connector";
   readonly connectionId: string | null;
@@ -211,6 +217,7 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
 
   function validateAccess(input: AccessRequest): void {
     const allowed = new Set([
+      "mutation",
       "action",
       "selectedWorkspaceId",
       "resourceIds",
@@ -220,6 +227,7 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
     ]);
     if (
       !input || typeof input !== "object" ||
+      (input.mutation !== undefined && typeof input.mutation !== "boolean") ||
       Object.keys(input).some((k) => !allowed.has(k)) ||
       !["read", "list", "routine_write", "submit_proposals", "owner"].includes(
         input.action,
@@ -304,6 +312,10 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
           workspaceId: workspace.id,
         });
         await tx.setLocalIdentity(dbIdentity);
+        if (input.mutation) {
+          if (!tx.lockMutationWorkspace) deny("authorization_unavailable", 503);
+          await tx.lockMutationWorkspace();
+        }
         let connection: ConnectionRecord | null = null;
         if (identity.clientId !== null) {
           connection = await tx.lockConnection(
@@ -392,6 +404,11 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
           await assertProject(input.listProjectId!);
         }
         const access: AuthorizedAccess = Object.freeze({
+          capabilities: Object.freeze(
+            connection
+              ? [...connection.capabilities]
+              : ["read", "routine_write", "submit_proposals"] as Capability[],
+          ),
           ...dbIdentity,
           actorId: connection
             ? `connector:${connection.id}`
@@ -415,7 +432,9 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
         return await handler(access, tx);
       });
     } catch (error) {
-      if (error instanceof AuthorizationError) throw error;
+      if (error instanceof AuthorizationError || error instanceof DomainError) {
+        throw error;
+      }
       deny("authorization_unavailable", 503);
     }
   }
@@ -439,6 +458,12 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
           (principal, tx) => handler(request, principal, tx),
         );
       } catch (error) {
+        if (error instanceof DomainError) {
+          return Response.json(error.body, {
+            status: error.status,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
         const denied = error instanceof AuthorizationError
           ? error
           : new AuthorizationError("authorization_unavailable", 503);
