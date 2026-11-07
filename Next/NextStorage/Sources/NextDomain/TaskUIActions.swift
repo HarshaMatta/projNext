@@ -34,7 +34,7 @@ public struct TaskUIOrderingScope: Hashable, Codable, Sendable {
     public init(projectId: DomainID?, parentId: DomainID?) { self.projectId = projectId; self.parentId = parentId }
 }
 public enum TaskUIMembershipScope: Hashable, Codable, Sendable {
-    case siblings(TaskUIOrderingScope), projectTasks(DomainID), taskSessions(DomainID)
+    case siblings(TaskUIOrderingScope), projectTasks(DomainID), taskChildren(DomainID), taskSessions(DomainID)
     public var storageKey: String { String(data: try! ImportEncoding.canonical(self), encoding: .utf8)! }
 }
 public struct TaskUIMembership: Equatable, Codable, Sendable {
@@ -103,6 +103,7 @@ package extension RepositoryState {
             switch (scope, entity.visibleContent) {
             case let (.siblings(scope), .task(task)): return task.projectId == scope.projectId && task.parentId == scope.parentId
             case let (.projectTasks(id), .task(task)): return task.projectId == id
+            case let (.taskChildren(id), .task(task)): return task.parentId == id
             case let (.taskSessions(id), .session(session)): return session.taskId == id
             default: return false
             }
@@ -146,8 +147,17 @@ package extension RepositoryState {
             guard ids.count == Set(ids).count, Set(ids) == Set(expected) else { throw RepositoryError.invalidValue("complete sibling order") }
             scopes.insert(.siblings(scope))
             try reference(scope.projectId, kind: .project); try reference(scope.parentId, kind: .task)
-            if let parent = scope.parentId, case let .task(parentTask) = entities[parent.rawValue]!.visibleContent,
-               parentTask.projectId != scope.projectId { throw RepositoryError.invalidValue("parent project") }
+            if let parent = scope.parentId {
+                guard case let .task(parentTask) = entities[parent.rawValue]!.visibleContent, parentTask.projectId == scope.projectId else {
+                    throw RepositoryError.invalidValue("parent project")
+                }
+                scopes.insert(.taskChildren(parent))
+                for child in membership(.taskChildren(parent)) {
+                    guard case let .task(childTask) = entities[child.rawValue]!.visibleContent, childTask.projectId == scope.projectId else {
+                        throw RepositoryError.invalidValue("parent project")
+                    }
+                }
+            }
             for (index, id) in ids.enumerated() { patch(id, ["sortKey": .string(String(format: "ui1:%016llx", Int64(index + 1)))]) }
         }
         func subtree(_ root: DomainID) throws -> [DomainID] {
@@ -157,11 +167,13 @@ package extension RepositoryState {
                 let value = try task(id); result.append(id); contexts.insert(id)
                 let scope = TaskUIOrderingScope(projectId: value.projectId, parentId: id)
                 scopes.insert(.siblings(scope))
-                // Check every child, even an invalid cross-project child, rather than silently dropping it.
-                let children = entities.values.compactMap { entity -> DomainID? in
-                    guard !entity.isDeleted, case let .task(child) = entity.visibleContent, child.parentId == id else { return nil }
-                    return entity.id
-                }.sorted()
+                // Project-independent membership also detects later malformed external children.
+                scopes.insert(.taskChildren(id))
+                let sessionScope = TaskUIMembershipScope.taskSessions(id); scopes.insert(sessionScope)
+                for session in membership(sessionScope) {
+                    _ = try eligible(session, kind: .workSession); contexts.insert(session)
+                }
+                let children = membership(.taskChildren(id))
                 for child in children {
                     guard try task(child).projectId == value.projectId else { throw RepositoryError.invalidValue("parent project") }
                     try visit(child)
@@ -175,6 +187,9 @@ package extension RepositoryState {
         }
         switch action {
         case let .reorderSiblings(scope, ids):
+            // A sibling root moves its whole subtree as one unit. Guard descendants without
+            // manufacturing rank/session effects for records whose content does not change.
+            for id in ids { _ = try subtree(id) }
             try rank(ids, scope: scope, expected: membership(.siblings(scope)))
         case let .moveSubtree(id, projectId, requestedParent, ids, rootPatch):
             let root = try task(id), source = siblingScope(root), crossProject = root.projectId != projectId
@@ -301,6 +316,7 @@ package extension RepositoryState {
             }
             if request.action.creates {
                 scopes.insert(.siblings(TaskUIOrderingScope(projectId: task.projectId, parentId: task.parentId)))
+                if let parent = task.parentId { scopes.insert(.taskChildren(parent)) }
                 if let project = task.projectId { scopes.insert(.projectTasks(project)) }
             }
         case let .session(session): scopes.insert(.taskSessions(session.taskId))
@@ -316,6 +332,7 @@ package extension RepositoryState {
             switch try record.content() {
             case let .task(task):
                 scopes.insert(.siblings(TaskUIOrderingScope(projectId: task.projectId, parentId: task.parentId)))
+                if let parent = task.parentId { scopes.insert(.taskChildren(parent)) }
                 if let project = task.projectId { scopes.insert(.projectTasks(project)) }
             case let .session(session): scopes.insert(.taskSessions(session.taskId))
             case .project: break

@@ -332,3 +332,165 @@ private func inboxImportBundle() throws -> LegacyImportBundle {
         #expect(try await repo.snapshot() == before)
     }
 }
+
+
+@Test(arguments: [false, true], ["delete-task", "delete-project", "move"])
+func uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite: Bool, mode: String) async throws {
+    try await withUIStore(sqlite) { repo, root in
+        try await repo.cacheConfirmed([uProject("r"), uTask("independent", project: "r")])
+        let action: TaskUIAction
+        switch mode {
+        case "delete-task": action = .deleteTask(taskId: try uid("a"))
+        case "delete-project": action = .deleteProject(projectId: try uid("p"), disposition: .trashTasks)
+        default: action = .moveSubtree(taskId: try uid("a"), projectId: try uid("q"), parentId: nil, orderedSiblingIds: try [uid("q-task"), uid("a")])
+        }
+        let preview = try await repo.preview(action), journal = try await repo.commit(preview, operationId: op("review-external-child"))
+        // No cache change: the group's own overlay/locks must never invalidate its base captures.
+        try await repo.cacheConfirmed([])
+        #expect(try await repo.inspect(nil).first?.status == .pendingLocal)
+        try await repo.cacheConfirmed([uTask("external-child", project: "q", parent: "a")])
+        let conflicted = try await repo.snapshot()
+        #expect(conflicted.actionGroups.first?.status == .conflict)
+        #expect(conflicted.actionGroups.first?.group == journal.group)
+        #expect(try !conflicted.pendingLocalDeletion(for: uid("a")))
+        #expect(try content(conflicted, "a").projectId == uid("p"))
+        #expect(try content(conflicted, "c").parentId == uid("a"))
+        #expect(conflicted.projectProjections.contains { $0.id.rawValue == "p" })
+        #expect(conflicted.taskProjections.contains { $0.id.rawValue == "external-child" })
+        #expect(conflicted.scheduleProjection.sessions.count == 2)
+        await uReject(.pendingMutationRequiresReconciliation) { try await stage(repo, edit("a", mutation: "held-after-conflict")) }
+        // A malformed affected component does not globally freeze unrelated metadata.
+        try await stage(repo, edit("independent", mutation: "independent-edit"))
+        let current = try await repo.snapshot(), preservedOutbox = current.outbox
+        if sqlite {
+            let reopened = try SQLiteRepository(databaseURL: root.appendingPathComponent("cache.sqlite"), binding: testBinding())
+            #expect(try await reopened.snapshot() == current)
+            #expect(try await reopened.inspect(nil).first?.group.payloadBytes == journal.group.payloadBytes)
+            try await reopened.close()
+        }
+        _ = try await repo.cancel(op("review-external-child"))
+        let cancelled = try await repo.snapshot()
+        #expect(cancelled.taskProjections.map(\.content) == current.taskProjections.map(\.content))
+        #expect(cancelled.outbox == preservedOutbox)
+        #expect(cancelled.actionGroups.first?.group == journal.group)
+        #expect(cancelled.actionGroups.first?.status == .cancelled)
+        await uReject(.invalidValue("parent project")) { _ = try await repo.preview(action) }
+        // Cancellation alone releases the selected root; it does not restore an old snapshot.
+        try await stage(repo, edit("a", mutation: "released-after-cancel"))
+        #expect(try await repo.snapshot().outbox.count == 2)
+    }
+}
+
+@Test(arguments: [false, true], [OutboxState.pending, .inFlight, .conflict, .permissionRequired])
+func uiReviewedReorderRejectsEveryPendingDescendantState(sqlite: Bool, status: OutboxState) async throws {
+    try await withUIStore(sqlite) { repo, _ in
+        try await stage(repo, edit("c", mutation: "descendant"))
+        if status != .pending { try await repo.transition(uid("entry-descendant"), to: status, error: .object(["code": .string(status.rawValue)])) }
+        let before = try await repo.snapshot()
+        await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(rootReorder()) }
+        #expect(try await repo.snapshot() == before)
+        try await stage(repo, edit("q-task", mutation: "unrelated-descendant-state"))
+    }
+}
+
+@Test(arguments: [false, true]) func uiReviewedReorderRejectsUnconfirmedAndMalformedDescendants(sqlite: Bool) async throws {
+    try await withUIStore(sqlite) { repo, _ in
+        try await stage(repo, edit("unconfirmed-child", mutation: "child-capture", fields: ["title": .string("Pending child"), "projectId": .string("p"), "parentId": .string("c")], creating: true))
+        await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(rootReorder()) }
+    }
+    try await withUIStore(sqlite) { repo, _ in
+        try await repo.cacheConfirmed([uTask("malformed-descendant", project: "q", parent: "a")])
+        let before = try await repo.snapshot()
+        await uReject(.invalidValue("parent project")) { _ = try await repo.preview(rootReorder()) }
+        #expect(try await repo.snapshot() == before)
+        try await stage(repo, edit("q-task", mutation: "unrelated-malformed-component"))
+    }
+}
+
+private extension InMemoryRepository {
+    // Test-only imported-content fixture: retain real journal provenance while placing that
+    // imported draft in the affected component. Production has no such mutation shortcut.
+    func placeImportedDescendantFixture() throws {
+        var entity = state.entities["inbox-imported-task"]!
+        guard case let .task(task) = entity.visibleContent else { throw RepositoryError.missingReference }
+        entity.draft = .task(try TaskContent(json: task.json.merging(["projectId": .string("p"), "parentId": .string("c")]) { _, new in new }))
+        state.entities[entity.id.rawValue] = entity
+    }
+}
+@Test(arguments: [false, true]) func uiReviewedReorderRejectsImportedDescendantProvenance(sqlite: Bool) async throws {
+    try await withUIStore(sqlite) { repo, root in
+        let importer = try #require(repo as? any LegacyImportRepository), bundle = try inboxImportBundle()
+        let preview = try await importer.prepareImport(bundle)
+        _ = try await importer.applyNextImportBatch(bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: bundle.manifestSha256)
+        if let memory = repo as? InMemoryRepository { try await memory.placeImportedDescendantFixture() }
+        else {
+            let db = try DatabaseQueue(path: root.appendingPathComponent("cache.sqlite").path)
+            try await db.write { db in
+                let data = try #require(try Data.fetchOne(db, sql: "SELECT payload FROM next_entity WHERE id='inbox-imported-task'"))
+                var entity = try JSONDecoder().decode(CachedEntity.self, from: data)
+                guard case let .task(task) = entity.visibleContent else { throw RepositoryError.missingReference }
+                entity.draft = .task(try TaskContent(json: task.json.merging(["projectId": .string("p"), "parentId": .string("c")]) { _, new in new }))
+                try db.execute(sql: "UPDATE next_entity SET payload=? WHERE id='inbox-imported-task'", arguments: [try ImportEncoding.canonical(entity)])
+            }; try db.close()
+        }
+        let before = try await repo.snapshot()
+        #expect(try before.entity(uid("inbox-imported-task"))?.importProvenance != nil)
+        await uReject(.pendingMutationRequiresReconciliation) { _ = try await repo.preview(rootReorder()) }
+        #expect(try await repo.snapshot() == before)
+    }
+}
+
+@Test(arguments: [false, true], ["child", "cross-child", "revision", "session"])
+func uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite: Bool, change: String) async throws {
+    try await withUIStore(sqlite) { repo, _ in
+        let preview = try await repo.preview(rootReorder())
+        #expect(preview.effects.map(\.entityId.rawValue) == ["a", "b"])
+        #expect(Set(preview.guards.map(\.entityId.rawValue)).isSuperset(of: ["a", "b", "c", "d", "sa", "sc"]))
+        let committed = try await repo.commit(preview, operationId: op("review-reorder"))
+        // Local additions cannot enter a guarded descendant scope either.
+        await uReject(.pendingMutationRequiresReconciliation) { try await stage(repo, edit("blocked-new-child", mutation: "descendant-scope", fields: ["title": .string("Blocked"), "projectId": .string("p"), "parentId": .string("d")], creating: true)) }
+        try await repo.cacheConfirmed([uTask("q-task", project: "q", revision: 2, title: "Unrelated fresh base")])
+        #expect(try await repo.inspect(nil).first?.status == .pendingLocal)
+        switch change {
+        case "child": try await repo.cacheConfirmed([uTask("new-child", parent: "d")])
+        case "cross-child": try await repo.cacheConfirmed([uTask("external-child", project: "q", parent: "a")])
+        case "revision": try await repo.cacheConfirmed([uTask("c", parent: "a", revision: 2, title: "Fresh descendant")])
+        default: try await repo.cacheConfirmed([uSession("new-session", task: "d")])
+        }
+        let current = try await repo.snapshot()
+        #expect(current.actionGroups.first?.status == .conflict)
+        #expect(current.actionGroups.first?.group == committed.group)
+        #expect(try content(current, "a").sortKey == "old:tie")
+        #expect(try content(current, "q-task").title == "Unrelated fresh base")
+        await uReject(.pendingMutationRequiresReconciliation) { try await stage(repo, edit("d", mutation: "held-descendant")) }
+        _ = try await repo.cancel(op("review-reorder"))
+        #expect(try await repo.snapshot().taskProjections.map(\.content) == current.taskProjections.map(\.content))
+        try await stage(repo, edit("d", mutation: "released-descendant"))
+    }
+}
+
+@Test(arguments: [false, true]) func uiReviewedReorderGuardCountDoesNotConsumeEffectLimit(sqlite: Bool) async throws {
+    try await withUIStore(sqlite) { repo, _ in
+        try await repo.cacheConfirmed((0..<101).map { try uTask("guard-only-\($0)", parent: "a") })
+        let preview = try await repo.preview(rootReorder())
+        #expect(preview.guards.count > 100)
+        #expect(preview.effects.count == 2)
+        #expect(preview.effects.allSatisfy { ["a", "b"].contains($0.entityId.rawValue) })
+    }
+}
+
+@Test func uiReviewedAllChildScopesGuardProspectiveImportMembership() throws {
+    var state = RepositoryState(binding: try testBinding()); try state.cache(uSeed())
+    let preview = try state.previewAction(rootReorder())
+    _ = try state.commitAction(preview, operationId: op("import-child-scope"))
+    guard case let .task(child) = try uTask("candidate-child", project: "q", parent: "d") else { Issue.record("Expected task fixture"); return }
+    let record = try ImportEntity(entityType: .task, entityId: uid("candidate-child"), data: child.content.json)
+    let before = state.snapshot
+    // Project-filtered siblings alone would miss this prospective child. The preflight
+    // must reserve all children before any batch insert/identity/checkpoint can happen.
+    do { try state.guardImportMembership([record]); Issue.record("Expected all-child import reservation") }
+    catch RepositoryError.pendingMutationRequiresReconciliation {}
+    #expect(state.snapshot == before)
+    _ = try state.cancelAction(op("import-child-scope"))
+    try state.guardImportMembership([record])
+}
