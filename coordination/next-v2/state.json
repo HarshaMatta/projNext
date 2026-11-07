@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 141,
+  "revision": 142,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -143,7 +143,8 @@
     "1727a803-549a-4bd5-ac5b-54d950648166",
     "d858a190-91b6-4cb0-a547-9b80090adcad",
     "6a9a23d8-5323-4cfd-8d07-a0557043b410",
-    "418ab9a2-991e-4b41-b2a2-73a51606d829"
+    "418ab9a2-991e-4b41-b2a2-73a51606d829",
+    "a0c057e6-5c2b-43be-8bed-7cdf42787138"
   ],
   "tasks": {
     "NX-000": {
@@ -295,14 +296,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:backend-mutations-nx012-01",
-      "lease_until": "2026-11-06T23:57:07.358504Z",
+      "lease_until": "2026-11-07T07:18:52.421256Z",
       "branch": "codex/nx-012-task-mutations",
-      "next_action": "Implement task mutation transaction engine, sealed batch owner confirmation and PostgreSQL integrity tests",
+      "next_action": "Preserve existing isolated implementation, complete exact-SHA tests and independent review; prior lease history has no takeover and no PR exists",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-06T19:57:07.358504Z",
+      "updated_at": "2026-11-07T03:18:52.421256Z",
       "reviewer": null
     },
     "NX-013": {
