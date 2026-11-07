@@ -34,6 +34,7 @@ struct TaskEditorDraft: Identifiable {
     let readOnlyReason: String?
     let recurrence: String?
     let sessions: [String]
+    let recordedEffort: String
 }
 struct ProjectEditorDraft: Identifiable {
     let id: UUID

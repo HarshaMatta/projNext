@@ -4,12 +4,14 @@ struct TaskProjectHeading: View {
     let title: String, count: Int
     let palette: String?
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .title3) private var headingSize = 20.0
     var body: some View {
-        let color = PaperTheme.color(for: ProjectPalette(rawValue: palette ?? "") ?? .none, isLight: colorScheme != .dark)
+        let selectedPalette = ProjectPalette(rawValue: palette ?? "") ?? .none
+        let color = PaperTheme.color(for: selectedPalette, isLight: colorScheme != .dark)
         HStack {
-            Text(title).font(.literarySerif(20, weight: .semibold)).foregroundStyle(color)
+            Text(title).font(.literarySerif(headingSize, weight: .semibold)).foregroundStyle(selectedPalette == .none ? Color.inkPrimary : color)
             Spacer()
-            Text("\(count)").font(.organicMono(11, weight: .medium)).foregroundStyle(color)
+            Text("\(count)").font(.organicMono(11, weight: .medium)).foregroundStyle(selectedPalette == .none ? Color.inkMuted : color)
         }
     }
 }
@@ -22,6 +24,8 @@ struct PresentedTaskRow: View {
     let select: () -> Void, edit: () -> Void, toggle: () -> Void, expand: () -> Void
     let reorder: (Int) -> Void, delete: (Bool) -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .body) private var titleSize = 16.0
+    @ScaledMetric(relativeTo: .caption) private var detailSize = 12.0
     var body: some View {
         let color = PaperTheme.color(for: ProjectPalette(rawValue: palette ?? "") ?? .slate, isLight: colorScheme != .dark)
         VStack(alignment: .leading, spacing: 5) {
@@ -40,9 +44,9 @@ struct PresentedTaskRow: View {
                         #endif
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(value.title).font(.editorialSans(16, weight: .medium)).foregroundStyle(Color.inkPrimary)
+                            Text(value.title).font(.editorialSans(titleSize, weight: .medium)).foregroundStyle(Color.inkPrimary)
                                 .accessibilityIdentifier("task-title-\(value.id.rawValue)")
-                            if !value.description.isEmpty { Text(value.description).font(.editorialSans(12)).foregroundStyle(Color.inkSecondary).lineLimit(2).accessibilityIdentifier("task-description-\(value.id.rawValue)") }
+                            if !value.description.isEmpty { Text(value.description).font(.editorialSans(detailSize)).foregroundStyle(Color.inkSecondary).lineLimit(2).accessibilityIdentifier("task-description-\(value.id.rawValue)") }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
                     }.buttonStyle(.plain)
                 } trailing: {
@@ -58,14 +62,15 @@ struct PresentedTaskRow: View {
                 Text(value.completed ? "completed" : "open").accessibilityIdentifier("task-status-\(value.id.rawValue)")
             }.font(.organicMono(10, weight: .medium)).foregroundStyle(Color.inkMuted)
             if let deadline = value.deadline { Text(deadline).font(.caption).foregroundStyle(Color.inkSecondary) }
-            if value.recurrence != nil { Label("Recurring · completion requires NX-024", systemImage: "repeat").font(.caption) }
+            if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption) }
             if let reason = value.blockedReason { Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("task-blocked-\(value.id.rawValue)") }
         }
         .padding(.leading, CGFloat(min(depth, 12)) * 18 + 8).padding(.trailing, 8).padding(.vertical, 8)
         .background(selected ? Color.surfaceMuted : Color.clear, in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle()).onTapGesture { select() }
+        .accessibilityIdentifier("task-row-\(value.id.rawValue)")
         .accessibilityElement(children: .contain)
-        .accessibilityValue([value.completed ? "Completed" : "Open", value.blockedReason ?? "Editable", "Level \(depth + 1)"].joined(separator: ", "))
+        .accessibilityValue([value.completed ? "Completed" : "Open", value.blockedReason ?? "Editable", selected ? "Selected" : "Unselected", "Level \(depth + 1)"].joined(separator: ", "))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction(named: "Move up") { reorder(-1) }
         .accessibilityAction(named: "Move down") { reorder(1) }
@@ -135,10 +140,10 @@ struct TaskEditorSheet: View {
                 }.disabled(draft.readOnlyReason != nil)
                 Section("Deadline · independent of work sessions") {
                     Picker("Deadline kind", selection: $draft.values.deadlineKind) {
-                        Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant with timezone").tag("instant")
+                        Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
                     }.accessibilityIdentifier("task-editor-deadline-kind")
                     if draft.values.deadlineKind != "none" {
-                        TextField(draft.values.deadlineKind == "date" ? "YYYY-MM-DD" : "ISO instant including timezone", text: $draft.values.deadline).accessibilityIdentifier("task-editor-deadline")
+                        TextField(draft.values.deadlineKind == "date" ? "YYYY-MM-DD" : "ISO instant ending in Z or an explicit offset", text: $draft.values.deadline).accessibilityIdentifier("task-editor-deadline")
                     }
                 }.disabled(draft.readOnlyReason != nil)
                 Section("Details") {
@@ -149,7 +154,8 @@ struct TaskEditorSheet: View {
                     TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).accessibilityIdentifier("task-editor-tags")
                     TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).accessibilityIdentifier("task-editor-links")
                 }.disabled(draft.readOnlyReason != nil)
-                if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable until NX-024.") } }
+                Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
+                if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
                 if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0) } } }
                 if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }

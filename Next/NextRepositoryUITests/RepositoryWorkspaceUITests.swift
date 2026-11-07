@@ -31,7 +31,7 @@ import XCTest
         let a = app.staticTexts["task-title-synthetic:task:a"], b = app.staticTexts["task-title-synthetic:task:b"]
         XCTAssertEqual(a.label, "Synthetic plan")
         XCTAssertEqual(b.label, "Synthetic Inbox task")
-        XCTAssertLessThan(a.frame.minY, b.frame.minY, "Equal sort keys use stable IDs")
+        XCTAssertGreaterThan(a.frame.minY, b.frame.minY, "Inbox precedes project groups; identity is stable within each group")
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:a"].label, "Synthetic project")
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:b"].label, "Inbox")
         screenshot("synthetic-tasks")
@@ -78,7 +78,7 @@ import XCTest
         field.typeText("UI local draft")
         app.buttons["task-editor-save"].tap()
         XCTAssertTrue(app.staticTexts["task-blocked-synthetic:task:a"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["edit-synthetic:task:a"].isEnabled)
+        XCTAssertTrue(app.buttons["edit-synthetic:task:a"].isEnabled, "Pending content remains inspectable in a read-only editor")
         section("Outbox", app: app)
         let originalBytes = app.staticTexts["outbox-bytes-synthetic:task:a"].label
         XCTAssertTrue(originalBytes.contains("UI local draft"))

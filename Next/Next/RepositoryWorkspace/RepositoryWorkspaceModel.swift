@@ -208,7 +208,7 @@ extension RepositoryWorkspaceModel {
             return TaskRowValue(id: .init(rawValue: task.id.rawValue), projectID: c.projectId.map { .init(rawValue: $0.rawValue) }, parentID: c.parentId.map { .init(rawValue: $0.rawValue) },
                 title: c.title, description: c.descriptionMarkdown, projectTitle: projectTitle(c.projectId), completed: c.status == .completed,
                 deadline: c.due.map(Self.deadlineText), priority: c.priority?.rawValue, effort: c.estimateSeconds.map { "\($0)s estimated" },
-                recurrence: c.recurrence.map { String(describing: $0) },
+                recurrence: c.recurrence.map(Self.recurrenceText),
                 sessions: (snapshot?.scheduleProjection.sessions ?? []).filter { $0.taskId == task.id }.map { Self.sessionText($0.timing) }, blockedReason: blockReason(task))
         }
     }
@@ -256,11 +256,11 @@ extension RepositoryWorkspaceModel {
             if let revision = entity.confirmedRevision { editorGuards[token] = TaskUIWriteGuard(entityId: task.id, confirmedRevision: revision, localVersion: entity.localVersion) }
             editorOrigins[token] = value
             let row = taskRows.first { $0.id == id }
-            return TaskEditorDraft(id: token, taskID: id, original: value, values: value, readOnlyReason: blockReason(task), recurrence: row?.recurrence, sessions: row?.sessions ?? [])
+            return TaskEditorDraft(id: token, taskID: id, original: value, values: value, readOnlyReason: blockReason(task), recurrence: row?.recurrence, sessions: row?.sessions ?? [], recordedEffort: c.spentSeconds.map { "\($0) seconds recorded" } ?? "Unknown · original value retained")
         }
         var value = TaskEditorValues(); value.projectID = projectID?.rawValue ?? ""
         editorOrigins[token] = value
-        return TaskEditorDraft(id: token, taskID: nil, original: value, values: value, readOnlyReason: nil, recurrence: nil, sessions: [])
+        return TaskEditorDraft(id: token, taskID: nil, original: value, values: value, readOnlyReason: nil, recurrence: nil, sessions: [], recordedEffort: "No recorded effort")
     }
     func discardEditor(_ token: UUID) { editorGuards.removeValue(forKey: token); editorOrigins.removeValue(forKey: token); projectOrigins.removeValue(forKey: token) }
     private func routinePatch(_ value: TaskEditorValues, original: TaskEditorValues) throws -> JSONObject {
@@ -372,9 +372,23 @@ extension RepositoryWorkspaceModel {
                 switch entity?.visibleContent { case let .task(task): name = task.title; case let .project(project): name = project.title; case .session: name = "Work session"; case nil: name = effect.entityId.rawValue }
                 let detail: String
                 if effect.pendingLocalDeletion { detail = "hide locally; content retained" }
-                else if let fields = effect.patch?.fields { detail = fields.keys.sorted().map { key in "\(key): \(String(describing: fields[key]!))" }.joined(separator: ", ") }
+                else if let fields = effect.patch?.fields {
+                    detail = fields.keys.sorted().map { key -> String in
+                        switch key {
+                        case "projectId":
+                            let target: DomainID?; if case let .string(raw) = fields[key] { target = try? DomainID(raw) } else { target = nil }
+                            return "Project → " + self.projectTitle(target)
+                        case "parentId":
+                            if case let .string(raw) = fields[key], let parent = self.tasks.first(where: { $0.id.rawValue == raw }) { return "Parent → " + parent.content.title }
+                            return "Parent → project root"
+                        case "sortKey": return "Sibling order updated"
+                        default: return (["title": "Title", "descriptionMarkdown": "Description", "due": "Deadline", "priority": "Priority", "estimateSeconds": "Estimated effort", "tags": "Tags", "links": "Links"][key] ?? key) + " updated"
+                        }
+                    }.joined(separator: ", ")
+                }
                 else { detail = "retained unchanged" }
-                return "\(name) · \(effect.kind.rawValue) · \(detail)"
+                let kind = effect.kind == .workSession ? "Work session" : (effect.kind == .project ? "Project" : "Task")
+                return "\(name) · \(kind) · \(detail)"
             }
             return TaskActionConfirmation(id: token, title: title, taskCount: preview.taskCount, projectCount: preview.projectCount, sessionCount: preview.sessionCount, effects: effects)
         } catch { errorMessage = String(describing: error); return nil }
@@ -424,6 +438,12 @@ extension RepositoryWorkspaceModel {
     }
     func togglePresented(_ id: TaskPresentationID) async {
         do { _ = await toggle(try DomainID(id.rawValue)) } catch { errorMessage = String(describing: error) }
+    }
+    static func recurrenceText(_ value: RecurrenceMembership) -> String {
+        switch value {
+        case let .legacyUnlinked(frequency, anchor, zone): return "\(frequency.rawValue.capitalized) · \(anchor.rawValue) anchor · \(zone ?? "time zone unknown") · historical recurrence"
+        case let .linked(_, _, index): return "Recurring occurrence \(index + 1) · rule managed separately"
+        }
     }
     static func deadlineText(_ due: DueValue) -> String {
         switch due { case let .date(d): "Deadline date: \(d.rawValue) (date only)"; case let .instant(d): "Deadline instant: \(d.rawValue)" }
