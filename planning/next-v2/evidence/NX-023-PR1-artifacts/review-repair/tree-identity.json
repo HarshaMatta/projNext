@@ -1,0 +1,40 @@
+{
+  "storage_source": "4e73967b9b28ac4e64ac13848d5ea9ac12d0c7f9",
+  "compile_source": "1a2248b40ef70cb1daa0be4850b7fe1bf0d82b57",
+  "ancestry_head": "f675ed6b32429ef91d78bacfdb6c8a314e06b0bb",
+  "trees": {
+    "Next/NextStorage": {
+      "tested_source": "4e73967b9b28ac4e64ac13848d5ea9ac12d0c7f9",
+      "tested_tree": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+      "ancestry_tree": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4"
+    },
+    "Next/NextStorage/Sources": {
+      "tested_source": "1a2248b40ef70cb1daa0be4850b7fe1bf0d82b57",
+      "tested_tree": "f5eb5a15a94415105f7f690997eae1b16913c753",
+      "ancestry_tree": "f5eb5a15a94415105f7f690997eae1b16913c753"
+    },
+    "Next/Next": {
+      "tested_source": "1a2248b40ef70cb1daa0be4850b7fe1bf0d82b57",
+      "tested_tree": "c54443502857530bd3a4d3cc8fcc99231e8d781b",
+      "ancestry_tree": "c54443502857530bd3a4d3cc8fcc99231e8d781b"
+    },
+    "Next/NextRepositoryTests": {
+      "tested_source": "1a2248b40ef70cb1daa0be4850b7fe1bf0d82b57",
+      "tested_tree": "879b2559894d8231a171a6125467bd9c5bae59bd",
+      "ancestry_tree": "879b2559894d8231a171a6125467bd9c5bae59bd"
+    },
+    "Next/NextRepositoryUITests": {
+      "tested_source": "1a2248b40ef70cb1daa0be4850b7fe1bf0d82b57",
+      "tested_tree": "650835e563813162c4be831df8c6cdb746fcdd58",
+      "ancestry_tree": "650835e563813162c4be831df8c6cdb746fcdd58"
+    },
+    "Next/Next.xcodeproj": {
+      "tested_source": "1a2248b40ef70cb1daa0be4850b7fe1bf0d82b57",
+      "tested_tree": "25530bc5a5548b0c012fb8ae99fd7969df2b74ed",
+      "ancestry_tree": "25530bc5a5548b0c012fb8ae99fd7969df2b74ed"
+    }
+  },
+  "unchanged_original_fixture_tree": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+  "external_merge": "d9a467942b5ad10b77bc82f273f0bd949cbe8246",
+  "scope": "Corrective PR1 storage review fixes only; no PR2 or full NX023 acceptance"
+}
