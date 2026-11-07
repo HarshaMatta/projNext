@@ -1,0 +1,24 @@
+running 1 test from ./tests/postgres_auth_test.ts
+real PostgreSQL adapter with signed JWTs ...
+  provider default-deny fails closed until explicit test-only policy setup ... ok (88ms)
+  two users derive isolated workspace and transaction-local least-privilege role ... ok (59ms)
+  verified subject/client must exactly match authoritative live session ... ok (70ms)
+  deleted and expired provider sessions reject still-signed tokens ... ok (48ms)
+  cross-user resources and workspace injection denied ... ok (58ms)
+  current grants enforce project, Inbox, source/destination and session parent ... ok (124ms)
+  owner replaces grants atomically and old verified identity sees narrowing ... ok (85ms)
+  failed grant replacement rolls back parent, associations and versions ... ok (60ms)
+  connector cannot use owner grant methods ... ok (58ms)
+  callback rollback and connection context cleanup ... ok (43ms)
+  revocation atomically advances versions and blocks stale identity ... ok (58ms)
+  database lock timeout fails closed and pooled connection recovers ... ok (160ms)
+  statement timeout rolls back callback changes and clears pooled context ... ok (159ms)
+  grant revocation commits first: blocked authorization never calls callback ... ok (89ms)
+  authorization commits first: revocation waits for callback commit ... ok (107ms)
+  provider deletion commits first: locked session lookup rejects ... ok (58ms)
+  authorized callback holds provider session lock until commit ... ok (73ms)
+  grant replacement commits first: waiting authorization rereads project associations ... ok (112ms)
+real PostgreSQL adapter with signed JWTs ... ok (1s)
+
+ok | 1 passed (18 steps) | 0 failed (1s)
+
