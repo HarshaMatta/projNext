@@ -13,6 +13,12 @@ import NextDomain
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
+    private var editorGuards: [UUID: TaskUIWriteGuard] = [:]
+    private var editorOrigins: [UUID: TaskEditorValues] = [:]
+    private var projectOrigins: [UUID: ProjectEditorDraft] = [:]
+    private var actionPreviews: [UUID: TaskUIActionPreview] = [:]
+    private var actionIDs: [UUID: LocalTaskOperationID] = [:]
+    private var actionEditors: [UUID: UUID] = [:]
     private let importSourceRoot: ((LegacyImportJournal) throws -> URL)?
     init(repository: any TaskRepository, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
         self.repository = repository; self.importSourceRoot = importSourceRoot
@@ -20,7 +26,7 @@ import NextDomain
 
     var tasks: [TaskProjection] { snapshot?.taskProjections ?? [] }
     var projects: [CachedEntity] {
-        (snapshot?.entities ?? []).filter { !$0.isDeleted && $0.kind == .project }.sorted { $0.id < $1.id }
+        (snapshot?.visibleEntities ?? []).filter { $0.kind == .project }.sorted { $0.id < $1.id }
     }
     func projectTitle(_ id: DomainID?) -> String {
         guard let id, let project = snapshot?.entity(id), case let .project(content) = project.visibleContent else { return "Inbox" }
@@ -33,7 +39,7 @@ import NextDomain
             return "\(pending.rawValue): further edits require reconciliation. The local draft is preserved."
         }
         if task.confirmedRevision == nil { return "Awaiting a confirmed revision." }
-        return nil
+        return recordBlockReason(task.id)
     }
     func refresh() async {
         guard !isBusy else { return }
@@ -146,7 +152,13 @@ import NextDomain
         guard !isBusy, !requiresReload else { return false }
         isBusy = true; defer { isBusy = false }
         do { try await operation() }
-        catch { errorMessage = String(describing: error); return false }
+        catch {
+            let failure = String(describing: error)
+            // A failed operation never restores an old workspace snapshot. Preserve drafts in
+            // each window, and read any unrelated concurrent repository updates instead.
+            if let fresh = try? await repository.snapshot() { snapshot = fresh }
+            errorMessage = failure; return false
+        }
         // The mutation committed. Never report this as a failed Save or permit a new identity retry.
         do { snapshot = try await repository.snapshot(); errorMessage = nil }
         catch {
@@ -173,4 +185,253 @@ import NextDomain
         }
     }
     #endif
+}
+
+
+// Repository-specific mapping ends here. Shared views receive only neutral values and callbacks.
+extension RepositoryWorkspaceModel {
+    func recordBlockReason(_ id: DomainID, reference: Bool = false) -> String? {
+        if requiresReload { return "Saved changes need reload before further edits." }
+        guard let snapshot, let entity = snapshot.entity(id) else { return "Record unavailable." }
+        if let provenance = entity.importProvenance { return provenance.stateDescription }
+        if let pending = snapshot.pendingState(for: id) { return "\(pending.rawValue): draft preserved; reconciliation required." }
+        if entity.confirmedRevision == nil { return "Awaiting confirmation. Further edits are blocked." }
+        if entity.isDeleted { return "Record is deleted." }
+        if let group = snapshot.actionGroups.first(where: { row in
+            row.holdsGuards && (reference ? row.group.preview.affectedIds.contains(id) : row.group.preview.guards.contains { $0.entityId == id })
+        }) { return "Local action \(group.status.rawValue). Inspect or cancel it before editing." }
+        return nil
+    }
+    var taskRows: [TaskRowValue] {
+        tasks.map { task in
+            let c = task.content
+            return TaskRowValue(id: .init(rawValue: task.id.rawValue), projectID: c.projectId.map { .init(rawValue: $0.rawValue) }, parentID: c.parentId.map { .init(rawValue: $0.rawValue) },
+                title: c.title, description: c.descriptionMarkdown, projectTitle: projectTitle(c.projectId), completed: c.status == .completed,
+                deadline: c.due.map(Self.deadlineText), priority: c.priority?.rawValue, effort: c.estimateSeconds.map { "\($0)s estimated" },
+                recurrence: c.recurrence.map { String(describing: $0) },
+                sessions: (snapshot?.scheduleProjection.sessions ?? []).filter { $0.taskId == task.id }.map { Self.sessionText($0.timing) }, blockedReason: blockReason(task))
+        }
+    }
+    var taskGroups: [TaskProjectGroupValue] {
+        let rows = taskRows
+        var groups = [TaskProjectGroupValue(projectID: nil, title: "Inbox", palette: "slate", blockedReason: nil, rows: rows.filter { $0.projectID == nil })]
+        groups += (snapshot?.projectProjections ?? []).map { project in
+            TaskProjectGroupValue(projectID: .init(rawValue: project.id.rawValue), title: project.content.title, palette: project.content.palette,
+                                  blockedReason: recordBlockReason(project.id), rows: rows.filter { $0.projectID?.rawValue == project.id.rawValue })
+        }
+        return groups
+    }
+    var projectChoices: [TaskChoiceValue] {
+        [TaskChoiceValue(id: "", title: "Inbox", enabled: !requiresReload)] + (snapshot?.projectProjections ?? []).map {
+            TaskChoiceValue(id: $0.id.rawValue, title: $0.content.title + (recordBlockReason($0.id, reference: true) == nil ? "" : " · unavailable"), enabled: recordBlockReason($0.id, reference: true) == nil)
+        }
+    }
+    func parentChoices(_ draft: TaskEditorDraft) -> [TaskChoiceValue] {
+        var excluded = Set<String>()
+        if let id = draft.taskID {
+            excluded.insert(id.rawValue)
+            var changed = true
+            while changed {
+                let before = excluded.count
+                for task in tasks where task.content.parentId.map({ excluded.contains($0.rawValue) }) == true { excluded.insert(task.id.rawValue) }
+                changed = before != excluded.count
+            }
+        }
+        return [TaskChoiceValue(id: "", title: "No parent", enabled: true)] + tasks.filter {
+            ($0.content.projectId?.rawValue ?? "") == draft.values.projectID && !excluded.contains($0.id.rawValue)
+        }.map { TaskChoiceValue(id: $0.id.rawValue, title: $0.content.title, enabled: recordBlockReason($0.id, reference: true) == nil) }
+    }
+    func beginTaskEditor(_ id: TaskPresentationID? = nil, projectID: TaskPresentationID? = nil) -> TaskEditorDraft? {
+        let token = UUID()
+        if let id {
+            guard let task = tasks.first(where: { $0.id.rawValue == id.rawValue }), let entity = snapshot?.entity(task.id) else { return nil }
+            var value = TaskEditorValues()
+            let c = task.content
+            value.title = c.title; value.description = c.descriptionMarkdown; value.projectID = c.projectId?.rawValue ?? ""; value.parentID = c.parentId?.rawValue ?? ""
+            switch c.due { case let .date(d): value.deadlineKind = "date"; value.deadline = d.rawValue
+            case let .instant(d): value.deadlineKind = "instant"; value.deadline = d.rawValue
+            case nil: break }
+            value.priority = c.priority?.rawValue ?? ""; value.estimateSeconds = c.estimateSeconds.map(String.init) ?? ""
+            value.tags = c.tags.joined(separator: "\n"); value.links = c.links.joined(separator: "\n")
+            if let revision = entity.confirmedRevision { editorGuards[token] = TaskUIWriteGuard(entityId: task.id, confirmedRevision: revision, localVersion: entity.localVersion) }
+            editorOrigins[token] = value
+            let row = taskRows.first { $0.id == id }
+            return TaskEditorDraft(id: token, taskID: id, original: value, values: value, readOnlyReason: blockReason(task), recurrence: row?.recurrence, sessions: row?.sessions ?? [])
+        }
+        var value = TaskEditorValues(); value.projectID = projectID?.rawValue ?? ""
+        editorOrigins[token] = value
+        return TaskEditorDraft(id: token, taskID: nil, original: value, values: value, readOnlyReason: nil, recurrence: nil, sessions: [])
+    }
+    func discardEditor(_ token: UUID) { editorGuards.removeValue(forKey: token); editorOrigins.removeValue(forKey: token); projectOrigins.removeValue(forKey: token) }
+    private func routinePatch(_ value: TaskEditorValues, original: TaskEditorValues) throws -> JSONObject {
+        var fields: JSONObject = [:]
+        if value.title != original.title { fields["title"] = .string(value.title) }
+        if value.description != original.description { fields["descriptionMarkdown"] = .string(value.description) }
+        if value.priority != original.priority {
+            guard value.priority.isEmpty || Priority(rawValue: value.priority) != nil else { throw RepositoryError.invalidValue("priority") }
+            fields["priority"] = value.priority.isEmpty ? .null : .string(value.priority)
+        }
+        if value.estimateSeconds != original.estimateSeconds {
+            if value.estimateSeconds.isEmpty { fields["estimateSeconds"] = .null }
+            else { guard let seconds = Int64(value.estimateSeconds), seconds > 0 else { throw RepositoryError.invalidValue("estimated effort seconds") }; fields["estimateSeconds"] = .integer(seconds) }
+        }
+        if value.tags != original.tags { fields["tags"] = .array(value.tags.components(separatedBy: .newlines).filter { !$0.isEmpty }.map(JSONValue.string)) }
+        if value.links != original.links { fields["links"] = .array(value.links.components(separatedBy: .newlines).filter { !$0.isEmpty }.map(JSONValue.string)) }
+        if value.deadlineKind != original.deadlineKind || value.deadline != original.deadline {
+            switch value.deadlineKind {
+            case "none": fields["due"] = .null
+            case "date": fields["due"] = .object(["kind": .string("date"), "date": .string(try DateOnly(value.deadline).rawValue)])
+            case "instant": fields["due"] = .object(["kind": .string("instant"), "at": .string(try Instant(value.deadline).rawValue)])
+            default: throw RepositoryError.invalidValue("deadline kind")
+            }
+        }
+        return fields
+    }
+    func saveTaskEditor(_ draft: TaskEditorDraft) async -> TaskEditorSaveResult {
+        guard !isBusy, !requiresReload, draft.readOnlyReason == nil, let original = editorOrigins[draft.id] else { return .failed }
+        do {
+            var fields = try routinePatch(draft.values, original: original)
+            if let id = draft.taskID {
+                guard let capture = editorGuards[draft.id] else { throw RepositoryError.revisionConflict }
+                let structural = draft.values.projectID != original.projectID || draft.values.parentID != original.parentID
+                if structural {
+                    let project = try draft.values.projectID.isEmpty ? nil : DomainID(draft.values.projectID)
+                    let parent = try draft.values.parentID.isEmpty ? nil : DomainID(draft.values.parentID)
+                    let ordered = tasks.filter { $0.content.projectId == project && $0.content.parentId == parent && $0.id.rawValue != id.rawValue }.map(\.id) + [capture.entityId]
+                    guard let confirmation = await prepareAction(.moveSubtree(taskId: capture.entityId, projectId: project, parentId: parent, orderedSiblingIds: ordered, patch: try fields.isEmpty ? nil : TaskPatch(fields)), opening: capture, editor: draft.id) else { return .failed }
+                    return .review(confirmation)
+                }
+                if fields.isEmpty { discardEditor(draft.id); return .saved }
+                let success = await perform {
+                    guard let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("guarded editor unavailable") }
+                    let request = try MutationRequest(mutationId: self.freshID("mutation"), workspaceId: self.snapshot!.binding.workspaceId, entityId: capture.entityId,
+                        action: "update_task", expectedRevision: capture.confirmedRevision, data: fields)
+                    try await repo.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant(), guarding: capture)
+                }
+                if success { discardEditor(draft.id); return .saved }; return .failed
+            }
+            fields["title"] = .string(draft.values.title); fields["descriptionMarkdown"] = .string(draft.values.description)
+            fields["projectId"] = draft.values.projectID.isEmpty ? .null : .string(try DomainID(draft.values.projectID).rawValue)
+            fields["parentId"] = draft.values.parentID.isEmpty ? .null : .string(try DomainID(draft.values.parentID).rawValue)
+            let success = await perform {
+                guard let snapshot = self.snapshot else { throw RepositoryError.missingReference }
+                try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                    entityId: self.freshID("task"), action: "create_task", expectedRevision: 0, data: fields))
+            }
+            if success { discardEditor(draft.id); return .saved }; return .failed
+        } catch { errorMessage = String(describing: error); return .failed }
+    }
+    func beginProjectEditor(_ id: TaskPresentationID? = nil) -> ProjectEditorDraft? {
+        let token = UUID()
+        if let id {
+            guard let project = snapshot?.projectProjections.first(where: { $0.id.rawValue == id.rawValue }) else { return nil }
+            if let revision = project.confirmedRevision { editorGuards[token] = TaskUIWriteGuard(entityId: project.id, confirmedRevision: revision, localVersion: project.localVersion) }
+            let draft = ProjectEditorDraft(id: token, projectID: id, originalTitle: project.content.title, originalNotes: project.content.notesMarkdown, originalPalette: project.content.palette ?? "",
+                title: project.content.title, notes: project.content.notesMarkdown, palette: project.content.palette ?? "", readOnlyReason: recordBlockReason(project.id))
+            projectOrigins[token] = draft; return draft
+        }
+        let draft = ProjectEditorDraft(id: token, projectID: nil, originalTitle: "", originalNotes: "", originalPalette: "", title: "", notes: "", palette: "matcha", readOnlyReason: nil)
+        projectOrigins[token] = draft; return draft
+    }
+    func saveProjectEditor(_ draft: ProjectEditorDraft) async -> Bool {
+        guard let original = projectOrigins[draft.id], draft.readOnlyReason == nil, !isBusy else { return false }
+        var fields: JSONObject = [:]
+        if draft.title != original.title { fields["title"] = .string(draft.title) }
+        if draft.notes != original.notes { fields["notesMarkdown"] = .string(draft.notes) }
+        if draft.palette != original.palette { fields["palette"] = draft.palette.isEmpty ? .null : .string(draft.palette) }
+        if draft.projectID == nil { fields["title"] = .string(draft.title); fields["notesMarkdown"] = .string(draft.notes); fields["palette"] = draft.palette.isEmpty ? .null : .string(draft.palette) }
+        if fields.isEmpty { discardEditor(draft.id); return true }
+        let success = await perform {
+            guard let snapshot = self.snapshot else { throw RepositoryError.missingReference }
+            if let id = draft.projectID {
+                guard let capture = self.editorGuards[draft.id], let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.revisionConflict }
+                let request = try MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId, entityId: DomainID(id.rawValue), action: "update_project", expectedRevision: capture.confirmedRevision, data: fields)
+                try await repo.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant(), guarding: capture)
+            } else {
+                try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId, entityId: self.freshID("project"), action: "create_project", expectedRevision: 0, data: fields))
+            }
+        }
+        if success { discardEditor(draft.id) }; return success
+    }
+    private func localInstant() throws -> Instant { try Instant(ISO8601DateFormatter().string(from: Date())) }
+    func prepareAction(_ action: TaskUIAction, opening: TaskUIWriteGuard? = nil, editor: UUID? = nil) async -> TaskActionConfirmation? {
+        guard !isBusy, !requiresReload else { return nil }
+        isBusy = true; defer { isBusy = false }
+        do {
+            guard let repo = repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
+            let preview = try await repo.preview(action)
+            if let opening { guard preview.guards.contains(opening) else { throw RepositoryError.revisionConflict } }
+            let token = UUID(); actionPreviews[token] = preview; actionIDs[token] = LocalTaskOperationID(try freshID("action")); actionEditors[token] = editor
+            errorMessage = nil
+            let title: String
+            switch action { case .moveSubtree: title = "Move task subtree"; case .reorderSiblings: title = "Reorder sibling subtrees"
+            case .deleteTask: title = "Delete tasks locally"; case .deleteProject: title = "Delete project locally" }
+            let effects = preview.effects.map { effect -> String in
+                let entity = snapshot?.entity(effect.entityId)
+                let name: String
+                switch entity?.visibleContent { case let .task(task): name = task.title; case let .project(project): name = project.title; case .session: name = "Work session"; case nil: name = effect.entityId.rawValue }
+                let detail: String
+                if effect.pendingLocalDeletion { detail = "hide locally; content retained" }
+                else if let fields = effect.patch?.fields { detail = fields.keys.sorted().map { key in "\(key): \(String(describing: fields[key]!))" }.joined(separator: ", ") }
+                else { detail = "retained unchanged" }
+                return "\(name) · \(effect.kind.rawValue) · \(detail)"
+            }
+            return TaskActionConfirmation(id: token, title: title, taskCount: preview.taskCount, projectCount: preview.projectCount, sessionCount: preview.sessionCount, effects: effects)
+        } catch { errorMessage = String(describing: error); return nil }
+    }
+    func confirmAction(_ token: UUID) async -> Bool {
+        guard let preview = actionPreviews[token], let operationID = actionIDs[token] else { return false }
+        let success = await perform {
+            guard let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
+            _ = try await repo.commit(preview, operationId: operationID)
+        }
+        if success { if let editor = actionEditors[token] { discardEditor(editor) }; discardAction(token) }; return success
+    }
+    func discardAction(_ token: UUID) { actionPreviews.removeValue(forKey: token); actionIDs.removeValue(forKey: token); actionEditors.removeValue(forKey: token) }
+    func cancelGroup(_ id: LocalTaskOperationID) async {
+        await perform {
+            guard let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
+            _ = try await repo.cancel(id)
+        }
+    }
+    func prepareTaskDeletion(_ id: TaskPresentationID, subtree: Bool) async -> TaskActionConfirmation? {
+        do { return await prepareAction(.deleteTask(taskId: try DomainID(id.rawValue), includeSubtasks: subtree)) }
+        catch { errorMessage = String(describing: error); return nil }
+    }
+    func prepareProjectDeletion(_ id: TaskPresentationID, trash: Bool) async -> TaskActionConfirmation? {
+        do { return await prepareAction(.deleteProject(projectId: try DomainID(id.rawValue), disposition: trash ? .trashTasks : .moveToInbox)) }
+        catch { errorMessage = String(describing: error); return nil }
+    }
+    func prepareReorder(_ id: TaskPresentationID, offset: Int) async -> TaskActionConfirmation? {
+        guard let task = tasks.first(where: { $0.id.rawValue == id.rawValue }) else { return nil }
+        var siblings = tasks.filter { $0.content.projectId == task.content.projectId && $0.content.parentId == task.content.parentId }.map(\.id)
+        guard let index = siblings.firstIndex(of: task.id), siblings.indices.contains(index + offset) else { return nil }
+        siblings.swapAt(index, index + offset)
+        return await prepareAction(.reorderSiblings(scope: .init(projectId: task.content.projectId, parentId: task.content.parentId), orderedIds: siblings))
+    }
+    func prepareDrop(_ source: String, before target: TaskPresentationID) async -> TaskActionConfirmation? {
+        guard let a = tasks.first(where: { $0.id.rawValue == source }), let b = tasks.first(where: { $0.id.rawValue == target.rawValue }),
+              a.id != b.id, a.content.projectId == b.content.projectId, a.content.parentId == b.content.parentId else { return nil }
+        var siblings = tasks.filter { $0.content.projectId == a.content.projectId && $0.content.parentId == a.content.parentId }.map(\.id)
+        siblings.removeAll { $0 == a.id }; guard let index = siblings.firstIndex(of: b.id) else { return nil }; siblings.insert(a.id, at: index)
+        return await prepareAction(.reorderSiblings(scope: .init(projectId: a.content.projectId, parentId: a.content.parentId), orderedIds: siblings))
+    }
+    func prepareMove(_ source: String, project: TaskPresentationID?) async -> TaskActionConfirmation? {
+        guard let task = tasks.first(where: { $0.id.rawValue == source }) else { return nil }
+        let projectID = project.flatMap { try? DomainID($0.rawValue) }
+        let siblings = tasks.filter { $0.content.projectId == projectID && $0.content.parentId == nil && $0.id != task.id }.map(\.id) + [task.id]
+        return await prepareAction(.moveSubtree(taskId: task.id, projectId: projectID, parentId: nil, orderedSiblingIds: siblings))
+    }
+    func togglePresented(_ id: TaskPresentationID) async {
+        do { _ = await toggle(try DomainID(id.rawValue)) } catch { errorMessage = String(describing: error) }
+    }
+    static func deadlineText(_ due: DueValue) -> String {
+        switch due { case let .date(d): "Deadline date: \(d.rawValue) (date only)"; case let .instant(d): "Deadline instant: \(d.rawValue)" }
+    }
+    static func sessionText(_ timing: SessionTiming) -> String {
+        switch timing {
+        case let .resolved(a,b,zone): "Resolved session: \(a.rawValue) – \(b.rawValue) · \(zone)"
+        case let .legacyLocalUnresolved(date,start,end,zone): "Unresolved local session: \(date.rawValue) · minutes \(start)–\(end) · zone \(zone ?? "unknown"). No instant inferred."
+        }
+    }
 }

@@ -1,0 +1,64 @@
+import Foundation
+
+/// UI identity is opaque and independent of a store, file or framework model.
+struct TaskPresentationID: RawRepresentable, Hashable, Sendable, Identifiable {
+    let rawValue: String
+    var id: String { rawValue }
+}
+struct TaskRowValue: Identifiable, Equatable {
+    let id: TaskPresentationID
+    let projectID: TaskPresentationID?, parentID: TaskPresentationID?
+    let title: String, description: String, projectTitle: String
+    let completed: Bool
+    let deadline: String?, priority: String?, effort: String?, recurrence: String?
+    let sessions: [String]
+    let blockedReason: String?
+}
+struct TaskProjectGroupValue: Identifiable, Equatable {
+    let projectID: TaskPresentationID?
+    var id: String { projectID?.rawValue ?? "inbox" }
+    let title: String, palette: String?
+    let blockedReason: String?
+    let rows: [TaskRowValue]
+}
+struct TaskEditorValues: Equatable {
+    var title = "", description = "", projectID = "", parentID = ""
+    var deadlineKind = "none", deadline = "", priority = "", estimateSeconds = ""
+    var tags = "", links = ""
+}
+struct TaskEditorDraft: Identifiable {
+    let id: UUID
+    let taskID: TaskPresentationID?
+    let original: TaskEditorValues
+    var values: TaskEditorValues
+    let readOnlyReason: String?
+    let recurrence: String?
+    let sessions: [String]
+}
+struct ProjectEditorDraft: Identifiable {
+    let id: UUID
+    let projectID: TaskPresentationID?
+    let originalTitle: String, originalNotes: String, originalPalette: String
+    var title: String, notes: String, palette: String
+    let readOnlyReason: String?
+}
+struct TaskChoiceValue: Identifiable {
+    let id: String, title: String
+    let enabled: Bool
+}
+struct TaskActionConfirmation: Identifiable {
+    let id: UUID
+    let title: String
+    let taskCount: Int, projectCount: Int, sessionCount: Int
+    let effects: [String]
+}
+enum TaskEditorSaveResult {
+    case failed, saved, review(TaskActionConfirmation)
+}
+
+struct TaskOutlineRow: Identifiable {
+    let row: TaskRowValue
+    let depth: Int
+    let childCount: Int
+    var id: TaskPresentationID { row.id }
+}

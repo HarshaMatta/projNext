@@ -8,26 +8,29 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
         var opacity = 1.0
     }
 
-    let task: TaskItem
+    let isCompleted: Bool
+    let completionEnabled: Bool
+    let completionIdentifier: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let projectColor: Color
     let checkmarkInk: Color
     private let title: () -> Title
     private let trailing: () -> Trailing
     private let updateModelCompletion: () -> Void
 
-    private var isCompleted: Bool {
-        task.isCompleted
-    }
-
     init(
-        task: TaskItem,
+        isCompleted: Bool,
+        completionEnabled: Bool = true,
+        completionIdentifier: String? = nil,
         projectColor: Color,
         checkmarkInk: Color,
         @ViewBuilder title: @escaping () -> Title,
         @ViewBuilder trailing: @escaping () -> Trailing,
         updateModelCompletion: @escaping () -> Void
     ) {
-        self.task = task
+        self.isCompleted = isCompleted
+        self.completionEnabled = completionEnabled
+        self.completionIdentifier = completionIdentifier
         self.projectColor = projectColor
         self.checkmarkInk = checkmarkInk
         self.title = title
@@ -38,7 +41,8 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Button(action: toggleCompletion) {
-                KeyframeAnimator(
+                if reduceMotion { completionGlyph }
+                else { KeyframeAnimator(
                     initialValue: CompletionKeyframes(),
                     trigger: isCompleted
                 ) { value in
@@ -75,10 +79,14 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
                         LinearKeyframe(0.9, duration: 0.08)
                         LinearKeyframe(1.0, duration: 0.20)
                     }
-                }
+                } }
             }
             .buttonStyle(.plain)
             .minimumTouchTarget()
+            .disabled(!completionEnabled)
+            .accessibilityIdentifier(completionIdentifier ?? "task-completion")
+            .accessibilityValue(isCompleted ? "Completed" : "Open")
+            .transaction { if reduceMotion { $0.animation = nil; $0.disablesAnimations = true } }
             .accessibilityLabel(isCompleted ? "Mark task incomplete" : "Mark task complete")
 
             title()
@@ -86,6 +94,16 @@ struct TactileTaskRow<Title: View, Trailing: View>: View {
 
             trailing()
         }
+    }
+
+    private var completionGlyph: some View {
+        ZStack {
+            Circle().stroke(projectColor, lineWidth: 1)
+            if isCompleted {
+                Circle().fill(projectColor)
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(checkmarkInk)
+            }
+        }.frame(width: 26, height: 26)
     }
 
     private func toggleCompletion() {

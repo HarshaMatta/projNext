@@ -1,0 +1,220 @@
+import SwiftUI
+
+struct TaskProjectHeading: View {
+    let title: String, count: Int
+    let palette: String?
+    @Environment(\.colorScheme) private var colorScheme
+    var body: some View {
+        let color = PaperTheme.color(for: ProjectPalette(rawValue: palette ?? "") ?? .none, isLight: colorScheme != .dark)
+        HStack {
+            Text(title).font(.literarySerif(20, weight: .semibold)).foregroundStyle(color)
+            Spacer()
+            Text("\(count)").font(.organicMono(11, weight: .medium)).foregroundStyle(color)
+        }
+    }
+}
+
+struct PresentedTaskRow: View {
+    let value: TaskRowValue
+    let depth: Int, childCount: Int
+    let expanded: Bool, selected: Bool, busy: Bool
+    let palette: String?
+    let select: () -> Void, edit: () -> Void, toggle: () -> Void, expand: () -> Void
+    let reorder: (Int) -> Void, delete: (Bool) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+    var body: some View {
+        let color = PaperTheme.color(for: ProjectPalette(rawValue: palette ?? "") ?? .slate, isLight: colorScheme != .dark)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 2) {
+                if childCount > 0 {
+                    Button(action: expand) { Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 28, height: 44) }
+                        .buttonStyle(.plain).accessibilityLabel(expanded ? "Collapse subtasks" : "Expand subtasks")
+                        .accessibilityValue("\(childCount) subtasks").accessibilityIdentifier("expand-\(value.id.rawValue)")
+                }
+                TactileTaskRow(isCompleted: value.completed, completionEnabled: !busy && value.blockedReason == nil && value.recurrence == nil,
+                               completionIdentifier: "toggle-\(value.id.rawValue)", projectColor: color, checkmarkInk: Color.canvas) {
+                    Button {
+                        select()
+                        #if os(iOS)
+                        edit()
+                        #endif
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(value.title).font(.editorialSans(16, weight: .medium)).foregroundStyle(Color.inkPrimary)
+                                .accessibilityIdentifier("task-title-\(value.id.rawValue)")
+                            if !value.description.isEmpty { Text(value.description).font(.editorialSans(12)).foregroundStyle(Color.inkSecondary).lineLimit(2).accessibilityIdentifier("task-description-\(value.id.rawValue)") }
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
+                    }.buttonStyle(.plain)
+                } trailing: {
+                    Button(action: edit) { Image(systemName: "pencil").frame(width: 44, height: 44) }
+                        .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
+                } updateModelCompletion: { select(); toggle() }
+            }
+            HStack(spacing: 8) {
+                Text(value.projectTitle).accessibilityIdentifier("task-project-\(value.id.rawValue)")
+                if let priority = value.priority { Text(priority) }
+                if let effort = value.effort { Text(effort) }
+                if childCount > 0 { Text("\(childCount) subtasks") }
+                Text(value.completed ? "completed" : "open").accessibilityIdentifier("task-status-\(value.id.rawValue)")
+            }.font(.organicMono(10, weight: .medium)).foregroundStyle(Color.inkMuted)
+            if let deadline = value.deadline { Text(deadline).font(.caption).foregroundStyle(Color.inkSecondary) }
+            if value.recurrence != nil { Label("Recurring · completion requires NX-024", systemImage: "repeat").font(.caption) }
+            if let reason = value.blockedReason { Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("task-blocked-\(value.id.rawValue)") }
+        }
+        .padding(.leading, CGFloat(min(depth, 12)) * 18 + 8).padding(.trailing, 8).padding(.vertical, 8)
+        .background(selected ? Color.surfaceMuted : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+        .contentShape(Rectangle()).onTapGesture { select() }
+        .accessibilityElement(children: .contain)
+        .accessibilityValue([value.completed ? "Completed" : "Open", value.blockedReason ?? "Editable", "Level \(depth + 1)"].joined(separator: ", "))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: "Move up") { reorder(-1) }
+        .accessibilityAction(named: "Move down") { reorder(1) }
+        .accessibilityAction(named: "Delete task only") { delete(false) }
+        .contextMenu {
+            Button("Edit task", action: edit)
+            Button("Move up") { reorder(-1) }.disabled(busy || value.blockedReason != nil)
+            Button("Move down") { reorder(1) }.disabled(busy || value.blockedReason != nil)
+            Divider()
+            Button("Delete task only…", role: .destructive) { delete(false) }.disabled(busy || value.blockedReason != nil)
+            Button("Delete with subtasks…", role: .destructive) { delete(true) }.disabled(busy || value.blockedReason != nil)
+        }
+    }
+}
+
+struct TaskActionReviewSheet: View {
+    let value: TaskActionConfirmation
+    let busy: Bool, error: String?
+    let confirm: () async -> Bool, cancel: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Review local changes") {
+                    Text("\(value.taskCount) tasks · \(value.projectCount) projects · \(value.sessionCount) sessions")
+                        .accessibilityIdentifier("action-counts")
+                    Text("This action stays pending. Cancel the saved group in Local actions to reveal current data.").font(.caption)
+                }
+                Section("All affected records") {
+                    ForEach(Array(value.effects.enumerated()), id: \.offset) { _, effect in Text(effect).font(.callout) }
+                }
+                if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("action-error") }
+            }
+            .navigationTitle(value.title)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(); dismiss() }.disabled(busy).keyboardShortcut(.cancelAction) }
+                ToolbarItem(placement: .confirmationAction) { Button("Confirm local action") { Task { if await confirm() { dismiss() } } }
+                    .disabled(busy).keyboardShortcut(.defaultAction).accessibilityIdentifier("confirm-local-action") }
+            }
+        }.frame(minWidth: 320, idealWidth: 540, minHeight: 380).interactiveDismissDisabled(busy)
+    }
+}
+
+struct TaskEditorSheet: View {
+    @State var draft: TaskEditorDraft
+    let projects: [TaskChoiceValue]
+    let parents: (TaskEditorDraft) -> [TaskChoiceValue]
+    let busy: Bool, error: String?
+    let save: (TaskEditorDraft) async -> TaskEditorSaveResult
+    let confirm: (UUID) async -> Bool, discardReview: (UUID) -> Void, cancel: (UUID) -> Void
+    @State private var review: TaskActionConfirmation?
+    @FocusState private var titleFocused: Bool
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Task") {
+                    TextField("Title", text: $draft.values.title).focused($titleFocused).accessibilityIdentifier("task-editor-title")
+                    TextField("Markdown description", text: $draft.values.description, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
+                    Picker("Project", selection: $draft.values.projectID) {
+                        ForEach(projects) { Text($0.title).tag($0.id).disabled(!$0.enabled) }
+                    }.accessibilityIdentifier("task-editor-project")
+                    Picker("Parent", selection: $draft.values.parentID) {
+                        ForEach(parents(draft)) { Text($0.title).tag($0.id).disabled(!$0.enabled) }
+                    }.disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID).accessibilityIdentifier("task-editor-parent")
+                    if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
+                }.disabled(draft.readOnlyReason != nil)
+                Section("Deadline · independent of work sessions") {
+                    Picker("Deadline kind", selection: $draft.values.deadlineKind) {
+                        Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant with timezone").tag("instant")
+                    }.accessibilityIdentifier("task-editor-deadline-kind")
+                    if draft.values.deadlineKind != "none" {
+                        TextField(draft.values.deadlineKind == "date" ? "YYYY-MM-DD" : "ISO instant including timezone", text: $draft.values.deadline).accessibilityIdentifier("task-editor-deadline")
+                    }
+                }.disabled(draft.readOnlyReason != nil)
+                Section("Details") {
+                    Picker("Priority", selection: $draft.values.priority) {
+                        Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
+                    }.accessibilityIdentifier("task-editor-priority")
+                    TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).accessibilityIdentifier("task-editor-effort")
+                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).accessibilityIdentifier("task-editor-tags")
+                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).accessibilityIdentifier("task-editor-links")
+                }.disabled(draft.readOnlyReason != nil)
+                if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable until NX-024.") } }
+                if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0) } } }
+                if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
+                if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }
+                Text("Changes stay pending until synchronization. Clearing a field explicitly removes its value.").font(.caption)
+            }
+            .navigationTitle(draft.taskID == nil ? "Add task" : "Edit task")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(draft.id); dismiss() }.keyboardShortcut(.cancelAction).disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        Task { switch await save(draft) { case .saved: dismiss(); case let .review(value): review = value; case .failed: break } }
+                    }.keyboardShortcut(.defaultAction).disabled(busy || draft.readOnlyReason != nil || draft.values.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("task-editor-save")
+                }
+            }
+        }
+        .onChange(of: draft.values.projectID) { _, _ in draft.values.parentID = "" }
+        .onAppear { titleFocused = true }
+        .onDisappear { cancel(draft.id) }
+        .frame(minWidth: 320, idealWidth: 560, minHeight: 480).interactiveDismissDisabled(busy)
+        .sheet(item: $review) { value in
+            TaskActionReviewSheet(value: value, busy: busy, error: error, confirm: {
+                let success = await confirm(value.id); if success { dismiss() }; return success
+            }, cancel: { discardReview(value.id) })
+        }
+    }
+}
+
+struct ProjectEditorSheet: View {
+    @State var draft: ProjectEditorDraft
+    let busy: Bool, error: String?
+    let save: (ProjectEditorDraft) async -> Bool
+    let delete: (TaskPresentationID, Bool) async -> TaskActionConfirmation?
+    let confirm: (UUID) async -> Bool, discardReview: (UUID) -> Void, cancel: (UUID) -> Void
+    @State private var review: TaskActionConfirmation?
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Project") {
+                    TextField("Project title", text: $draft.title).accessibilityIdentifier("project-editor-title")
+                    TextField("Project notes · Markdown", text: $draft.notes, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("project-editor-notes")
+                    Picker("Palette", selection: $draft.palette) {
+                        Text("None").tag("")
+                        ForEach(ProjectPalette.allCases.filter { $0 != .none }, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
+                    }.accessibilityIdentifier("project-editor-palette")
+                }.disabled(draft.readOnlyReason != nil)
+                if let id = draft.projectID {
+                    Section("Delete project · explicit disposition") {
+                        Button("Move tasks to Inbox…", role: .destructive) { Task { review = await delete(id, false) } }.accessibilityIdentifier("project-delete-inbox")
+                        Button("Trash tasks and sessions…", role: .destructive) { Task { review = await delete(id, true) } }.accessibilityIdentifier("project-delete-trash")
+                    }.disabled(busy || draft.readOnlyReason != nil)
+                }
+                if let reason = draft.readOnlyReason { Text(reason) }
+                if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("project-editor-error") }
+            }.navigationTitle(draft.projectID == nil ? "New project" : "Manage project")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(draft.id); dismiss() }.keyboardShortcut(.cancelAction).disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save project") { Task { if await save(draft) { dismiss() } } }
+                    .keyboardShortcut(.defaultAction).disabled(busy || draft.readOnlyReason != nil || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("project-editor-save") }
+            }
+        }.frame(minWidth: 320, idealWidth: 540, minHeight: 420).interactiveDismissDisabled(busy)
+        .onDisappear { cancel(draft.id) }
+        .sheet(item: $review) { value in
+            TaskActionReviewSheet(value: value, busy: busy, error: error, confirm: { let success = await confirm(value.id); if success { dismiss() }; return success }, cancel: { discardReview(value.id) })
+        }
+    }
+}
