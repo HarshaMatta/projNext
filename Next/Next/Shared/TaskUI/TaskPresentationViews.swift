@@ -68,6 +68,7 @@ struct PresentedTaskRow: View {
                 if let effort = value.effort { Text(effort) }
                 if childCount > 0 { Text("\(childCount) subtasks") }
                 Text(value.completed ? "completed" : "open").accessibilityIdentifier("task-status-\(value.id.rawValue)")
+                if selected { Text("Selected").accessibilityIdentifier("selection-\(value.id.rawValue)") }
             }.font(.organicMono(10, weight: .medium)).foregroundStyle(Color.inkMuted)
             if let deadline = value.deadline { Text(deadline).font(.caption).foregroundStyle(Color.inkSecondary) }
             if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption) }
@@ -76,7 +77,6 @@ struct PresentedTaskRow: View {
         .padding(.leading, CGFloat(min(depth, 12)) * 18 + 8).padding(.trailing, 8).padding(.vertical, 8)
         .background(selected ? Color.surfaceMuted : Color.clear, in: RoundedRectangle(cornerRadius: 10))
         .contentShape(Rectangle()).onTapGesture { select() }
-        .accessibilityIdentifier("task-row-\(value.id.rawValue)")
         .accessibilityElement(children: .contain)
         .accessibilityValue([value.completed ? "Completed" : "Open", value.blockedReason ?? "Editable", selected ? "Selected" : "Unselected", "Level \(depth + 1)"].joined(separator: ", "))
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -103,7 +103,7 @@ struct TaskActionReviewSheet: View {
         NavigationStack {
             List {
                 Section("Review local changes") {
-                    Text("\(value.taskCount) tasks · \(value.projectCount) projects · \(value.sessionCount) sessions")
+                    Text("\(value.taskCount) task\(value.taskCount == 1 ? "" : "s") affected · \(value.projectCount) project\(value.projectCount == 1 ? "" : "s") affected · \(value.sessionCount) session\(value.sessionCount == 1 ? "" : "s") affected")
                         .accessibilityIdentifier("action-counts")
                     Text("This action stays pending. Cancel the saved group in Local actions to reveal current data.").font(.caption)
                 }
@@ -151,7 +151,8 @@ struct TaskEditorSheet: View {
                         Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
                     }.accessibilityIdentifier("task-editor-deadline-kind")
                     if draft.values.deadlineKind != "none" {
-                        TextField(draft.values.deadlineKind == "date" ? "YYYY-MM-DD" : "ISO instant ending in Z or an explicit offset", text: $draft.values.deadline).accessibilityIdentifier("task-editor-deadline")
+                        TextField("Deadline", text: $draft.values.deadline).accessibilityIdentifier("task-editor-deadline")
+                        Text(draft.values.deadlineKind == "date" ? "Use YYYY-MM-DD. No time zone is inferred." : "Use an ISO instant ending in Z or an explicit offset.").font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
                 }.disabled(draft.readOnlyReason != nil)
                 Section("Details") {
@@ -159,16 +160,16 @@ struct TaskEditorSheet: View {
                         Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
                     }.accessibilityIdentifier("task-editor-priority")
                     TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).accessibilityIdentifier("task-editor-effort")
-                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).accessibilityIdentifier("task-editor-tags")
-                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).accessibilityIdentifier("task-editor-links")
+                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
+                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).lineLimit(1...4).accessibilityIdentifier("task-editor-links")
                 }.disabled(draft.readOnlyReason != nil)
                 Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
-                if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0) } } }
+                if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) } } }
                 if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }
                 Text("Changes stay pending until synchronization. Clearing a field explicitly removes its value.").font(.caption)
-            }
+            }.formStyle(.grouped)
             .navigationTitle(draft.taskID == nil ? "Add task" : "Edit task")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(draft.id); dismiss() }.keyboardShortcut(.cancelAction).disabled(busy) }
@@ -183,7 +184,7 @@ struct TaskEditorSheet: View {
         .onChange(of: draft.values.projectID) { _, _ in draft.values.parentID = "" }
         .onAppear { titleFocused = true }
         .onDisappear { cancel(draft.id) }
-        .frame(minWidth: 320, idealWidth: 560, minHeight: 480).interactiveDismissDisabled(busy)
+        .frame(minWidth: 320, idealWidth: 560, minHeight: 480, idealHeight: 700).interactiveDismissDisabled(busy)
         .sheet(item: $review) { value in
             TaskActionReviewSheet(value: value, busy: busy, error: error, confirm: {
                 let success = await confirm(value.id); if success { dismiss() }; return success
@@ -219,7 +220,7 @@ struct ProjectEditorSheet: View {
                 }
                 if let reason = draft.readOnlyReason { Text(reason) }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("project-editor-error") }
-            }.navigationTitle(draft.projectID == nil ? "New project" : "Manage project")
+            }.formStyle(.grouped).navigationTitle(draft.projectID == nil ? "New project" : "Manage project")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(draft.id); dismiss() }.keyboardShortcut(.cancelAction).disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) { Button("Save project") { Task { if await save(draft) { dismiss() } } }

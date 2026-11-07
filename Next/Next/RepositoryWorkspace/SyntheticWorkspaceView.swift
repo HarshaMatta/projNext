@@ -60,6 +60,9 @@ struct RepositoryWorkspaceView: View {
             }.padding(.horizontal)
             .navigationTitle(tab == 0 ? "To-do" : "Workspace diagnostics")
         }
+        #if os(macOS)
+        .frame(minWidth: 720, minHeight: 600)
+        #endif
     }
     private var tasks: some View {
         RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 })

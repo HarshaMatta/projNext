@@ -6,15 +6,17 @@ import NextDomain
 @testable import Next
 
 @MainActor final class RepositoryTaskWindowTests: XCTestCase {
-    private func open() async throws -> (NSWindow, RepositoryWorkspaceModel) {
+    private func open(accessible: Bool = false) async throws -> (NSWindow, RepositoryWorkspaceModel) {
         let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
         try await repo.cacheConfirmed(SyntheticWorkspaceSeed.records())
         let model = RepositoryWorkspaceModel(repository: repo); await model.refresh()
         let window = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 1100, height: 850), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard"))
+        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard").environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large).environment(\.accessibilityReduceMotion, accessible))
+        window.setContentSize(NSSize(width: 1100, height: 850))
+        window.contentViewController?.view.frame = NSRect(x: 0, y: 0, width: 1100, height: 850)
         window.makeKeyAndOrderFront(nil); window.layoutIfNeeded(); NSApp.activate(ignoringOtherApps: true)
-        await wait("Task list mounted") { self.find("task-list", window) != nil }
+        await wait("Task list mounted at usable size") { window.isKeyWindow && window.contentView!.bounds.height >= 600 && self.find("task-list", window) != nil }
         return (window, model)
     }
     private func find(_ identifier: String, _ window: NSWindow) -> NSObject? {
@@ -36,12 +38,28 @@ import NextDomain
     }
     private func wait(_ message: String, _ condition: @escaping () -> Bool) async {
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        await fulfillment(of: [expected], timeout: 12)
+        let result = await XCTWaiter.fulfillment(of: [expected], timeout: 12)
+        if result != .completed {
+            var lines: [String] = [], visited = Set<ObjectIdentifier>()
+            func dump(_ value: Any, _ depth: Int) {
+                guard depth < 20, let object = value as? NSObject, visited.insert(ObjectIdentifier(object)).inserted else { return }
+                let id = object.responds(to: NSSelectorFromString("accessibilityIdentifier")) ? String(describing: object.value(forKey: "accessibilityIdentifier")) : "no-id"
+                lines.append("\(depth) \(type(of: object)) \(id)")
+                if object.responds(to: NSSelectorFromString("accessibilityChildren")), let children = object.value(forKey: "accessibilityChildren") as? [Any] { for child in children { dump(child, depth + 1) } }
+            }
+            for window in NSApp.windows { if let view = window.contentView { dump(view, 0) } }
+            let a = XCTAttachment(string: message + "\n" + lines.joined(separator: "\n")); a.name = "mac-AX-failure-" + message; a.lifetime = .keepAlways; add(a)
+        }
+        XCTAssertEqual(result, .completed, message + " · windows: " + NSApp.windows.map { "\($0.frame) firstResponder=\(String(describing: $0.firstResponder)) sheet=\(String(describing: $0.attachedSheet))" }.joined(separator: "; "))
     }
     private func event(_ window: NSWindow, code: UInt16, characters: String, modifiers: NSEvent.ModifierFlags = []) throws -> NSEvent {
         try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
     }
-    private func key(_ window: NSWindow, code: UInt16, characters: String) throws { NSApp.sendEvent(try event(window.attachedSheet ?? window, code: code, characters: characters)) }
+    private func key(_ window: NSWindow, code: UInt16, characters: String) throws {
+        let target = window.attachedSheet ?? window, e = try event(target, code: code, characters: characters)
+        if window.attachedSheet != nil && (code == 36 || code == 53), target.performKeyEquivalent(with: e) { return }
+        NSApp.sendEvent(e)
+    }
     private func capture(_ window: NSWindow, name: String) throws {
         let view = try XCTUnwrap(window.contentView), bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
         view.cacheDisplay(in: view.bounds, to: bitmap)
@@ -51,7 +69,7 @@ import NextDomain
     func testActualWindowArrowReturnEscapeCompletionAndFocus() async throws {
         let (window, model) = try await open(); defer { window.close() }
         try key(window, code: 125, characters: String(UnicodeScalar(NSDownArrowFunctionKey)!))
-        await wait("Arrow selects Inbox task") { self.value("task-row-synthetic:task:b", window).contains("Selected") }
+        await wait("Arrow selects Inbox task") { self.find("selection-synthetic:task:b", window) != nil }
         try key(window, code: 36, characters: "\r")
         await wait("Return opens editor") { self.find("task-editor-title", window) != nil }
         XCTAssertNotNil((window.attachedSheet ?? window).firstResponder)
@@ -70,6 +88,7 @@ import NextDomain
         await wait("Shortcut opens capture") { self.find("task-editor-title", window) != nil }
         let responder = (window.attachedSheet ?? window).firstResponder as? NSTextView
         XCTAssertNotNil(responder); responder?.insertText("Mac keyboard capture")
+        await wait("Native field editor contains typed capture") { responder?.string == "Mac keyboard capture" }
         try key(window, code: 36, characters: "\r")
         await wait("Return saves capture") { model.tasks.contains { $0.content.title == "Mac keyboard capture" } }
         XCTAssertEqual(model.snapshot?.outbox.count, 1)
@@ -79,7 +98,7 @@ import NextDomain
         let (window, model) = try await open(); defer { window.close() }
         let down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
         try key(window, code: 125, characters: down); try key(window, code: 125, characters: down)
-        await wait("Second arrow selects project task") { self.value("task-row-synthetic:task:a", window).contains("Selected") }
+        await wait("Second arrow selects project task") { self.find("selection-synthetic:task:a", window) != nil }
         XCTAssertTrue(window.performKeyEquivalent(with: try event(window, code: 125, characters: down, modifiers: [.command, .option])))
         await wait("Reorder opens explicit review") { self.find("confirm-local-action", window) != nil }
         XCTAssertTrue(model.snapshot?.actionGroups.isEmpty == true)
@@ -95,6 +114,12 @@ import NextDomain
         try key(window, code: 53, characters: "\u{1b}")
         await wait("Delete cancellation dismisses review") { self.find("confirm-local-action", window) == nil }
         XCTAssertTrue(model.tasks.contains { $0.id == SyntheticWorkspaceSeed.conflictTaskID })
+    }
+    func testLargeTypeReduceMotionKeepsControlsAccessible() async throws {
+        let (window, _) = try await open(accessible: true); defer { window.close() }
+        XCTAssertGreaterThanOrEqual(window.contentView!.bounds.width, 720)
+        await wait("Large type capture remains accessible") { self.find("add-task", window) != nil }
+        try capture(window, name: "mac-large-type-reduce-motion")
     }
 }
 #endif

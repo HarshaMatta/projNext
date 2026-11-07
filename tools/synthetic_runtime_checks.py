@@ -130,7 +130,7 @@ def main():
                     else:
                         result['passed'] = False; result['verification_error'] = 'Missing test summary'
                     if check in ['ios-ui', 'macos-hosted']:
-                        attachments = artifacts / 'screenshots'
+                        attachments = artifacts / (check + '-screenshots')
                         export = recorded(['xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(bundle),
                                            '--output-path', str(attachments)], 'ios-ui-attachments')
                         result['attachments_export'] = export

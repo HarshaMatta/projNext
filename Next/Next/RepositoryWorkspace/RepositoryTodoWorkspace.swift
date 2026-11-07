@@ -22,10 +22,11 @@ struct RepositoryTodoWorkspace: View {
                         ForEach(model.taskGroups) { group in projectGroup(group) }
                     }.padding(.vertical, 8)
                 }
+                .accessibilityIdentifier("task-list")
                 .focusable().focused($listFocused)
                 .modifier(TaskWorkspaceKeyboard(navigate: navigate, edit: editSelection, complete: completeSelection, delete: deleteSelection, reorder: reorderSelection, escape: { selected = nil }))
                 .onChange(of: selected) { _, id in if let id { proxy.scrollTo(id, anchor: .center) } }
-            }.accessibilityIdentifier("task-list")
+            }
             BottomQuickCaptureBar { editor = model.beginTaskEditor() }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
             HStack {
                 Text("\(model.tasks.count) tasks").font(.caption).foregroundStyle(Color.inkSecondary)
