@@ -701,10 +701,6 @@ export async function executeUpdateTask(
     ? args.status
     : (currentTask.status as string);
 
-  const completedAtSql = newStatus === "completed"
-    ? (currentTask.completed_at ? currentTask.completed_at : tx.sql`clock_timestamp()`)
-    : null;
-
   const newPriority = ["P1", "P2", "P3", "P4"].includes(args.priority as string)
     ? args.priority
     : ("priority" in args && args.priority === null ? null : currentTask.priority);
@@ -718,16 +714,29 @@ export async function executeUpdateTask(
   `;
 
   // 2. Update task fields
-  await tx.sql`
-    UPDATE next_private.tasks SET
-      title = ${newTitle},
-      description_markdown = ${newNotes},
-      status = ${newStatus},
-      completed_at = ${completedAtSql},
-      project_id = ${newProjectId},
-      priority = ${newPriority}
-    WHERE workspace_id = ${workspaceId} AND id = ${taskId}
-  `;
+  if (newStatus === "completed") {
+    await tx.sql`
+      UPDATE next_private.tasks SET
+        title = ${newTitle},
+        description_markdown = ${newNotes},
+        status = ${newStatus},
+        completed_at = COALESCE(completed_at, clock_timestamp()),
+        project_id = ${newProjectId},
+        priority = ${newPriority}
+      WHERE workspace_id = ${workspaceId} AND id = ${taskId}
+    `;
+  } else {
+    await tx.sql`
+      UPDATE next_private.tasks SET
+        title = ${newTitle},
+        description_markdown = ${newNotes},
+        status = ${newStatus},
+        completed_at = NULL,
+        project_id = ${newProjectId},
+        priority = ${newPriority}
+      WHERE workspace_id = ${workspaceId} AND id = ${taskId}
+    `;
+  }
 
   // 3. Allocate sequence
   const [seqRow] = await tx.sql`SELECT next_private.allocate_sequence(${workspaceId}) AS seq`;
@@ -930,11 +939,13 @@ export async function executeDeleteTask(
   // If owner: perform direct soft delete
   const nextRev = expectedRevision + 1;
   await tx.sql`
+    WITH ts AS (SELECT clock_timestamp() AS now_ts)
     UPDATE next_private.entities SET
       revision = ${nextRev},
-      updated_at = clock_timestamp(),
-      deleted_at = clock_timestamp(),
-      purge_after = clock_timestamp() + interval '720 hours'
+      updated_at = ts.now_ts,
+      deleted_at = ts.now_ts,
+      purge_after = ts.now_ts + interval '720 hours'
+    FROM ts
     WHERE workspace_id = ${workspaceId} AND id = ${taskId}
   `;
 
