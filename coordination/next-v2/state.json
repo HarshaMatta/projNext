@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 142,
+  "revision": 143,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -144,7 +144,8 @@
     "d858a190-91b6-4cb0-a547-9b80090adcad",
     "6a9a23d8-5323-4cfd-8d07-a0557043b410",
     "418ab9a2-991e-4b41-b2a2-73a51606d829",
-    "a0c057e6-5c2b-43be-8bed-7cdf42787138"
+    "a0c057e6-5c2b-43be-8bed-7cdf42787138",
+    "bf7c7131-23de-4a4e-9fe7-876f13bc67b2"
   ],
   "tasks": {
     "NX-000": {
@@ -296,14 +297,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:backend-mutations-nx012-01",
-      "lease_until": "2026-11-07T07:18:52.421256Z",
+      "lease_until": "2026-11-07T07:18:55.105809Z",
       "branch": "codex/nx-012-task-mutations",
       "next_action": "Preserve existing isolated implementation, complete exact-SHA tests and independent review; prior lease history has no takeover and no PR exists",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-07T03:18:52.421256Z",
+      "updated_at": "2026-11-07T03:18:55.105809Z",
       "reviewer": null
     },
     "NX-013": {
