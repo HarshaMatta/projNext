@@ -1,0 +1,13 @@
+{
+  "id": "5cecc190-356d-4cfa-a861-b3f483636731",
+  "task": "NX-023",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": "codex/next-v2-task-ui",
+  "next_action": "Preserve repair receipts, merge main ancestry into same feature branch, verify source trees, open draft corrective storage PR; PR2 held",
+  "note": "Resume same owner after expired lease/credits stop; inspected live status and full NX023 event history, clean preserved repair 4e73967 with completed 45-test receipt. PR56 externally merged old head as d9a4679 without task acceptance. Configured Sol/high actual unknown.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-07T03:18:59.513514Z",
+  "revision": 145
+}
