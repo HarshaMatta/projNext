@@ -32,6 +32,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--deno", default="deno")
     parser.add_argument("--allow-dirty", action="store_true")
+    parser.add_argument("--mutations", action="store_true", help="Also run NX-012 mutation and transaction scenarios")
     args = parser.parse_args()
     output = args.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -115,6 +116,10 @@ def main():
                 "tests/mcp_test.ts",
             ],
         }
+        if args.mutations:
+            commands["mutation_check"] = [deno, "check", "--frozen", "tests/mutation_json_test.ts", "tests/postgres_mutations_test.ts"]
+            commands["mutation_unit"] = [deno, "test", "--frozen", "--allow-read=_shared/mutation_contract.json,../../planning/next-v2/contracts/openapi.draft.json", "tests/mutation_json_test.ts"]
+            commands["mutation_postgres"] = [*commands["postgres"][:-1], "tests/postgres_mutations_test.ts"]
         report["logs"] = {}
         for name, command in commands.items():
             log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
@@ -130,7 +135,8 @@ def main():
             if token_pattern.search(content) or jwt_pattern.search(content) or key_pattern.search(content):
                 raise RuntimeError(f"Credential or token leak detected in {log_file.name}")
         report["zero_token_logs_verified"] = True
-        report["live_auth_tested"] = True
+        report["local_auth_gateway_tested"] = True
+        report["mutations_tested"] = args.mutations
         report["server_version"] = sql(b"SHOW server_version;").decode().strip()
         report["passed"] = True
     except Exception as error:

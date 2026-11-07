@@ -8,6 +8,7 @@ import {
 import { type ConsentStore } from "./consent.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { handleMcpRequest, resolveMcpAccessRequest } from "./mcp.ts";
+import { createMutationRouter, isMutationRoute } from "./mutation_endpoints.ts";
 
 const DOMAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 // deno-lint-ignore no-control-regex
@@ -307,7 +308,9 @@ export function createGatewayRouter(
   authenticator: ReturnType<typeof createAuthenticator>,
   consentStore: ConsentStore,
 ) {
+  const mutationRouter = createMutationRouter(authenticator);
   return async (request: Request): Promise<Response> => {
+    if (isMutationRoute(request)) return await mutationRouter(request);
     const url = new URL(request.url);
     const method = request.method;
     const pathname = url.pathname;

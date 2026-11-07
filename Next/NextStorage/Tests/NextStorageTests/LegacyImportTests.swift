@@ -152,7 +152,12 @@ private enum ImportInjectedFailure: Error { case interrupted }
         case 1: state.entities.removeValue(forKey: "import-task-0")
         case 2:
             let request = try MutationRequest(mutationId: DomainID("later-mutation"), workspaceId: bundle.workspaceId, entityId: DomainID("external-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("External"), "parentId": .string("import-task-0")])
-            _ = try state.stage(request, entryId: DomainID("later-entry"), createdAt: Instant("2026-11-05T00:00:00Z"))
+            // Public staging now rejects imported/unconfirmed parents. Inject historical corruption
+            // explicitly so this test still exercises the rollback preflight's outbox guard.
+            do { _ = try state.stage(request, entryId: DomainID("later-entry"), createdAt: Instant("2026-11-05T00:00:00Z")); Issue.record("Imported parent must be blocked") }
+            catch RepositoryError.pendingMutationRequiresReconciliation {}
+            let item = OutboxItem(clientEntryId: try DomainID("later-entry"), request: request, requestBytes: try ImportEncoding.canonical(request), clientCreatedAt: try Instant("2026-11-05T00:00:00Z"), state: .pending, attempts: 0, lastError: nil)
+            state.outbox["later-entry"] = StoredOutbox(item: item, affectedIds: ["import-task-0"], order: 0)
         case 3:
             let record = try ImportEntity(entityType: .task, entityId: DomainID("external-task"), data: importTask("External", parent: "import-task-0"))
             state.identities["external-task"] = .task
@@ -223,7 +228,7 @@ private enum ImportInjectedFailure: Error { case interrupted }
     #expect(try await repository.snapshot() == original)
     try await inspector.read { (db: Database) throws -> Void in
         #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
-        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3"])
+        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4"])
     }
     _ = try await repository.applyNextImportBatch(preview.bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: preview.bundle.manifestSha256)
     try await inspector.read { (db: Database) throws -> Void in

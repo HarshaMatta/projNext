@@ -1,0 +1,503 @@
+{
+  "ProposalDecisionData": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "planId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "payloadSha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "decision": {
+        "type": "string",
+        "enum": [
+          "accept",
+          "reject"
+        ]
+      }
+    },
+    "required": [
+      "mutationId",
+      "expectedRevision",
+      "planId",
+      "payloadSha256",
+      "decision"
+    ],
+    "additionalProperties": false,
+    "description": "Owner-only. No arbitrary replacement commands in approval; changed payload/base revisions require a new proposal."
+  },
+  "Id": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 200,
+    "description": "Opaque stable identifier. Never a title, filesystem path, line number, or line hash.",
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$"
+  },
+  "Revision": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 9007199254740991
+  },
+  "ApplyPlanData": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "payloadSha256": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "required": [
+      "mutationId",
+      "expectedRevision",
+      "payloadSha256"
+    ],
+    "additionalProperties": false
+  },
+  "SetFieldProtection": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "set_field_protection"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "data": {
+        "$ref": "#/components/schemas/ProtectionData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "ProtectionData": {
+    "type": "object",
+    "properties": {
+      "fields": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FieldName"
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "enabled": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "fields",
+      "enabled"
+    ],
+    "additionalProperties": false,
+    "description": "Owner-only protection command. enabled=false is the explicit re-enable of assistant writes; assistant or delegated connection cannot invoke it or smuggle it in a patch."
+  },
+  "FieldName": {
+    "type": "string",
+    "enum": [
+      "title",
+      "descriptionMarkdown",
+      "status",
+      "due",
+      "priority",
+      "estimateSeconds",
+      "spentSeconds",
+      "tags",
+      "links",
+      "projectId",
+      "parentId",
+      "sortKey",
+      "recurrence",
+      "sessionTiming"
+    ]
+  },
+  "ReopenTask": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "reopen_task"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
+  },
+  "CompleteTask": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "complete_task"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateTask": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "update_task"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "data": {
+        "$ref": "#/components/schemas/TaskPatch"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "TaskPatch": {
+    "type": "object",
+    "properties": {
+      "projectId": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Id"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "parentId": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Id"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "descriptionMarkdown": {
+        "type": "string"
+      },
+      "due": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Due"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "priority": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "estimateSeconds": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "links": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "spentSeconds": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sortKey": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [],
+    "additionalProperties": false,
+    "minProperties": 1,
+    "description": "Omitted fields remain unchanged; explicit null clears nullable fields. Actor kind, fieldStates, revision and server timestamps cannot be set. Owner single-task corrections are direct; connector protected writes require a proposal. Status uses explicit complete/reopen commands. A project move validates both source and destination access, including explicit Inbox scope; subject/workspace IDs never move ownership."
+  },
+  "Due": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/DateDue"
+      },
+      {
+        "$ref": "#/components/schemas/InstantDue"
+      }
+    ]
+  },
+  "InstantDue": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "const": "instant"
+      },
+      "at": {
+        "$ref": "#/components/schemas/Instant"
+      }
+    },
+    "required": [
+      "kind",
+      "at"
+    ],
+    "additionalProperties": false
+  },
+  "Instant": {
+    "type": "string",
+    "format": "date-time",
+    "description": "RFC3339 instant with an explicit offset; canonical responses use UTC."
+  },
+  "DateDue": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "const": "date"
+      },
+      "date": {
+        "$ref": "#/components/schemas/DateOnly"
+      }
+    },
+    "required": [
+      "kind",
+      "date"
+    ],
+    "additionalProperties": false
+  },
+  "DateOnly": {
+    "type": "string",
+    "format": "date",
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+  },
+  "CreateTask": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "create_task"
+      },
+      "expectedRevision": {
+        "const": 0
+      },
+      "data": {
+        "$ref": "#/components/schemas/CreateTaskData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "CreateTaskData": {
+    "type": "object",
+    "properties": {
+      "projectId": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Id"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "parentId": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Id"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "descriptionMarkdown": {
+        "type": "string"
+      },
+      "due": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Due"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "priority": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "P1",
+              "P2",
+              "P3",
+              "P4"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "estimateSeconds": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "links": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  }
+}

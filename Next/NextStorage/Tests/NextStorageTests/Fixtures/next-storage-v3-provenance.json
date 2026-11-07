@@ -1,0 +1,13 @@
+{
+  "source_commit": "c0e087b6f0321dc12e473525c3e694e6e8188e05",
+  "source_tree": "35be5846f2b584db4d331d45407a5d4e04e5fffe",
+  "generator_source_commit": "6d46e1aba82705f1454a89b90e91e8823aa65f2c",
+  "command": "swift test --package-path /private/tmp/next-nx023-frozen-v3/Next/NextStorage --scratch-path /private/tmp/next-nx023-v3-build --filter generateNX023FrozenV3",
+  "xcode": "27.1 (27A9275)",
+  "contents": "Synthetic v2 pending normal outbox migrated by accepted v3 source; prepared/applied/rolled_back import journals, original artifacts/request bytes/provenance and permanent ID reservations. No personal data.",
+  "sha256": {
+    "next-storage-v3.sqlite": "40be9c7903123ad12552e529bcd02cad34f3342b2168709ff8668de98f1c8834",
+    "GenerateFrozenV3.swift.txt": "f4b6e7e49ae1991e10e7010a6362e8297d69e60fe29b57a9659fd94e9012bb3b"
+  },
+  "generation_log_sha256": "4557133a9f76fead410b0d1985d111228e0dc2510452d1222e59d08301c48ac6"
+}

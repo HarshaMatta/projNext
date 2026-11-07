@@ -1,0 +1,10 @@
+running 6 tests from ./tests/mutation_json_test.ts
+strict JSON rejects duplicates including escaped keys and nested objects ... ok (1ms)
+strict JSON rejects malformed syntax, Unicode and unsafe numeric values ... ok (10ms)
+RFC 8785 canonical serialization and SHA-256 known vector ... ok (1ms)
+mutation schemas enforce explicit fields, nullable types and calendar validity ... ok (3ms)
+plans bind one workspace, unique operation IDs and supported effect types ... ok (388µs)
+runtime schema subset exactly matches the frozen public contract ... ok (3ms)
+
+ok | 6 passed | 0 failed (21ms)
+

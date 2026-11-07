@@ -343,6 +343,7 @@ package extension RepositoryState {
             guard !resuming, try observedManifest == journal.bundle.manifestSha256 else { throw LegacyImportError.staleSource }
         }
         let batch = journal.batches[journal.nextBatch]
+        try guardImportMembership(batch.request.records)
         for record in batch.request.records {
             let key = record.entityId.rawValue
             guard identities[key] == nil else { throw RepositoryError.identityCollision }
