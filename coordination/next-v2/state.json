@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 149,
+  "revision": 150,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -151,7 +151,8 @@
     "c0d5b8da-08f3-4c42-91ce-a15717cc5621",
     "f9196ef7-0e14-4bb9-90dc-6a352d2c3a2c",
     "fee6f59b-4f08-4e2c-b51a-fa65af698401",
-    "72d3ecba-1e3c-4dd6-ae6b-3e2d90128618"
+    "72d3ecba-1e3c-4dd6-ae6b-3e2d90128618",
+    "37d372c8-e217-4d85-a4b7-19f678035d09"
   ],
   "tasks": {
     "NX-000": {
@@ -303,17 +304,17 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:backend-mutations-nx012-01",
-      "lease_until": "2026-11-07T07:32:08.402635Z",
+      "lease_until": null,
       "branch": "codex/nx-012-task-mutations",
-      "next_action": "Commit acceptance evidence, confirm PR checks, mark PR ready and submit independent integration review",
+      "next_action": "Separate reviewer: verify NX-012 acceptance evidence at tested code f8d9b420e73475c863c3dd598fd3acb7a77f7e07, evidence head 66f882545c27c1d7e724d2a0049bdcb6edda81e9 and passing final CI; integrate through normal PR workflow, rerun checks after conflicts and record accepted integrated SHA. Recurrence expansion and broader proposal/sync work remain deferred.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/58",
         "https://github.com/HarshaMatta/projNext/commit/f8d9b420e73475c863c3dd598fd3acb7a77f7e07"
       ],
-      "updated_at": "2026-11-07T03:32:08.402635Z",
+      "updated_at": "2026-11-07T03:36:12.142878Z",
       "reviewer": null
     },
     "NX-013": {
