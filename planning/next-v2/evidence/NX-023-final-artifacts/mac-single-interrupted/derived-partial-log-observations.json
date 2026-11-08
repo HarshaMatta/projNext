@@ -1,0 +1,1813 @@
+{
+  "scope": "Derived exact log observations from interrupted run, not a canonical completed xcresult summary or passing full-suite claim. All names/durations remain in the authentic log. User later confirmed windows closed before clicking; no verified physical click occurred.",
+  "log_sha256": "b9f06136a22c47518cee627e769c29d7904552bd84e19529a0f953935d447a96",
+  "completed_pass_count": 356,
+  "completed_fail_count": 2,
+  "completed_skip_count": 2,
+  "passed": [
+    [
+      "NextTests.AIConversationListUXTests",
+      "testAIConversationListRowInitialization",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AIConversationListUXTests",
+      "testBlockingItemIssueIsAttachedAndExcludedFromApproval",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AIConversationListUXTests",
+      "testChatSessionProjection",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AIConversationListUXTests",
+      "testChatSessionUsesLatestProposalStatusAsSidebarPreview",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AIConversationListUXTests",
+      "testLandingPageOffersEveryRequiredQuickAction",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AIConversationListUXTests",
+      "testProposalPresentationDistinguishesCleanWarningAndAppliedStates",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AIConversationListUXTests",
+      "testRelativeTimestampLabelCaching",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AIOutputValidationHarnessTests",
+      "testProductionSerializerRoundTripsFourFieldContract",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testAppleExtractionPromptContainsRequestAndContextOnce",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testAppleIntelligenceModeDispatchesToAppleProvider",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testCloudConversationRemainsCommentaryWithoutStructuredDecoding",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testCloudProviderFailurePropagatesWithoutMockFallback",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testCloudRouterForwardsOriginalMessagesAndContextWithoutComposingDuplicateContext",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeIsUnavailableWhenAppleIntelligenceIsIneligible",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeIsUnavailableWhenOwnKeyIsEmpty",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeIsUnavailableWhenOwnKeyIsMissing",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeIsUnavailableWhenOwnKeyIsWhitespaceOnly",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeIsUnavailableWhenSourcePreferenceIsUnset",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeUsesOnDeviceAppleIntelligenceWhenEligible",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testExecutionModeUsesSelectedCloudProviderWhenOwnKeyIsValid",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testFoundationModelEligibilityMapsAvailableToTrue",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testFoundationModelEligibilityMapsEveryUnavailableReasonToFalse",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testOpenAIAndGeminiExtractionRetainTextJSONCompatibility",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AITierRouterTests",
+      "testUnavailableRouterThrowsTypedFailure",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testAllDuplicateApprovalWritesNothingAndIsHandled",
+      "0.009 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testAmbiguousMessageBuildsContextAndCallsProvider",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testApprovedAndDiscardedProposalDispositionPersists",
+      "0.007 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testBatchCompleteAndReopenUseStableIDAtomicProposals",
+      "0.011 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testBatchCompletionConflictStaysPendingAndRecurringTaskIsExcluded",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testBatchScheduleApprovalMutatesExistingStableIDsWithoutInjectingTasks",
+      "0.008 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testBatchScheduleGenerationAvoidsExternalCalendarBusyTime",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testConfirmProposalFallsBackToGeneralAndShowsBannerAfterSuccessfulBatch",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testConfirmProposalResolvesProjectsThenRebuildsOnceAndInjectsOneBatch",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testConfirmProposalSurfacesInjectionFailureAndDoesNotAppendSuccess",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testCountMismatchAndUnknownProjectSkipSolverProviderAndContext",
+      "0.105 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testCreateApprovalDeduplicatesNormalizedTitlesPerProject",
+      "0.011 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testCreateProjectProposalIsLocalAndRequiresApproval",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testDeleteProjectWithoutDestinationClarifiesWithoutProvider",
+      "0.107 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testExactCompletionIntentMutatesLocallyAndSkipsProviderAndContextBuilder",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testExactReopenUsesExplicitCompletionSetterLocally",
+      "0.115 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testFailedApprovalLeavesPersistedProposalPending",
+      "0.116 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testIneligibleAppleIntelligenceRejectsMessageBeforeCreatingConversation",
+      "0.012 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testModelCreatedScheduledTasksCannotOverlapEachOther",
+      "0.112 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testProjectScopedCountSchedulesOnlyRequestedWorkspaceTasks",
+      "0.123 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testProviderFailuresMapToPersistedActionableCategories",
+      "0.137 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testRegenerateProposalDismissesOldProposalWithoutDuplicatingUserTurn",
+      "0.008 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testRegenerateProposalKeepsFailureVisibleAndOldProposalDismissed",
+      "0.007 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testRenameAndDeleteProjectProposalsCallExplicitRouterOperations",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testRetryPersistsTypedFailureAndDoesNotDuplicateUserMessage",
+      "0.110 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testSchedulingApprovalRechecksLatestNextAndExternalConflicts",
+      "0.114 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testSchedulingApprovalWithMissingStableIDAbortsEntireSelection",
+      "0.118 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testSchedulingIdentityValidatorReturnsSpecificReasons",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testSchedulingProposalUsesCleanTitle",
+      "0.168 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testScopedSchedulePromptUsesSolverAndSkipsProviderAndContextBuilder",
+      "0.110 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testStructuredCommentaryFallbackIsVisibleRetryableAndDoesNotMutateWorkspace",
+      "0.017 seconds"
+    ],
+    [
+      "NextTests.AIWorkspaceStorePipelineTests",
+      "testSuccessfulApprovalPersistsSelectionAndCannotBeApprovedTwice",
+      "0.007 seconds"
+    ],
+    [
+      "NextTests.AppGroupBookmarkMigrationTests",
+      "testMigrationCopiesFromStandardToAppGroupAndDeletesFromStandard",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.AppGroupBookmarkMigrationTests",
+      "testMigrationDoesNothingWhenStandardIsEmpty",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AppGroupBookmarkMigrationTests",
+      "testMigrationRetainsStandardWhenAppGroupIsNil",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
+      "0.114 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testCreateTaskIntentWritesToDiskAndReturnsEntity",
+      "0.140 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testEntityQueryResolutionByIDAndSearchString",
+      "0.167 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testFocusFilterIntentAndNotificationScheduling",
+      "0.112 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testGetTasksForTodayIntentFiltersCorrectly",
+      "0.130 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError",
+      "0.121 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle",
+      "0.116 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask",
+      "0.121 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testToggleTaskIntentFlipsCompletionAndPersists",
+      "0.156 seconds"
+    ],
+    [
+      "NextTests.AppIntentsTests",
+      "testToggleTaskIntentReResolvesCurrentStateBeforeWrite",
+      "0.143 seconds"
+    ],
+    [
+      "NextTests.AppRuntimeEnvironmentTests",
+      "testHostedDefaultConversationStoreIsEmptyAndIndependent",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.AppRuntimeEnvironmentTests",
+      "testHostedDefaultResolverCannotRestoreAnAppUserBookmark",
+      "0.007 seconds"
+    ],
+    [
+      "NextTests.AppRuntimeEnvironmentTests",
+      "testHostedDetectionDoesNotChangeNormalAppLaunch",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AppRuntimeEnvironmentTests",
+      "testHostedWidgetCoordinatorStillPersistsAnInjectedSnapshot",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testApplyingLocationThemePersistsSelectionAndRefreshesViewIdentity",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testChangingModePersistsAndUpdatesResolvedScheme",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testDarkThemesUseCharcoalFoundationWithLocationTint",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testDefaultsToCupertinoLocationThemeWhenNothingStored",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testDefaultsToSystemModeWhenNothingStored",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testEveryLocationProvidesCompleteLightAndDarkSemanticTokens",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testLocationThemeProjectPalettes",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testPaperThemeUsesTheAppliedDarkLocationTokens",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testRestoresPersistedLocationThemeFromDefaults",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AppearanceControllerTests",
+      "testRestoresPersistedModeFromDefaults",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.AvailabilityModelTests",
+      "testFreeTimeWindowsDefaultWorkHoursAndLunch",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AvailabilityModelTests",
+      "testFreeTimeWindowsSubtractsExistingTaskBlocks",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.AvailabilityModelTests",
+      "testVaultSettingsRoundTripAndProtectedBuffer",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testAppOwnedCoordinatedWriteExcludesItsLedgerPresenterButExternalCoordinatorDoesNot",
+      "0.222 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testAtomicTaskAppendRollsBackEarlierLedgersAfterMidBatchFailure",
+      "0.009 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testCommittedJournalRecoveryKeepsStagedBytesAndOnlyCleansJournal",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testCreateProjectFilesCreatesNoteFrontmatterAndTaskLedger",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testCreateProjectFilesPreservesExistingFiles",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testCreateProjectFilesUsesOneRootCoordinatedWrite",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testDeleteProjectMovesTasksToGeneralAndPreservesStableIDs",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testDeleteProjectRefusesStableIDCollisionWithoutChangingFiles",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testJournalRecoveryPreservesExternalContentsAndReportsConflict",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testLoadSanitizesMissingAndDuplicateStableIDs",
+      "0.009 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testMalformedJournalFailsClosedWithoutTouchingLedger",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testPreparedTransactionJournalRestoresStagedLedgerOnRecovery",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testReadContentsRequestsICloudDownloadAndThenReadsFile",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testReadContentsThrowsSpecificErrorWhenICloudFileIsUnavailable",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testReadContentsTimesOutWhenICloudDownloadDoesNotFinish",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testRenameProjectPreservesTaskIdentityAndNoteBody",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testRenameProjectRefusesExistingDestinationWithoutChangingFiles",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testReplaceAndAppendTransactionCommitsTogetherAndRemovesJournal",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testRootScopedTransactionExcludesLinkedVaultDirectoryPresenter",
+      "0.319 seconds"
+    ],
+    [
+      "NextTests.BackgroundVaultWorkerTests",
+      "testWorkspaceStoreSurfacesUnavailableICloudFile",
+      "0.515 seconds"
+    ],
+    [
+      "NextTests.BatchTaskScopeResolverTests",
+      "testCountValidationIsHardConstraint",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.BatchTaskScopeResolverTests",
+      "testPrefersLongestOverlappingProjectPhrase",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.BatchTaskScopeResolverTests",
+      "testResolvesCanonicalProjectAndNumberWord",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.BatchTaskScopeResolverTests",
+      "testUnknownAmbiguousAndAllProjectResults",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.CanvasLayoutTests",
+      "testCalendarAdjustmentsStayInsideVisibleDayAndKeepMinimumDuration",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.CanvasLayoutTests",
+      "testCalendarMoveSnapsThroughCalendarMetrics",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.CanvasLayoutTests",
+      "testCalendarResizeHandlesSnapStartAndEndIndependently",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.CanvasLayoutTests",
+      "testEvenHorizontalSplits",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.CanvasLayoutTests",
+      "testFixedMidnightToMidnightPositions",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ColorPickerTests",
+      "testMissingFileFallbackGeneration",
+      "1.021 seconds"
+    ],
+    [
+      "NextTests.ColorPickerTests",
+      "testUISelectionWritesFrontmatter",
+      "1.060 seconds"
+    ],
+    [
+      "NextTests.DashboardMetricsEngineTests",
+      "testComputesMetricsForMixedDay",
+      "0.009 seconds"
+    ],
+    [
+      "NextTests.DashboardMetricsEngineTests",
+      "testReturnsOnlyUndoneHighlyRolledTasksInDescendingOrder",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.DashboardMetricsEngineTests",
+      "testUsesActualSpentTimeAndRetainsOverCapacitySignal",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.DashboardMetricsEngineTests",
+      "testUsesZeroForDayWithoutScheduledTasks",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.DashboardMetricsEngineTests",
+      "testVaultHealthWarningAggregation",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "test24HourTimelineGridClampingOutOfBounds",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testArchiveFileCreationWhenNotExisting",
+      "0.107 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testArchivingCompletedTaskRemovesItFromTimeline",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testBackgroundWorkerCompletedTaskPruning",
+      "0.111 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testBookmarkStorageSavesDataOnLink",
+      "0.010 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testDailyTimelineGridFull24Hours",
+      "0.208 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testDeepWorkClassificationParsing",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testDesktopAffordancesShowFocusIndicatorRings",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testDesktopFocusRingsWhenAppLosesActiveFocus",
+      "0.110 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testEffortEstimationParsing",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testEmptyTimelineGridMultiDayRendering",
+      "0.208 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testExtremelyNarrowDisplayTimelineScaling",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testGlobalCmd1_3ShortcutsSwitchFocusZones",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testGlobalCmdNShortcutTriggersCreation",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testGlobalCmdTShortcutTriggersToday",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testHoverAndTooltipsConfigured",
+      "0.110 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testHoverStatesResetWhenCursorLeavesAppWindow",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testKeyboardShortcutActivePaneFocusLimits",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testKeyboardShortcutCmdNUpdatesTodoAndStagingRibbon",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testKeyboardShortcutRapidConsecutiveTriggers",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testKeyboardShortcutWhenModalAlertPresented",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testMalformedMetadataParsing",
+      "0.107 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testMetadataParsingCaseInsensitivity",
+      "0.112 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testMultiDayLayoutFullWeek",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testMultiDayLayoutWithCustomVisibleHours",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testMultiDayLayoutWorkWeek",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testPriorityMarkerParsing",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testPrunedTasksAppendedToArchiveFile",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testPruningHandlesEmptyCompletedTasksList",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testPruningTaskWithExactly30DaysAge",
+      "0.007 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testRapidSuccessiveSwipeTriggers",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testRealWorldDataCleanupAndArchivingWorkflow",
+      "0.216 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testRealWorldFullWeekPlanningWorkflow",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testRealWorldRapidDesktopControlWorkflow",
+      "0.106 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testRealWorldTrackpadBasedScheduleAdjustment",
+      "0.106 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testRealWorldWorkspaceSandboxInterruption",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testReorderContainerNativeSetup",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testReorderingTimelineBlockUpdatesMetadataLineAge",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxFlushesMultipleTimesRapidly",
+      "0.215 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxFlushesToDiskOnAppBackground",
+      "0.112 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxFlushesToDiskOnWindowFocusLost",
+      "0.110 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxFolderReAuthClearsOrRestoresCanvas",
+      "0.107 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxHandlesInvalidBookmarkDataGracefully",
+      "0.194 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxHandlesStaleReAuthDismissal",
+      "0.204 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxReAuthAlertTriggersOpenVaultOnConfirmation",
+      "0.138 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxReAuthTriggeredWhenStale",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxRestoresFolderOnLaunch",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxRestoresWhenNoBookmarkStored",
+      "0.216 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSandboxRevokedPermissionAlertState",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSwipeActionOnEmptyTodoGroup",
+      "0.112 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSwipeActionsExistInTodoRow",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testSwipeCompleteTaskTriggersDataPruningCheck",
+      "0.107 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTimelineDropSnappingAcross24Hours",
+      "0.113 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTimelineLayoutScaleAdjustsToLargeDisplay",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTimelineOverlappingBlocksAtMidnight",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTodoViewSwipeGesturesTriggerCustomActions",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTrackpadDragAndDropInvalidOffsets",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTrackpadDragOutOfContainerBounds",
+      "0.009 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTrackpadReorderingCursorDragStarts",
+      "0.209 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTrackpadReorderingPositionTracking",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.E2EUpgradesTests",
+      "testTrackpadReorderingSingleItemNoOp",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testFrontmatterExtraction",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testFrontmatterMutationPreservesUnknownKeysAndCRLF",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testMalformedTimeFallback",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testPaperAccessibilityPolicyStrengthensBorders",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testPaperAccessibilityPolicyUsesSolidBackingForReducedTransparency",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testTaskExportBuilderProducesMarkdown",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.FoundationsTests",
+      "testTimeRangeParsing",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testAnthropicBYOKUsesProviderHeadersAndRequestShape",
+      "0.013 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testAnthropicExtractionRejectsWrongMissingMalformedAndEmptyToolCalls",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testAnthropicExtractionUsesStrictToolSchemaAndDecodesProposalDirectly",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testBYOKRejectsNonSuccessHTTPStatus",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testBYOKUsesAuthorizationHeaderFromKeychain",
+      "0.046 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testGeminiBYOKUsesProviderHeadersRequestShapeAndDecoder",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testGeminiExtractionDecodesWrappedJSONAndFallsBackForProse",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testJSONExtractorHandlesFencesProseNestingStringsAndMultipleCandidates",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testJSONExtractorRejectsEmptyProseMismatchedAndTruncatedInput",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testOpenAIExtractionDecodesToolCallsThenContentAndFallsBackToCommentary",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testProviderStatusFailuresPreserveAuthenticationRateLimitAndServerCodes",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testRequestBodyPlacesStaticPromptBeforeContextAndChatTail",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testSubscriptionProxyUsesSessionTokenWithoutAuthorizationHeader",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.HybridAIProviderTests",
+      "testTokenBudgetErrorPropagatesAndSkipsNetworkRequest",
+      "0.104 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testAmbiguousDuplicatePartialAndUnknownTitlesReturnNone",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testExactReopenCommandsResolveWithoutProviderIntent",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testExactUnambiguousCompletionCommandResolves",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testRelativeAndJudgmentLanguageReturnsNone",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentDoesNotTreatSingleOrConversationalRequestsAsBatchSchedule",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentKeepsAmbiguousHypotheticalAndCompoundQueriesOutOfVaultFastPath",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentRoutesConversationWithoutTaskCuesToCommentary",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentRoutesExplicitTaskRequestsToExtraction",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentRoutesExplicitVaultQuestionsLocally",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentRoutesScopedBatchCompletionAndReopen",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.IntentRouterTests",
+      "testResponseIntentRoutesWeekPlanningToBatchSchedule",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.InteractionArchitectureTests",
+      "testDefensiveFiniteDimensionNormalization",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.InteractionArchitectureTests",
+      "testTimelineGestureClassifiesVerticalMovement",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.InteractionArchitectureTests",
+      "testTimelineGestureGateAllowsEitherAxis",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.InteractionArchitectureTests",
+      "testTimelineGestureGateRejectsTapSizedMovement",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.InteractionArchitectureTests",
+      "testTimelineSnappingUsesFifteenMinuteGrid",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.KeychainServiceTests",
+      "testRetrieveThrowsWhenNoKeyHasBeenStored",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.KeychainServiceTests",
+      "testStoreRetrieveAndOverwriteAPIKey",
+      "0.041 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAICodeBlockMonospaceFormatting",
+      "0.240 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIComposerEmptyInputIgnore",
+      "0.331 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIComposerNewlineOnShiftEnter",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIComposerSendOnEnter",
+      "0.120 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIMessageThreadAlignment",
+      "0.217 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIProposalCardApproveInject",
+      "0.218 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIProposalCardDismissal",
+      "0.113 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIProposalCardMarkdownRendering",
+      "0.219 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIStatusLogCollapsible",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.MacAIInspectorTests",
+      "testAIStatusLogHugeScrollability",
+      "0.114 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testAIInspectorCollapsibleWidth",
+      "0.215 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testAppLargeWindowDimensions",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testInspectorToggleWhenCollapsed",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testInspectorUsesFlexibleWidthRange",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testLeftSidebarWidthConstraints",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testMacAppRootViewThreePaneLayoutInitialization",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testMenuBarCommandInactiveState",
+      "0.118 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testMenuBarCommandTriggers",
+      "0.111 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testPaperThemeColorTokenApplication",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutFocusComposerState",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutInspectorToggle",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutNavigationCycling",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutPaneSwitching",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutRapidToggleDebounce",
+      "0.113 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutRowFocusActions",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutSidebarToggle",
+      "0.110 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testShortcutWorkspaceOverride",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testSidebarToggleVisibility",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testSidebarToggleWhenCollapsed",
+      "0.010 seconds"
+    ],
+    [
+      "NextTests.MacAppShellAndShortcutsTests",
+      "testWindowToolbarButtonsPresent",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testApproveAIProposalUpdatesAllViews",
+      "0.273 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testDragStagingToTimelineUpdatesTodo",
+      "0.217 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testMenuBarAIInspectorToggleFocus",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testQuickAddTaskVisibleInStagingRibbon",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testScenario1FullWorkspaceSetupAndNavigation",
+      "0.218 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testScenario2InteractiveDayPlanning",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testScenario3AIWorkspaceOptimization",
+      "0.216 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testScenario4KeyboardDrivenPowerWorkflow",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testScenario5VaultSynchronicityAndErrorTolerance",
+      "0.014 seconds"
+    ],
+    [
+      "NextTests.MacCrossFeatureAndScenariosTests",
+      "testSidebarCollapsePreservesTimelineLayout",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.MacMilestone1Tests",
+      "testColorsDynamicResolution",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.MacMilestone1Tests",
+      "testColorsExist",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MacMilestone1Tests",
+      "testMacViewsCompile",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.MacShortcutSizingTests",
+      "testAIWorkspaceRendersHeaderPrivacyEmptyStateAndComposer",
+      "0.576 seconds"
+    ],
+    [
+      "NextTests.MacShortcutSizingTests",
+      "testAppDoesNotEnforceLegacyMinimumWindowDimensions",
+      "0.710 seconds"
+    ],
+    [
+      "NextTests.MacShortcutSizingTests",
+      "testKeyboardShortcutsRegistered",
+      "0.512 seconds"
+    ],
+    [
+      "NextTests.MacShortcutSizingTests",
+      "testMacAppRootKeepsCompleteAIWorkspaceVisibleInSplitLayout",
+      "0.143 seconds"
+    ],
+    [
+      "NextTests.MacShortcutSizingTests",
+      "testPopulatedThreadAndProposalReviewFixturesRender",
+      "0.108 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testAccordionEmptyProjectRendering",
+      "0.088 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testCalendarMetricsOwnsTimelineAndColumnGeometry",
+      "0.076 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testCheckboxTogglesCompletion",
+      "1.174 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testCompletingTaskChangesOnlyAffectedProjectAnimationKey",
+      "0.017 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testDayHeaderUsesIntrinsicHeightAtLargestAccessibilityDynamicTypeSize",
+      "0.118 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testDenseRowHeightMultiLineClamping",
+      "0.208 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testEditPopoverCommitPersistence",
+      "0.109 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testMacScheduleBlockAlwaysHasDisplayTitle",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testMacSectionRowsKeepOneTaskIdentityAcrossCompletionMove",
+      "0.215 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testQuickAddDuplicateTasks",
+      "0.219 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testQuickAddEmptyTextRejection",
+      "0.214 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testScheduleBlockDoubleClickPopover",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testScheduleBlockResizeSnapping",
+      "0.211 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testStagingDisclosureDefaultsFromItemCount",
+      "0.102 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testStagingRibbonHeightConstraint",
+      "0.212 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testStagingRibbonUnscheduledTasks",
+      "0.174 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTaskDragAndDropReorderBounds",
+      "0.215 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTaskDragAndDropReorderEndToEnd",
+      "0.230 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTimelineCurrentTimeIndicatorLine",
+      "0.213 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTimelineDropOutOfBounds",
+      "0.215 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTimelineDropSnapping15Min",
+      "0.111 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTimelineGridHourHeight",
+      "0.106 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTodayTintingDateChange",
+      "0.216 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTodoContextMenuActions",
+      "1.789 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTodoProjectAccordionExpandCollapse",
+      "0.596 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTodoQuickAddRowPresence",
+      "0.104 seconds"
+    ],
+    [
+      "NextTests.MacTodoAndScheduleTests",
+      "testTodoViewDenseRowHeight",
+      "0.210 seconds"
+    ],
+    [
+      "NextTests.MarkdownFileSystemEngineTests",
+      "testAppendingLineAddsOneSeparatorAndNormalizesOnlyAppendedLine",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownFileSystemEngineTests",
+      "testDeletingLinePreservesSurroundingBytes",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownFileSystemEngineTests",
+      "testMalformedUTF8ThrowsInsteadOfReturningConflict",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownFileSystemEngineTests",
+      "testOutOfBoundsReplacementReturnsConflict",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownFileSystemEngineTests",
+      "testReplacingLinePreservesCRLFAndUnicodeBytes",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testCheckboxIsAuthoritativeWhenExternalStatusDisagrees",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testCompactedContextDroppedArchiveCountOnlyCountsDroppedCompletedTasks",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testCompactedContextRetainsExplicitlyReferencedArchivedTask",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testEmptyWhitespaceAndCorruptedLinesDoNotParse",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testIndentedTasksPreserveIndentationAndReceiveHierarchy",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testInvalidPriorityAndEstimateWarnWithoutPreventingTaskParsing",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testInvalidTimezoneAndDSTGapProduceWarningsWithoutDroppingDate",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testMalformedMetadataFlagsWarningsAndStripsTimeTokensFromDisplayText",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testMetadataLikeTimeTextIsStrippedFromDisplayText",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsesDeadlineTimezoneAnchorAndCompletionTimestamp",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsesPriorityAndEstimateMetadata",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsesReportedInvestorLinesAsCheckedAndCompleted",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsesValidTaskFormats",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsesYearlyRecurrence",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsingFiveThousandLineLedgerPerformance",
+      "11.044 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testParsingRecurrenceTagAndLinkTokens",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testPriorityAndEstimateTokensPreserveStableIDThenTrailingBlockID",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testSanitizationAddsStableIDAndPreservesTrailingObsidianBlockID",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testSanitizationPreservesExistingStableIDAndBlockID",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testSettingCompletionPreservesFlexibleCheckboxFormatting",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testSettingCompletionRejectsMalformedLineWithoutAddingStatus",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testStableIDSurvivesReorderOnlyParsing",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.MarkdownTaskParserTests",
+      "testUnicodeDescriptionAndMetadataRangesRemainStable",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.MigrationBaselineTests",
+      "testFieldsKeepDeadlinesDistinctFromScheduledSessions",
+      "0.007 seconds"
+    ],
+    [
+      "NextTests.MigrationBaselineTests",
+      "testHierarchyAndRecurrenceOccurrenceEvidenceSurviveParsing",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.MigrationBaselineTests",
+      "testMalformedAndPartialInputRemainsAvailableForAnExceptionReport",
+      "0.006 seconds"
+    ],
+    [
+      "NextTests.MigrationBaselineTests",
+      "testReadOnlyParsingPreservesEverySourceAndRepeatedIdentity",
+      "0.011 seconds"
+    ],
+    [
+      "NextTests.MutationTests",
+      "testCompletionPreservesIntervalTokens",
+      "1.021 seconds"
+    ],
+    [
+      "NextTests.MutationTests",
+      "testTargetedTransactionRollback",
+      "0.392 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testActiveGeminiProviderExtractsFencedStructuredText",
+      "0.005 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testActiveOpenAIProviderExtractsWrappedStructuredText",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testActiveOpenAIProviderSkipsMalformedFunctionArgumentsAndPreservesFallbackText",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testAuditSchemaCannotEncodePromptResponseOrCredentialFields",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testBufferedStreamEmitsNormalizedEventsInOrder",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testConversationRequestKeepsTaskExtractionRulesOutOfGenericChat",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testLegacyProposalDecodingGetsDeterministicVerifiedDefault",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testRegistryNeverCrossesSelectedBYOKBoundary",
+      "0.104 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testTaskExtractionRequestRequiresStructuredOutputAndCarriesBoundary",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.NextModelProviderTests",
+      "testTaskExtractionWithoutStructuredOrTextContentStillFails",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.OnboardingManagerTests",
+      "testBeginningWalkthroughStartsAtPhase2Capture",
+      "0.004 seconds"
+    ],
+    [
+      "NextTests.OnboardingManagerTests",
+      "testEventNotificationsTriggerAutoAdvancement",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.OnboardingManagerTests",
+      "testFirstLaunchPresentsWelcomeOnce",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.OnboardingManagerTests",
+      "testFivePhasesStepCoverage",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.OnboardingManagerTests",
+      "testReplayAndReset",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.OnboardingManagerTests",
+      "testStepAdvancementAndPrevious",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.ProjectOperationsTests",
+      "testCreateProjectIsDeterministic",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ProjectOperationsTests",
+      "testDeleteRequiresExplicitReassignment",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ProjectOperationsTests",
+      "testDeleteToGeneralUsesCanonicalSource",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ProjectOperationsTests",
+      "testProjectProposalFieldsPersist",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ProjectOperationsTests",
+      "testRenameUsesCanonicalExistingName",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ProjectOperationsTests",
+      "testReservedAndFilesystemUnsafeNamesAreRejected",
+      "0.001 seconds"
+    ],
+    [
+      "NextTests.ProjectionTests",
+      "testCompletedTasksRemainOnSchedule",
+      "0.002 seconds"
+    ],
+    [
+      "NextTests.ProjectionTests",
+      "testOverlappingTasksPreserved",
+      "0.003 seconds"
+    ],
+    [
+      "NextTests.ProjectionTests",
+      "testTasksSortedByPriority",
+      "0.002 seconds"
+    ]
+  ],
+  "failed": [
+    [
+      "NextTests.RepositoryTaskWindowTests",
+      "testActualWindowArrowReturnEscapeCompletionAndFocus",
+      "180.282 seconds"
+    ],
+    [
+      "NextTests.RepositoryTaskWindowTests",
+      "testActualWindowDeleteEscapeAndReturnUseExplicitConfirmation",
+      "180.294 seconds"
+    ]
+  ],
+  "skipped": [
+    [
+      "NextTests.AIOutputValidationHarnessTests",
+      "testAppleFoundationModelsFiveRunHarness",
+      "0.009 seconds"
+    ],
+    [
+      "NextTests.AIOutputValidationHarnessTests",
+      "testMacBYOKFiveRunHarness",
+      "0.006 seconds"
+    ]
+  ]
+}

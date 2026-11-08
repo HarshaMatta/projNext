@@ -1,0 +1,20 @@
+{
+  "app_active" : false,
+  "app_url" : "\/Users\/harsha\/Library\/Caches\/NextV2\/NX023\/macos-73c4dbb\/Build\/Products\/Debug\/Next.app",
+  "expires_at" : "2026-11-08T22:41:58Z",
+  "first_responder" : "KeyViewProxy",
+  "frame" : {
+    "height" : 902,
+    "width" : 1100,
+    "x" : 50,
+    "y" : 30
+  },
+  "is_key_window" : false,
+  "pid" : 76026,
+  "run_uuid" : "8788F527-E344-45FB-A6DB-0070850F130F",
+  "source_sha" : "0b5120bbeb18084d1cfba2aa350dafbd79e5973a",
+  "status" : "closed",
+  "updated_at" : "2026-11-08T22:41:58Z",
+  "window_number" : 95028,
+  "window_title" : "NX023-Owned-8788F527-E344-45FB-A6DB-0070850F130F"
+}

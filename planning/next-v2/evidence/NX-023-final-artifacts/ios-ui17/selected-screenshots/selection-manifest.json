@@ -1,0 +1,135 @@
+[
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/0D8A307C-1A65-42F2-8268-CEB0AE423661.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-capture-full-details.png",
+    "sha256": "c0b1f46f06a8afa071d45cb090729c7575bb2a5d4758bfd2d9701e2c4630f558",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "0D8A307C-1A65-42F2-8268-CEB0AE423661.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-capture-full-details_0_379F192C-0353-4D4A-BC11-DC97B00209BD.png",
+      "timestamp": 1794175937.008
+    }
+  },
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testCompletionAndIndependentReopenPersistWithoutAcknowledgingPendingRecords()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/40223981-6F65-4C43-82A4-2C2FEB016ACA.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-completion-reopen-relaunched.png",
+    "sha256": "e947716c70e3425ccd4c09c87872c26e29ffe223315afc80270b225c02fd2a4e",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "40223981-6F65-4C43-82A4-2C2FEB016ACA.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-completion-reopen-relaunched_0_64E8E41A-5C54-4927-AEAC-0B063F19A098.png",
+      "timestamp": 1794176184.932
+    }
+  },
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testEditorLayoutAndPendingStateRemainUsable()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/AE2B32A4-F611-4080-816F-2A6995368FE6.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-layout-pending-readonly.png",
+    "sha256": "c130b490f2e6420c5f1a776202e4e7b4df9ea39000321fd5ce94ac28d8bf850c",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "AE2B32A4-F611-4080-816F-2A6995368FE6.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-layout-pending-readonly_0_D4973176-B915-45AC-A1B6-CFA4BF032003.png",
+      "timestamp": 1794176287.832
+    }
+  },
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testEditorLayoutAndPendingStateRemainUsable()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/C52E7FFA-7CA5-4A19-9395-1595CBF5B5A3.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-layout-filled-editor.png",
+    "sha256": "7a7b8ef532784b6d73ecfd3b9115b048b384270f43745a77f9f940fcc0e1474e",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "C52E7FFA-7CA5-4A19-9395-1595CBF5B5A3.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-layout-filled-editor_0_1533E1EB-7232-44E4-91CF-5354591D25AB.png",
+      "timestamp": 1794176274.6
+    }
+  },
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testNestedSiblingReorderPersistsAndCollapseKeepsIdentity()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/8B859E1A-38B7-438E-ACDD-EF7B9CC2CB90.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-nested-reordered.png",
+    "sha256": "e62fd5575ebc626cd4f1837f9bc00524b46a45f8238e436500683dc9282efa18",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "8B859E1A-38B7-438E-ACDD-EF7B9CC2CB90.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-nested-reordered_0_5C0A939E-9FBD-4501-8CC5-5205013F634F.png",
+      "timestamp": 1794176439.375
+    }
+  },
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/1C3FB3BB-E716-4C91-8A75-CBD5E9306046.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-failure-preserves-unrelated-update.png",
+    "sha256": "66d19eb8d886476bd59c06d13e38788e04f7bbf7c2527cf9ed7854dfc37e6033",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "1C3FB3BB-E716-4C91-8A75-CBD5E9306046.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-failure-preserves-unrelated-update_0_A27AA8AA-2FE7-4358-9756-D2F4C4CC4820.png",
+      "timestamp": 1794176915.221
+    }
+  },
+  {
+    "test_identifier": "RepositoryTaskFlowsUITests/testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase()",
+    "original_export": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/8A4C8385-A90C-4B85-8A79-9654FCDEA06B.png",
+    "retained_file": "planning/next-v2/evidence/NX-023-final-artifacts/ios-ui17/selected-screenshots/ui-failed-save-retained-draft.png",
+    "sha256": "b2d30a951c591a6039998464b2129c29f10307634ea11d1910a1e608b66ab076",
+    "pixels": [
+      1206,
+      2622
+    ],
+    "attachment_metadata": {
+      "configurationName": "Test Scheme Action",
+      "deviceId": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+      "deviceName": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+      "exportedFileName": "8A4C8385-A90C-4B85-8A79-9654FCDEA06B.png",
+      "isAssociatedWithFailure": false,
+      "suggestedHumanReadableName": "ui-failed-save-retained-draft_0_0263569E-52EC-4FF2-8367-11EEA3A6146C.png",
+      "timestamp": 1794176910.604
+    }
+  }
+]
