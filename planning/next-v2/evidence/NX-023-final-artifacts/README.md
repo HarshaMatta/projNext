@@ -8,7 +8,7 @@ Owner: `native-sol-nx023-final`; requested Sol/high; actual runtime model unknow
 
 The minimal runner correction adds `-parallel-testing-enabled NO` for Mac test commands. No product source, test predicate or assertion changed. Existing runner failure/timeout checks pass 2/2; captured log and runner hash are retained. Fresh owned-window validation waits for confirmed user visibility/availability. No CUA, desktop binding or normal app launch is used.
 
-Final Mac runtime, iOS/model/storage receipts, independent review, integration and task acceptance remain pending. PR60 remains draft.
+Final Mac runtime, generic compile, actual Large Type, final independent review, integration and task acceptance remain pending. Passing storage/model/UI receipts are recorded below. PR60 remains draft.
 
 ## Retained storage check
 
@@ -17,3 +17,9 @@ Clean `e839c2fa248e74128f586425bfb51162784df6d3`: storage45/45 pass, actual comm
 ## Retained hosted model check
 
 Clean `3ca859500f791e72bc670bb1a74a8464ce3c5415` (evidence-only descendant of e839c2f): repository/model39/39 pass; actual xcodebuild0/runner0. Fresh owned iPhone17Pro iOS26.5 simulator shutdown/delete both0. Authentic report, logs, summary and compressed raw-bundle file identities are in `ios-hosted`; raw bundle persists at `/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/ios-hosted.xcresult`. No source edits during the check.
+
+## Retained complete iOS UI check
+
+Clean `15431654dd6467b3c4886fe3151d15f456d16378`: all17 actual UI cases passed together,0 failures; actual xcodebuild0/runner0, completed `2026-11-08T22:33:49.139420+00:00`. Owned iPhone17Pro iOS26.5 simulator shutdown/delete both0. Actual capture/Clear, independent completion/reopen, drag, hierarchy/reorder, project/task deletion, pending guards, one-shot failure/fresh unrelated base, import/resume/rollback and route isolation all ran. Complete authentic report, logs, summary, diagnostic receipt and compressed raw-bundle hashes are in `ios-ui17`; exported screenshots and raw bundle persist under `/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts`. Screenshot selection/visual review follows the prioritized Mac focus window.
+
+Post-test `simctl diagnose` child74445 was verified under xcodebuild66837, with the exact owned UDID and persistent diagnostic output. At coordinator direction, only that child was SIGTERMed after all17 test cases passed. No app, test or xcodebuild was terminated; the eventual real xcodebuild/runner exits and cleanup were then observed as0. The receipt explicitly records diagnostic truncation and no status override.

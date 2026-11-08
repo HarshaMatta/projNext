@@ -1,0 +1,33 @@
+{
+  "observed_at": "2026-11-08T22:32:41.387388+00:00",
+  "post_test_processes": [
+    {
+      "pid": 66837,
+      "ppid": 66319,
+      "pgid": 66837,
+      "elapsed": "22:53",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj -scheme NextRepository -configuration Debug -destination platform=iOS Simulator,id=D4EA2626-1895-4EF5-8432-F147F079A75C -derivedDataPath /Users/harsha/Library/Caches/NextV2/NX023/ios -resultBundlePath /Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.xcresult -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 -only-testing:NextRepositoryUITests CODE_SIGNING_ALLOWED=NO test"
+    },
+    {
+      "pid": 66937,
+      "ppid": 66837,
+      "pgid": 66937,
+      "elapsed": "22:43",
+      "command": "/Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService"
+    },
+    {
+      "pid": 67186,
+      "ppid": 66837,
+      "pgid": 67186,
+      "elapsed": "22:03",
+      "command": "/Applications/Xcode.app/Contents/SharedFrameworks/DVTInstrumentsFoundation.framework/Resources/DTServiceHub"
+    },
+    {
+      "pid": 74445,
+      "ppid": 66837,
+      "pgid": 74445,
+      "elapsed": "01:30",
+      "command": "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/bin/simctl diagnose -l -b --timeout=600 --log-option=--last --log-option=23m --output=/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.xcresult/Staging/1_Test/Diagnostics/simctl_diagnostics --no-archive --udid=D4EA2626-1895-4EF5-8432-F147F079A75C"
+    }
+  ]
+}
