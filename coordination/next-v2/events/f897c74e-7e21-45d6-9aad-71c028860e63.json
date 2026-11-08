@@ -1,0 +1,15 @@
+{
+  "id": "f897c74e-7e21-45d6-9aad-71c028860e63",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-final",
+  "branch": null,
+  "next_action": "Await confirmed visibility for single-host five owned-window cases; serialize retained storage/iOS validation meanwhile; full Mac gate remains open.",
+  "note": "Clean normal main integration73c4dbb leaves native tree identical to approvede074. Full Mac default revealed parallel hosts; genuine first180s focus setup timed out withoutACK. At coordinator direction stopped only exact xcodebuild group: real-15/runner1, raw910-file partial xcresult/logs/receipt retained persistent+repo. Minimal Mac serialization flag committed/pushed e839c2f; tooling2pass; no product/test assertions changed.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/e839c2f"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T22:02:36.136253Z",
+  "revision": 169
+}

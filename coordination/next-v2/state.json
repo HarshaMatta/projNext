@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 168,
+  "revision": 169,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -170,7 +170,8 @@
     "d853ea19-86a7-4880-a596-2cadda46ed95",
     "b749efb9-03f4-4c27-84d9-0e5e98e13b73",
     "885ce012-4864-4a85-adf6-9fb056ce24ad",
-    "f1354254-6ed1-4131-96ca-f0ae58615ee4"
+    "f1354254-6ed1-4131-96ca-f0ae58615ee4",
+    "f897c74e-7e21-45d6-9aad-71c028860e63"
   ],
   "tasks": {
     "NX-000": {
@@ -409,9 +410,9 @@
     "NX-023": {
       "status": "in_progress",
       "owner": "HarshaMatta:native-sol-nx023-final",
-      "lease_until": "2026-11-09T01:53:01.022743Z",
+      "lease_until": "2026-11-09T02:02:36.136253Z",
       "branch": "codex/next-v2-task-ui",
-      "next_action": "Inspect main drift and launch full Mac regression with genuine user focus handshake; persistent evidence outside checkout.",
+      "next_action": "Await confirmed visibility for single-host five owned-window cases; serialize retained storage/iOS validation meanwhile; full Mac gate remains open.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/7e820af",
@@ -420,9 +421,10 @@
         "https://github.com/HarshaMatta/projNext/pull/59#issuecomment-6701610657",
         "https://github.com/HarshaMatta/projNext/pull/60",
         "https://github.com/HarshaMatta/projNext/commit/e07468191eac600c69934e99bec93542f7f916fb",
-        "https://github.com/HarshaMatta/projNext/commit/3d9b5a2632902c1eead7c6157b8ac45dd24a396b"
+        "https://github.com/HarshaMatta/projNext/commit/3d9b5a2632902c1eead7c6157b8ac45dd24a396b",
+        "https://github.com/HarshaMatta/projNext/commit/e839c2f"
       ],
-      "updated_at": "2026-11-08T21:53:01.022743Z",
+      "updated_at": "2026-11-08T22:02:36.136253Z",
       "reviewer": null
     },
     "NX-024": {
