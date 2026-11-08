@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 156,
+  "revision": 157,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -158,7 +158,8 @@
     "0e0beeb9-1043-4584-a73d-b9770aeb5357",
     "5180834d-40d7-4ffd-9379-e85fc4ab8e0c",
     "62242286-601b-454e-a6b2-0d9c5f7ff74e",
-    "9f1e180a-9067-4aaf-b52a-4eb5c3e4632b"
+    "9f1e180a-9067-4aaf-b52a-4eb5c3e4632b",
+    "b5adc2b5-5667-47a1-a3f7-44b4df5d5776"
   ],
   "tasks": {
     "NX-000": {
@@ -395,11 +396,11 @@
       "reviewer": null
     },
     "NX-023": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:native-sol-nx023-ui",
-      "lease_until": "2026-11-08T07:05:21.066491Z",
+      "lease_until": "2026-11-08T19:17:55.922504Z",
       "branch": "codex/next-v2-task-ui",
-      "next_action": "PM diagnoses Mac activation and retained UI failures; owner preserves exact source and evidence, completes independent validation-message regression and generic compile",
+      "next_action": "Resume exact47f4084 receipts; awake single-case iOS replay after clamshell sleep diagnosis; no Mac retry without focus protocol",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/7e820af",
@@ -407,7 +408,7 @@
         "https://github.com/HarshaMatta/projNext/pull/59",
         "https://github.com/HarshaMatta/projNext/pull/59#issuecomment-6701610657"
       ],
-      "updated_at": "2026-11-08T03:05:21.066491Z",
+      "updated_at": "2026-11-08T15:17:55.922504Z",
       "reviewer": null
     },
     "NX-024": {

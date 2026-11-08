@@ -1,0 +1,13 @@
+{
+  "id": "b5adc2b5-5667-47a1-a3f7-44b4df5d5776",
+  "task": "NX-023",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": "codex/next-v2-task-ui",
+  "next_action": "Resume exact47f4084 receipts; awake single-case iOS replay after clamshell sleep diagnosis; no Mac retry without focus protocol",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T15:17:55.922504Z",
+  "revision": 157
+}
