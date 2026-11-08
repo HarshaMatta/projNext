@@ -151,7 +151,7 @@ struct TaskEditorSheet: View {
                         Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
                     }.accessibilityIdentifier("task-editor-deadline-kind")
                     if draft.values.deadlineKind != "none" {
-                        TextField("Deadline", text: $draft.values.deadline).accessibilityIdentifier("task-editor-deadline")
+                        TextField("Deadline", text: $draft.values.deadline).literalTaskInput().accessibilityIdentifier("task-editor-deadline")
                         Text(draft.values.deadlineKind == "date" ? "Use YYYY-MM-DD. No time zone is inferred." : "Use an ISO instant ending in Z or an explicit offset.").font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
                 }.disabled(draft.readOnlyReason != nil)
@@ -160,8 +160,8 @@ struct TaskEditorSheet: View {
                         Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
                     }.accessibilityIdentifier("task-editor-priority")
                     TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).accessibilityIdentifier("task-editor-effort")
-                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
-                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).lineLimit(1...4).accessibilityIdentifier("task-editor-links")
+                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
+                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
                 }.disabled(draft.readOnlyReason != nil)
                 Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
@@ -231,5 +231,15 @@ struct ProjectEditorSheet: View {
         .sheet(item: $review) { value in
             TaskActionReviewSheet(value: value, busy: busy, error: error, confirm: { let success = await confirm(value.id); if success { dismiss() }; return success }, cancel: { discardReview(value.id) })
         }
+    }
+}
+
+private extension View {
+    @ViewBuilder func literalTaskInput() -> some View {
+        #if os(iOS)
+        textInputAutocapitalization(.never).autocorrectionDisabled()
+        #else
+        autocorrectionDisabled()
+        #endif
     }
 }

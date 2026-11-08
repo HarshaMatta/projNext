@@ -9,6 +9,9 @@ struct RepositoryTodoWorkspace: View {
     @State private var knownGroups: Set<String> = []
     @State private var collapsedTasks: Set<TaskPresentationID> = []
     @State private var completedGroups: Set<String> = []
+    @State private var draggedTask: TaskPresentationID?
+    @State private var dropTarget: TaskPresentationID?
+    @State private var projectDropTarget: String?
     @State private var selected: TaskPresentationID?
     @State private var editor: TaskEditorDraft?
     @State private var projectEditor: ProjectEditorDraft?
@@ -85,8 +88,13 @@ struct RepositoryTodoWorkspace: View {
                         .buttonStyle(.plain).accessibilityLabel("Manage \(group.title)").accessibilityIdentifier("manage-project-\(id.rawValue)")
                 }
             }
+            .background(projectDropTarget == group.id ? Color.surfaceAccentSelected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
             .dropDestination(for: String.self) { items, _ in
-                guard let id = items.first else { return false }; Task { confirmation = await model.prepareMove(id, project: group.projectID) }; return true
+                projectDropTarget = nil
+                guard model.projectChoices.first(where: { $0.id == (group.projectID?.rawValue ?? "") })?.enabled == true, let id = items.first else { return false }
+                Task { confirmation = await model.prepareMove(id, project: group.projectID) }; return true
+            } isTargeted: { targeted in
+                projectDropTarget = targeted && model.projectChoices.first(where: { $0.id == (group.projectID?.rawValue ?? "") })?.enabled == true ? group.id : nil
             }
             if let reason = group.blockedReason {
                 Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("project-blocked-\(group.id)")
@@ -112,10 +120,14 @@ struct RepositoryTodoWorkspace: View {
                          reorder: { offset in selected = item.id; Task { confirmation = await model.prepareReorder(item.id, offset: offset) } },
                          delete: { subtree in selected = item.id; Task { confirmation = await model.prepareTaskDeletion(item.id, subtree: subtree) } })
             .id(item.id)
-            .draggable(item.id.rawValue)
-            .dropDestination(for: String.self) { items, _ in
-                guard let source = items.first else { return false }; Task { confirmation = await model.prepareDrop(source, before: item.id) }; return true
+            .modifier(TaskDragSource(id: item.id.rawValue, title: item.row.title, enabled: model.canDragTask(item.id), start: { draggedTask = item.id }, end: { draggedTask = nil; dropTarget = nil; projectDropTarget = nil }))
+            .overlay(alignment: .top) {
+                if dropTarget == item.id && model.canDropSibling(draggedTask, before: item.id) { Rectangle().fill(Color.selectionAccent).frame(height: 3).accessibilityHidden(true) }
             }
+            .dropDestination(for: String.self) { items, _ in
+                dropTarget = nil
+                guard let source = items.first else { return false }; Task { confirmation = await model.prepareDrop(source, before: item.id) }; return true
+            } isTargeted: { targeted in dropTarget = targeted ? item.id : nil }
     }
     private var navigable: [TaskOutlineRow] {
         model.taskGroups.filter { expandedGroups.contains($0.id) }.flatMap { group in outline(group).filter { !$0.row.completed || completedGroups.contains(group.id) } }
@@ -129,6 +141,16 @@ struct RepositoryTodoWorkspace: View {
     private func completeSelection() { if let selected { Task { await model.togglePresented(selected) } } }
     private func deleteSelection() { if let selected { Task { confirmation = await model.prepareTaskDeletion(selected, subtree: false) } } }
     private func reorderSelection(_ offset: Int) { if let selected { Task { confirmation = await model.prepareReorder(selected, offset: offset) } } }
+}
+
+private struct TaskDragSource: ViewModifier {
+    let id: String, title: String
+    let enabled: Bool
+    let start: () -> Void, end: () -> Void
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled { content.draggable(id) { Text(title).padding(12).paperCardStyle().onAppear(perform: start).onDisappear(perform: end) } }
+        else { content }
+    }
 }
 
 private struct TaskWorkspaceKeyboard: ViewModifier {

@@ -205,6 +205,21 @@ import NextStorage
             XCTAssertEqual(secondDraft.values.title, "Other window draft"); XCTAssertEqual(model.snapshot?.outbox.count, 1)
         } }
     }
+    func testDragEligibilityAndHoverPreparationArePureAndParentScoped() async throws {
+        for sqlite in [false, true] { try await withModel(sqlite) { model, _ in
+            let before = model.snapshot
+            XCTAssertTrue(model.canDragTask(self.id("ui:task:move-root")))
+            XCTAssertTrue(model.canDropSibling(self.id("ui:task:move-child"), before: self.id("ui:task:move-child-peer")))
+            XCTAssertFalse(model.canDropSibling(self.id("ui:task:move-child"), before: self.id("ui:task:move-root")))
+            XCTAssertEqual(model.snapshot, before)
+            let invalid = await model.prepareDrop("ui:task:move-child", before: self.id("ui:task:move-root")); XCTAssertNil(invalid)
+            let preview = try self.unwrap(await model.prepareDrop("ui:task:move-child-peer", before: self.id("ui:task:move-child")))
+            XCTAssertEqual(model.snapshot, before); model.discardAction(preview.id)
+            var draft = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:move-child"))); draft.values.title = "Pending descendant"
+            self.saved(await model.saveTaskEditor(draft))
+            XCTAssertFalse(model.canDragTask(self.id("ui:task:move-root")))
+        } }
+    }
     func testDefaultSeedAndDebugFixtureFlagRemainIsolatedAndFailClosed() throws {
         XCTAssertEqual(try SyntheticWorkspaceSeed.records().count, 6)
         let args = ["Next", "--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "ui-test", "--next-v2-synthetic-ui-fixtures"]

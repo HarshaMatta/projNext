@@ -428,6 +428,25 @@ extension RepositoryWorkspaceModel {
         siblings.swapAt(index, index + offset)
         return await prepareAction(.reorderSiblings(scope: .init(projectId: task.content.projectId, parentId: task.content.parentId), orderedIds: siblings))
     }
+    /// Pure local drag affordance. Repository preconditions are still checked on drop/commit.
+    func canDragTask(_ id: TaskPresentationID) -> Bool {
+        guard !isBusy, !requiresReload, let root = tasks.first(where: { $0.id.rawValue == id.rawValue }) else { return false }
+        if let project = root.content.projectId, recordBlockReason(project, reference: true) != nil { return false }
+        if let parent = root.content.parentId, recordBlockReason(parent, reference: true) != nil { return false }
+        var seen = Set<DomainID>()
+        func eligible(_ task: TaskProjection) -> Bool {
+            guard seen.insert(task.id).inserted, blockReason(task) == nil else { return false }
+            let sessions = snapshot?.scheduleProjection.sessions.filter { $0.taskId == task.id } ?? []
+            guard sessions.allSatisfy({ recordBlockReason($0.id) == nil }) else { return false }
+            return tasks.filter { $0.content.parentId == task.id }.allSatisfy { $0.content.projectId == task.content.projectId && eligible($0) }
+        }
+        return eligible(root)
+    }
+    func canDropSibling(_ source: TaskPresentationID?, before target: TaskPresentationID) -> Bool {
+        guard let source, source != target, let a = tasks.first(where: { $0.id.rawValue == source.rawValue }), let b = tasks.first(where: { $0.id.rawValue == target.rawValue }),
+              a.content.projectId == b.content.projectId, a.content.parentId == b.content.parentId else { return false }
+        return tasks.filter { $0.content.projectId == a.content.projectId && $0.content.parentId == a.content.parentId }.allSatisfy { canDragTask(.init(rawValue: $0.id.rawValue)) }
+    }
     func prepareDrop(_ source: String, before target: TaskPresentationID) async -> TaskActionConfirmation? {
         guard let a = tasks.first(where: { $0.id.rawValue == source }), let b = tasks.first(where: { $0.id.rawValue == target.rawValue }),
               a.id != b.id, a.content.projectId == b.content.projectId, a.content.parentId == b.content.parentId else { return nil }
