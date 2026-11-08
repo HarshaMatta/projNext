@@ -479,7 +479,7 @@ extension RepositoryWorkspaceModel {
         case .revisionConflict: return "This record changed while the editor was open. Your draft is preserved; review current data before reopening to save."
         case .pendingMutationRequiresReconciliation: return "Editing is unavailable while related changes await reconciliation. Your draft is preserved; inspect the editor and Local actions."
         case .entityDeleted: return "This record is no longer available for editing. Your draft is preserved."
-        default: return String(describing: error)
+        default: return (error as NSError).localizedDescription
         }
     }
     static func pendingExplanation(_ state: OutboxState) -> String {

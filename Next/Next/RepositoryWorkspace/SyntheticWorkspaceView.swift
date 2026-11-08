@@ -154,7 +154,7 @@ struct RepositoryWorkspaceView: View {
             Section("Synthetic workspace info") { Text("Run: \(runID)").font(.caption) }
             Section("Local actions") {
                 ForEach(model.snapshot?.actionGroups ?? [], id: \.group.operationId) { row in
-                    DisclosureGroup("\(row.status.rawValue) · \(row.group.preview.taskCount) tasks · \(row.group.preview.sessionCount) sessions") {
+                    DisclosureGroup {
                         Text("Operation: \(row.group.operationId.value.rawValue)").font(.caption)
                         Text("Local confirmation: \(row.group.localConfirmationHash)").font(.caption)
                         ForEach(row.group.preview.effects, id: \.entityId) { effect in
@@ -162,7 +162,11 @@ struct RepositoryWorkspaceView: View {
                         }
                         Button("Cancel local action") { Task { await model.cancelGroup(row.group.operationId) } }
                             .disabled(model.isBusy || row.status == .cancelled || row.status == .submitted)
-                    }.accessibilityIdentifier("local-action-\(row.group.operationId.value.rawValue)")
+                            .accessibilityIdentifier("cancel-local-action-\(row.group.operationId.value.rawValue)")
+                    } label: {
+                        Text("\(row.status.rawValue) · \(row.group.preview.taskCount) tasks · \(row.group.preview.sessionCount) sessions")
+                            .accessibilityIdentifier("local-action-\(row.group.operationId.value.rawValue)")
+                    }
                 }
             }
             Section("Local outbox · no dispatcher") {

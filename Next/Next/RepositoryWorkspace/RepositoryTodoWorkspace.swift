@@ -26,8 +26,8 @@ struct RepositoryTodoWorkspace: View {
                     }.padding(.vertical, 8)
                 }
                 .accessibilityIdentifier("task-list")
-                .focusable().focused($listFocused)
-                .modifier(TaskWorkspaceKeyboard(navigate: navigate, edit: editSelection, complete: completeSelection, delete: deleteSelection, reorder: reorderSelection, escape: { selected = nil }))
+                .scrollDismissesKeyboard(.interactively)
+                .modifier(TaskWorkspaceKeyboard(focus: $listFocused, navigate: navigate, edit: editSelection, complete: completeSelection, delete: deleteSelection, reorder: reorderSelection, escape: { selected = nil }))
                 .onChange(of: selected) { _, id in if let id { proxy.scrollTo(id, anchor: .center) } }
             }
             BottomQuickCaptureBar { editor = model.beginTaskEditor() }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
@@ -148,16 +148,24 @@ private struct TaskDragSource: ViewModifier {
     let enabled: Bool
     let start: () -> Void, end: () -> Void
     @ViewBuilder func body(content: Content) -> some View {
-        if enabled { content.draggable(id) { Text(title).padding(12).paperCardStyle().onAppear(perform: start).onDisappear(perform: end) } }
-        else { content }
+        if enabled {
+            HStack(spacing: 0) {
+                content
+                Image(systemName: "line.3.horizontal").foregroundStyle(Color.inkMuted).frame(width: 44, height: 44)
+                    .contentShape(Rectangle()).accessibilityLabel("Drag \(title) to reorder or move")
+                    .accessibilityIdentifier("task-drag-\(id)")
+                    .draggable(id) { Text(title).padding(12).paperCardStyle().onAppear(perform: start).onDisappear(perform: end) }
+            }
+        } else { content }
     }
 }
 
 private struct TaskWorkspaceKeyboard: ViewModifier {
+    let focus: FocusState<Bool>.Binding
     let navigate: (Int) -> Void, edit: () -> Void, complete: () -> Void, delete: () -> Void, reorder: (Int) -> Void, escape: () -> Void
     func body(content: Content) -> some View {
         #if os(macOS)
-        content.onMoveCommand { direction in if direction == .down { navigate(1) }; if direction == .up { navigate(-1) } }
+        content.focusable().focused(focus).onMoveCommand { direction in if direction == .down { navigate(1) }; if direction == .up { navigate(-1) } }
             .onKeyPress(.return) { edit(); return .handled }
             .onKeyPress(.space) { complete(); return .handled }
             .onDeleteCommand(perform: delete).onExitCommand(perform: escape)

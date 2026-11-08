@@ -130,20 +130,18 @@ struct TaskEditorSheet: View {
     let save: (TaskEditorDraft) async -> TaskEditorSaveResult
     let confirm: (UUID) async -> Bool, discardReview: (UUID) -> Void, cancel: (UUID) -> Void
     @State private var review: TaskActionConfirmation?
-    @FocusState private var titleFocused: Bool
+    private enum Input: Hashable { case title, description, deadline, effort, tags, links }
+    @FocusState private var focusedInput: Input?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             Form {
                 Section("Task") {
-                    TextField("Title", text: $draft.values.title).focused($titleFocused).accessibilityIdentifier("task-editor-title")
-                    TextField("Markdown description", text: $draft.values.description, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
-                    Picker("Project", selection: $draft.values.projectID) {
-                        ForEach(projects) { Text($0.title).tag($0.id).disabled(!$0.enabled) }
-                    }.accessibilityIdentifier("task-editor-project")
-                    Picker("Parent", selection: $draft.values.parentID) {
-                        ForEach(parents(draft)) { Text($0.title).tag($0.id).disabled(!$0.enabled) }
-                    }.disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID).accessibilityIdentifier("task-editor-parent")
+                    TextField("Title", text: $draft.values.title).focused($focusedInput, equals: .title).accessibilityIdentifier("task-editor-title")
+                    TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
+                    TaskChoiceMenu(title: "Project", selection: $draft.values.projectID, choices: projects, identifier: "task-editor-project")
+                    TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
+                        .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
                     if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
                 }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Deadline · independent of work sessions") {
@@ -151,7 +149,7 @@ struct TaskEditorSheet: View {
                         Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
                     }.accessibilityIdentifier("task-editor-deadline-kind")
                     if draft.values.deadlineKind != "none" {
-                        TextField("Deadline", text: $draft.values.deadline).literalTaskInput().accessibilityIdentifier("task-editor-deadline")
+                        TextField("Deadline", text: $draft.values.deadline).focused($focusedInput, equals: .deadline).literalTaskInput().accessibilityIdentifier("task-editor-deadline")
                         Text(draft.values.deadlineKind == "date" ? "Use YYYY-MM-DD. No time zone is inferred." : "Use an ISO instant ending in Z or an explicit offset.").font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
                 }.disabled(busy || draft.readOnlyReason != nil)
@@ -159,9 +157,9 @@ struct TaskEditorSheet: View {
                     Picker("Priority", selection: $draft.values.priority) {
                         Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
                     }.accessibilityIdentifier("task-editor-priority")
-                    TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).accessibilityIdentifier("task-editor-effort")
-                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
-                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
+                    TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
+                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
+                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
                 }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
@@ -169,9 +167,12 @@ struct TaskEditorSheet: View {
                 if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }
                 Text("Changes stay pending until synchronization. Clear optional values to remove them. Empty descriptions and lists stay empty.").font(.caption)
-            }.formStyle(.grouped)
+            }.formStyle(.grouped).scrollDismissesKeyboard(.interactively).accessibilityIdentifier("task-editor-form")
             .navigationTitle(draft.taskID == nil ? "Add task" : "Edit task")
             .toolbar {
+                #if os(iOS)
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focusedInput = nil }.accessibilityIdentifier("task-editor-keyboard-done") }
+                #endif
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(draft.id); dismiss() }.keyboardShortcut(.cancelAction).disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -182,7 +183,7 @@ struct TaskEditorSheet: View {
             }
         }
         .onChange(of: draft.values.projectID) { _, _ in draft.values.parentID = "" }
-        .onAppear { titleFocused = true }
+        .onAppear { focusedInput = .title }
         .onDisappear { cancel(draft.id) }
         .frame(minWidth: 320, idealWidth: 560, minHeight: 480, idealHeight: 700).interactiveDismissDisabled(busy)
         .sheet(item: $review) { value in
@@ -193,6 +194,26 @@ struct TaskEditorSheet: View {
     }
 }
 
+private struct TaskChoiceMenu: View {
+    let title: String
+    @Binding var selection: String
+    let choices: [TaskChoiceValue]
+    let identifier: String
+    var body: some View {
+        Menu {
+            ForEach(choices) { choice in
+                Button { selection = choice.id } label: {
+                    if selection == choice.id { Label(choice.title, systemImage: "checkmark") }
+                    else { Text(choice.title) }
+                }.disabled(!choice.enabled)
+            }
+        } label: {
+            HStack { Text(title).foregroundStyle(.primary); Spacer(); Text(choices.first { $0.id == selection }?.title ?? "Unavailable").foregroundStyle(.secondary); Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary) }
+                .frame(minHeight: 44)
+        }.accessibilityIdentifier(identifier).accessibilityLabel(title).accessibilityValue(choices.first { $0.id == selection }?.title ?? "Unavailable")
+    }
+}
+
 struct ProjectEditorSheet: View {
     @State var draft: ProjectEditorDraft
     let busy: Bool, error: String?
@@ -200,13 +221,15 @@ struct ProjectEditorSheet: View {
     let delete: (TaskPresentationID, Bool) async -> TaskActionConfirmation?
     let confirm: (UUID) async -> Bool, discardReview: (UUID) -> Void, cancel: (UUID) -> Void
     @State private var review: TaskActionConfirmation?
+    private enum Input: Hashable { case title, notes }
+    @FocusState private var focusedInput: Input?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             Form {
                 Section("Project") {
-                    TextField("Project title", text: $draft.title).accessibilityIdentifier("project-editor-title")
-                    TextField("Project notes · Markdown", text: $draft.notes, axis: .vertical).lineLimit(3...8).accessibilityIdentifier("project-editor-notes")
+                    TextField("Project title", text: $draft.title).focused($focusedInput, equals: .title).accessibilityIdentifier("project-editor-title")
+                    TextField("Project notes · Markdown", text: $draft.notes, axis: .vertical).focused($focusedInput, equals: .notes).lineLimit(3...8).accessibilityIdentifier("project-editor-notes")
                     Picker("Palette", selection: $draft.palette) {
                         Text("None").tag("")
                         ForEach(ProjectPalette.allCases.filter { $0 != .none }, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
@@ -220,8 +243,11 @@ struct ProjectEditorSheet: View {
                 }
                 if let reason = draft.readOnlyReason { Text(reason) }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("project-editor-error") }
-            }.formStyle(.grouped).navigationTitle(draft.projectID == nil ? "New project" : "Manage project")
+            }.formStyle(.grouped).scrollDismissesKeyboard(.interactively).accessibilityIdentifier("project-editor-form").navigationTitle(draft.projectID == nil ? "New project" : "Manage project")
             .toolbar {
+                #if os(iOS)
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focusedInput = nil }.accessibilityIdentifier("project-editor-keyboard-done") }
+                #endif
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { cancel(draft.id); dismiss() }.keyboardShortcut(.cancelAction).disabled(busy) }
                 ToolbarItem(placement: .confirmationAction) { Button("Save project") { Task { if await save(draft) { dismiss() } } }
                     .keyboardShortcut(.defaultAction).disabled(busy || draft.readOnlyReason != nil || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("project-editor-save") }
