@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 160,
+  "revision": 161,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -162,7 +162,8 @@
     "b5adc2b5-5667-47a1-a3f7-44b4df5d5776",
     "9a8f5b2a-4d1b-4ffc-8658-aa986af8754f",
     "60082a77-95ab-403b-996f-d82205a5441a",
-    "54a451a4-94a2-4901-b105-70fe694cb2e2"
+    "54a451a4-94a2-4901-b105-70fe694cb2e2",
+    "129d10d0-a165-45a0-bfff-73f59985e95c"
   ],
   "tasks": {
     "NX-000": {
@@ -401,9 +402,9 @@
     "NX-023": {
       "status": "in_progress",
       "owner": "HarshaMatta:native-sol-nx023-ui",
-      "lease_until": "2026-11-08T19:32:27.589778Z",
+      "lease_until": "2026-11-08T19:54:05.353088Z",
       "branch": "codex/next-v2-task-ui",
-      "next_action": "Read awake capture result; finish remaining UI and coordinate opt-in genuine Mac focus handshake before exact-source final evidence",
+      "next_action": "PM diagnoses foreground activation capability; owner implements approved accessible clear controls and completes awake UI, then final exact-source evidence",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/7e820af",
@@ -412,7 +413,7 @@
         "https://github.com/HarshaMatta/projNext/pull/59#issuecomment-6701610657",
         "https://github.com/HarshaMatta/projNext/pull/60"
       ],
-      "updated_at": "2026-11-08T15:32:27.589778Z",
+      "updated_at": "2026-11-08T15:54:05.353088Z",
       "reviewer": null
     },
     "NX-024": {
