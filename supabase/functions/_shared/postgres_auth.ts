@@ -222,6 +222,13 @@ export class PostgresAuthTransaction implements AuthTransaction {
     return null;
   }
 
+  async lockMutationWorkspace(): Promise<void> {
+    const { workspaceId } = this.identity();
+    const rows = await this.sql`SELECT id FROM next_private.workspaces
+      WHERE id = ${workspaceId} FOR UPDATE`;
+    if (rows.length !== 1) throw new Error("Verified workspace required");
+  }
+
   private async lockOwnedConnection(connectionId: string): Promise<string> {
     const { workspaceId } = this.identity();
     if (this.#session?.clientId !== null) {

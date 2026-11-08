@@ -1,0 +1,44 @@
+name: Next V2 mutation checks
+on:
+  pull_request:
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'planning/next-v2/contracts/**'
+      - 'tools/check_next_v2_auth.py'
+      - '.github/workflows/next-v2-mutations.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - 'planning/next-v2/contracts/**'
+      - 'tools/check_next_v2_auth.py'
+      - '.github/workflows/next-v2-mutations.yml'
+permissions:
+  contents: read
+jobs:
+  mutations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: '2.9.6'
+      - name: Fetch pinned disposable PostgreSQL engine
+        run: docker pull postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+      - name: Verify atomic mutations and authorization regressions
+        run: python3 -B tools/check_next_v2_auth.py --mutations --output-dir "${{ runner.temp }}/next-v2-mutations"
+      - name: Retain synthetic mutation receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-v2-mutations-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/next-v2-mutations/*.json
+            ${{ runner.temp }}/next-v2-mutations/*.log
+          if-no-files-found: error
+          retention-days: 7
+      - uses: ./.github/actions/test-evidence
+        if: always()
