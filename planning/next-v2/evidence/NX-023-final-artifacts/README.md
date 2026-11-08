@@ -13,3 +13,7 @@ Final Mac runtime, iOS/model/storage receipts, independent review, integration a
 ## Retained storage check
 
 Clean `e839c2fa248e74128f586425bfb51162784df6d3`: storage45/45 pass, actual command0/runner0. Report and compressed complete log are in `storage`; original persistent run is `/Users/harsha/Library/Logs/NextV2/NX023/20261108T2203-storage-clean-e839c2f`. The earlier refused wrapper had no test execution because my tooling check had produced two untracked Python bytecode files; only those two generated caches were removed before this clean run. Its authentic refusal report is retained separately. Source tree identity is retained beside this record.
+
+## Retained hosted model check
+
+Clean `3ca859500f791e72bc670bb1a74a8464ce3c5415` (evidence-only descendant of e839c2f): repository/model39/39 pass; actual xcodebuild0/runner0. Fresh owned iPhone17Pro iOS26.5 simulator shutdown/delete both0. Authentic report, logs, summary and compressed raw-bundle file identities are in `ios-hosted`; raw bundle persists at `/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/ios-hosted.xcresult`. No source edits during the check.
