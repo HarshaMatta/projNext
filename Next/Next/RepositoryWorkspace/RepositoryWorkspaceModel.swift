@@ -39,7 +39,16 @@ import NextDomain
             return Self.pendingExplanation(pending)
         }
         if task.confirmedRevision == nil { return "Awaiting a confirmed revision." }
-        return recordBlockReason(task.id)
+        if let ownReason = recordBlockReason(task.id) { return ownReason }
+        // Match the repository's direct project/parent context eligibility. A group
+        // that only guards a container does not freeze disjoint tasks in it.
+        if let project = task.content.projectId, let reason = recordBlockReason(project, reference: true) {
+            return "Project reference is unavailable. Manage the project to inspect its state. " + reason
+        }
+        if let parent = task.content.parentId, let reason = recordBlockReason(parent, reference: true) {
+            return "Parent task is unavailable for changes. Open its editor to inspect its state. " + reason
+        }
+        return nil
     }
     func refresh() async {
         guard !isBusy else { return }
@@ -203,6 +212,35 @@ extension RepositoryWorkspaceModel {
             return group.status == .conflict ? "A local action conflicts with current data. Inspect or cancel its preserved proposal in Local actions." : "A local action is pending. Inspect or cancel it in Local actions before editing."
         }
         return nil
+    }
+    func actionInspection(_ row: TaskUIActionJournal) -> TaskActionInspectionValue? {
+        guard let snapshot else { return nil }
+        func json<T: Encodable>(_ value: T) -> String {
+            let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            guard let bytes = try? encoder.encode(value) else { return "Content unavailable for display." }
+            return String(decoding: bytes, as: UTF8.self)
+        }
+        let preview = row.group.preview
+        let ids = Set(preview.guards.map(\.entityId) + preview.effects.map(\.entityId)).sorted()
+        let records = ids.map { id -> TaskActionRecordInspectionValue in
+            let capture = preview.guards.first { $0.entityId == id }
+            let effect = preview.effects.first { $0.entityId == id }
+            // Read the raw cache, including hidden/deleted records; never the group's overlay.
+            let base = snapshot.entity(id)
+            let title: String
+            switch base?.visibleContent {
+            case let .task(task): title = "Task · " + task.title
+            case let .project(project): title = "Project · " + project.title
+            case let .session(session): title = "Work session · " + Self.sessionText(session.timing)
+            case nil: title = "Current base unavailable"
+            }
+            let disposition = effect.map { $0.pendingLocalDeletion ? "Proposed local hide; content retained" : ($0.patch == nil ? "Retained unchanged" : "Proposed field changes") } ?? "Captured context; no proposed changes"
+            return TaskActionRecordInspectionValue(id: .init(rawValue: id.rawValue), title: title, effect: disposition,
+                proposedPatch: (effect?.patch).map { json($0.fields) } ?? "No field changes proposed.",
+                capturedConfirmedRevision: capture?.confirmedRevision, capturedLocalVersion: capture?.localVersion,
+                currentBase: base.map { json($0) } ?? "Current base record is unavailable.")
+        }
+        return TaskActionInspectionValue(immutablePayload: String(decoding: row.group.payloadBytes, as: UTF8.self), records: records)
     }
     var taskRows: [TaskRowValue] {
         tasks.map { task in

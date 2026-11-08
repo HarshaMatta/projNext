@@ -63,3 +63,18 @@ struct TaskOutlineRow: Identifiable {
     let childCount: Int
     var id: TaskPresentationID { row.id }
 }
+
+/// Read-only diagnostic presentation; captured versions are not an old-content snapshot.
+struct TaskActionInspectionValue {
+    let immutablePayload: String
+    let records: [TaskActionRecordInspectionValue]
+}
+struct TaskActionRecordInspectionValue: Identifiable {
+    let id: TaskPresentationID
+    let title: String
+    let effect: String
+    let proposedPatch: String
+    let capturedConfirmedRevision: Int64?
+    let capturedLocalVersion: Int64?
+    let currentBase: String
+}

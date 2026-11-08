@@ -271,6 +271,59 @@ import NextStorage
             let after = try await repo.snapshot(); XCTAssertEqual(after, before)
         } }
     }
+    func testActionInspectionRetainsImmutableProposalAndShowsFreshRawBaseAfterConflict() async throws {
+        for sqlite in [false, true] { try await withModel(sqlite) { model, repo in
+            var draft = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:move-root")))
+            draft.values.title = "Preserved proposed title"; draft.values.description = "**Preserved Markdown**"; draft.values.projectID = "ui:project:target"
+            let confirmation = try self.review(await model.saveTaskEditor(draft))
+            self.expectTrue(await model.confirmAction(confirmation.id))
+            let original = try XCTUnwrap(model.snapshot?.actionGroups.first)
+            try await repo.cacheConfirmed([self.higher("ui:task:move-child", title: "Fresh current child")]); await model.refresh()
+            let row = try XCTUnwrap(model.snapshot?.actionGroups.first); XCTAssertEqual(row.status, .conflict)
+            let before = try await repo.snapshot()
+            let inspection = try XCTUnwrap(model.actionInspection(row))
+            XCTAssertEqual(inspection.immutablePayload, String(decoding: original.group.payloadBytes, as: UTF8.self))
+            let root = try XCTUnwrap(inspection.records.first { $0.id.rawValue == "ui:task:move-root" })
+            XCTAssertTrue(root.proposedPatch.contains("Preserved proposed title")); XCTAssertTrue(root.proposedPatch.contains("**Preserved Markdown**"))
+            XCTAssertTrue(root.currentBase.contains("Outline release")); XCTAssertFalse(root.currentBase.contains("Preserved proposed title"))
+            XCTAssertEqual(root.capturedConfirmedRevision, 1); XCTAssertEqual(root.capturedLocalVersion, 1)
+            let child = try XCTUnwrap(inspection.records.first { $0.id.rawValue == "ui:task:move-child" })
+            XCTAssertTrue(child.currentBase.contains("Fresh current child")); XCTAssertEqual(child.capturedConfirmedRevision, 1)
+            let after = try await repo.snapshot(); XCTAssertEqual(after, before)
+            await model.cancelGroup(row.group.operationId)
+            XCTAssertEqual(model.actionInspection(try XCTUnwrap(model.snapshot?.actionGroups.first))?.immutablePayload, inspection.immutablePayload)
+            let deletion = try self.unwrap(await model.prepareTaskDeletion(self.id("ui:task:delete-root"), subtree: false))
+            self.expectTrue(await model.confirmAction(deletion.id))
+            let hidden = try XCTUnwrap(model.snapshot?.actionGroups.first { $0.status == .pendingLocal })
+            XCTAssertFalse(model.tasks.contains { $0.id.rawValue == "ui:task:delete-root" })
+            let hiddenInspection = try XCTUnwrap(model.actionInspection(hidden)?.records.first { $0.id.rawValue == "ui:task:delete-root" })
+            XCTAssertTrue(hiddenInspection.currentBase.contains("Delete candidate")); XCTAssertTrue(hiddenInspection.effect.contains("local hide"))
+        } }
+    }
+    func testPendingProjectAndParentReferencesDisableRowsEditorsAndCompletionOnlyWhereRelevant() async throws {
+        for sqlite in [false, true] { for projectReference in [false, true] { try await withModel(sqlite) { model, repo in
+            let affected = projectReference ? "ui:task:move-root" : "ui:task:move-grand"
+            if projectReference {
+                var project = try XCTUnwrap(model.beginProjectEditor(self.id("ui:project:move")))
+                project.title = "Pending project rename"; project.palette = "matcha"
+                self.expectTrue(await model.saveProjectEditor(project))
+            } else {
+                var parent = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:move-child")))
+                parent.values.title = "Pending parent title"; self.saved(await model.saveTaskEditor(parent))
+            }
+            let row = try XCTUnwrap(model.taskRows.first { $0.id.rawValue == affected })
+            XCTAssertTrue(row.blockedReason?.contains(projectReference ? "Project reference" : "Parent task") == true)
+            var blocked = try XCTUnwrap(model.beginTaskEditor(self.id(affected)))
+            XCTAssertNotNil(blocked.readOnlyReason); blocked.values.title = "Must stay unsaved"
+            let before = try await repo.snapshot()
+            self.failed(await model.saveTaskEditor(blocked)); self.expectFalse(await model.toggle(try DomainID(affected)))
+            let after = try await repo.snapshot(); XCTAssertEqual(after, before)
+            if !projectReference { XCTAssertNil(model.beginTaskEditor(self.id("ui:task:move-root"))?.readOnlyReason) }
+            var independent = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:edit")))
+            XCTAssertNil(independent.readOnlyReason); independent.values.title = "Independent task remains editable"
+            self.saved(await model.saveTaskEditor(independent)); XCTAssertEqual(model.snapshot?.outbox.count, 2)
+        } } }
+    }
     func testDefaultSeedAndDebugFixtureFlagRemainIsolatedAndFailClosed() throws {
         XCTAssertEqual(try SyntheticWorkspaceSeed.records().count, 6)
         let args = ["Next", "--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "ui-test", "--next-v2-synthetic-ui-fixtures"]

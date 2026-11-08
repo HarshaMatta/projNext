@@ -64,7 +64,8 @@ import XCTest
             if selectAll.waitForExistence(timeout: 2) { selectAll.tap(); field.typeText(XCUIKeyboardKey.delete.rawValue) }
             else { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
         }
-        if !text.isEmpty { field.typeText(text) }; wait(field, "value == %@", value: text)
+        if !text.isEmpty { field.typeText(text); wait(field, "value == %@", value: text) }
+        else { wait(field, "value == nil OR value == '' OR value == %@", value: field.placeholderValue ?? "") }
     }
     private func screenshot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
     private func saveTask(_ app: XCUIApplication, structural: Bool = false) {

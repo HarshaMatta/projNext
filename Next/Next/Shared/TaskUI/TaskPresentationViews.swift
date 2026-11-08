@@ -269,3 +269,29 @@ private extension View {
         #endif
     }
 }
+
+/// The proposal is immutable. Current cache content is labelled separately, including
+/// records hidden by a pending local deletion or exposed again after a conflict.
+struct TaskActionInspectionDetails: View {
+    let value: TaskActionInspectionValue
+    var body: some View {
+        Text("Captured versions identify the reviewed base. Original content was not archived by this action; the content below is the current base cache.")
+            .font(.caption).fixedSize(horizontal: false, vertical: true)
+        ForEach(value.records) { record in
+            DisclosureGroup(record.title) {
+                Text(record.id.rawValue).font(.caption)
+                Text(record.effect).font(.caption)
+                Text("Captured confirmed revision: \(record.capturedConfirmedRevision.map(String.init) ?? "not captured") · captured local version: \(record.capturedLocalVersion.map(String.init) ?? "not captured")").font(.caption)
+                Text("Immutable proposed patch").font(.caption.bold())
+                Text(verbatim: record.proposedPatch).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    .accessibilityIdentifier("action-proposal-\(record.id.rawValue)")
+                Text("Current base cache · confirmed content and local draft; no action overlay").font(.caption.bold())
+                Text(verbatim: record.currentBase).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    .accessibilityIdentifier("action-current-base-\(record.id.rawValue)")
+            }
+        }
+        DisclosureGroup("Immutable stored action payload") {
+            Text(verbatim: value.immutablePayload).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+    }
+}

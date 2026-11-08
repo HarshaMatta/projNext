@@ -155,14 +155,12 @@ struct RepositoryWorkspaceView: View {
             Section("Local actions") {
                 ForEach(model.snapshot?.actionGroups ?? [], id: \.group.operationId) { row in
                     DisclosureGroup {
-                        Text("Operation: \(row.group.operationId.value.rawValue)").font(.caption)
-                        Text("Local confirmation: \(row.group.localConfirmationHash)").font(.caption)
-                        ForEach(row.group.preview.effects, id: \.entityId) { effect in
-                            Text("\(effect.entityId.rawValue) · \(effect.pendingLocalDeletion ? "hidden locally; retained" : "retained/updated")").font(.caption)
-                        }
                         Button("Cancel local action") { Task { await model.cancelGroup(row.group.operationId) } }
                             .disabled(model.isBusy || row.status == .cancelled || row.status == .submitted)
                             .accessibilityIdentifier("cancel-local-action-\(row.group.operationId.value.rawValue)")
+                        Text("Operation: \(row.group.operationId.value.rawValue)").font(.caption)
+                        Text("Local confirmation: \(row.group.localConfirmationHash)").font(.caption)
+                        if let inspection = model.actionInspection(row) { TaskActionInspectionDetails(value: inspection) }
                     } label: {
                         Text("\(row.status.rawValue) · \(row.group.preview.taskCount) tasks · \(row.group.preview.sessionCount) sessions")
                             .accessibilityIdentifier("local-action-\(row.group.operationId.value.rawValue)")
