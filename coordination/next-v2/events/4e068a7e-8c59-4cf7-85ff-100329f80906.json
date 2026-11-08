@@ -1,0 +1,15 @@
+{
+  "id": "4e068a7e-8c59-4cf7-85ff-100329f80906",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Resolve unexpected temporary artifact disappearance with PM; durably package available authentic proof with explicit raw-artifact limitations, keep PR60 draft and handoff unfinished claim.",
+  "note": "PR60 source pushed exact e07468191eac600c69934e99bec93542f7f916fb; independent Sol code approval relayed. Observed final targeted runner0 (iOS3/0 + focused Mac1/0 + generic pass) and actual accessibility-extra-large layout1/0 runner0, owned simulator cleanup0. During evidence packaging at17:22Z ALL NX023 /private/tmp directories unexpectedly disappeared, including new reports/raw bundles/staging. Committed historical1574 compressed receipts survive; do not claim recovered raw artifacts or rerun blindly. PM notified for external cleanup/recovery diagnosis. Five real Mac focus tests remain open/user unavailable; no acceptance.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/e07468191eac600c69934e99bec93542f7f916fb"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T17:24:18.766697Z",
+  "revision": 163
+}
