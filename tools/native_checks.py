@@ -80,8 +80,15 @@ def command_for(name, output):
     return command, result
 
 
-def execute_check(name, output, timeout, mac_focus_source_sha=None, exclude_owned_window_tests=False):
+def execute_check(name, output, timeout, mac_focus_source_sha=None, exclude_owned_window_tests=False, selected_macos_tests=None, macos_derived_data=None):
     command, bundle = command_for(name, output)
+    if selected_macos_tests:
+        if name != 'macos-full' or any(not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*/test[A-Za-z0-9_]+', value) for value in selected_macos_tests):
+            raise ValueError('Focused Mac selection requires macos-full and class/testMethod names')
+        command[-1:-1] = ['-only-testing:NextTests/' + value for value in selected_macos_tests]
+    if macos_derived_data is not None:
+        if name != 'macos-full': raise ValueError('Mac cache override requires macos-full')
+        command[command.index('-derivedDataPath') + 1] = str(macos_derived_data)
     excluded_tests = []
     if exclude_owned_window_tests:
         if name != 'macos-full' or mac_focus_source_sha is not None:
@@ -99,6 +106,10 @@ def execute_check(name, output, timeout, mac_focus_source_sha=None, exclude_owne
     artifacts = output / 'artifacts'
     result = run_logged(command, artifacts / (name + '.log'), timeout)
     result['name'] = name
+    if selected_macos_tests:
+        result['selected_tests'] = ['NextTests/' + value for value in selected_macos_tests]
+        result['full_mac_gate_satisfied'] = False
+        result['scope'] = 'Focused Mac regression cases only; not a complete Mac suite'
     if excluded_tests:
         result['excluded_tests'] = excluded_tests
         result['excluded_test_count'] = len(excluded_tests)

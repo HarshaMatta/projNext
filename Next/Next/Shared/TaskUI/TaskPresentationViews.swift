@@ -140,11 +140,11 @@ struct TaskEditorSheet: View {
                     HStack(alignment: .top) {
                         TextField("Title", text: $draft.values.title).focused($focusedInput, equals: .title).accessibilityIdentifier("task-editor-title")
                         EditorFieldClearButton(label: "Clear title", identifier: "task-editor-clear-title", empty: draft.values.title.isEmpty) { draft.values.title = "" }
-                    }
+                    }.filledEditorCaption("Title", filled: !draft.values.title.isEmpty)
                     HStack(alignment: .top) {
                         TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
                         EditorFieldClearButton(label: "Clear Markdown description", identifier: "task-editor-clear-description", empty: draft.values.description.isEmpty) { draft.values.description = "" }
-                    }
+                    }.filledEditorCaption("Markdown description", filled: !draft.values.description.isEmpty)
                     TaskChoiceMenu(title: "Project", selection: $draft.values.projectID, choices: projects, identifier: "task-editor-project")
                     TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
                         .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
@@ -166,15 +166,15 @@ struct TaskEditorSheet: View {
                     HStack(alignment: .top) {
                         TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
                         EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimateSeconds.isEmpty) { draft.values.estimateSeconds = "" }
-                    }
+                    }.filledEditorCaption("Estimated effort (seconds)", filled: !draft.values.estimateSeconds.isEmpty)
                     HStack(alignment: .top) {
                         TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
                         EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }
-                    }
+                    }.filledEditorCaption("Tags · one per line", filled: !draft.values.tags.isEmpty)
                     HStack(alignment: .top) {
                         TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
                         EditorFieldClearButton(label: "Clear links", identifier: "task-editor-clear-links", empty: draft.values.links.isEmpty) { draft.values.links = "" }
-                    }
+                    }.filledEditorCaption("Links · one URL per line", filled: !draft.values.links.isEmpty)
                 }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
@@ -259,11 +259,11 @@ struct ProjectEditorSheet: View {
                     HStack(alignment: .top) {
                         TextField("Project title", text: $draft.title).focused($focusedInput, equals: .title).accessibilityIdentifier("project-editor-title")
                         EditorFieldClearButton(label: "Clear project title", identifier: "project-editor-clear-title", empty: draft.title.isEmpty) { draft.title = "" }
-                    }
+                    }.filledEditorCaption("Project title", filled: !draft.title.isEmpty)
                     HStack(alignment: .top) {
                         TextField("Project notes · Markdown", text: $draft.notes, axis: .vertical).focused($focusedInput, equals: .notes).lineLimit(3...8).accessibilityIdentifier("project-editor-notes")
                         EditorFieldClearButton(label: "Clear project notes", identifier: "project-editor-clear-notes", empty: draft.notes.isEmpty) { draft.notes = "" }
-                    }
+                    }.filledEditorCaption("Project notes · Markdown", filled: !draft.notes.isEmpty)
                     Picker("Palette", selection: $draft.palette) {
                         Text("None").tag("")
                         ForEach(ProjectPalette.allCases.filter { $0 != .none }, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
@@ -295,6 +295,16 @@ struct ProjectEditorSheet: View {
 }
 
 private extension View {
+    @ViewBuilder func filledEditorCaption(_ label: String, filled: Bool) -> some View {
+        #if os(iOS)
+        VStack(alignment: .leading, spacing: 4) {
+            if filled { Text(label).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true).allowsHitTesting(false) }
+            self
+        }
+        #else
+        self
+        #endif
+    }
     @ViewBuilder func literalTaskInput() -> some View {
         #if os(iOS)
         textInputAutocapitalization(.never).autocorrectionDisabled()

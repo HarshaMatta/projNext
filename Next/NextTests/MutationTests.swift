@@ -18,18 +18,9 @@ final class MutationTests: XCTestCase {
         print("testCompletionPreservesIntervalTokens: waiting for load...")
         XCTAssertNil(store.task(for: task.id))
         
-        // Run a small loop waiting or just use waitForAsyncStoreWork
-        let maxRetries = 10
-        var loaded = false
-        for _ in 0..<maxRetries {
-            if store.task(for: task.id) != nil {
-                loaded = true
-                break
-            }
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        
-        XCTAssertTrue(loaded, "Failed to load task into store")
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in store.task(for: task.id) != nil }, object: nil)
+        let loadResult = await XCTWaiter.fulfillment(of: [loaded], timeout: 5)
+        XCTAssertEqual(loadResult, .completed, "Failed to load task into store")
         
         let loadedTask = try XCTUnwrap(store.task(for: task.id))
         print("testCompletionPreservesIntervalTokens: task loaded: \(loadedTask.rawLine)")

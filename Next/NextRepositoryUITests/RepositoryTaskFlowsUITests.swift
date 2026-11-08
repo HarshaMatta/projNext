@@ -3,9 +3,10 @@ import XCTest
 @MainActor final class RepositoryTaskFlowsUITests: XCTestCase {
     private var currentApp: XCUIApplication?
     override func setUpWithError() throws { continueAfterFailure = false }
-    private func launch(_ run: String, reset: Bool, failure: Bool = false) -> XCUIApplication {
+    private func launch(_ run: String, reset: Bool, failure: Bool = false, uiFixtures: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", run, "--next-v2-synthetic-ui-fixtures"]
+        app.launchArguments = ["--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", run]
+        if uiFixtures { app.launchArguments.append("--next-v2-synthetic-ui-fixtures") }
         if reset { app.launchArguments.append("--next-v2-synthetic-reset") }
         if failure { app.launchArguments.append("--next-v2-synthetic-fail-next-write") }
         app.launch(); currentApp = app; XCTAssertTrue(app.staticTexts["synthetic-workspace"].waitForExistence(timeout: 20)); return app
@@ -40,9 +41,9 @@ import XCTest
         let bottom = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
         (up ? bottom : top).press(forDuration: 0.05, thenDragTo: up ? top : bottom)
     }
-    private func reveal(_ element: XCUIElement, app: XCUIApplication) {
+    private func reveal(_ element: XCUIElement, app: XCUIApplication, preferTop: Bool = false) {
         dismissKeyboard(app)
-        for up in [true, false] { for _ in 0..<18 { if element.exists && element.isHittable { return }; scroll(app, up: up) } }
+        for up in (preferTop ? [false, true] : [true, false]) { for _ in 0..<18 { if element.exists && element.isHittable { return }; scroll(app, up: up) } }
         screenshot("failed-reveal")
         let a = XCTAttachment(string: app.debugDescription); a.name = "failed-reveal-AX"; a.lifetime = .keepAlways; add(a)
         XCTAssertTrue(element.isHittable, "Control unavailable: \(element)")
@@ -205,6 +206,7 @@ import XCTest
         tap(app.buttons["task-editor-save"], app: app)
         reveal(app.staticTexts["editor-error"], app: app)
         wait(app.staticTexts["editor-error"], "label CONTAINS %@", value: "Synthetic one-shot")
+        reveal(app.textFields["task-editor-title"], app: app, preferTop: true)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Retained UI draft")
         screenshot("ui-failed-save-retained-draft")
         tap(app.buttons["Cancel"], app: app)
@@ -257,6 +259,57 @@ import XCTest
         XCTAssertTrue(bytes.label.contains("\"due\":null")); XCTAssertTrue(bytes.label.contains("\"estimateSeconds\":null"))
         XCTAssertTrue(bytes.label.contains("\"tags\":[]")); XCTAssertTrue(bytes.label.contains("\"links\":[]")); XCTAssertFalse(bytes.label.contains("timing"))
         app.terminate()
+    }
+    func testCompletionAndIndependentReopenPersistWithoutAcknowledgingPendingRecords() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        tap(app.buttons["toggle-ui:task:completion"], app: app, scroll: true)
+        wait(app.buttons["completed-ui:project:edit"], "exists == true")
+        tap(app.buttons["completed-synthetic:project"], app: app, scroll: true)
+        tap(app.buttons["toggle-synthetic:task:c"], app: app, scroll: true)
+        reveal(app.staticTexts["task-status-synthetic:task:c"], app: app, preferTop: true)
+        wait(app.staticTexts["task-status-synthetic:task:c"], "label == %@", value: "open")
+        for phase in 0..<2 {
+            if phase == 1 { app.terminate(); app = launch(run, reset: false) }
+            tap(app.buttons["completed-ui:project:edit"], app: app, scroll: true)
+            let completed = app.staticTexts["task-status-ui:task:completion"]
+            reveal(completed, app: app); wait(completed, "label == %@", value: "completed")
+            wait(app.buttons["toggle-ui:task:completion"], "enabled == false")
+            XCTAssertEqual(app.buttons["toggle-ui:task:completion"].value as? String, "Completed")
+            let reopened = app.staticTexts["task-status-synthetic:task:c"]
+            reveal(reopened, app: app, preferTop: true); wait(reopened, "label == %@", value: "open")
+            wait(app.buttons["toggle-synthetic:task:c"], "enabled == false")
+            let recurring = app.buttons["toggle-ui:task:recurring"]
+            reveal(recurring, app: app); XCTAssertFalse(recurring.isEnabled)
+            screenshot(phase == 0 ? "ui-completion-reopen-pending" : "ui-completion-reopen-relaunched")
+            section("Outbox", app: app)
+            let completedBytes = app.staticTexts["outbox-bytes-ui:task:completion"]
+            reveal(completedBytes, app: app); XCTAssertTrue(completedBytes.label.contains("\"action\":\"complete_task\""))
+            let reopenedBytes = app.staticTexts["outbox-bytes-synthetic:task:c"]
+            reveal(reopenedBytes, app: app); XCTAssertTrue(reopenedBytes.label.contains("\"action\":\"reopen_task\""))
+            XCTAssertFalse(app.staticTexts["outbox-state-ui:task:recurring"].exists)
+        }
+        app.terminate()
+    }
+    // The same layout case is valid at the default size. A Large Type claim requires
+    // the runner's actual simulator content_size set/query receipt, not this name.
+    func testEditorLayoutAndPendingStateRemainUsable() {
+        let run = "layout-" + UUID().uuidString; let app = launch(run, reset: true, uiFixtures: false)
+        tap(app.buttons["edit-synthetic:task:a"], app: app, scroll: true)
+        replace(app.textFields["task-editor-title"], "Layout sample", app: app)
+        let effort = input(app, "task-editor-effort"); effort.tap(); effort.typeText("600")
+        let tags = input(app, "task-editor-tags"); tags.tap(); tags.typeText("layout")
+        let links = input(app, "task-editor-links"); links.tap(); links.typeText("https://example.com/layout")
+        dismissKeyboard(app); reveal(app.buttons["task-editor-clear-effort"], app: app, preferTop: true)
+        screenshot("ui-layout-filled-editor"); saveTask(app)
+        reveal(app.staticTexts["task-blocked-synthetic:task:a"], app: app)
+        XCTAssertTrue(app.staticTexts["task-blocked-synthetic:task:a"].label.contains("Saved locally"))
+        tap(app.buttons["edit-synthetic:task:a"], app: app, scroll: true)
+        wait(app.buttons["task-editor-save"], "enabled == false")
+        wait(app.buttons["task-editor-clear-title"], "enabled == false")
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Layout sample")
+        reveal(app.staticTexts["editor-read-only"], app: app)
+        screenshot("ui-layout-pending-readonly")
+        tap(app.buttons["Cancel"], app: app); app.terminate()
     }
     func testDragSiblingSubtreeIsPreviewOnlyUntilOneConfirmation() {
         let run = "flow-" + UUID().uuidString; let app = launch(run, reset: true)
