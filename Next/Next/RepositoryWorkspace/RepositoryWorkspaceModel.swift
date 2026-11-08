@@ -479,6 +479,30 @@ extension RepositoryWorkspaceModel {
         case .revisionConflict: return "This record changed while the editor was open. Your draft is preserved; review current data before reopening to save."
         case .pendingMutationRequiresReconciliation: return "Editing is unavailable while related changes await reconciliation. Your draft is preserved; inspect the editor and Local actions."
         case .entityDeleted: return "This record is no longer available for editing. Your draft is preserved."
+        case .invalidValue("local action effect limit"):
+            return "This action affects more than 100 records. Choose a smaller set; no changes were saved."
+        case .invalidValue("date"), .invalidValue("instant"), .invalidValue("deadline kind"):
+            return "Enter a valid deadline date or an instant with Z or an explicit offset. Your draft is preserved."
+        case .invalidValue("parent project"), .invalidValue("parent cycle"), .invalidValue("parent cycle or project"), .invalidValue("cross-project root parent"):
+            return "This hierarchy cannot be changed safely. Review the current project and parent; your draft is preserved."
+        case .invalidValue("complete sibling order"):
+            return "The sibling list changed. Refresh and review its current order; no changes were saved."
+        case .invalidValue:
+            return "Some values are invalid. Check the title, deadline, effort and links. Your draft is preserved."
+        case .missingReference:
+            return "A related task or project is no longer available. Your draft is preserved."
+        case .bindingMismatch, .unrecognizedDatabase:
+            return "This workspace cache could not be opened. Review workspace diagnostics before editing."
+        case .identityCollision, .payloadMismatch:
+            return "This change does not match its saved identity. Your draft is preserved; inspect diagnostics before retrying."
+        case .inconsistentRevision:
+            return "Current data could not be reconciled. Your draft is preserved; review current data before retrying."
+        case .entryNotFound:
+            return "This saved change is no longer available."
+        case .invalidTransition:
+            return "This saved change cannot be changed in its current state."
+        case .unsupportedOperation:
+            return "That action is unavailable in this workspace. Your draft is preserved."
         default: return (error as NSError).localizedDescription
         }
     }

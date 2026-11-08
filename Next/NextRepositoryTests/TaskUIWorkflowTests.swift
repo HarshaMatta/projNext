@@ -253,6 +253,24 @@ import NextStorage
             model.discardAction(preview.id)
         } }
     }
+    func testOversizedOwnerPreviewExplainsBoundWithoutWriting() async throws {
+        for sqlite in [false, true] { try await withModel(sqlite) { model, repo in
+            let seed = try XCTUnwrap(SyntheticWorkspaceSeed.taskUIRecords().first { $0.metadata.id.rawValue == "ui:task:trash" })
+            guard case let .task(task) = seed else { throw RepositoryError.missingReference }
+            let template = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(task))
+            let added = try (0..<100).map { index -> DomainRecord in
+                var json = template
+                json["id"] = .string("ui:task:bulk:\(index)"); json["title"] = .string("Bulk fixture \(index)")
+                json["parentId"] = .null; json["sortKey"] = .string(String(format: "%04d", index))
+                return .task(try JSONDecoder().decode(TaskRecord.self, from: JSONEncoder().encode(json)))
+            }
+            try await repo.cacheConfirmed(added); await model.refresh()
+            let before = try await repo.snapshot()
+            let preview = await model.prepareProjectDeletion(self.id("ui:project:trash"), trash: true)
+            XCTAssertNil(preview); XCTAssertTrue(model.errorMessage?.contains("more than 100 records") == true)
+            let after = try await repo.snapshot(); XCTAssertEqual(after, before)
+        } }
+    }
     func testDefaultSeedAndDebugFixtureFlagRemainIsolatedAndFailClosed() throws {
         XCTAssertEqual(try SyntheticWorkspaceSeed.records().count, 6)
         let args = ["Next", "--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "ui-test", "--next-v2-synthetic-ui-fixtures"]
