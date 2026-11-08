@@ -1,0 +1,13 @@
+{
+  "id": "b749efb9-03f4-4c27-84d9-0e5e98e13b73",
+  "task": "NX-023",
+  "action": "claim",
+  "actor": "HarshaMatta:native-sol-nx023-final",
+  "branch": "codex/next-v2-task-ui",
+  "next_action": "Retain complete Mac interactive regression first, then missing raw iOS/storage proof and independent review",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T21:52:55.518886Z",
+  "revision": 166
+}
