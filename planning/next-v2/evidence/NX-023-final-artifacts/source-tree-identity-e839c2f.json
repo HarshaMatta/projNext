@@ -1,0 +1,28 @@
+{
+  "e07468191eac600c69934e99bec93542f7f916fb": {
+    "Next/Next": "a1418199eb8ad302aefde45ae0faf7cf81806caa",
+    "Next/NextTests": "adc8bd9735f9a38debfd43c4ba179275d5b5bd04",
+    "Next/NextRepositoryTests": "4105715cba895f33482a4e91a96a27483067c642",
+    "Next/NextRepositoryUITests": "0761d7c9e434c6c0e4cca767e58f9d00dfdc56c6",
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "Next/Next.xcodeproj/project.pbxproj": "1af2cddf57dea73a06729146a75b209146b54b3b",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "tools/native_checks.py": "99e49c5aae251c3638a4fd5c1049785cc36619ce",
+    "tools/synthetic_runtime_checks.py": "2aa6b8b0ed8ac2759e563fa193a73b2ccd5b84f8"
+  },
+  "e839c2fa248e74128f586425bfb51162784df6d3": {
+    "Next/Next": "a1418199eb8ad302aefde45ae0faf7cf81806caa",
+    "Next/NextTests": "adc8bd9735f9a38debfd43c4ba179275d5b5bd04",
+    "Next/NextRepositoryTests": "4105715cba895f33482a4e91a96a27483067c642",
+    "Next/NextRepositoryUITests": "0761d7c9e434c6c0e4cca767e58f9d00dfdc56c6",
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "Next/Next.xcodeproj/project.pbxproj": "1af2cddf57dea73a06729146a75b209146b54b3b",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "tools/native_checks.py": "c58893a71ea362f468526eb0074d202973a7afa3",
+    "tools/synthetic_runtime_checks.py": "2aa6b8b0ed8ac2759e563fa193a73b2ccd5b84f8"
+  }
+}
