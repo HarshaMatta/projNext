@@ -73,6 +73,8 @@ def command_for(name, output):
                '-configuration', 'Debug', '-destination', destination,
                '-derivedDataPath', str(output / ('build/ios' if name == 'ios-build' else 'build/macos')),
                '-resultBundlePath', str(result), 'CODE_SIGNING_ALLOWED=NO']
+    if name != 'ios-build':
+        command += ['-parallel-testing-enabled', 'NO']
     if name == 'focused':
         command += ['-only-testing:NextTests/AppRuntimeEnvironmentTests',
                     '-only-testing:NextTests/MigrationBaselineTests']

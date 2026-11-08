@@ -1,0 +1,12 @@
+{
+  "command": [
+    "python3",
+    "-m",
+    "unittest",
+    "tools.tests.test_native_checks",
+    "-v"
+  ],
+  "exit_code": 0,
+  "timestamp": "2026-11-08T22:01:42.056631+00:00",
+  "runner_sha256": "dc2845e857c9c758271ded6d6583e0b8eacbfdcef7368c82ade09297974fd894"
+}
