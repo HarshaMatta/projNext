@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 158,
+  "revision": 159,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -160,7 +160,8 @@
     "62242286-601b-454e-a6b2-0d9c5f7ff74e",
     "9f1e180a-9067-4aaf-b52a-4eb5c3e4632b",
     "b5adc2b5-5667-47a1-a3f7-44b4df5d5776",
-    "9a8f5b2a-4d1b-4ffc-8658-aa986af8754f"
+    "9a8f5b2a-4d1b-4ffc-8658-aa986af8754f",
+    "60082a77-95ab-403b-996f-d82205a5441a"
   ],
   "tasks": {
     "NX-000": {
@@ -399,9 +400,9 @@
     "NX-023": {
       "status": "in_progress",
       "owner": "HarshaMatta:native-sol-nx023-ui",
-      "lease_until": "2026-11-08T19:17:58.814625Z",
+      "lease_until": "2026-11-08T19:18:01.466019Z",
       "branch": "codex/next-v2-task-ui",
-      "next_action": "Resume exact47f4084 receipts; awake single-case iOS replay after clamshell sleep diagnosis; no Mac retry without focus protocol",
+      "next_action": "Run one failed capture case awake on exact47 with wall/monotonic receipt; if pass continue remaining UI cases then full suite once",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/7e820af",
@@ -409,7 +410,7 @@
         "https://github.com/HarshaMatta/projNext/pull/59",
         "https://github.com/HarshaMatta/projNext/pull/59#issuecomment-6701610657"
       ],
-      "updated_at": "2026-11-08T15:17:58.814625Z",
+      "updated_at": "2026-11-08T15:18:01.466019Z",
       "reviewer": null
     },
     "NX-024": {
