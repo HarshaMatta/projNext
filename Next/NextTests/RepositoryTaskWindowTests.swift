@@ -10,6 +10,16 @@ import NextStorage
 /// verified by XCUI on iOS; in-process Mac AX traversal is not a reliable test API.
 @MainActor final class RepositoryTaskWindowTests: XCTestCase {
     private var observedModel: RepositoryWorkspaceModel?
+    private var focusReceipt: [String: Any]?
+    private let focusReceiptURL = URL(fileURLWithPath: "/private/tmp/nx023-mac-focus-ready.json")
+    private func recordFocus(_ status: String, window: NSWindow) throws {
+        guard var receipt = focusReceipt else { return }
+        receipt["status"] = status; receipt["app_active"] = NSApp.isActive; receipt["is_key_window"] = window.isKeyWindow
+        receipt["first_responder"] = window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+        receipt["updated_at"] = ISO8601DateFormatter().string(from: Date())
+        try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]).write(to: focusReceiptURL, options: .atomic)
+        focusReceipt = receipt
+    }
     private func open(existing: RepositoryWorkspaceModel? = nil, accessible: Bool = false) async throws -> (NSWindow, RepositoryWorkspaceModel) {
         let model: RepositoryWorkspaceModel
         if let existing { model = existing }
@@ -25,23 +35,46 @@ import NextStorage
         window.setContentSize(NSSize(width: 1100, height: 850))
         window.contentViewController?.view.frame = NSRect(x: 0, y: 0, width: 1100, height: 850)
         do {
-            NSApp.activate(ignoringOtherApps: true)
-            try await wait("Application activation completes before requesting key window") { NSApp.isActive }
+            let flag = ProcessInfo.processInfo.environment["NEXT_V2_MAC_INTERACTIVE_FOCUS"] ?? ""
+            guard flag.isEmpty || flag == "1" else { throw NativeReadinessFailure.failed("Invalid interactive focus flag") }
+            if flag == "1" {
+                let source = ProcessInfo.processInfo.environment["NEXT_V2_MAC_TEST_SOURCE_SHA"] ?? ""
+                guard source.range(of: "^[a-f0-9]{40}$", options: .regularExpression) != nil else { throw NativeReadinessFailure.failed("Interactive focus requires exact source SHA") }
+                let run = UUID().uuidString
+                window.title = "NX023-Owned-" + run
+                window.orderFront(nil); window.layoutIfNeeded()
+                focusReceipt = ["pid": Int(ProcessInfo.processInfo.processIdentifier),
+                    "app_url": Bundle.main.bundleURL.resolvingSymlinksInPath().path,
+                    "window_title": window.title, "window_number": window.windowNumber,
+                    "frame": ["x": Double(window.frame.minX), "y": Double(window.frame.minY), "width": Double(window.frame.width), "height": Double(window.frame.height)],
+                    "source_sha": source, "run_uuid": run,
+                    "expires_at": ISO8601DateFormatter().string(from: Date().addingTimeInterval(120))]
+                try recordFocus(NSApp.isActive ? "already_active" : "waiting_for_manual_focus", window: window)
+                print("NX023 focus readiness: \(focusReceiptURL.path) title=\(window.title) pid=\(ProcessInfo.processInfo.processIdentifier)")
+                // The coordinator may click only the inert banner in this verified owned
+                // window. No synthetic activation, callback invocation or key assertion bypass.
+                try await wait("Genuine activation of the verified test-owned window", timeout: 120) { NSApp.isActive }
+            } else {
+                NSApp.activate(ignoringOtherApps: true)
+                try await wait("Application activation completes before requesting key window") { NSApp.isActive }
+            }
             window.makeKeyAndOrderFront(nil); window.layoutIfNeeded()
             try await wait("Owned window has native key focus at usable size") {
                 guard let responder = window.firstResponder as? NSView else { return false }
                 return window.isKeyWindow && responder.window === window && window.contentView!.bounds.height >= 600
             }
+            if flag == "1" { try recordFocus("focused", window: window) }
             return (window, model)
-        } catch { close(window); throw error }
+        } catch { try? recordFocus("failed", window: window); close(window); throw error }
     }
     private func close(_ window: NSWindow) {
         if let sheet = window.attachedSheet { window.endSheet(sheet); sheet.close() }
         window.close()
+        try? recordFocus("closed", window: window)
     }
-    private func wait(_ message: String, _ condition: @escaping () -> Bool) async throws {
+    private func wait(_ message: String, timeout: TimeInterval = 12, _ condition: @escaping () -> Bool) async throws {
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
-        let result = await XCTWaiter.fulfillment(of: [expected], timeout: 12)
+        let result = await XCTWaiter.fulfillment(of: [expected], timeout: timeout)
         if result != .completed {
             let windows = NSApp.windows.map { "\($0.frame) key=\($0.isKeyWindow) responder=\(String(describing: $0.firstResponder)) sheet=\(String(describing: $0.attachedSheet))" }.joined(separator: "\n")
             let data = "\(message)\nappActive=\(NSApp.isActive) policy=\(NSApp.activationPolicy().rawValue) keyWindow=\(String(describing: NSApp.keyWindow))\n\(windows)\nrepository: \(String(describing: observedModel?.snapshot))"

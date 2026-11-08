@@ -60,9 +60,13 @@ import XCTest
         let old = field.value as? String ?? ""
         if !old.isEmpty {
             field.press(forDuration: 1.1)
-            let selectAll = app.menuItems["Select All"]
-            if selectAll.waitForExistence(timeout: 2) { selectAll.tap(); field.typeText(XCUIKeyboardKey.delete.rawValue) }
-            else { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
+            let exact = NSPredicate(format: "label == %@", "Select All")
+            let candidates = [app.buttons.matching(exact).firstMatch, app.menuItems.matching(exact).firstMatch]
+            let selectAll = candidates.first { $0.exists } ?? app.descendants(matching: .any).matching(exact).firstMatch
+            // A long press can leave the caret at the start of multiline/Unicode text.
+            // Select all through the real edit menu; never guess its caret position.
+            wait(selectAll, "exists == true AND enabled == true AND hittable == true")
+            selectAll.tap(); field.typeText(XCUIKeyboardKey.delete.rawValue)
         }
         if !text.isEmpty { field.typeText(text); wait(field, "value == %@", value: text) }
         else { wait(field, "value == nil OR value == '' OR value == %@", value: field.placeholderValue ?? "") }

@@ -80,8 +80,12 @@ def command_for(name, output):
     return command, result
 
 
-def execute_check(name, output, timeout):
+def execute_check(name, output, timeout, mac_focus_source_sha=None):
     command, bundle = command_for(name, output)
+    if mac_focus_source_sha is not None:
+        if name != 'macos-full' or not re.fullmatch(r'[a-f0-9]{40}', mac_focus_source_sha):
+            raise ValueError('Interactive focus requires macos-full and an exact source SHA')
+        command[-1:-1] = ['NEXT_V2_MAC_INTERACTIVE_FOCUS=1', 'NEXT_V2_MAC_TEST_SOURCE_SHA=' + mac_focus_source_sha]
     artifacts = output / 'artifacts'
     result = run_logged(command, artifacts / (name + '.log'), timeout)
     result['name'] = name
