@@ -20,6 +20,14 @@ import XCTest
         XCTAssertEqual(result, .completed, "Expected \(predicate) on \(element)")
     }
     private func dismissKeyboard(_ app: XCUIApplication) {
+        // A fresh disposable simulator may show the system's slide-to-type lesson.
+        // Dismiss only that observed OS introduction; never guess at app alerts.
+        let introduction = app.otherElements["UIContinuousPathIntroductionView"]
+        if introduction.exists {
+            let next = introduction.buttons["Continue"]
+            wait(next, "enabled == true AND hittable == true"); next.tap()
+            wait(introduction, "exists == false")
+        }
         guard app.keyboards.firstMatch.exists else { return }
         let done = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["task-editor-keyboard-done", "project-editor-keyboard-done"])).firstMatch
         if done.exists { wait(done, "enabled == true AND hittable == true"); done.tap(); wait(app.keyboards.firstMatch, "exists == false") }
