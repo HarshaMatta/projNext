@@ -31,11 +31,14 @@ def main():
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--ios-derived-data', type=Path, help='Optional task-owned cache outside checkout; serialize all uses')
     parser.add_argument('--macos-derived-data', type=Path, help='Optional serialized macos-hosted cache outside checkout')
+    parser.add_argument('--macos-test', action='append', default=[], help='Optional Mac class/testMethod selection, retained in report')
     parser.add_argument('--ui-test', action='append', default=[], help='Optional UI class/testMethod selection, retained in report')
     parser.add_argument('--storage-scratch-path', type=Path, help='Optional task-owned storage cache outside checkout; serialize all uses')
     parser.add_argument('--checks', nargs='+', choices=CHECKS, default=CHECKS)
     parser.add_argument('--timeout-seconds', type=int, default=1200)
     args = parser.parse_args()
+    if args.macos_test and ('macos-hosted' not in args.checks or any(not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*/test[A-Za-z0-9_]+', value) for value in args.macos_test)):
+        parser.error('--macos-test requires macos-hosted and class/testMethod names')
     if args.ui_test and ('ios-ui' not in args.checks or any(not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*/test[A-Za-z0-9_]+', value) for value in args.ui_test)):
         parser.error('--ui-test requires ios-ui and class/testMethod names')
     if platform.system() != 'Darwin' or args.timeout_seconds < 1:
@@ -57,7 +60,7 @@ def main():
     artifacts = output / 'artifacts'; artifacts.mkdir()
     report_path = artifacts / 'report.json'
     report = {'started': datetime.now(timezone.utc).isoformat(), 'selected_checks': args.checks,
-              'results': [], 'ui_tests': args.ui_test, 'macos_derived_data': str(macos_derived_data), 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
+              'results': [], 'ui_tests': args.ui_test, 'macos_tests': args.macos_test, 'macos_derived_data': str(macos_derived_data), 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
     device = None
     def recorded(command, name, timeout=None):
         result = run_logged(command, artifacts / (name + '.log'), timeout or args.timeout_seconds)
@@ -116,6 +119,9 @@ def main():
                            '-derivedDataPath', str(derived_data), '-resultBundlePath', str(bundle),
                            '-parallel-testing-enabled', 'NO', '-maximum-concurrent-test-simulator-destinations', '1',
                            '-only-testing:' + target, 'CODE_SIGNING_ALLOWED=NO', 'test']
+                if check == 'macos-hosted' and args.macos_test:
+                    command = [arg for arg in command if not arg.startswith('-only-testing:')]
+                    command[-1:-1] = ['-only-testing:NextTests/' + value for value in args.macos_test]
                 if check == 'ios-ui' and args.ui_test:
                     command = [arg for arg in command if not arg.startswith('-only-testing:')]
                     command[-1:-1] = ['-only-testing:NextRepositoryUITests/' + value for value in args.ui_test]

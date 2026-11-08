@@ -41,7 +41,7 @@ struct RepositoryWorkspaceView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                Text("Synthetic workspace · \(runID)")
+                Text("Synthetic workspace")
                     .font(.caption).accessibilityIdentifier("synthetic-workspace")
                 Picker("Workspace section", selection: $tab) {
                     Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2); Text("Import").tag(3)
@@ -151,6 +151,7 @@ struct RepositoryWorkspaceView: View {
     }
     private var outbox: some View {
         List {
+            Section("Synthetic workspace info") { Text("Run: \(runID)").font(.caption) }
             Section("Local actions") {
                 ForEach(model.snapshot?.actionGroups ?? [], id: \.group.operationId) { row in
                     DisclosureGroup("\(row.status.rawValue) · \(row.group.preview.taskCount) tasks · \(row.group.preview.sessionCount) sessions") {
