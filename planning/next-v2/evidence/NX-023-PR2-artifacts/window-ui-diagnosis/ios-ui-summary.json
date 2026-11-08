@@ -1,0 +1,46 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "E0275378-91EA-4461-96B1-C562A4E26485",
+        "deviceName": "Next-NX020-88bf2022-ca9e-4aa9-b934-1f7771ef104f",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 1,
+      "passedTests": 0,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 1,
+  "finishTime": 1794096670.091,
+  "passedTests": 0,
+  "result": "Failed",
+  "runtimeWarnings": [],
+  "skippedTests": 0,
+  "startTime": 1794096538.825,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertTrue failed",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 1,
+      "testIdentifierString": "RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject",
+      "testName": "testTaskScheduleAccessibilityAndAddInboxAndProject()"
+    }
+  ],
+  "title": "Test - NextRepository",
+  "topInsights": [],
+  "totalTestCount": 1
+}

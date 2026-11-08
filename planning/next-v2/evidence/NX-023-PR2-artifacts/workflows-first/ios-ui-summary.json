@@ -1,0 +1,124 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "540E16DF-9485-4E3B-A316-1996A255F706",
+        "deviceName": "Next-NX020-d58b0857-1d3d-4a5e-b701-e52af4c46238",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 10,
+      "passedTests": 5,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 10,
+  "finishTime": 1794098970.181,
+  "passedTests": 5,
+  "result": "Failed",
+  "runtimeWarnings": [],
+  "skippedTests": 0,
+  "startTime": 1794098239.102,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertTrue failed - Control unavailable: \"task-editor-deadline-kind\" Button",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 1,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions",
+      "testName": "testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected label CONTAINS %@ on \"action-counts\" StaticText",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 2,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testDragSiblingSubtreeIsPreviewOnlyUntilOneConfirmation()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testDragSiblingSubtreeIsPreviewOnlyUntilOneConfirmation",
+      "testName": "testDragSiblingSubtreeIsPreviewOnlyUntilOneConfirmation()"
+    },
+    {
+      "failureText": "XCTAssertTrue failed - Control unavailable: \"task-title-ui:task:move-root\" StaticText",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 3,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch",
+      "testName": "testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch()"
+    },
+    {
+      "failureText": "Failed to determine hittability of \"Move down\" Button: Activation point invalid and no suggested hit points based on element frame",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 4,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testNestedSiblingReorderPersistsAndCollapseKeepsIdentity()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testNestedSiblingReorderPersistsAndCollapseKeepsIdentity",
+      "testName": "testNestedSiblingReorderPersistsAndCollapseKeepsIdentity()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected exists == true on Button (First Match)",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 5,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testProjectDeleteMoveToInboxPreservesHierarchyAndCanCancelAfterRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testProjectDeleteMoveToInboxPreservesHierarchyAndCanCancelAfterRelaunch",
+      "testName": "testProjectDeleteMoveToInboxPreservesHierarchyAndCanCancelAfterRelaunch()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected exists == true on Button (First Match)",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 6,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testProjectDeleteTrashHasExplicitSessionEffectsAndPersists()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testProjectDeleteTrashHasExplicitSessionEffectsAndPersists",
+      "testName": "testProjectDeleteTrashHasExplicitSessionEffectsAndPersists()"
+    },
+    {
+      "failureText": "XCTAssertFalse failed",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 7,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testProjectManagementPaletteCreateAndPendingCaptureGuard()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testProjectManagementPaletteCreateAndPendingCaptureGuard",
+      "testName": "testProjectManagementPaletteCreateAndPendingCaptureGuard()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected exists == true on Button (First Match)",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 8,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch",
+      "testName": "testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected exists == true on Button (First Match)",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 9,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch",
+      "testName": "testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected label CONTAINS %@ on \"editor-error\" StaticText",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 10,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase",
+      "testName": "testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase()"
+    }
+  ],
+  "title": "Test - NextRepository",
+  "topInsights": [
+    {
+      "category": "Common Failures",
+      "impact": "40% of failures",
+      "text": "4 runs of 4 tests failed with XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected exists == true on Button (First Match)"
+    }
+  ],
+  "totalTestCount": 15
+}

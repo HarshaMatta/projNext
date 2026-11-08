@@ -1,0 +1,56 @@
+{
+  "b74fdb1bca01c4bda460339471e8634a87fb05a9": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f"
+  },
+  "4e73967b9b28ac4e64ac13848d5ea9ac12d0c7f9": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f"
+  },
+  "d164e3e97e93eee588839c1aa7667adf1338f090": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f"
+  },
+  "c599179bdf8cb82bdac678088903a71444c08e11": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f"
+  },
+  "47f40845406c03f5160a2c4db824d766ae072fe0": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "Next/Next": "86d028df1eeea8f9aca47ac3544d7677967826c7",
+    "Next/NextRepositoryTests": "8c38eb45c1814a451e73aa459ff511a9cb53afde",
+    "Next/NextRepositoryUITests": "98594ab862a75c170c2a00073b590614531cfe0a",
+    "Next/Next.xcodeproj/project.pbxproj": "1af2cddf57dea73a06729146a75b209146b54b3b"
+  },
+  "fb7ab57aeac275a41b754efd057d8a97eb8d9e40": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "Next/Next": "0b466e5288a7f1bcbbfe9b31da9affe60cf3d78c",
+    "Next/NextRepositoryTests": "4105715cba895f33482a4e91a96a27483067c642",
+    "Next/NextRepositoryUITests": "c68b256ef8b00f518fe06108b0a6276006f28db9",
+    "Next/Next.xcodeproj/project.pbxproj": "1af2cddf57dea73a06729146a75b209146b54b3b"
+  },
+  "5cba2768410adc687b37bd3b50549f32b44728dc": {
+    "Next/NextStorage": "586dbcae147b2e1b9900c83e5d7ea15cef7991e4",
+    "Next/NextStorage/Sources": "f5eb5a15a94415105f7f690997eae1b16913c753",
+    "Next/NextStorage/Tests/NextStorageTests/Fixtures": "eb9b4f0ceaf712527eaa1441d88068c58e2aadf9",
+    "planning/next-v2/contracts": "52ac1d0f3e2b77f9308aeffef6774a18c58a6e3f",
+    "Next/Next": "0b466e5288a7f1bcbbfe9b31da9affe60cf3d78c",
+    "Next/NextRepositoryTests": "4105715cba895f33482a4e91a96a27483067c642",
+    "Next/NextRepositoryUITests": "ccb86c4a81c858c6e2efd081de9f5213e2bc0f9b",
+    "Next/Next.xcodeproj/project.pbxproj": "1af2cddf57dea73a06729146a75b209146b54b3b"
+  }
+}

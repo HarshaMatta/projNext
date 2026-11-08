@@ -1,0 +1,205 @@
+{
+  "started": "2026-11-08T00:04:46.256184+00:00",
+  "selected_checks": [
+    "macos-hosted",
+    "ios-ui"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "E0275378-91EA-4461-96B1-C562A4E26485"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.927,
+      "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "E0275378-91EA-4461-96B1-C562A4E26485",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 40.288,
+      "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS",
+        "-derivedDataPath",
+        "/private/tmp/next-nx023-macos-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextTests/RepositoryTaskWindowTests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 65,
+      "timed_out": false,
+      "duration_seconds": 206.671,
+      "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted.log",
+      "name": "macos-hosted",
+      "passed": false,
+      "xcresult": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted.xcresult",
+      "passed_tests": 0,
+      "attachments_export": {
+        "command": [
+          "xcrun",
+          "xcresulttool",
+          "export",
+          "attachments",
+          "--path",
+          "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted.xcresult",
+          "--output-path",
+          "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted-screenshots"
+        ],
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_seconds": 0.083,
+        "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui-attachments.log",
+        "name": "ios-ui-attachments",
+        "passed": true
+      },
+      "screenshots": [
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted-screenshots/180EB9D3-862A-434E-B62E-B7637440F227.png",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted-screenshots/8BEABEDB-B20B-4539-8F11-18033D9A4E82.png",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted-screenshots/457B9631-1F9E-4CF5-8730-80FF381D70CB.png",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted-screenshots/365B29B0-4744-4ED5-8472-20A7334D70DF.png",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/macos-hosted-screenshots/48865F29-7C2D-49E6-A894-6ECCBCE42910.png"
+      ]
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=E0275378-91EA-4461-96B1-C562A4E26485",
+        "-derivedDataPath",
+        "/private/tmp/next-nx023-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject",
+        "test"
+      ],
+      "exit_code": 65,
+      "timed_out": false,
+      "duration_seconds": 135.23,
+      "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui.log",
+      "name": "ios-ui",
+      "passed": false,
+      "xcresult": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui.xcresult",
+      "passed_tests": 0,
+      "attachments_export": {
+        "command": [
+          "xcrun",
+          "xcresulttool",
+          "export",
+          "attachments",
+          "--path",
+          "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui.xcresult",
+          "--output-path",
+          "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui-screenshots"
+        ],
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_seconds": 0.142,
+        "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui-attachments.log",
+        "name": "ios-ui-attachments",
+        "passed": true
+      },
+      "screenshots": [
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui-screenshots/86A89DE3-6788-4A1D-8A32-37D2059CDA61.png",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui-screenshots/04DD11B9-8AC9-47D2-AF5C-58552258A9D2.png",
+        "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/ios-ui-screenshots/FE32C128-C5EC-4DE4-989D-83F3F15336E9.png"
+      ]
+    }
+  ],
+  "ui_tests": [
+    "RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject"
+  ],
+  "macos_derived_data": "/private/tmp/next-nx023-macos-derived",
+  "ios_derived_data": "/private/tmp/next-nx023-ios-derived",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/build/storage",
+  "source_sha": "4489e1c7627735ab85b400f71e7d9aeff48e6b71",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "E0275378-91EA-4461-96B1-C562A4E26485",
+    "name": "Next-NX020-88bf2022-ca9e-4aa9-b934-1f7771ef104f",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "exit_code": 1,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "E0275378-91EA-4461-96B1-C562A4E26485"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.358,
+      "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "E0275378-91EA-4461-96B1-C562A4E26485"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.202,
+      "log": "/private/tmp/next-nx023-pr2-window-ui-diagnosis/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-08T00:11:15.076699+00:00"
+}

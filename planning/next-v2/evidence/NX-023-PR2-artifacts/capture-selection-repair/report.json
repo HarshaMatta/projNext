@@ -1,0 +1,148 @@
+{
+  "started": "2026-11-08T15:38:44.702959+00:00",
+  "selected_checks": [
+    "ios-ui"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "DB9A867C-B6EF-4496-86FB-300D1BF70980"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.88,
+      "log": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "DB9A867C-B6EF-4496-86FB-300D1BF70980",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 40.322,
+      "log": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=DB9A867C-B6EF-4496-86FB-300D1BF70980",
+        "-derivedDataPath",
+        "/private/tmp/next-nx023-ios-derived",
+        "-resultBundlePath",
+        "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-only-testing:NextRepositoryUITests/RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions",
+        "test"
+      ],
+      "exit_code": 65,
+      "timed_out": false,
+      "duration_seconds": 235.321,
+      "log": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui.log",
+      "name": "ios-ui",
+      "passed": false,
+      "xcresult": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui.xcresult",
+      "passed_tests": 0,
+      "attachments_export": {
+        "command": [
+          "xcrun",
+          "xcresulttool",
+          "export",
+          "attachments",
+          "--path",
+          "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui.xcresult",
+          "--output-path",
+          "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui-screenshots"
+        ],
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_seconds": 0.205,
+        "log": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui-attachments.log",
+        "name": "ios-ui-attachments",
+        "passed": true
+      },
+      "screenshots": [
+        "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui-screenshots/A6947FD3-539D-407A-944B-D3B729EBFA66.png",
+        "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/ios-ui-screenshots/515DB818-8321-4BD0-8513-D1DE6C5DFBDD.png"
+      ]
+    }
+  ],
+  "macos_interactive_focus": false,
+  "ui_tests": [
+    "RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions"
+  ],
+  "macos_tests": [],
+  "macos_derived_data": "/private/tmp/next-nx023-pr2-capture-selection-repair/build/macos",
+  "ios_derived_data": "/private/tmp/next-nx023-ios-derived",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/next-nx023-pr2-capture-selection-repair/build/storage",
+  "source_sha": "dab999f114b6f86c88bd2ff2edde2c2f2d8d7f11",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "DB9A867C-B6EF-4496-86FB-300D1BF70980",
+    "name": "Next-NX020-00a5732c-98bd-4c03-b555-9be0e405e91a",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "exit_code": 1,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "DB9A867C-B6EF-4496-86FB-300D1BF70980"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.326,
+      "log": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "DB9A867C-B6EF-4496-86FB-300D1BF70980"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.275,
+      "log": "/private/tmp/next-nx023-pr2-capture-selection-repair/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-08T15:43:26.926063+00:00"
+}
