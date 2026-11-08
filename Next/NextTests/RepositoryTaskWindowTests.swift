@@ -11,6 +11,18 @@ import NextStorage
 @MainActor final class RepositoryTaskWindowTests: XCTestCase {
     private var observedModel: RepositoryWorkspaceModel?
     private var focusReceipt: [String: Any]?
+    private static var interactiveFocusReleased = false
+    private func focusAcknowledged(run: String, source: String) -> Bool {
+        let url = URL(fileURLWithPath: "/private/tmp/nx023-mac-focus-ack.json")
+        guard let bytes = try? Data(contentsOf: url),
+              let ack = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else { return false }
+        return ack["run_uuid"] as? String == run && ack["source_sha"] as? String == source
+            && ack["pid"] as? Int == Int(ProcessInfo.processInfo.processIdentifier)
+    }
+    private func focusTimeRemaining(since start: ContinuousClock.Instant) -> TimeInterval {
+        let elapsed = (ContinuousClock.now - start).components
+        return max(0, 180 - Double(elapsed.seconds) - Double(elapsed.attoseconds) / 1e18)
+    }
     private let focusReceiptURL = URL(fileURLWithPath: "/private/tmp/nx023-mac-focus-ready.json")
     private func recordFocus(_ status: String, window: NSWindow) throws {
         guard var receipt = focusReceipt else { return }
@@ -37,10 +49,13 @@ import NextStorage
         do {
             let flag = ProcessInfo.processInfo.environment["NEXT_V2_MAC_INTERACTIVE_FOCUS"] ?? ""
             guard flag.isEmpty || flag == "1" else { throw NativeReadinessFailure.failed("Invalid interactive focus flag") }
-            if flag == "1" {
+            var handoff: (run: String, source: String, start: ContinuousClock.Instant)?
+            if flag == "1" && !Self.interactiveFocusReleased {
                 let source = ProcessInfo.processInfo.environment["NEXT_V2_MAC_TEST_SOURCE_SHA"] ?? ""
                 guard source.range(of: "^[a-f0-9]{40}$", options: .regularExpression) != nil else { throw NativeReadinessFailure.failed("Interactive focus requires exact source SHA") }
                 let run = UUID().uuidString
+                let start = ContinuousClock.now
+                handoff = (run, source, start)
                 window.title = "NX023-Owned-" + run
                 window.orderFront(nil); window.layoutIfNeeded()
                 focusReceipt = ["pid": Int(ProcessInfo.processInfo.processIdentifier),
@@ -48,12 +63,12 @@ import NextStorage
                     "window_title": window.title, "window_number": window.windowNumber,
                     "frame": ["x": Double(window.frame.minX), "y": Double(window.frame.minY), "width": Double(window.frame.width), "height": Double(window.frame.height)],
                     "source_sha": source, "run_uuid": run,
-                    "expires_at": ISO8601DateFormatter().string(from: Date().addingTimeInterval(120))]
-                try recordFocus(NSApp.isActive ? "already_active" : "waiting_for_manual_focus", window: window)
+                    "expires_at": ISO8601DateFormatter().string(from: Date().addingTimeInterval(180))]
+                try recordFocus("waitingFocus", window: window)
                 print("NX023 focus readiness: \(focusReceiptURL.path) title=\(window.title) pid=\(ProcessInfo.processInfo.processIdentifier)")
                 // The coordinator may click only the inert banner in this verified owned
                 // window. No synthetic activation, callback invocation or key assertion bypass.
-                try await wait("Genuine activation of the verified test-owned window", timeout: 120) { NSApp.isActive }
+                try await wait("Genuine activation of the verified test-owned window", timeout: focusTimeRemaining(since: start)) { NSApp.isActive }
             } else {
                 NSApp.activate(ignoringOtherApps: true)
                 try await wait("Application activation completes before requesting key window") { NSApp.isActive }
@@ -63,14 +78,30 @@ import NextStorage
                 guard let responder = window.firstResponder as? NSView else { return false }
                 return window.isKeyWindow && responder.window === window && window.contentView!.bounds.height >= 600
             }
-            if flag == "1" { try recordFocus("focused", window: window) }
+            if let handoff {
+                try recordFocus("focused", window: window)
+                // Keep the verified process/window alive until the coordinator has
+                // completed computer-use observation and explicitly released this nonce.
+                try await wait("Coordinator releases the matching owned-window focus handoff", timeout: focusTimeRemaining(since: handoff.start)) {
+                    self.focusAcknowledged(run: handoff.run, source: handoff.source)
+                }
+                try await wait("Real focus remains after coordinator release", timeout: min(12, focusTimeRemaining(since: handoff.start))) {
+                    NSApp.isActive && window.isKeyWindow && (window.firstResponder as? NSView)?.window === window
+                }
+                Self.interactiveFocusReleased = true
+                try recordFocus("released", window: window)
+            }
             return (window, model)
-        } catch { try? recordFocus("failed", window: window); close(window); throw error }
+        } catch {
+            if focusReceipt?["window_number"] as? Int == window.windowNumber { try? recordFocus("failed", window: window) }
+            close(window); throw error
+        }
     }
     private func close(_ window: NSWindow) {
+        let recordsThisWindow = focusReceipt?["window_number"] as? Int == window.windowNumber
         if let sheet = window.attachedSheet { window.endSheet(sheet); sheet.close() }
         window.close()
-        try? recordFocus("closed", window: window)
+        if recordsThisWindow { try? recordFocus("closed", window: window) }
     }
     private func wait(_ message: String, timeout: TimeInterval = 12, _ condition: @escaping () -> Bool) async throws {
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)
