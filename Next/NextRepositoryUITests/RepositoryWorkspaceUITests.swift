@@ -24,6 +24,10 @@ import XCTest
             if element.isHittable { return }
             app.swipeDown()
         }
+        if !element.isHittable {
+            screenshot("missing-control")
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "missing-control-AX"; tree.lifetime = .keepAlways; add(tree)
+        }
         XCTAssertTrue(element.isHittable)
     }
     func testTaskScheduleAccessibilityAndAddInboxAndProject() {
@@ -44,7 +48,18 @@ import XCTest
         section("Tasks", app: app)
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI Inbox addition")
-        app.buttons["task-editor-save"].tap()
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "UI Inbox addition")
+        let save = app.buttons["task-editor-save"]
+        let actionable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [actionable], timeout: 10), .completed)
+        save.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: save)
+        let dismissal = XCTWaiter.wait(for: [dismissed], timeout: 10)
+        if dismissal != .completed {
+            screenshot("capture-save-not-dismissed")
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "capture-save-AX"; tree.lifetime = .keepAlways; add(tree)
+        }
+        XCTAssertEqual(dismissal, .completed, "Editor error: \(app.staticTexts["editor-error"].exists ? app.staticTexts["editor-error"].label : "none")")
         reveal(app.staticTexts["UI Inbox addition"], app: app)
         XCTAssertTrue(app.staticTexts["UI Inbox addition"].exists)
         app.buttons["add-task"].tap()

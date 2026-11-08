@@ -52,7 +52,7 @@ import NextDomain
                 #endif
             }
             errorMessage = nil; requiresReload = false }
-        catch { errorMessage = String(describing: error) }
+        catch { errorMessage = Self.userMessage(error) }
     }
     #if DEBUG
     static func bundledImportRoot(resumeFixture: Bool) throws -> URL {
@@ -153,7 +153,7 @@ import NextDomain
         isBusy = true; defer { isBusy = false }
         do { try await operation() }
         catch {
-            let failure = String(describing: error)
+            let failure = Self.userMessage(error)
             // A failed operation never restores an old workspace snapshot. Preserve drafts in
             // each window, and read any unrelated concurrent repository updates instead.
             if let fresh = try? await repository.snapshot() { snapshot = fresh }
@@ -321,7 +321,7 @@ extension RepositoryWorkspaceModel {
                     entityId: self.freshID("task"), action: "create_task", expectedRevision: 0, data: fields))
             }
             if success { discardEditor(draft.id); return .saved }; return .failed
-        } catch { errorMessage = String(describing: error); return .failed }
+        } catch { errorMessage = Self.userMessage(error); return .failed }
     }
     func beginProjectEditor(_ id: TaskPresentationID? = nil) -> ProjectEditorDraft? {
         let token = UUID()
@@ -371,7 +371,10 @@ extension RepositoryWorkspaceModel {
             let effects = preview.effects.map { effect -> String in
                 let entity = snapshot?.entity(effect.entityId)
                 let name: String
-                switch entity?.visibleContent { case let .task(task): name = task.title; case let .project(project): name = project.title; case .session: name = "Work session"; case nil: name = effect.entityId.rawValue }
+                switch entity?.visibleContent { case let .task(task): name = task.title; case let .project(project): name = project.title; case let .session(session):
+                    let owner: String
+                    if case let .task(task) = snapshot?.entity(session.taskId)?.visibleContent { owner = task.title } else { owner = "Task" }
+                    name = owner + " · " + Self.sessionText(session.timing); case nil: name = effect.entityId.rawValue }
                 let detail: String
                 if effect.pendingLocalDeletion { detail = "hide locally; content retained" }
                 else if let fields = effect.patch?.fields {
@@ -390,10 +393,10 @@ extension RepositoryWorkspaceModel {
                 }
                 else { detail = "retained unchanged" }
                 let kind = effect.kind == .workSession ? "Work session" : (effect.kind == .project ? "Project" : "Task")
-                return "\(name) · \(kind) · \(detail)"
+                return effect.kind == .workSession ? "\(name) · \(detail)" : "\(name) · \(kind) · \(detail)"
             }
             return TaskActionConfirmation(id: token, title: title, taskCount: preview.taskCount, projectCount: preview.projectCount, sessionCount: preview.sessionCount, effects: effects)
-        } catch { errorMessage = String(describing: error); return nil }
+        } catch { errorMessage = Self.userMessage(error); return nil }
     }
     func confirmAction(_ token: UUID) async -> Bool {
         guard let preview = actionPreviews[token], let operationID = actionIDs[token] else { return false }
@@ -412,11 +415,11 @@ extension RepositoryWorkspaceModel {
     }
     func prepareTaskDeletion(_ id: TaskPresentationID, subtree: Bool) async -> TaskActionConfirmation? {
         do { return await prepareAction(.deleteTask(taskId: try DomainID(id.rawValue), includeSubtasks: subtree)) }
-        catch { errorMessage = String(describing: error); return nil }
+        catch { errorMessage = Self.userMessage(error); return nil }
     }
     func prepareProjectDeletion(_ id: TaskPresentationID, trash: Bool) async -> TaskActionConfirmation? {
         do { return await prepareAction(.deleteProject(projectId: try DomainID(id.rawValue), disposition: trash ? .trashTasks : .moveToInbox)) }
-        catch { errorMessage = String(describing: error); return nil }
+        catch { errorMessage = Self.userMessage(error); return nil }
     }
     func prepareReorder(_ id: TaskPresentationID, offset: Int) async -> TaskActionConfirmation? {
         guard let task = tasks.first(where: { $0.id.rawValue == id.rawValue }) else { return nil }
@@ -439,7 +442,15 @@ extension RepositoryWorkspaceModel {
         return await prepareAction(.moveSubtree(taskId: task.id, projectId: projectID, parentId: nil, orderedSiblingIds: siblings))
     }
     func togglePresented(_ id: TaskPresentationID) async {
-        do { _ = await toggle(try DomainID(id.rawValue)) } catch { errorMessage = String(describing: error) }
+        do { _ = await toggle(try DomainID(id.rawValue)) } catch { errorMessage = Self.userMessage(error) }
+    }
+    static func userMessage(_ error: Error) -> String {
+        switch error as? RepositoryError {
+        case .revisionConflict: return "This record changed while the editor was open. Your draft is preserved; review current data before reopening to save."
+        case .pendingMutationRequiresReconciliation: return "Editing is unavailable while related changes await reconciliation. Your draft is preserved; inspect the editor and Local actions."
+        case .entityDeleted: return "This record is no longer available for editing. Your draft is preserved."
+        default: return String(describing: error)
+        }
     }
     static func pendingExplanation(_ state: OutboxState) -> String {
         switch state {

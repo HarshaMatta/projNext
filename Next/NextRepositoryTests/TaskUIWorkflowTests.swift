@@ -77,7 +77,7 @@ import NextStorage
             draft.values.title = "My unsaved draft"
             try await repo.cacheConfirmed([self.higher("ui:task:edit", title: "Fresh remote base")]); await model.refresh()
             self.failed(await model.saveTaskEditor(draft))
-            XCTAssertEqual(draft.values.title, "My unsaved draft"); XCTAssertTrue(model.errorMessage?.contains("revisionConflict") == true)
+            XCTAssertEqual(draft.values.title, "My unsaved draft"); XCTAssertTrue(model.errorMessage?.contains("changed while the editor was open") == true)
             XCTAssertEqual(model.tasks.first { $0.id.rawValue == "ui:task:edit" }?.content.title, "Fresh remote base")
             XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
         } }

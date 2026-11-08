@@ -168,7 +168,7 @@ struct TaskEditorSheet: View {
                 if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) } } }
                 if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }
-                Text("Changes stay pending until synchronization. Clearing a field explicitly removes its value.").font(.caption)
+                Text("Changes stay pending until synchronization. Clear optional values to remove them. Empty descriptions and lists stay empty.").font(.caption)
             }.formStyle(.grouped)
             .navigationTitle(draft.taskID == nil ? "Add task" : "Edit task")
             .toolbar {

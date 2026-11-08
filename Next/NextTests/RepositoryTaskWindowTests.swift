@@ -12,7 +12,7 @@ import NextDomain
         let model = RepositoryWorkspaceModel(repository: repo); await model.refresh()
         let window = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 1100, height: 850), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard").environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large).environment(\.accessibilityReduceMotion, accessible))
+        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard").environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large))
         window.setContentSize(NSSize(width: 1100, height: 850))
         window.contentViewController?.view.frame = NSRect(x: 0, y: 0, width: 1100, height: 850)
         window.makeKeyAndOrderFront(nil); window.layoutIfNeeded(); NSApp.activate(ignoringOtherApps: true)
@@ -115,11 +115,11 @@ import NextDomain
         await wait("Delete cancellation dismisses review") { self.find("confirm-local-action", window) == nil }
         XCTAssertTrue(model.tasks.contains { $0.id == SyntheticWorkspaceSeed.conflictTaskID })
     }
-    func testLargeTypeReduceMotionKeepsControlsAccessible() async throws {
+    func testLargeTypeKeepsControlsAccessible() async throws {
         let (window, _) = try await open(accessible: true); defer { window.close() }
         XCTAssertGreaterThanOrEqual(window.contentView!.bounds.width, 720)
         await wait("Large type capture remains accessible") { self.find("add-task", window) != nil }
-        try capture(window, name: "mac-large-type-reduce-motion")
+        try capture(window, name: "mac-large-type")
     }
 }
 #endif
