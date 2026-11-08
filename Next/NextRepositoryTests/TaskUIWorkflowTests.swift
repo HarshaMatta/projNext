@@ -220,6 +220,39 @@ import NextStorage
             XCTAssertFalse(model.canDragTask(self.id("ui:task:move-root")))
         } }
     }
+    func testPreviewDisplayRejectsChangedDescendantAndKeepsEditorDraft() async throws {
+        for sqlite in [false, true] { try await withModel(sqlite) { _, repo in
+            let fault = UIFaultRepository(base: repo, mode: "preview-change", failureRecord: try self.higher("ui:task:move-child", title: "Changed during preview"))
+            let model = RepositoryWorkspaceModel(repository: fault); await model.refresh()
+            var draft = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:move-root")))
+            draft.values.title = "Retained move draft"; draft.values.projectID = "ui:project:target"
+            self.failed(await model.saveTaskEditor(draft))
+            XCTAssertEqual(draft.values.title, "Retained move draft")
+            XCTAssertEqual(model.tasks.first { $0.id.rawValue == "ui:task:move-child" }?.content.title, "Changed during preview")
+            XCTAssertNotNil(model.errorMessage); XCTAssertTrue(model.snapshot?.actionGroups.isEmpty == true)
+            XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
+        } }
+    }
+    func testPreviewReadSharesCommandGateAndPublishesVerifiedFreshNames() async throws {
+        for sqlite in [false, true] { try await withModel(sqlite) { _, repo in
+            let gate = UIFaultRepository(base: repo, mode: "preview-hold")
+            let model = RepositoryWorkspaceModel(repository: gate); await model.refresh()
+            let preparing = Task { await model.prepareTaskDeletion(self.id("ui:task:delete-root"), subtree: false) }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+            while !(await gate.started), ContinuousClock.now < deadline { await Task.yield() }
+            let started = await gate.started; XCTAssertTrue(started)
+            self.expectFalse(await model.add(title: "Blocked concurrent command", description: "", projectID: nil))
+            try await repo.cacheConfirmed([self.higher("ui:task:completion", title: "Unrelated newer base")])
+            await model.refresh(); await gate.resume()
+            let preview = try self.unwrap(await preparing.value)
+            XCTAssertTrue(preview.effects.contains { $0.contains("Delete candidate") })
+            XCTAssertEqual(model.tasks.first { $0.id.rawValue == "ui:task:completion" }?.content.title, "Unrelated newer base")
+            XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
+            self.expectTrue(await model.add(title: "Later command", description: "", projectID: nil))
+            XCTAssertTrue(model.tasks.contains { $0.content.title == "Later command" })
+            model.discardAction(preview.id)
+        } }
+    }
     func testDefaultSeedAndDebugFixtureFlagRemainIsolatedAndFailClosed() throws {
         XCTAssertEqual(try SyntheticWorkspaceSeed.records().count, 6)
         let args = ["Next", "--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", "ui-test", "--next-v2-synthetic-ui-fixtures"]
@@ -260,7 +293,15 @@ private actor UIFaultRepository: TaskUIActionRepository {
         if mode == "refresh-failure" { failNextRead = true }; return item
     }
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
-    func preview(_ action: TaskUIAction) async throws -> TaskUIActionPreview { try await base.preview(action) }
+    func preview(_ action: TaskUIAction) async throws -> TaskUIActionPreview {
+        let result = try await base.preview(action)
+        if mode == "preview-change" && !started {
+            started = true
+            if let failureRecord { try await base.cacheConfirmed([failureRecord]) }
+        }
+        if mode == "preview-hold" && !started { await withCheckedContinuation { continuation = $0; started = true } }
+        return result
+    }
     func commit(_ preview: TaskUIActionPreview, operationId: LocalTaskOperationID) async throws -> TaskUIActionJournal {
         try await beforeWrite(); let item = try await base.commit(preview, operationId: operationId)
         if mode == "refresh-failure" { failNextRead = true }; return item

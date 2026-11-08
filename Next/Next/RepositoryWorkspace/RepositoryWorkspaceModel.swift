@@ -363,6 +363,13 @@ extension RepositoryWorkspaceModel {
             guard let repo = repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
             let preview = try await repo.preview(action)
             if let opening { guard preview.guards.contains(opening) else { throw RepositoryError.revisionConflict } }
+            // Format the proposal from a fresh base whose affected membership and versions
+            // still match the immutable preview. The shared command gate spans both reads;
+            // no later model write can be replaced by this suspended preparation.
+            let fresh = try await repo.snapshot()
+            let verified = try await repo.preview(action)
+            guard verified == preview else { throw RepositoryError.revisionConflict }
+            snapshot = fresh
             let token = UUID(); actionPreviews[token] = preview; actionIDs[token] = LocalTaskOperationID(try freshID("action")); actionEditors[token] = editor
             errorMessage = nil
             let title: String
@@ -396,7 +403,11 @@ extension RepositoryWorkspaceModel {
                 return effect.kind == .workSession ? "\(name) · \(detail)" : "\(name) · \(kind) · \(detail)"
             }
             return TaskActionConfirmation(id: token, title: title, taskCount: preview.taskCount, projectCount: preview.projectCount, sessionCount: preview.sessionCount, effects: effects)
-        } catch { errorMessage = Self.userMessage(error); return nil }
+        } catch {
+            let failure = Self.userMessage(error)
+            if let fresh = try? await repository.snapshot() { snapshot = fresh }
+            errorMessage = failure; return nil
+        }
     }
     func confirmAction(_ token: UUID) async -> Bool {
         guard let preview = actionPreviews[token], let operationID = actionIDs[token] else { return false }

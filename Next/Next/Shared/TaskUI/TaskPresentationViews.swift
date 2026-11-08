@@ -145,7 +145,7 @@ struct TaskEditorSheet: View {
                         ForEach(parents(draft)) { Text($0.title).tag($0.id).disabled(!$0.enabled) }
                     }.disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID).accessibilityIdentifier("task-editor-parent")
                     if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
-                }.disabled(draft.readOnlyReason != nil)
+                }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Deadline · independent of work sessions") {
                     Picker("Deadline kind", selection: $draft.values.deadlineKind) {
                         Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
@@ -154,7 +154,7 @@ struct TaskEditorSheet: View {
                         TextField("Deadline", text: $draft.values.deadline).literalTaskInput().accessibilityIdentifier("task-editor-deadline")
                         Text(draft.values.deadlineKind == "date" ? "Use YYYY-MM-DD. No time zone is inferred." : "Use an ISO instant ending in Z or an explicit offset.").font(.caption).fixedSize(horizontal: false, vertical: true)
                     }
-                }.disabled(draft.readOnlyReason != nil)
+                }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Details") {
                     Picker("Priority", selection: $draft.values.priority) {
                         Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
@@ -162,7 +162,7 @@ struct TaskEditorSheet: View {
                     TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).accessibilityIdentifier("task-editor-effort")
                     TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
                     TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
-                }.disabled(draft.readOnlyReason != nil)
+                }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
                 if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) } } }
@@ -211,7 +211,7 @@ struct ProjectEditorSheet: View {
                         Text("None").tag("")
                         ForEach(ProjectPalette.allCases.filter { $0 != .none }, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
                     }.accessibilityIdentifier("project-editor-palette")
-                }.disabled(draft.readOnlyReason != nil)
+                }.disabled(busy || draft.readOnlyReason != nil)
                 if let id = draft.projectID {
                     Section("Delete project · explicit disposition") {
                         Button("Move tasks to Inbox…", role: .destructive) { Task { review = await delete(id, false) } }.accessibilityIdentifier("project-delete-inbox")
