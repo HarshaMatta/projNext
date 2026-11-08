@@ -80,8 +80,18 @@ def command_for(name, output):
     return command, result
 
 
-def execute_check(name, output, timeout, mac_focus_source_sha=None):
+def execute_check(name, output, timeout, mac_focus_source_sha=None, exclude_owned_window_tests=False):
     command, bundle = command_for(name, output)
+    excluded_tests = []
+    if exclude_owned_window_tests:
+        if name != 'macos-full' or mac_focus_source_sha is not None:
+            raise ValueError('Owned-window exclusion is only available for macos-full without interactive focus')
+        test_source = (ROOT / 'Next/NextTests/RepositoryTaskWindowTests.swift').read_text()
+        excluded_tests = ['NextTests/RepositoryTaskWindowTests/' + value
+                          for value in re.findall(r'^    func (test[A-Za-z0-9_]+)\(', test_source, re.MULTILINE)]
+        if len(excluded_tests) != 5:
+            raise ValueError('Review the explicit owned-window exclusion list; expected exactly five cases')
+        command[-1:-1] = ['-skip-testing:NextTests/RepositoryTaskWindowTests']
     if mac_focus_source_sha is not None:
         if name != 'macos-full' or not re.fullmatch(r'[a-f0-9]{40}', mac_focus_source_sha):
             raise ValueError('Interactive focus requires macos-full and an exact source SHA')
@@ -89,6 +99,11 @@ def execute_check(name, output, timeout, mac_focus_source_sha=None):
     artifacts = output / 'artifacts'
     result = run_logged(command, artifacts / (name + '.log'), timeout)
     result['name'] = name
+    if excluded_tests:
+        result['excluded_tests'] = excluded_tests
+        result['excluded_test_count'] = len(excluded_tests)
+        result['full_mac_gate_satisfied'] = False
+        result['scope'] = 'Mac regression excluding foreground-dependent owned-window cases; not a complete Mac suite'
     if bundle is not None:
         result['xcresult'] = str(bundle)
         if bundle.exists():

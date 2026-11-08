@@ -137,8 +137,14 @@ struct TaskEditorSheet: View {
         NavigationStack {
             Form {
                 Section("Task") {
-                    TextField("Title", text: $draft.values.title).focused($focusedInput, equals: .title).accessibilityIdentifier("task-editor-title")
-                    TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
+                    HStack(alignment: .top) {
+                        TextField("Title", text: $draft.values.title).focused($focusedInput, equals: .title).accessibilityIdentifier("task-editor-title")
+                        EditorFieldClearButton(label: "Clear title", identifier: "task-editor-clear-title", empty: draft.values.title.isEmpty) { draft.values.title = "" }
+                    }
+                    HStack(alignment: .top) {
+                        TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
+                        EditorFieldClearButton(label: "Clear Markdown description", identifier: "task-editor-clear-description", empty: draft.values.description.isEmpty) { draft.values.description = "" }
+                    }
                     TaskChoiceMenu(title: "Project", selection: $draft.values.projectID, choices: projects, identifier: "task-editor-project")
                     TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
                         .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
@@ -157,9 +163,18 @@ struct TaskEditorSheet: View {
                     Picker("Priority", selection: $draft.values.priority) {
                         Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
                     }.accessibilityIdentifier("task-editor-priority")
-                    TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
-                    TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
-                    TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
+                    HStack(alignment: .top) {
+                        TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
+                        EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimateSeconds.isEmpty) { draft.values.estimateSeconds = "" }
+                    }
+                    HStack(alignment: .top) {
+                        TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
+                        EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }
+                    }
+                    HStack(alignment: .top) {
+                        TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
+                        EditorFieldClearButton(label: "Clear links", identifier: "task-editor-clear-links", empty: draft.values.links.isEmpty) { draft.values.links = "" }
+                    }
                 }.disabled(busy || draft.readOnlyReason != nil)
                 Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
@@ -191,6 +206,19 @@ struct TaskEditorSheet: View {
                 let success = await confirm(value.id); if success { dismiss() }; return success
             }, cancel: { discardReview(value.id) })
         }
+    }
+}
+
+/// Explicit clearing is useful for multiline/Unicode input and accessible without
+/// text-selection gestures. The containing form applies busy/read-only eligibility.
+private struct EditorFieldClearButton: View {
+    let label: String, identifier: String
+    let empty: Bool
+    let clear: () -> Void
+    var body: some View {
+        Button(action: clear) { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44).contentShape(Rectangle()) }
+            .buttonStyle(.plain).foregroundStyle(.secondary).disabled(empty)
+            .accessibilityLabel(label).accessibilityIdentifier(identifier)
     }
 }
 
@@ -228,8 +256,14 @@ struct ProjectEditorSheet: View {
         NavigationStack {
             Form {
                 Section("Project") {
-                    TextField("Project title", text: $draft.title).focused($focusedInput, equals: .title).accessibilityIdentifier("project-editor-title")
-                    TextField("Project notes · Markdown", text: $draft.notes, axis: .vertical).focused($focusedInput, equals: .notes).lineLimit(3...8).accessibilityIdentifier("project-editor-notes")
+                    HStack(alignment: .top) {
+                        TextField("Project title", text: $draft.title).focused($focusedInput, equals: .title).accessibilityIdentifier("project-editor-title")
+                        EditorFieldClearButton(label: "Clear project title", identifier: "project-editor-clear-title", empty: draft.title.isEmpty) { draft.title = "" }
+                    }
+                    HStack(alignment: .top) {
+                        TextField("Project notes · Markdown", text: $draft.notes, axis: .vertical).focused($focusedInput, equals: .notes).lineLimit(3...8).accessibilityIdentifier("project-editor-notes")
+                        EditorFieldClearButton(label: "Clear project notes", identifier: "project-editor-clear-notes", empty: draft.notes.isEmpty) { draft.notes = "" }
+                    }
                     Picker("Palette", selection: $draft.palette) {
                         Text("None").tag("")
                         ForEach(ProjectPalette.allCases.filter { $0 != .none }, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }

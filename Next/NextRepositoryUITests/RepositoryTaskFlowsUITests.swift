@@ -56,20 +56,18 @@ import XCTest
         app.descendants(matching: .any).matching(identifier: "task-title-" + id).firstMatch
     }
     private func replace(_ field: XCUIElement, _ text: String, app: XCUIApplication) {
-        reveal(field, app: app); field.tap()
-        let old = field.value as? String ?? ""
-        if !old.isEmpty {
-            field.press(forDuration: 1.1)
-            let exact = NSPredicate(format: "label == %@", "Select All")
-            let candidates = [app.buttons.matching(exact).firstMatch, app.menuItems.matching(exact).firstMatch]
-            let selectAll = candidates.first { $0.exists } ?? app.descendants(matching: .any).matching(exact).firstMatch
-            // A long press can leave the caret at the start of multiline/Unicode text.
-            // Select all through the real edit menu; never guess its caret position.
-            wait(selectAll, "exists == true AND enabled == true AND hittable == true")
-            selectAll.tap(); field.typeText(XCUIKeyboardKey.delete.rawValue)
+        let controls = ["task-editor-title": "task-editor-clear-title", "task-editor-description": "task-editor-clear-description",
+                        "task-editor-effort": "task-editor-clear-effort", "task-editor-tags": "task-editor-clear-tags", "task-editor-links": "task-editor-clear-links",
+                        "project-editor-title": "project-editor-clear-title", "project-editor-notes": "project-editor-clear-notes"]
+        guard let identifier = controls[field.identifier] else { XCTFail("Missing explicit clear control for \(field.identifier)"); return }
+        let clear = app.buttons[identifier]; reveal(clear, app: app)
+        if clear.isEnabled { tap(clear, app: app) }
+        wait(field, "value == nil OR value == '' OR value == %@", value: field.placeholderValue ?? "")
+        if field.identifier == "task-editor-title" { wait(app.buttons["task-editor-save"], "enabled == false") }
+        if field.identifier == "project-editor-title" { wait(app.buttons["project-editor-save"], "enabled == false") }
+        if !text.isEmpty {
+            reveal(field, app: app); field.tap(); field.typeText(text); wait(field, "value == %@", value: text)
         }
-        if !text.isEmpty { field.typeText(text); wait(field, "value == %@", value: text) }
-        else { wait(field, "value == nil OR value == '' OR value == %@", value: field.placeholderValue ?? "") }
     }
     private func screenshot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
     private func saveTask(_ app: XCUIApplication, structural: Bool = false) {

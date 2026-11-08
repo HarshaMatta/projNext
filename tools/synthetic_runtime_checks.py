@@ -31,6 +31,7 @@ def main():
     parser.add_argument('--output-dir', type=Path)
     parser.add_argument('--ios-derived-data', type=Path, help='Optional task-owned cache outside checkout; serialize all uses')
     parser.add_argument('--macos-derived-data', type=Path, help='Optional serialized macos-hosted cache outside checkout')
+    parser.add_argument('--macos-exclude-owned-window-tests', action='store_true', help='Explicitly exclude only RepositoryTaskWindowTests from macos-full; retain excluded IDs and incomplete Mac gate')
     parser.add_argument('--macos-interactive-focus', action='store_true', help='Opt-in bounded manual activation of a verified test-owned Mac window; record handshake')
     parser.add_argument('--macos-test', action='append', default=[], help='Optional Mac class/testMethod selection, retained in report')
     parser.add_argument('--ui-test', action='append', default=[], help='Optional UI class/testMethod selection, retained in report')
@@ -44,6 +45,8 @@ def main():
         parser.error('--ui-test requires ios-ui and class/testMethod names')
     if args.macos_interactive_focus and not any(value in args.checks for value in ['macos-hosted', 'macos-full']):
         parser.error('--macos-interactive-focus requires a Mac hosted/full check')
+    if args.macos_exclude_owned_window_tests and ('macos-full' not in args.checks or 'macos-hosted' in args.checks or args.macos_interactive_focus):
+        parser.error('--macos-exclude-owned-window-tests requires macos-full without interactive focus')
     if platform.system() != 'Darwin' or args.timeout_seconds < 1:
         parser.error('Requires macOS and a positive timeout')
     output = args.output_dir.expanduser().resolve() if args.output_dir else Path(tempfile.mkdtemp(prefix='next-nx020-runtime-'))
@@ -63,7 +66,7 @@ def main():
     artifacts = output / 'artifacts'; artifacts.mkdir()
     report_path = artifacts / 'report.json'
     report = {'started': datetime.now(timezone.utc).isoformat(), 'selected_checks': args.checks,
-              'results': [], 'macos_interactive_focus': args.macos_interactive_focus, 'ui_tests': args.ui_test, 'macos_tests': args.macos_test, 'macos_derived_data': str(macos_derived_data), 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
+              'results': [], 'macos_exclude_owned_window_tests': args.macos_exclude_owned_window_tests, 'macos_interactive_focus': args.macos_interactive_focus, 'ui_tests': args.ui_test, 'macos_tests': args.macos_test, 'macos_derived_data': str(macos_derived_data), 'ios_derived_data': str(ios_derived_data), 'scope': 'Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.', 'storage_scratch_path': str(storage_scratch_path)}
     device = None
     def recorded(command, name, timeout=None):
         result = run_logged(command, artifacts / (name + '.log'), timeout or args.timeout_seconds)
@@ -97,7 +100,8 @@ def main():
             print('Running ' + check, flush=True)
             if check in ['core', 'macos-full', 'ios-build']:
                 result = execute_check(check, output, args.timeout_seconds,
-                    mac_focus_source_sha=report['source_sha'] if check == 'macos-full' and args.macos_interactive_focus else None)
+                    mac_focus_source_sha=report['source_sha'] if check == 'macos-full' and args.macos_interactive_focus else None,
+                    exclude_owned_window_tests=check == 'macos-full' and args.macos_exclude_owned_window_tests)
             elif check == 'ios-test-build':
                 bundle = artifacts / (check + '.xcresult')
                 command = ['xcodebuild', '-project', str(ROOT / 'Next/Next.xcodeproj'), '-scheme', 'NextRepository',
