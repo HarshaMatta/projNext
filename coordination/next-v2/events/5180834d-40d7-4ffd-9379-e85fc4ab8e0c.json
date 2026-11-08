@@ -1,0 +1,13 @@
+{
+  "id": "5180834d-40d7-4ffd-9379-e85fc4ab8e0c",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Read model and iOS UI results; diagnose focused failures, retain Mac activation blocker and finish exact-source evidence",
+  "note": "PR2 d164e3e committed preview consistency race regressions and busy editor safeguards. Focused Mac c10a298 readiness failed: appActive false/keyWindow nil; preserved raw receipts, awaiting PM diagnosis without repeat. iOS hosted/full UI workflow runner active. Actual model unknown; requested Sol/high.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T00:35:27.827154Z",
+  "revision": 154
+}
