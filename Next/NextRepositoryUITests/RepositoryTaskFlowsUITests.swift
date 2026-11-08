@@ -1,0 +1,329 @@
+import XCTest
+
+@MainActor final class RepositoryTaskFlowsUITests: XCTestCase {
+    private var currentApp: XCUIApplication?
+    override func setUpWithError() throws { continueAfterFailure = false }
+    private func launch(_ run: String, reset: Bool, failure: Bool = false, uiFixtures: Bool = true) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--next-v2-synthetic-workspace", "--next-v2-synthetic-run-id", run]
+        if uiFixtures { app.launchArguments.append("--next-v2-synthetic-ui-fixtures") }
+        if reset { app.launchArguments.append("--next-v2-synthetic-reset") }
+        if failure { app.launchArguments.append("--next-v2-synthetic-fail-next-write") }
+        app.launch(); currentApp = app; XCTAssertTrue(app.staticTexts["synthetic-workspace"].waitForExistence(timeout: 20)); return app
+    }
+    private func wait(_ element: XCUIElement, _ predicate: String, value: Any? = nil, timeout: TimeInterval = 15) {
+        let p = value.map { NSPredicate(format: predicate, argumentArray: [$0]) } ?? NSPredicate(format: predicate)
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: p, object: element)], timeout: timeout)
+        if result != .completed {
+            screenshot("failed-observable-wait")
+            if let app = currentApp { let a = XCTAttachment(string: app.debugDescription); a.name = "failed-wait-AX"; a.lifetime = .keepAlways; add(a) }
+        }
+        XCTAssertEqual(result, .completed, "Expected \(predicate) on \(element)")
+    }
+    private func dismissKeyboard(_ app: XCUIApplication) {
+        // A fresh disposable simulator may show the system's slide-to-type lesson.
+        // Dismiss only that observed OS introduction; never guess at app alerts.
+        let introduction = app.otherElements["UIContinuousPathIntroductionView"]
+        if introduction.exists {
+            let next = introduction.buttons["Continue"]
+            wait(next, "enabled == true AND hittable == true"); next.tap()
+            wait(introduction, "exists == false")
+        }
+        guard app.keyboards.firstMatch.exists else { return }
+        let done = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["task-editor-keyboard-done", "project-editor-keyboard-done"])).firstMatch
+        if done.exists { wait(done, "enabled == true AND hittable == true"); done.tap(); wait(app.keyboards.firstMatch, "exists == false") }
+    }
+    private func scroll(_ app: XCUIApplication, up: Bool) {
+        let form = app.collectionViews.matching(NSPredicate(format: "identifier IN %@", ["task-editor-form", "project-editor-form"])).firstMatch
+        let list = app.scrollViews["task-list"]
+        let surface = form.exists ? form : (list.exists ? list : app.collectionViews.firstMatch)
+        let top = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        let bottom = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        (up ? bottom : top).press(forDuration: 0.05, thenDragTo: up ? top : bottom)
+    }
+    private func reveal(_ element: XCUIElement, app: XCUIApplication, preferTop: Bool = false) {
+        dismissKeyboard(app)
+        for up in (preferTop ? [false, true] : [true, false]) { for _ in 0..<18 { if element.exists && element.isHittable { return }; scroll(app, up: up) } }
+        screenshot("failed-reveal")
+        let a = XCTAttachment(string: app.debugDescription); a.name = "failed-reveal-AX"; a.lifetime = .keepAlways; add(a)
+        XCTAssertTrue(element.isHittable, "Control unavailable: \(element)")
+    }
+    private func tap(_ element: XCUIElement, app: XCUIApplication, scroll: Bool = false) {
+        dismissKeyboard(app)
+        if scroll { reveal(element, app: app) }
+        wait(element, "exists == true AND enabled == true AND hittable == true"); element.tap()
+    }
+    private func title(_ id: String, app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "task-title-" + id).firstMatch
+    }
+    private func replace(_ field: XCUIElement, _ text: String, app: XCUIApplication) {
+        let controls = ["task-editor-title": "task-editor-clear-title", "task-editor-description": "task-editor-clear-description",
+                        "task-editor-effort": "task-editor-clear-effort", "task-editor-tags": "task-editor-clear-tags", "task-editor-links": "task-editor-clear-links",
+                        "project-editor-title": "project-editor-clear-title", "project-editor-notes": "project-editor-clear-notes"]
+        guard let identifier = controls[field.identifier] else { XCTFail("Missing explicit clear control for \(field.identifier)"); return }
+        let clear = app.buttons[identifier]; reveal(clear, app: app)
+        if clear.isEnabled { tap(clear, app: app) }
+        wait(field, "value == nil OR value == '' OR value == %@", value: field.placeholderValue ?? "")
+        if field.identifier == "task-editor-title" { wait(app.buttons["task-editor-save"], "enabled == false") }
+        if field.identifier == "project-editor-title" { wait(app.buttons["project-editor-save"], "enabled == false") }
+        if !text.isEmpty {
+            reveal(field, app: app); field.tap(); field.typeText(text); wait(field, "value == %@", value: text)
+        }
+    }
+    private func screenshot(_ name: String) { let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a) }
+    private func saveTask(_ app: XCUIApplication, structural: Bool = false) {
+        tap(app.buttons["task-editor-save"], app: app)
+        if structural { wait(app.buttons["confirm-local-action"], "exists == true") }
+        else { wait(app.textFields["task-editor-title"], "exists == false") }
+    }
+    private func saveProject(_ app: XCUIApplication) { tap(app.buttons["project-editor-save"], app: app); wait(app.textFields["project-editor-title"], "exists == false") }
+    private func section(_ name: String, app: XCUIApplication) { tap(app.segmentedControls.buttons[name], app: app) }
+    private func confirm(_ app: XCUIApplication) { tap(app.buttons["confirm-local-action"], app: app); wait(app.buttons["confirm-local-action"], "exists == false") }
+    private func inspectAndCancel(_ app: XCUIApplication) {
+        section("Outbox", app: app)
+        let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "pending_local")).firstMatch
+        reveal(group, app: app)
+        let groupID = group.identifier
+        tap(group, app: app)
+        let cancel = app.buttons["cancel-" + groupID]
+        tap(cancel, app: app, scroll: true); wait(cancel, "enabled == false")
+        let status = app.descendants(matching: .any).matching(identifier: groupID).firstMatch
+        reveal(status, app: app); wait(status, "label CONTAINS %@", value: "cancelled")
+        section("Tasks", app: app)
+    }
+    private func action(_ id: String, _ label: String, app: XCUIApplication) {
+        tap(app.buttons["task-actions-" + id], app: app, scroll: true); tap(app.buttons[label], app: app)
+    }
+    func testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        tap(app.buttons["edit-ui:task:move-root"], app: app, scroll: true)
+        replace(app.textFields["task-editor-title"], "Moved outline", app: app)
+        tap(app.buttons["task-editor-project"], app: app); tap(app.buttons["Design desk"], app: app)
+        saveTask(app, structural: true)
+        XCTAssertTrue(app.staticTexts["action-counts"].waitForExistence(timeout: 15)); screenshot("ui-move-preview")
+        confirm(app)
+        reveal(title("ui:task:move-grand", app: app), app: app)
+        XCTAssertEqual(app.staticTexts["task-project-ui:task:move-grand"].label, "Design desk")
+        XCTAssertEqual(title("ui:task:move-root", app: app).label, "Moved outline")
+        screenshot("ui-moved-hierarchy")
+        app.terminate(); app = launch(run, reset: false)
+        reveal(title("ui:task:move-root", app: app), app: app)
+        XCTAssertEqual(title("ui:task:move-root", app: app).label, "Moved outline")
+        inspectAndCancel(app)
+        reveal(title("ui:task:move-root", app: app), app: app)
+        XCTAssertEqual(title("ui:task:move-root", app: app).label, "Outline release")
+        XCTAssertEqual(app.staticTexts["task-project-ui:task:move-grand"].label, "Move studio")
+        screenshot("ui-move-cancelled-fresh-base"); app.terminate()
+    }
+    func testNestedSiblingReorderPersistsAndCollapseKeepsIdentity() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        action("ui:task:move-child", "Move down", app: app)
+        wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "2 tasks")
+        screenshot("ui-nested-reorder-preview"); confirm(app)
+        let peer = title("ui:task:move-child-peer", app: app), child = title("ui:task:move-child", app: app)
+        reveal(child, app: app); XCTAssertLessThan(peer.frame.minY, child.frame.minY)
+        tap(app.buttons["expand-ui:task:move-root"], app: app, scroll: true); wait(child, "exists == false")
+        tap(app.buttons["expand-ui:task:move-root"], app: app); reveal(child, app: app)
+        XCTAssertLessThan(peer.frame.minY, child.frame.minY); screenshot("ui-nested-reordered")
+        app.terminate(); app = launch(run, reset: false)
+        reveal(title("ui:task:move-child", app: app), app: app)
+        XCTAssertLessThan(title("ui:task:move-child-peer", app: app).frame.minY, title("ui:task:move-child", app: app).frame.minY)
+        inspectAndCancel(app); app.terminate()
+    }
+    func testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        action("ui:task:delete-root", "Delete task only…", app: app)
+        wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "1 session"); screenshot("ui-selected-delete-preview"); confirm(app)
+        XCTAssertFalse(title("ui:task:delete-root", app: app).exists)
+        reveal(title("ui:task:delete-child", app: app), app: app); screenshot("ui-promoted-child")
+        section("Schedule", app: app)
+        XCTAssertFalse(app.staticTexts["session-ui:session:delete-root"].exists)
+        reveal(app.staticTexts["session-ui:session:delete-child"], app: app); XCTAssertTrue(app.staticTexts["session-ui:session:delete-child"].exists)
+        app.terminate(); app = launch(run, reset: false)
+        reveal(title("ui:task:delete-child", app: app), app: app)
+        XCTAssertFalse(title("ui:task:delete-root", app: app).exists)
+        inspectAndCancel(app); reveal(title("ui:task:delete-root", app: app), app: app); app.terminate()
+    }
+    func testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        action("ui:task:delete-root", "Delete with subtasks…", app: app)
+        wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "2 session"); confirm(app)
+        XCTAssertFalse(title("ui:task:delete-child", app: app).exists)
+        XCTAssertFalse(title("ui:task:delete-grand", app: app).exists); screenshot("ui-subtree-deleted")
+        section("Schedule", app: app)
+        XCTAssertFalse(app.staticTexts["session-ui:session:delete-root"].exists); XCTAssertFalse(app.staticTexts["session-ui:session:delete-child"].exists)
+        app.terminate(); app = launch(run, reset: false)
+        XCTAssertFalse(title("ui:task:delete-root", app: app).exists)
+        inspectAndCancel(app); reveal(title("ui:task:delete-root", app: app), app: app); app.terminate()
+    }
+    func testProjectDeleteMoveToInboxPreservesHierarchyAndCanCancelAfterRelaunch() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        tap(app.buttons["manage-project-ui:project:inboxMove"], app: app, scroll: true)
+        tap(app.buttons["project-delete-inbox"], app: app, scroll: true)
+        XCTAssertTrue(app.staticTexts["action-counts"].waitForExistence(timeout: 15)); screenshot("ui-project-inbox-preview"); confirm(app)
+        reveal(title("ui:task:inbox-child", app: app), app: app)
+        XCTAssertEqual(app.staticTexts["task-project-ui:task:inbox-child"].label, "Inbox")
+        XCTAssertFalse(app.buttons["manage-project-ui:project:inboxMove"].exists)
+        screenshot("ui-project-moved-inbox")
+        app.terminate(); app = launch(run, reset: false)
+        reveal(title("ui:task:inbox-child", app: app), app: app)
+        XCTAssertEqual(app.staticTexts["task-project-ui:task:inbox-child"].label, "Inbox")
+        inspectAndCancel(app); reveal(app.buttons["manage-project-ui:project:inboxMove"], app: app); app.terminate()
+    }
+    func testProjectDeleteTrashHasExplicitSessionEffectsAndPersists() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        tap(app.buttons["manage-project-ui:project:trash"], app: app, scroll: true)
+        tap(app.buttons["project-delete-trash"], app: app, scroll: true)
+        wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "1 session"); screenshot("ui-project-trash-preview"); confirm(app)
+        XCTAssertFalse(app.buttons["manage-project-ui:project:trash"].exists)
+        XCTAssertFalse(title("ui:task:trash", app: app).exists)
+        app.terminate(); app = launch(run, reset: false)
+        XCTAssertFalse(app.buttons["manage-project-ui:project:trash"].exists)
+        inspectAndCancel(app); reveal(app.buttons["manage-project-ui:project:trash"], app: app); app.terminate()
+    }
+    func testProjectManagementPaletteCreateAndPendingCaptureGuard() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        tap(app.buttons["manage-project-ui:project:project"], app: app, scroll: true)
+        replace(app.textFields["project-editor-title"], "Renamed palette studio", app: app)
+        tap(app.buttons["project-editor-palette"], app: app); tap(app.buttons["indigoIris"], app: app)
+        saveProject(app)
+        reveal(app.staticTexts["Renamed palette studio"], app: app)
+        wait(app.staticTexts["project-blocked-ui:project:project"], "exists == true")
+        tap(app.buttons["add-project"], app: app)
+        let title = app.textFields["project-editor-title"]; wait(title, "exists == true"); title.tap(); title.typeText("New local project")
+        saveProject(app)
+        reveal(app.staticTexts["New local project"], app: app); screenshot("ui-project-palette-pending")
+        tap(app.buttons["add-task"], app: app); tap(app.buttons["task-editor-project"], app: app)
+        let disabled = app.buttons["New local project · unavailable"]; wait(disabled, "exists == true"); XCTAssertFalse(disabled.isEnabled)
+        app.terminate(); app = launch(run, reset: false)
+        reveal(app.staticTexts["Renamed palette studio"], app: app)
+        reveal(app.staticTexts["New local project"], app: app); app.terminate()
+    }
+    func testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true, failure: true)
+        tap(app.buttons["edit-ui:task:edit"], app: app, scroll: true)
+        replace(app.textFields["task-editor-title"], "Retained UI draft", app: app)
+        tap(app.buttons["task-editor-save"], app: app)
+        reveal(app.staticTexts["editor-error"], app: app)
+        wait(app.staticTexts["editor-error"], "label CONTAINS %@", value: "Synthetic one-shot")
+        reveal(app.textFields["task-editor-title"], app: app, preferTop: true)
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Retained UI draft")
+        screenshot("ui-failed-save-retained-draft")
+        tap(app.buttons["Cancel"], app: app)
+        reveal(title("ui:task:completion", app: app), app: app)
+        XCTAssertEqual(title("ui:task:completion", app: app).label, "Concurrent synthetic update")
+        XCTAssertEqual(title("ui:task:edit", app: app).label, "Edit candidate")
+        screenshot("ui-failure-preserves-unrelated-update")
+        app.terminate(); app = launch(run, reset: false)
+        reveal(title("ui:task:completion", app: app), app: app)
+        XCTAssertEqual(title("ui:task:completion", app: app).label, "Concurrent synthetic update")
+        XCTAssertEqual(title("ui:task:edit", app: app).label, "Edit candidate"); app.terminate()
+    }
+    private func input(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        let any = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        reveal(any, app: app)
+        let field = app.textFields[identifier]
+        return field.exists ? field : app.textViews[identifier]
+    }
+    func testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions() {
+        let run = "flow-" + UUID().uuidString; let app = launch(run, reset: true)
+        tap(app.buttons["add-task"], app: app)
+        let title = app.textFields["task-editor-title"]; wait(title, "exists == true"); title.tap(); title.typeText("Detailed captured task")
+        let description = input(app, "task-editor-description"); description.tap(); description.typeText("Markdown **details**")
+        tap(app.buttons["task-editor-project"], app: app); tap(app.buttons["Writing room"], app: app)
+        tap(app.buttons["task-editor-parent"], app: app); tap(app.buttons["Edit candidate"], app: app)
+        tap(app.buttons["task-editor-deadline-kind"], app: app, scroll: true); tap(app.buttons["Date only"], app: app)
+        let date = app.textFields["task-editor-deadline"]; reveal(date, app: app); date.tap(); date.typeText("2026-12-25")
+        tap(app.buttons["task-editor-priority"], app: app, scroll: true); tap(app.buttons["P1"], app: app)
+        let effort = app.textFields["task-editor-effort"]; reveal(effort, app: app); effort.tap(); effort.typeText("900")
+        let tags = input(app, "task-editor-tags"); reveal(tags, app: app); tags.tap(); tags.typeText("alpha")
+        let links = input(app, "task-editor-links"); reveal(links, app: app); links.tap(); links.typeText("https://example.com/new")
+        screenshot("ui-capture-full-details"); saveTask(app)
+        reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Detailed captured task")).firstMatch, app: app)
+        tap(app.buttons["edit-ui:task:edit"], app: app, scroll: true)
+        tap(app.buttons["task-editor-deadline-kind"], app: app, scroll: true); tap(app.buttons["No deadline"], app: app)
+        tap(app.buttons["task-editor-priority"], app: app, scroll: true); tap(app.buttons["None"], app: app)
+        replace(app.textFields["task-editor-effort"], "", app: app)
+        replace(input(app, "task-editor-tags"), "", app: app)
+        replace(input(app, "task-editor-links"), "", app: app)
+        saveTask(app)
+        section("Schedule", app: app)
+        XCTAssertFalse(app.staticTexts["deadline-ui:task:edit"].exists)
+        reveal(app.staticTexts["session-ui:session:edit"], app: app)
+        XCTAssertTrue(app.staticTexts["session-ui:session:edit"].label.contains("America/New_York"))
+        reveal(app.staticTexts["session-synthetic:session:unresolved"], app: app)
+        XCTAssertTrue(app.staticTexts["session-synthetic:session:unresolved"].label.contains("No instant inferred"))
+        screenshot("ui-deadlines-and-unaltered-sessions")
+        section("Outbox", app: app)
+        let bytes = app.staticTexts["outbox-bytes-ui:task:edit"]; reveal(bytes, app: app)
+        XCTAssertTrue(bytes.label.contains("\"due\":null")); XCTAssertTrue(bytes.label.contains("\"estimateSeconds\":null"))
+        XCTAssertTrue(bytes.label.contains("\"tags\":[]")); XCTAssertTrue(bytes.label.contains("\"links\":[]")); XCTAssertFalse(bytes.label.contains("timing"))
+        app.terminate()
+    }
+    func testCompletionAndIndependentReopenPersistWithoutAcknowledgingPendingRecords() {
+        let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
+        tap(app.buttons["toggle-ui:task:completion"], app: app, scroll: true)
+        wait(app.buttons["completed-ui:project:edit"], "exists == true")
+        tap(app.buttons["completed-synthetic:project"], app: app, scroll: true)
+        tap(app.buttons["toggle-synthetic:task:c"], app: app, scroll: true)
+        reveal(app.staticTexts["task-status-synthetic:task:c"], app: app, preferTop: true)
+        wait(app.staticTexts["task-status-synthetic:task:c"], "label == %@", value: "open")
+        for phase in 0..<2 {
+            if phase == 1 { app.terminate(); app = launch(run, reset: false) }
+            tap(app.buttons["completed-ui:project:edit"], app: app, scroll: true)
+            let completed = app.staticTexts["task-status-ui:task:completion"]
+            reveal(completed, app: app); wait(completed, "label == %@", value: "completed")
+            wait(app.buttons["toggle-ui:task:completion"], "enabled == false")
+            XCTAssertEqual(app.buttons["toggle-ui:task:completion"].value as? String, "Completed")
+            let reopened = app.staticTexts["task-status-synthetic:task:c"]
+            reveal(reopened, app: app, preferTop: true); wait(reopened, "label == %@", value: "open")
+            wait(app.buttons["toggle-synthetic:task:c"], "enabled == false")
+            let recurring = app.buttons["toggle-ui:task:recurring"]
+            reveal(recurring, app: app); XCTAssertFalse(recurring.isEnabled)
+            screenshot(phase == 0 ? "ui-completion-reopen-pending" : "ui-completion-reopen-relaunched")
+            section("Outbox", app: app)
+            let completedBytes = app.staticTexts["outbox-bytes-ui:task:completion"]
+            reveal(completedBytes, app: app); XCTAssertTrue(completedBytes.label.contains("\"action\":\"complete_task\""))
+            let reopenedBytes = app.staticTexts["outbox-bytes-synthetic:task:c"]
+            reveal(reopenedBytes, app: app); XCTAssertTrue(reopenedBytes.label.contains("\"action\":\"reopen_task\""))
+            XCTAssertFalse(app.staticTexts["outbox-state-ui:task:recurring"].exists)
+        }
+        app.terminate()
+    }
+    // The same layout case is valid at the default size. A Large Type claim requires
+    // the runner's actual simulator content_size set/query receipt, not this name.
+    func testEditorLayoutAndPendingStateRemainUsable() {
+        let run = "layout-" + UUID().uuidString; let app = launch(run, reset: true, uiFixtures: false)
+        tap(app.buttons["edit-synthetic:task:a"], app: app, scroll: true)
+        replace(app.textFields["task-editor-title"], "Layout sample", app: app)
+        let effort = input(app, "task-editor-effort"); effort.tap(); effort.typeText("600")
+        let tags = input(app, "task-editor-tags"); tags.tap(); tags.typeText("layout")
+        let links = input(app, "task-editor-links"); links.tap(); links.typeText("https://example.com/layout")
+        dismissKeyboard(app); reveal(app.buttons["task-editor-clear-effort"], app: app, preferTop: true)
+        screenshot("ui-layout-filled-editor"); saveTask(app)
+        reveal(app.staticTexts["task-blocked-synthetic:task:a"], app: app)
+        XCTAssertTrue(app.staticTexts["task-blocked-synthetic:task:a"].label.contains("Saved locally"))
+        tap(app.buttons["edit-synthetic:task:a"], app: app, scroll: true)
+        wait(app.buttons["task-editor-save"], "enabled == false")
+        wait(app.buttons["task-editor-clear-title"], "enabled == false")
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Layout sample")
+        reveal(app.staticTexts["editor-read-only"], app: app)
+        screenshot("ui-layout-pending-readonly")
+        tap(app.buttons["Cancel"], app: app); app.terminate()
+    }
+    func testDragSiblingSubtreeIsPreviewOnlyUntilOneConfirmation() {
+        let run = "flow-" + UUID().uuidString; let app = launch(run, reset: true)
+        let source = app.images["task-drag-ui:task:move-peer"], target = app.images["task-drag-ui:task:move-root"]
+        reveal(source, app: app); reveal(target, app: app)
+        source.press(forDuration: 0.5, thenDragTo: target)
+        wait(app.buttons["confirm-local-action"], "exists == true")
+        wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "2 tasks")
+        screenshot("ui-drag-owner-preview"); confirm(app)
+        let peer = title("ui:task:move-peer", app: app), root = title("ui:task:move-root", app: app)
+        reveal(root, app: app); XCTAssertLessThan(peer.frame.minY, root.frame.minY)
+        screenshot("ui-drag-subtree-reordered")
+        section("Outbox", app: app)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "pending_local")).count, 1)
+        app.terminate()
+    }
+}

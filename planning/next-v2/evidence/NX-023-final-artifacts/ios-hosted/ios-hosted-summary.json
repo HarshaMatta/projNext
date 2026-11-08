@@ -1,0 +1,43 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "5E4F190E-2DB6-4D79-9D96-6DB5000CBD31",
+        "deviceName": "Next-NX020-c4d7b467-c64a-4d99-b954-096a670084f5",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 39,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 0,
+  "finishTime": 1794175682.04,
+  "passedTests": 39,
+  "result": "Passed",
+  "runtimeWarnings": [],
+  "skippedTests": 0,
+  "startTime": 1794175576.611,
+  "statistics": [],
+  "testFailures": [],
+  "title": "Test - NextRepository",
+  "topInsights": [
+    {
+      "category": "Longest Test Runs",
+      "impact": "30% of duration",
+      "text": "1 longest test run with outlier durations exceeding 4.58s (three standard deviations)"
+    }
+  ],
+  "totalTestCount": 39
+}

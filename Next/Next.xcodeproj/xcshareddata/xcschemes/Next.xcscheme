@@ -41,7 +41,11 @@
       buildConfiguration = "Debug"
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
-      shouldUseLaunchSchemeArgsEnv = "YES">
+      shouldUseLaunchSchemeArgsEnv = "NO">
+      <EnvironmentVariables>
+         <EnvironmentVariable key = "NEXT_V2_MAC_INTERACTIVE_FOCUS" value = "$(NEXT_V2_MAC_INTERACTIVE_FOCUS)" isEnabled = "YES"/>
+         <EnvironmentVariable key = "NEXT_V2_MAC_TEST_SOURCE_SHA" value = "$(NEXT_V2_MAC_TEST_SOURCE_SHA)" isEnabled = "YES"/>
+      </EnvironmentVariables>
       <Testables>
          <TestableReference
             skipped = "NO"

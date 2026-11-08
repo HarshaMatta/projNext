@@ -1,0 +1,20 @@
+{
+  "started": "2026-11-08T22:02:47.309783+00:00",
+  "selected_checks": [
+    "storage"
+  ],
+  "results": [],
+  "ios_content_size_requested": null,
+  "macos_exclude_owned_window_tests": false,
+  "macos_interactive_focus": false,
+  "ui_tests": [],
+  "macos_tests": [],
+  "macos_derived_data": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-storage-e839c2f/build/macos",
+  "ios_derived_data": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-storage-e839c2f/build/ios",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/Users/harsha/Library/Caches/NextV2/NX023/storage",
+  "source_sha": "e839c2fa248e74128f586425bfb51162784df6d3",
+  "error": "Commit source before testing: checkout must be clean",
+  "exit_code": 2,
+  "completed": "2026-11-08T22:02:47.335212+00:00"
+}

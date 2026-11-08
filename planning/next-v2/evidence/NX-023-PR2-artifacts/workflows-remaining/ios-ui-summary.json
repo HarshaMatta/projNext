@@ -1,0 +1,117 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "A37E2779-AED3-4D5D-9114-39CAC567B211",
+        "deviceName": "Next-NX020-f97fc310-e785-423b-b1eb-009ab7ce3679",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 7,
+      "passedTests": 0,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 7,
+  "finishTime": 1794105639.285,
+  "passedTests": 0,
+  "result": "Failed",
+  "runtimeWarnings": [
+    {
+      "issueType": "Runtime Warning",
+      "message": "Invalid frame dimension (negative or non-finite)."
+    },
+    {
+      "issueType": "Runtime Warning",
+      "message": "Invalid frame dimension (negative or non-finite)."
+    },
+    {
+      "issueType": "Runtime Warning",
+      "message": "Invalid frame dimension (negative or non-finite)."
+    },
+    {
+      "issueType": "Runtime Warning",
+      "message": "Invalid frame dimension (negative or non-finite)."
+    }
+  ],
+  "skippedTests": 0,
+  "startTime": 1794100463.28,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected exists == true AND enabled == true AND hittable == true on \"task-editor-project\" Button",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 1,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions",
+      "testName": "testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()"
+    },
+    {
+      "failureText": "Failed to synthesize event: Timed out while synthesizing event.",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 2,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch",
+      "testName": "testMoveCombinedEditorPreservesHierarchyThenCancelAndRelaunch()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected label CONTAINS %@ on \"action-counts\" StaticText",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 3,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testProjectDeleteTrashHasExplicitSessionEffectsAndPersists()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testProjectDeleteTrashHasExplicitSessionEffectsAndPersists",
+      "testName": "testProjectDeleteTrashHasExplicitSessionEffectsAndPersists()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected enabled == true AND hittable == true on \"project-editor-keyboard-done\" Button",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 4,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testProjectManagementPaletteCreateAndPendingCaptureGuard()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testProjectManagementPaletteCreateAndPendingCaptureGuard",
+      "testName": "testProjectManagementPaletteCreateAndPendingCaptureGuard()"
+    },
+    {
+      "failureText": "Failed to get matching snapshots: Timed out while evaluating UI query.",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 5,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch",
+      "testName": "testSelectedOnlyDeletePromotesChildrenAndRetainsTheirSessionsAcrossRelaunch()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected enabled == false on \"cancel-local-action-local:action:0E20F1E9-3807-430E-B82B-FA91E6F9024D\" Button",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 6,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch",
+      "testName": "testSubtreeDeleteExplicitlyHidesTasksAndSessionsAcrossRelaunch()"
+    },
+    {
+      "failureText": "Failed to synthesize event: Timed out while synthesizing event.",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 7,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase",
+      "testName": "testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase()"
+    }
+  ],
+  "title": "Test - NextRepository",
+  "topInsights": [
+    {
+      "category": "Common Failures",
+      "impact": "28% of failures",
+      "text": "2 runs of 2 tests failed with Failed to synthesize event: Timed out while synthesizing event."
+    }
+  ],
+  "totalTestCount": 7
+}

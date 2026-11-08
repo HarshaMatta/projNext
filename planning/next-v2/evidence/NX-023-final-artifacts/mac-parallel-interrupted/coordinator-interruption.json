@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-11-08T22:00:38.128388+00:00",
+  "reason": "Coordinator authorized stopping already-failed full Mac run after genuine foreground setup timeout; default parallel hosts diagnosed. No keyboard ACK supplied. Run remains failed/interrupted.",
+  "target": {
+    "pid": 59213,
+    "ppid": 59205,
+    "pgid": 59213,
+    "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj -scheme Next -configuration Debug -destination platform=macOS -derivedDataPath /Users/harsha/Library/Caches/NextV2/NX023/macos-73c4dbb -resultBundlePath /Users/harsha/Library/Logs/NextV2/NX023/20261108T2200-mac-full-73c4dbb/artifacts/macos-full.xcresult CODE_SIGNING_ALLOWED=NO NEXT_V2_MAC_INTERACTIVE_FOCUS=1 NEXT_V2_MAC_TEST_SOURCE_SHA=73c4dbb69e6e16cfba26d43ce36b6a2dfd36a1bc test"
+  },
+  "signal": "SIGTERM",
+  "status_override": false
+}

@@ -1,0 +1,51 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "D3A8B102-A771-4BBF-9C63-38D0A4BA38C8",
+        "deviceName": "Next-NX020-0927ab5a-1baa-46ca-97ae-a958500dbbbd",
+        "modelName": "iPhone 17 Pro",
+        "osBuildNumber": "23F77",
+        "osVersion": "26.5",
+        "platform": "iOS Simulator"
+      },
+      "expectedFailures": 0,
+      "failedTests": 1,
+      "passedTests": 3,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "NextRepository \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 1,
+  "finishTime": 1794100330.326,
+  "passedTests": 3,
+  "result": "Failed",
+  "runtimeWarnings": [
+    {
+      "issueType": "Runtime Warning",
+      "message": "Invalid frame dimension (negative or non-finite)."
+    }
+  ],
+  "skippedTests": 0,
+  "startTime": 1794099414.553,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Expected enabled == true AND hittable == true on Button (First Match)",
+      "targetName": "NextRepositoryUITests",
+      "testIdentifier": 1,
+      "testIdentifierString": "RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextRepositoryUITests/RepositoryTaskFlowsUITests/testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions",
+      "testName": "testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions()"
+    }
+  ],
+  "title": "Test - NextRepository",
+  "topInsights": [],
+  "totalTestCount": 4
+}

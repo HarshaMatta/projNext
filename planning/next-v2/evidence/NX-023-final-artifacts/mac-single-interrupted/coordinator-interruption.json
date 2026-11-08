@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-11-08T22:42:25.677021+00:00",
+  "reason": "Coordinator directs stop after two genuine180s activation timeouts without physical-focus signal or matching ACK, avoiding three repeated waits. Full Mac gate remains failed/open. Ordinary completed cases are retained honestly.",
+  "target": {
+    "pid": 75913,
+    "ppid": 75907,
+    "pgid": 75913,
+    "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj -scheme Next -configuration Debug -destination platform=macOS -derivedDataPath /Users/harsha/Library/Caches/NextV2/NX023/macos-73c4dbb -resultBundlePath /Users/harsha/Library/Logs/NextV2/NX023/20261108T2235-mac-full-single-0b5120b/artifacts/macos-full.xcresult CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO NEXT_V2_MAC_INTERACTIVE_FOCUS=1 NEXT_V2_MAC_TEST_SOURCE_SHA=0b5120bbeb18084d1cfba2aa350dafbd79e5973a test"
+  },
+  "signal": "SIGTERM",
+  "status_override": false
+}

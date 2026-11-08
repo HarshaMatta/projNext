@@ -1,0 +1,9 @@
+{
+  "source_sha": "47f40845406c03f5160a2c4db824d766ae072fe0",
+  "started": "2026-11-08T15:19:02.986396+00:00",
+  "completed": "2026-11-08T15:24:20.404948+00:00",
+  "wall_elapsed_seconds": 317.41859889030457,
+  "monotonic_elapsed_seconds": 317.41907699999865,
+  "exit_code": 1,
+  "scope": "One PM-directed replay after clamshell-sleep diagnosis; unchanged product/test source; disposable simulator"
+}

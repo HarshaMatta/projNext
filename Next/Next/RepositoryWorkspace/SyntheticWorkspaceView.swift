@@ -13,7 +13,8 @@ import NextDomain
         started = true
         do {
             let repository = try await SyntheticWorkspaceSeed.open(configuration)
-            let ready = RepositoryWorkspaceModel(repository: repository)
+            let boundary: any TaskRepository = configuration.failNextWrite ? SyntheticFailureRepository(base: repository) : repository
+            let ready = RepositoryWorkspaceModel(repository: boundary)
             await ready.refresh(); model = ready
         } catch { failure = String(describing: error) }
     }
@@ -37,13 +38,11 @@ struct RepositoryWorkspaceView: View {
     let runID: String
     @State private var tab = 0
     @State private var approvedImportHash: String?
-    @State private var editor: TaskEditorSelection?
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                Text("Synthetic workspace · \(runID)")
+                Text("Synthetic workspace")
                     .font(.caption).accessibilityIdentifier("synthetic-workspace")
-                Text("Local Debug data. No server connection.").font(.caption)
                 Picker("Workspace section", selection: $tab) {
                     Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2); Text("Import").tag(3)
                 }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
@@ -59,41 +58,14 @@ struct RepositoryWorkspaceView: View {
                 else if tab == 2 { outbox }
                 else { importSection }
             }.padding(.horizontal)
-            .navigationTitle("Repository workspace")
-            .toolbar {
-                Button("Add task") { editor = TaskEditorSelection(task: nil) }
-                    .disabled(model.isBusy || model.requiresReload || model.snapshot == nil).accessibilityIdentifier("add-task")
-            }
-            .sheet(item: $editor) { selection in
-                RepositoryTaskEditor(model: model, task: selection.task)
-            }
+            .navigationTitle(tab == 0 ? "To-do" : "Workspace diagnostics")
         }
+        #if os(macOS)
+        .frame(minWidth: 720, minHeight: 600)
+        #endif
     }
     private var tasks: some View {
-        List {
-            ForEach(model.tasks) { task in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(task.content.title).font(.headline).accessibilityIdentifier("task-title-\(task.id.rawValue)")
-                    Text(model.projectTitle(task.content.projectId)).accessibilityIdentifier("task-project-\(task.id.rawValue)")
-                    Text(task.content.descriptionMarkdown).accessibilityIdentifier("task-description-\(task.id.rawValue)")
-                    Text(task.content.status.rawValue).accessibilityIdentifier("task-status-\(task.id.rawValue)")
-                    Text("ID: \(task.id.rawValue) · confirmed revision: \(task.confirmedRevision.map(String.init) ?? "none") · local version: \(task.localVersion)")
-                        .font(.caption).textSelection(.enabled)
-                    if let reason = model.blockReason(task) {
-                        Text(reason).font(.caption).accessibilityIdentifier("task-blocked-\(task.id.rawValue)")
-                    }
-                    HStack {
-                        Button("Edit") { editor = TaskEditorSelection(task: task) }
-                            .accessibilityIdentifier("edit-\(task.id.rawValue)")
-                        Button(task.content.status == .open ? "Complete" : "Reopen") {
-                            Task { await model.toggle(task.id) }
-                        }.accessibilityIdentifier("toggle-\(task.id.rawValue)")
-                            .disabled(task.content.recurrence != nil)
-                    }.buttonStyle(.bordered)
-                        .disabled(model.isBusy || model.blockReason(task) != nil)
-                }.padding(.vertical, 4)
-            }
-        }.listStyle(.plain).accessibilityIdentifier("task-list")
+        RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 })
     }
     private var schedule: some View {
         List {
@@ -179,6 +151,22 @@ struct RepositoryWorkspaceView: View {
     }
     private var outbox: some View {
         List {
+            Section("Synthetic workspace info") { Text("Run: \(runID)").font(.caption) }
+            Section("Local actions") {
+                ForEach(model.snapshot?.actionGroups ?? [], id: \.group.operationId) { row in
+                    DisclosureGroup {
+                        Button("Cancel local action") { Task { await model.cancelGroup(row.group.operationId) } }
+                            .disabled(model.isBusy || row.status == .cancelled || row.status == .submitted)
+                            .accessibilityIdentifier("cancel-local-action-\(row.group.operationId.value.rawValue)")
+                        Text("Operation: \(row.group.operationId.value.rawValue)").font(.caption)
+                        Text("Local confirmation: \(row.group.localConfirmationHash)").font(.caption)
+                        if let inspection = model.actionInspection(row) { TaskActionInspectionDetails(value: inspection) }
+                    } label: {
+                        Text("\(row.status.rawValue) · \(row.group.preview.taskCount) tasks · \(row.group.preview.sessionCount) sessions")
+                            .accessibilityIdentifier("local-action-\(row.group.operationId.value.rawValue)")
+                    }
+                }
+            }
             Section("Local outbox · no dispatcher") {
                 Text("States: pending, in_flight, conflict, permission_required")
                     .accessibilityIdentifier("outbox-states")
@@ -221,56 +209,4 @@ struct RepositoryWorkspaceView: View {
     }
 }
 
-private struct TaskEditorSelection: Identifiable {
-    let id = UUID()
-    let task: TaskProjection?
-}
-
-private struct RepositoryTaskEditor: View {
-    @ObservedObject var model: RepositoryWorkspaceModel
-    let task: TaskProjection?
-    @Environment(\.dismiss) private var dismiss
-    @State private var title: String
-    @State private var description: String
-    @State private var projectID = ""
-    init(model: RepositoryWorkspaceModel, task: TaskProjection?) {
-        self.model = model; self.task = task
-        _title = State(initialValue: task?.content.title ?? "")
-        _description = State(initialValue: task?.content.descriptionMarkdown ?? "")
-    }
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Title", text: $title).accessibilityIdentifier("task-editor-title")
-                TextField("Description", text: $description, axis: .vertical).accessibilityIdentifier("task-editor-description")
-                if task == nil {
-                    Picker("Project", selection: $projectID) {
-                        Text("Inbox").tag("")
-                        ForEach(model.projects, id: \.id) { project in
-                            Text(model.projectTitle(project.id)).tag(project.id.rawValue)
-                        }
-                    }.accessibilityIdentifier("task-editor-project")
-                }
-                if let error = model.errorMessage { Text(error).accessibilityIdentifier("editor-error") }
-                Text("Saved edits remain pending until later synchronization and reconciliation.").font(.caption)
-            }
-            .navigationTitle(task == nil ? "Add task" : "Edit task")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            let success: Bool
-                            if let task { success = await model.edit(task.id, title: title, description: description) }
-                            else { success = await model.add(title: title, description: description,
-                                                            projectID: projectID.isEmpty ? nil : try? DomainID(projectID)) }
-                            if success { dismiss() }
-                        }
-                    }.disabled(model.isBusy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("task-editor-save")
-                }
-            }
-        }
-    }
-}
 #endif

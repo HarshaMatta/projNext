@@ -24,14 +24,26 @@ import XCTest
             if element.isHittable { return }
             app.swipeDown()
         }
+        if !element.isHittable {
+            screenshot("missing-control")
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "missing-control-AX"; tree.lifetime = .keepAlways; add(tree)
+        }
         XCTAssertTrue(element.isHittable)
+    }
+    private func saveEditor(_ app: XCUIApplication) {
+        let save = app.buttons["task-editor-save"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: save)], timeout: 10), .completed)
+        save.tap()
+        let closed = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.textFields["task-editor-title"])], timeout: 10)
+        if closed != .completed { screenshot("save-error"); let a = XCTAttachment(string: app.debugDescription); a.name = "save-error-AX"; a.lifetime = .keepAlways; add(a) }
+        XCTAssertEqual(closed, .completed)
     }
     func testTaskScheduleAccessibilityAndAddInboxAndProject() {
         let app = launch("ui-display-" + UUID().uuidString, reset: true)
         let a = app.staticTexts["task-title-synthetic:task:a"], b = app.staticTexts["task-title-synthetic:task:b"]
         XCTAssertEqual(a.label, "Synthetic plan")
         XCTAssertEqual(b.label, "Synthetic Inbox task")
-        XCTAssertLessThan(a.frame.minY, b.frame.minY, "Equal sort keys use stable IDs")
+        XCTAssertGreaterThan(a.frame.minY, b.frame.minY, "Inbox precedes project groups; identity is stable within each group")
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:a"].label, "Synthetic project")
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:b"].label, "Inbox")
         screenshot("synthetic-tasks")
@@ -44,16 +56,27 @@ import XCTest
         section("Tasks", app: app)
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI Inbox addition")
-        app.buttons["task-editor-save"].tap()
-        reveal(app.staticTexts["UI Inbox addition"], app: app)
-        XCTAssertTrue(app.staticTexts["UI Inbox addition"].exists)
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "UI Inbox addition")
+        let save = app.buttons["task-editor-save"]
+        let actionable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: save)
+        XCTAssertEqual(XCTWaiter.wait(for: [actionable], timeout: 10), .completed)
+        save.tap()
+        let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: save)
+        let dismissal = XCTWaiter.wait(for: [dismissed], timeout: 10)
+        if dismissal != .completed {
+            screenshot("capture-save-not-dismissed")
+            let tree = XCTAttachment(string: app.debugDescription); tree.name = "capture-save-AX"; tree.lifetime = .keepAlways; add(tree)
+        }
+        XCTAssertEqual(dismissal, .completed, "Editor error: \(app.staticTexts["editor-error"].exists ? app.staticTexts["editor-error"].label : "none")")
+        reveal(app.buttons["UI Inbox addition"], app: app)
+        XCTAssertTrue(app.buttons["UI Inbox addition"].exists)
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI project addition")
         app.buttons["task-editor-project"].tap()
         app.buttons["Synthetic project"].tap()
-        app.buttons["task-editor-save"].tap()
-        reveal(app.staticTexts["UI project addition"], app: app)
-        XCTAssertTrue(app.staticTexts["UI project addition"].exists)
+        saveEditor(app)
+        reveal(app.buttons["UI project addition"], app: app)
+        XCTAssertTrue(app.buttons["UI project addition"].exists)
         section("Outbox", app: app)
         XCTAssertTrue(app.staticTexts["outbox-states"].label.contains("permission_required"))
         let inboxRequest = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "UI Inbox addition", "\"projectId\":null")).firstMatch
@@ -76,9 +99,12 @@ import XCTest
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
         }
         field.typeText("UI local draft")
-        app.buttons["task-editor-save"].tap()
+        let saveButton = app.buttons["task-editor-save"]
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true AND hittable == true"), object: saveButton)], timeout: 10), .completed)
+        saveButton.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.textFields["task-editor-title"])], timeout: 10), .completed)
         XCTAssertTrue(app.staticTexts["task-blocked-synthetic:task:a"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["edit-synthetic:task:a"].isEnabled)
+        XCTAssertTrue(app.buttons["edit-synthetic:task:a"].isEnabled, "Pending content remains inspectable in a read-only editor")
         section("Outbox", app: app)
         let originalBytes = app.staticTexts["outbox-bytes-synthetic:task:a"].label
         XCTAssertTrue(originalBytes.contains("UI local draft"))
@@ -93,7 +119,7 @@ import XCTest
         let ingest = app.buttons["ingest-synthetic-conflict"]
         reveal(ingest, app: app); ingest.tap()
         let conflict = app.staticTexts["outbox-state-synthetic:task:a"]
-        XCTAssertTrue(conflict.waitForExistence(timeout: 10)); XCTAssertEqual(conflict.label, "conflict")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "conflict"), object: conflict)], timeout: 10), .completed)
         XCTAssertTrue(app.staticTexts["outbox-error-synthetic:task:a"].label.contains("revision_conflict"))
         screenshot("synthetic-conflict")
         app.terminate()

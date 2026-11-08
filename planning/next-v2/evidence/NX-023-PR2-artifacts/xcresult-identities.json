@@ -1,0 +1,33 @@
+{
+  "algorithm": "SHA256 of UTF-8 compact JSON array sorted by relative file path; each entry has sorted keys path,size,sha256. Full manifests stay outside git.",
+  "bundles": [
+    {
+      "bundle": "/private/tmp/next-nx023-pr2-validation-final/artifacts/ios-hosted.xcresult",
+      "full_manifest": "/private/tmp/next-nx023-pr2-validation-final/artifacts/ios-hosted-file-manifest.json",
+      "canonical_entries_sha256": "239879819573b5d9e36eb82af353771e04721489e4a056aebd78378092531753",
+      "file_count": 112,
+      "total_bytes": 365862
+    },
+    {
+      "bundle": "/private/tmp/next-nx023-pr2-reviewed-ui-repair/artifacts/ios-hosted.xcresult",
+      "full_manifest": "/private/tmp/next-nx023-pr2-reviewed-ui-repair/artifacts/ios-hosted-file-manifest.json",
+      "canonical_entries_sha256": "9ec2e24ed90d4f756a4e637c8d6732899c1ab8ca1aa5e49f1b07156fba029276",
+      "file_count": 116,
+      "total_bytes": 409034
+    },
+    {
+      "bundle": "/private/tmp/next-nx023-pr2-workflows-repair1/artifacts/ios-ui.xcresult",
+      "full_manifest": "/private/tmp/next-nx023-pr2-workflows-repair1/artifacts/ios-ui-file-manifest.json",
+      "canonical_entries_sha256": "be3fca299195ed2e4dd1191c48941ff010ed7dbab8bb0b28785f9b1e851c3881",
+      "file_count": 1472,
+      "total_bytes": 87283607
+    },
+    {
+      "bundle": "/private/tmp/next-nx023-pr2-mac-interactive-first/artifacts/macos-hosted.xcresult",
+      "full_manifest": "/private/tmp/next-nx023-pr2-mac-interactive-first/artifacts/macos-hosted-file-manifest.json",
+      "canonical_entries_sha256": "bee59bde47bcd233816a18f395bd6b288833c90fe04660071da1a81cd8d016b7",
+      "file_count": 1744,
+      "total_bytes": 70620542
+    }
+  ]
+}

@@ -124,22 +124,8 @@ struct TodoView: View {
                                 }
                             },
                             label: {
-                                HStack {
-                                    let palette = ProjectAccentCatalog.shared.palette(for: group.title)
-                                    let isLight = colorScheme != .dark
-                                    let titleColor = palette == .none ? Color.inkPrimary : PaperTheme.color(for: palette, isLight: isLight)
-                                    let badgeColor = palette == .none ? Color.inkMuted : PaperTheme.color(for: palette, isLight: isLight)
-
-                                    Text(group.title)
-                                        .font(.literarySerif(20, weight: .semibold))
-                                        .foregroundStyle(titleColor)
-
-                                    Spacer()
-
-                                    Text("\(group.tasks.count)")
-                                        .font(.organicMono(11, weight: .medium))
-                                        .foregroundStyle(badgeColor)
-                                }
+                                TaskProjectHeading(title: group.title, count: group.tasks.count,
+                                                   palette: ProjectAccentCatalog.shared.palette(for: group.title).rawValue)
                                 .contentShape(Rectangle())
                                 .onLongPressGesture(minimumDuration: 0.5) {
                                     #if os(iOS)
