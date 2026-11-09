@@ -39,6 +39,12 @@ class TestIncrementalSync(unittest.TestCase):
             cls.db_url = existing_url
             return
 
+        if not shutil.which("docker"):
+            raise unittest.SkipTest("Docker CLI is not available in environment")
+        check_img = subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True)
+        if check_img.returncode != 0:
+            raise unittest.SkipTest(f"Pinned Docker image {IMAGE} is not pre-pulled")
+
         cls.container_name = f"next-sync-test-{os.getpid()}-{int(time.time())}"
         run_cmd = [
             "docker", "run", "--detach", "--rm", "--pull=never",
