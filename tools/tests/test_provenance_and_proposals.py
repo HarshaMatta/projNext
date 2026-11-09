@@ -10,6 +10,7 @@ Tests all 4 acceptance criteria against PostgreSQL 16 container:
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import time
 import unittest
@@ -34,6 +35,12 @@ class ProvenanceAndProposalsTestCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        if not shutil.which("docker"):
+            raise unittest.SkipTest("Docker CLI is not available in environment")
+        check_img = subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True)
+        if check_img.returncode != 0:
+            raise unittest.SkipTest(f"Pinned Docker image {IMAGE} is not pre-pulled")
+
         cls.container = "next-v2-m2-test-" + uuid.uuid4().hex[:12]
         # Start disposable PostgreSQL 16 on tmpfs
         run([
