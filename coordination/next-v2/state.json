@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 179,
+  "revision": 180,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -181,7 +181,8 @@
     "d3af2baa-ad14-4f70-b5ef-313ea4d2c4f0",
     "6fa36a5c-7b3e-4975-a13b-c002ccbffb05",
     "f71ff6f3-5d1d-46e3-a311-ce8c3ea0df0d",
-    "8b1dccca-37e5-4722-a1a7-acf734b8c495"
+    "8b1dccca-37e5-4722-a1a7-acf734b8c495",
+    "e2a499ff-bb34-4f38-ad0d-eeca57373285"
   ],
   "tasks": {
     "NX-000": {
@@ -364,14 +365,16 @@
       "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-014": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:backend-proposals-nx014",
-      "lease_until": "2026-11-09T21:41:20.607541Z",
+      "lease_until": null,
       "branch": "codex/nx-014-provenance-and-proposals",
-      "next_action": "Implement provenance storage, assistant proposals, and sync-run receipts",
+      "next_action": "Separate reviewer: verify NX-014 acceptance evidence at tested code 072ace26f995b3bac6809a10bc20e64cea7a1235, evidence head 279360f and passing CI; integrate through normal PR workflow, rerun checks after conflicts and record accepted integrated SHA.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-09T17:41:20.607541Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/62"
+      ],
+      "updated_at": "2026-11-09T18:31:10.301010Z",
       "reviewer": null
     },
     "NX-020": {
