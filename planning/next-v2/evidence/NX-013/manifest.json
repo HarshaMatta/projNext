@@ -1,0 +1,62 @@
+{
+  "task": "NX-013",
+  "tested_commit": "dcb5744e351334c3afcd7321606880b2101b5dd0",
+  "files": {
+    "supabase/functions/_shared/cursor.ts": {
+      "size": 5305,
+      "sha256": "6709023756509c688ae7bb1373639a2dd389ab7acbdd9c343069a5bc112f4270"
+    },
+    "supabase/functions/_shared/endpoints.ts": {
+      "size": 11580,
+      "sha256": "d37194f414588dfcd7c5a3c11c5eb42227cc369503b582c2acc44ad5fb5b6e1e"
+    },
+    "supabase/functions/_shared/mutation_contract.json": {
+      "size": 11175,
+      "sha256": "bc8fb1767b23b85b5aa136b146aef2c5a2c8a70810bb6cd9126c057704e5fc44"
+    },
+    "supabase/functions/_shared/mutation_endpoints.ts": {
+      "size": 4426,
+      "sha256": "5cdecbf40d5c6522d7721f1dadc93d8c7d33984eba9d11c55f27df2b443e3998"
+    },
+    "supabase/functions/_shared/mutation_json.ts": {
+      "size": 8676,
+      "sha256": "65e160af9368fc4f60265e76d211caa29a0f4b342eedd712c8dac775fd60a502"
+    },
+    "supabase/functions/_shared/sync_endpoints.ts": {
+      "size": 13647,
+      "sha256": "87f44e216699ae97336613d7d1412ebdbd069fdea152874ce230c1c0011b7ced"
+    },
+    "supabase/functions/_shared/task_mutations.ts": {
+      "size": 45189,
+      "sha256": "bdb16d61bc7e1f2944180118bf26fb51c6f3c6af6c4b31163267dd43606ca08c"
+    },
+    "supabase/functions/tests/postgres_sync_test.ts": {
+      "size": 18689,
+      "sha256": "6c30768bc7acbbd78670b5b201626238e88fd9d3bb60cc94dedf01a0cd1f6e07"
+    },
+    "tools/check_next_v2_auth.py": {
+      "size": 8808,
+      "sha256": "4377d32fd218d20715d65dd063d6f915037bdb83488bc2d2f5982916c996cfb1"
+    },
+    "tools/tests/test_incremental_sync.py": {
+      "size": 7119,
+      "sha256": "13b173c3672ebb908232921e54bd96e97d6ca7ce0d25796a7d0e7ee3dd9b50f3"
+    },
+    "planning/next-v2/evidence/NX-013.md": {
+      "size": 11170,
+      "sha256": "04aaa4874f70c9a6e3c29cc42d7caf11c3f4c4fb8cbd3788143d975765277bd2"
+    },
+    "planning/next-v2/evidence/NX-013/auth-report.json": {
+      "size": 2680,
+      "sha256": "6524a2dbb88300708a86ca0ee79cf0d57a4509c2c66ac5826ac28e2f365c982c"
+    },
+    "planning/next-v2/evidence/NX-013/schema-report.json": {
+      "size": 2511,
+      "sha256": "f147799e750e39de25e16e2e1debf443531538de00159a5ce90ddb4de9b823cf"
+    },
+    "planning/next-v2/evidence/NX-013/sync-test-receipt.json": {
+      "size": 2176,
+      "sha256": "62fd04bc6c4768b0bbdab5c67469288afc77e9641daf8bebda9525f149612c72"
+    }
+  }
+}
