@@ -244,6 +244,7 @@ const actions: Record<string, string> = {
   complete_task: "CompleteTask",
   reopen_task: "ReopenTask",
   set_field_protection: "SetFieldProtection",
+  add_source_reference: "AddSourceReference",
 };
 export function validateMutation(value: Json): ObjectValue {
   const request = object(value);

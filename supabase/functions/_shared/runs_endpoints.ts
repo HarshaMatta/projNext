@@ -1,0 +1,498 @@
+import {
+  type AuthorizedAccess,
+  type AuthTransaction,
+  AuthorizationError,
+} from "./auth.ts";
+import { DomainError, invalid } from "./domain_error.ts";
+import {
+  payloadHash,
+  type ObjectValue,
+  validateSchema,
+} from "./mutation_json.ts";
+import { PostgresAuthTransaction } from "./postgres_auth.ts";
+import { TaskMutationEngine } from "./task_mutations.ts";
+
+const DOMAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
+
+function jsonResponse(data: unknown, status = 200, headers: HeadersInit = {}): Response {
+  return Response.json(data, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json",
+      ...headers,
+    },
+  });
+}
+
+function formatRun(r: Record<string, unknown>): ObjectValue {
+  return {
+    id: String(r.id),
+    workspaceId: String(r.workspace_id),
+    revision: Number(r.revision),
+    createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+    updatedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
+    deletedAt: r.deleted_at ? (r.deleted_at instanceof Date ? r.deleted_at.toISOString() : String(r.deleted_at)) : null,
+    connectionId: String(r.connection_id),
+    occurrenceKey: String(r.occurrence_key),
+    scheduledFor: r.scheduled_for ? (r.scheduled_for instanceof Date ? r.scheduled_for.toISOString() : String(r.scheduled_for)) : null,
+    startedAt: r.started_at ? (r.started_at instanceof Date ? r.started_at.toISOString() : String(r.started_at)) : null,
+    finishedAt: r.finished_at ? (r.finished_at instanceof Date ? r.finished_at.toISOString() : String(r.finished_at)) : null,
+    status: String(r.status),
+    effectPlanId: r.effect_plan_id ? String(r.effect_plan_id) : null,
+    counts: {
+      observed: Number(r.observed ?? 0),
+      applied: Number(r.applied ?? 0),
+      proposed: Number(r.proposed ?? 0),
+      rejected: Number(r.rejected ?? 0),
+    },
+    errorCode: r.error_code ? String(r.error_code) : null,
+    sourceHealth: String(r.source_health ?? "unknown"),
+  };
+}
+
+export async function handleStartRun(
+  body: ObjectValue,
+  access: AuthorizedAccess,
+  tx: PostgresAuthTransaction,
+): Promise<{ status: number; body: ObjectValue }> {
+  validateSchema(body, "StartRunData");
+  if (body.expectedRevision !== 0) invalid();
+
+  const connectionId = String(body.connectionId);
+  if (access.actorKind === "connector" && connectionId !== access.connectionId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  // Verify connection exists and is active
+  const connRows = await tx.sql`
+    SELECT * FROM next_private.connections
+    WHERE workspace_id = ${access.workspaceId} AND id = ${connectionId}
+      AND status = 'active' AND revoked_at IS NULL FOR UPDATE
+  `;
+  if (!connRows.length) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  const occurrenceKey = String(body.occurrenceKey);
+  const runId = String(body.runId);
+  const hash = await payloadHash(body);
+
+  const engine = new TaskMutationEngine(tx, access);
+
+  // Idempotency check by (workspace_id, connection_id, occurrence_key)
+  const existingRuns = await tx.sql`
+    SELECT r.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+    FROM next_private.sync_runs r
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE r.workspace_id = ${access.workspaceId}
+      AND r.connection_id = ${connectionId}
+      AND r.occurrence_key = ${occurrenceKey}
+  `;
+
+  if (existingRuns.length > 0) {
+    const existing = existingRuns[0];
+    if (String(existing.id) !== runId) {
+      throw new DomainError(409, {
+        code: "idempotency_payload_mismatch",
+        mutationId: body.mutationId,
+        entityId: runId,
+        message: "Occurrence key already bound to a different run ID",
+        retryable: false,
+      });
+    }
+    const receipt = await engine.readReceipt(String(body.mutationId), access.actorId);
+    return {
+      status: 200,
+      body: {
+        record: formatRun(existing),
+        receipt: receipt ?? await engine.readReceipt(String(existing.id), access.actorId),
+      },
+    };
+  }
+
+  // Verify runId entity not already used
+  const existingEntity = await tx.sql`
+    SELECT id FROM next_private.entities WHERE workspace_id = ${access.workspaceId} AND id = ${runId}
+  `;
+  if (existingEntity.length > 0) {
+    throw new DomainError(409, {
+      code: "entity_id_conflict",
+      mutationId: body.mutationId,
+      entityId: runId,
+      message: "Run ID already reserved",
+      retryable: false,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+
+  // Insert entity
+  await tx.sql`
+    INSERT INTO next_private.entities(workspace_id, id, entity_type, revision, created_at, updated_at)
+    VALUES (${access.workspaceId}, ${runId}, 'run', 1, ${nowIso}::timestamptz, ${nowIso}::timestamptz)
+  `;
+
+  // Insert sync_runs
+  await tx.sql`
+    INSERT INTO next_private.sync_runs(
+      workspace_id, id, connection_id, occurrence_key, scheduled_for,
+      started_at, status, effect_plan_id, observed, applied, proposed, rejected,
+      error_code, source_health
+    ) VALUES (
+      ${access.workspaceId}, ${runId}, ${connectionId}, ${occurrenceKey},
+      ${body.scheduledFor ? String(body.scheduledFor) : null}::timestamptz,
+      ${nowIso}::timestamptz, 'running', NULL, 0, 0, 0, 0,
+      NULL, 'healthy'
+    )
+  `;
+
+  // Advance connection lastAttemptedAt (Dual Timestamp)
+  await tx.sql`
+    UPDATE next_private.connections
+    SET schedule = jsonb_set(
+      coalesce(schedule, '{}'::jsonb),
+      '{lastAttemptedAt}',
+      to_jsonb(${nowIso}::text)
+    )
+    WHERE workspace_id = ${access.workspaceId} AND id = ${connectionId}
+  `;
+
+  const record = formatRun({
+    id: runId,
+    workspace_id: access.workspaceId,
+    revision: 1,
+    created_at: nowIso,
+    updated_at: nowIso,
+    deleted_at: null,
+    connection_id: connectionId,
+    occurrence_key: occurrenceKey,
+    scheduled_for: body.scheduledFor ? String(body.scheduledFor) : null,
+    started_at: nowIso,
+    finished_at: null,
+    status: "running",
+    effect_plan_id: null,
+    observed: 0,
+    applied: 0,
+    proposed: 0,
+    rejected: 0,
+    error_code: null,
+    source_health: "healthy",
+  });
+
+  const [sequence] = await tx.sql`SELECT next_private.allocate_sequence(${access.workspaceId}) AS value`;
+  const changeId = crypto.randomUUID();
+  await tx.sql`
+    INSERT INTO next_private.change_events
+      (workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at)
+    VALUES (
+      ${access.workspaceId}, ${changeId}, ${sequence.value}, ${runId}, 1, 'upsert',
+      ${tx.sql.json(record)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
+    )
+  `;
+  const receiptId = crypto.randomUUID();
+  await tx.sql`
+    INSERT INTO next_private.mutation_receipts
+      (workspace_id, principal_id, mutation_id, receipt_id, actor_id, action, entity_id, entity_type,
+       before_revision, after_revision, change_id, sequence, committed_at, payload_sha256)
+    VALUES (
+      ${access.workspaceId}, ${access.actorId}, ${String(body.mutationId)}, ${receiptId}, ${access.actorId},
+      'start_run', ${runId}, 'run', 0, 1, ${changeId}, ${sequence.value}, ${nowIso}::timestamptz, ${hash}
+    )
+  `;
+
+  const receipt = (await engine.readReceipt(String(body.mutationId), access.actorId))!;
+  return { status: 200, body: { record, receipt } };
+}
+
+export async function handleReportRunOutcome(
+  runId: string,
+  body: ObjectValue,
+  access: AuthorizedAccess,
+  tx: PostgresAuthTransaction,
+): Promise<{ status: number; body: ObjectValue }> {
+  validateSchema(body, "RunOutcomeData");
+
+  const hash = await payloadHash({ runId, ...body });
+  const engine = new TaskMutationEngine(tx, access);
+  const replay = await engine.readReceipt(String(body.mutationId), access.actorId);
+  if (replay) {
+    const existingRun = await tx.sql`
+      SELECT r.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+      FROM next_private.sync_runs r
+      JOIN next_private.entities e USING(workspace_id, id)
+      WHERE r.workspace_id = ${access.workspaceId} AND r.id = ${runId}
+    `;
+    if (existingRun.length) {
+      return { status: 200, body: { record: formatRun(existingRun[0]), receipt: replay } };
+    }
+  }
+
+  // Load run
+  const runRows = await tx.sql`
+    SELECT r.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+    FROM next_private.sync_runs r
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE r.workspace_id = ${access.workspaceId} AND r.id = ${runId}
+      AND e.deleted_at IS NULL FOR UPDATE
+  `;
+  if (!runRows.length) {
+    throw new DomainError(404, {
+      code: "not_found",
+      mutationId: body.mutationId,
+      entityId: runId,
+      message: "Run not found",
+      retryable: false,
+    });
+  }
+  const run = runRows[0];
+
+  // Connector scope check
+  if (access.actorKind === "connector" && run.connection_id !== access.connectionId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  // Concurrency check
+  if (Number(body.expectedRevision) !== Number(run.revision)) {
+    throw new DomainError(409, {
+      code: "revision_conflict",
+      mutationId: body.mutationId,
+      entityId: runId,
+      expectedRevision: Number(body.expectedRevision),
+      currentRevision: Number(run.revision),
+      message: "Base revision mismatch",
+      retryable: false,
+    });
+  }
+
+  // Derive counts
+  const receiptIds = (body.receiptIds as string[]) ?? [];
+  let applied = 0;
+  if (receiptIds.length > 0) {
+    const receiptRows = await tx.sql`
+      SELECT count(*)::bigint AS cnt FROM next_private.mutation_receipts
+      WHERE workspace_id = ${access.workspaceId} AND mutation_id = ANY(${tx.sql.array(receiptIds)}::text[]) AND outcome = 'applied'
+    `;
+    applied = Number(receiptRows[0]?.cnt ?? 0);
+  }
+
+  let proposed = 0;
+  if (body.effectPlanId) {
+    const propRows = await tx.sql`
+      SELECT count(*)::bigint AS cnt FROM next_private.proposals
+      WHERE workspace_id = ${access.workspaceId} AND plan_id = ${String(body.effectPlanId)}
+    `;
+    proposed = Number(propRows[0]?.cnt ?? 0);
+  }
+
+  const status = String(body.status);
+  const observed = Math.max(applied + proposed, receiptIds.length);
+  const rejected = status === "failed" ? 1 : 0;
+  const nowIso = new Date().toISOString();
+  const nextRevision = Number(run.revision) + 1;
+
+  // Update entity revision
+  await tx.sql`
+    UPDATE next_private.entities
+    SET revision = ${nextRevision}, updated_at = ${nowIso}::timestamptz
+    WHERE workspace_id = ${access.workspaceId} AND id = ${runId}
+  `;
+
+  // Update sync_runs
+  await tx.sql`
+    UPDATE next_private.sync_runs
+    SET status = ${status},
+        finished_at = ${nowIso}::timestamptz,
+        effect_plan_id = ${body.effectPlanId ? String(body.effectPlanId) : null},
+        error_code = ${body.errorCode ? String(body.errorCode) : null},
+        source_health = ${String(body.sourceHealth ?? "healthy")},
+        observed = ${observed},
+        applied = ${applied},
+        proposed = ${proposed},
+        rejected = ${rejected}
+    WHERE workspace_id = ${access.workspaceId} AND id = ${runId}
+  `;
+
+  // DUAL TIMESTAMPS (AC4):
+  // Update lastSuccessfulAt ONLY if status is 'succeeded'
+  if (status === "succeeded") {
+    await tx.sql`
+      UPDATE next_private.connections
+      SET schedule = jsonb_set(
+        coalesce(schedule, '{}'::jsonb),
+        '{lastSuccessfulAt}',
+        to_jsonb(${nowIso}::text)
+      )
+      WHERE workspace_id = ${access.workspaceId} AND id = ${run.connection_id}
+    `;
+  }
+
+  const updatedRunRows = await tx.sql`
+    SELECT r.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+    FROM next_private.sync_runs r
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE r.workspace_id = ${access.workspaceId} AND r.id = ${runId}
+  `;
+  const record = formatRun(updatedRunRows[0]);
+
+  const [sequence] = await tx.sql`SELECT next_private.allocate_sequence(${access.workspaceId}) AS value`;
+  const changeId = crypto.randomUUID();
+  await tx.sql`
+    INSERT INTO next_private.change_events
+      (workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at)
+    VALUES (
+      ${access.workspaceId}, ${changeId}, ${sequence.value}, ${runId}, ${nextRevision}, 'upsert',
+      ${tx.sql.json(record)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
+    )
+  `;
+  const receiptId = crypto.randomUUID();
+  await tx.sql`
+    INSERT INTO next_private.mutation_receipts
+      (workspace_id, principal_id, mutation_id, receipt_id, actor_id, action, entity_id, entity_type,
+       before_revision, after_revision, change_id, sequence, committed_at, payload_sha256)
+    VALUES (
+      ${access.workspaceId}, ${access.actorId}, ${String(body.mutationId)}, ${receiptId}, ${access.actorId},
+      'report_run_outcome', ${runId}, 'run', ${Number(run.revision)}, ${nextRevision}, ${changeId},
+      ${sequence.value}, ${nowIso}::timestamptz, ${hash}
+    )
+  `;
+
+  const receipt = (await engine.readReceipt(String(body.mutationId), access.actorId))!;
+  const httpStatus = status === "awaiting_approval" ? 202 : 200;
+  return { status: httpStatus, body: { record, receipt } };
+}
+
+export async function handleListRuns(
+  request: Request,
+  access: AuthorizedAccess,
+  tx: AuthTransaction,
+): Promise<Response> {
+  if (!(tx instanceof PostgresAuthTransaction)) {
+    throw new AuthorizationError("authorization_unavailable", 503);
+  }
+  const url = new URL(request.url);
+  const requestedWorkspaceId = url.searchParams.get("workspaceId");
+  if (!requestedWorkspaceId || !DOMAIN_ID.test(requestedWorkspaceId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+  if (requestedWorkspaceId !== access.workspaceId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  const connectionIdParam = url.searchParams.get("connectionId");
+  if (connectionIdParam && !DOMAIN_ID.test(connectionIdParam)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+
+  if (access.actorKind === "connector") {
+    if (connectionIdParam && connectionIdParam !== access.connectionId) {
+      throw new AuthorizationError("forbidden", 403);
+    }
+  }
+
+  const effectiveConnectionId = access.actorKind === "connector"
+    ? access.connectionId
+    : (connectionIdParam ?? null);
+
+  const limitParam = url.searchParams.get("limit");
+  let limit = 100;
+  if (limitParam !== null) {
+    limit = Number(limitParam);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) {
+      throw new AuthorizationError("invalid_request", 400);
+    }
+  }
+  const pageToken = url.searchParams.get("pageToken");
+
+  const rows = await tx.sql`
+    SELECT jsonb_build_object(
+      'id', e.id,
+      'workspaceId', e.workspace_id,
+      'revision', e.revision,
+      'createdAt', e.created_at,
+      'updatedAt', e.updated_at,
+      'deletedAt', e.deleted_at,
+      'connectionId', t.connection_id,
+      'occurrenceKey', t.occurrence_key,
+      'scheduledFor', t.scheduled_for,
+      'startedAt', t.started_at,
+      'finishedAt', t.finished_at,
+      'status', t.status,
+      'effectPlanId', t.effect_plan_id,
+      'counts', jsonb_build_object('observed', t.observed, 'applied', t.applied, 'proposed', t.proposed, 'rejected', t.rejected),
+      'errorCode', t.error_code,
+      'sourceHealth', t.source_health
+    ) AS item, e.id AS cursor_id
+    FROM next_private.sync_runs t
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE t.workspace_id = ${access.workspaceId}
+      AND e.deleted_at IS NULL
+      AND e.purged_at IS NULL
+      ${effectiveConnectionId ? tx.sql`AND t.connection_id = ${effectiveConnectionId}` : tx.sql``}
+      ${pageToken ? tx.sql`AND e.id > ${pageToken}` : tx.sql``}
+    ORDER BY e.id ASC
+    LIMIT ${limit + 1}
+  `;
+
+  const hasMore = rows.length > limit;
+  const items = (hasMore ? rows.slice(0, limit) : rows).map((r) => r.item);
+  const nextPageToken = hasMore ? String(items[items.length - 1].id) : null;
+
+  return jsonResponse({ items, nextPageToken }, 200);
+}
+
+export async function handleGetRun(
+  request: Request,
+  access: AuthorizedAccess,
+  tx: AuthTransaction,
+  runId: string,
+): Promise<Response> {
+  if (!(tx instanceof PostgresAuthTransaction)) {
+    throw new AuthorizationError("authorization_unavailable", 503);
+  }
+  const url = new URL(request.url);
+  const requestedWorkspaceId = url.searchParams.get("workspaceId");
+  if (!requestedWorkspaceId || !DOMAIN_ID.test(requestedWorkspaceId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+  if (requestedWorkspaceId !== access.workspaceId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  const rows = await tx.sql`
+    SELECT jsonb_build_object(
+      'id', e.id,
+      'workspaceId', e.workspace_id,
+      'revision', e.revision,
+      'createdAt', e.created_at,
+      'updatedAt', e.updated_at,
+      'deletedAt', e.deleted_at,
+      'connectionId', t.connection_id,
+      'occurrenceKey', t.occurrence_key,
+      'scheduledFor', t.scheduled_for,
+      'startedAt', t.started_at,
+      'finishedAt', t.finished_at,
+      'status', t.status,
+      'effectPlanId', t.effect_plan_id,
+      'counts', jsonb_build_object('observed', t.observed, 'applied', t.applied, 'proposed', t.proposed, 'rejected', t.rejected),
+      'errorCode', t.error_code,
+      'sourceHealth', t.source_health
+    ) AS item, t.connection_id
+    FROM next_private.sync_runs t
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE t.workspace_id = ${access.workspaceId}
+      AND t.id = ${runId}
+      AND e.deleted_at IS NULL
+      AND e.purged_at IS NULL
+  `;
+
+  if (!rows.length) {
+    throw new AuthorizationError("not_found", 404);
+  }
+
+  if (access.actorKind === "connector" && rows[0].connection_id !== access.connectionId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  return jsonResponse(rows[0].item, 200);
+}

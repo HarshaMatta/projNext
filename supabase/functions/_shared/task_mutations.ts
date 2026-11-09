@@ -6,6 +6,7 @@ import {
   type ObjectValue,
   payloadHash,
   validateMutation,
+  validateSchema,
 } from "./mutation_json.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 
@@ -185,7 +186,7 @@ export class TaskMutationEngine {
       payloadSha256: String(row.payload_sha256),
     };
   }
-  private async readReceipt(
+  async readReceipt(
     id: string,
     principal = this.access.actorId,
   ): Promise<Receipt | null> {
@@ -375,6 +376,77 @@ export class TaskMutationEngine {
       const metadata = await this.entity(id);
       let after: ObjectValue;
       let fields: string[];
+      if (command.action === "add_source_reference") {
+        const data = object(command.data);
+        const targetId = String(data.entityId);
+        const targetType = String(data.entityType);
+        if (targetType !== "task") invalid("invalid_target_type");
+
+        const target = await load(targetId);
+        if (!target || target.deletedAt) {
+          throw new DomainError(409, {
+            code: "entity_deleted",
+            mutationId: command.mutationId,
+            entityId: targetId,
+            message: "Target task does not exist or is deleted",
+            retryable: false,
+          });
+        }
+
+        this.projectScope(target.projectId as Scope, access);
+        scopes.push(target.projectId as Scope);
+
+        if (metadata || staged.has(id)) {
+          throw new DomainError(409, {
+            code: "entity_id_conflict",
+            mutationId: command.mutationId,
+            entityId: id,
+            message: "Entity ID is already reserved",
+            retryable: false,
+          });
+        }
+
+        const duplicates = await this.sql`
+          SELECT id FROM next_private.source_refs
+          WHERE workspace_id = ${this.workspace}
+            AND provider = ${String(data.provider)}
+            AND (source_account_id IS NOT DISTINCT FROM ${data.sourceAccountId !== null ? String(data.sourceAccountId) : null})
+            AND source_container_id = ${String(data.sourceContainerId)}
+            AND source_item_id = ${String(data.sourceItemId)}
+        `;
+        if (duplicates.length > 0) {
+          throw new DomainError(409, {
+            code: "duplicate_source_reference",
+            mutationId: command.mutationId,
+            entityId: id,
+            message: "Source reference already exists for this provider and item",
+            retryable: false,
+          });
+        }
+
+        after = {
+          id,
+          workspaceId: this.workspace,
+          revision: 1,
+          createdAt: now,
+          updatedAt: now,
+          deletedAt: null,
+          purgeAfter: null,
+          targetEntityType: "task",
+          targetEntityId: targetId,
+          provider: String(data.provider),
+          sourceAccountId: data.sourceAccountId !== null ? String(data.sourceAccountId) : null,
+          sourceContainerId: String(data.sourceContainerId),
+          sourceItemId: String(data.sourceItemId),
+          url: data.url !== null ? String(data.url) : null,
+          observedAt: String(data.observedAt),
+          projectId: target.projectId,
+        };
+        fields = [];
+        staged.set(id, after);
+        entries.push({ command, before: null, after, fields, executionId });
+        continue;
+      }
       if (command.action === "create_task") {
         if (metadata || staged.has(id)) {
           throw new DomainError(409, {
@@ -447,6 +519,13 @@ export class TaskMutationEngine {
           Object.assign(after, data);
         } else if (command.action === "set_field_protection") {
           fields = object(command.data).fields as string[];
+        } else if (command.action === "delete_task") {
+          fields = [];
+          after.deletedAt = now;
+          after.purgeAfter = new Date(new Date(now).getTime() + 720 * 3600 * 1000).toISOString();
+          if (access.actorKind === "connector") {
+            reasons.push("deletion");
+          }
         } else {
           fields = ["status"];
           if (command.action === "complete_task") {
@@ -528,7 +607,8 @@ export class TaskMutationEngine {
       staged.set(id, after);
       entries.push({ command, before, after, fields, executionId });
     }
-    if (staged.size > 1) reasons.push("multi_task");
+    const taskCount = entries.filter((e) => e.command.action !== "add_source_reference").length;
+    if (taskCount > 1) reasons.push("multi_task");
     if (
       access.actorKind === "connector" &&
       !access.capabilities.includes("routine_write")
@@ -544,6 +624,45 @@ export class TaskMutationEngine {
     for (const entry of staged.entries) {
       const { command, before, after: a, fields } = entry;
       const id = String(a.id);
+      if (command.action === "add_source_reference") {
+        await this.freshEntity(
+          id,
+          "source_reference",
+          command.mutationId,
+          a.projectId as Scope,
+        );
+        await this.sql`
+          INSERT INTO next_private.source_refs(
+            workspace_id, id, target_entity_id, target_entity_type,
+            provider, source_account_id, source_container_id, source_item_id,
+            url, observed_at
+          ) VALUES (
+            ${this.workspace}, ${id}, ${String(a.targetEntityId)}, 'task',
+            ${String(a.provider)}, ${a.sourceAccountId as Scope}, ${String(a.sourceContainerId)}, ${String(a.sourceItemId)},
+            ${a.url as Scope}, ${String(a.observedAt)}::timestamptz
+          )
+        `;
+        await this.sql`DELETE FROM next_private.entity_project_scopes WHERE workspace_id=${this.workspace} AND entity_id=${id}`;
+        if (a.projectId !== null) {
+          await this.sql`INSERT INTO next_private.entity_project_scopes(workspace_id,entity_id,project_id)
+            VALUES (${this.workspace},${id},${String(a.projectId)})`;
+        }
+        const hash = await payloadHash(command);
+        const receipt = await this.record(
+          entry.executionId,
+          String(command.action),
+          id,
+          "source_reference",
+          0,
+          1,
+          hash,
+          a,
+          staged.scopes,
+          access.actorId,
+        );
+        receipts.push(receipt);
+        continue;
+      }
       if (!before) {
         await this.freshEntity(
           id,
@@ -770,6 +889,8 @@ export class TaskMutationEngine {
       .sql`SELECT target_id FROM next_private.plan_targets WHERE workspace_id=${this.workspace} AND plan_id=${
       String(p.plan_id)
     } ORDER BY target_id`;
+    const sources = await this
+      .sql`SELECT source_id FROM next_private.proposal_sources WHERE workspace_id=${this.workspace} AND proposal_id=${id} ORDER BY source_id`;
     return {
       id,
       workspaceId: this.workspace,
@@ -780,7 +901,7 @@ export class TaskMutationEngine {
       planId: String(p.plan_id),
       payloadSha256: String(p.payload_sha256),
       targetEntityIds: targets.map((t) => t.target_id),
-      sourceReferenceIds: [],
+      sourceReferenceIds: sources.map((s) => s.source_id),
       status: String(p.status),
       reviewReasons: p.review_reasons as Json,
       decisionAt: iso(p.decision_at),
@@ -834,7 +955,7 @@ export class TaskMutationEngine {
   ): Promise<AuthorizedAccess> {
     if (
       !plan.principal_id || plan.status === "invalidated" ||
-      plan.status === "purged" || plan.run_id !== null
+      plan.status === "purged"
     ) invalid("invalid_effect_plan");
     if (plan.origin === "owner") {
       if (
@@ -890,6 +1011,7 @@ export class TaskMutationEngine {
     effects: ObjectValue[],
     staged: Staged,
     mutationId: Json,
+    runId: string | null = null,
   ): Promise<string | null> {
     await this.freshEntity(id, "effect_plan", mutationId);
     const hash = await payloadHash(effects);
@@ -899,7 +1021,7 @@ export class TaskMutationEngine {
       requires_review,review_reasons,status,effects,principal_id,prepared_grant_version)
       VALUES (${this.workspace},${id},${hash},${
       this.access.actorKind === "owner" ? "owner" : "connector"
-    },${this.access.connectionId},NULL,
+    },${this.access.connectionId},${runId},
         ${requires},${this.sql.array(staged.reasons)}::text[],${
       requires ? "awaiting_review" : "prepared"
     },${this.sql.json(effects)},
@@ -925,7 +1047,7 @@ export class TaskMutationEngine {
       VALUES (${this.workspace},${id},${this.access.actorId},${hash},${
       this.access.actorKind === "owner" ? "owner" : "connector"
     },
-        ${this.access.connectionId},NULL,${this.access.grantVersion},${requires},${
+        ${this.access.connectionId},${runId},${this.access.grantVersion},${requires},${
       this.sql.array(staged.reasons)
     }::text[],${proposalId})`;
     for (let ordinal = 0; ordinal < effects.length; ordinal++) {
@@ -955,7 +1077,7 @@ export class TaskMutationEngine {
   private async envelopeAvailable(id: string) {
     if (await this.reservedOperation(id)) mismatch(id);
   }
-  async prepare(request: ObjectValue) {
+  async prepare(request: ObjectValue, runId: string | null = null) {
     if (request.workspaceId !== this.workspace) denied();
     const hash = await payloadHash(request);
     const replay = await this.replay(String(request.mutationId), hash);
@@ -977,7 +1099,7 @@ export class TaskMutationEngine {
     const effects = request.effects as ObjectValue[];
     const staged = await this.stage(effects);
     const id = String(request.planId);
-    const proposalId = await this.seal(id, effects, staged, request.mutationId);
+    const proposalId = await this.seal(id, effects, staged, request.mutationId, runId);
     const record = await this.planRecord(id);
     if (proposalId) {
       await this.eventOnly(id, "effect_plan", record);
@@ -1168,6 +1290,116 @@ export class TaskMutationEngine {
       hash,
       record,
       scopes,
+    );
+    return { status: 200, body: { record, receipt } };
+  }
+
+  async submitProposal(request: ObjectValue): Promise<{ status: number; body: ObjectValue }> {
+    validateSchema(request, "SubmitProposalData");
+    if (request.expectedRevision !== 0) invalid();
+    if (
+      this.access.actorKind === "connector" &&
+      !this.access.capabilities.includes("submit_proposals") &&
+      !this.access.capabilities.includes("routine_write")
+    ) {
+      denied();
+    }
+    const hash = await payloadHash(request);
+    const replay = await this.replay(String(request.mutationId), hash);
+    if (replay) {
+      return {
+        status: 200,
+        body: {
+          record: await this.proposalRecord(String(request.proposalId), true),
+          receipt: replay,
+        },
+      };
+    }
+    await this.envelopeAvailable(String(request.mutationId));
+    const proposalId = String(request.proposalId);
+    if (await this.entity(proposalId)) {
+      throw new DomainError(409, {
+        code: "entity_id_conflict",
+        mutationId: request.mutationId,
+        entityId: proposalId,
+        message: "Proposal ID already reserved",
+        retryable: false,
+      });
+    }
+    const planId = String(request.planId);
+    const plan = await this.loadPlan(planId);
+    if (Number(plan.revision) !== Number(request.expectedPlanRevision)) {
+      conflict(
+        { ...request, entityId: planId, expectedRevision: request.expectedPlanRevision },
+        Number(plan.revision),
+      );
+    }
+    if (plan.status !== "prepared" && plan.status !== "awaiting_review") {
+      invalid("invalid_effect_plan");
+    }
+
+    const sourceIds = (request.sourceReferenceIds as string[]) ?? [];
+    const scopes: Scope[] = [];
+    for (const srcId of sourceIds) {
+      const srcRows = await this.sql`
+        SELECT s.*, e.deleted_at FROM next_private.source_refs s
+        JOIN next_private.entities e USING(workspace_id, id)
+        WHERE s.workspace_id = ${this.workspace} AND s.id = ${srcId} AND e.purged_at IS NULL
+      `;
+      if (!srcRows.length || srcRows[0].deleted_at) {
+        throw new DomainError(404, {
+          code: "not_found",
+          mutationId: request.mutationId,
+          entityId: srcId,
+          message: "Source reference not found or deleted",
+          retryable: false,
+        });
+      }
+      const src = srcRows[0];
+      if (src.target_entity_type === "task") {
+        const task = await this.task(String(src.target_entity_id));
+        if (task) {
+          this.projectScope(task.projectId as Scope, this.access);
+          scopes.push(task.projectId as Scope);
+        }
+      }
+    }
+
+    await this.freshEntity(proposalId, "proposal", request.mutationId);
+    await this.sql`
+      INSERT INTO next_private.proposals(workspace_id, id, plan_id, payload_sha256, status, review_reasons)
+      VALUES (${this.workspace}, ${proposalId}, ${planId}, ${String(plan.payload_sha256)}, 'pending', ${this.sql.array((plan.review_reasons as string[]) ?? [])}::text[])
+    `;
+
+    for (const srcId of sourceIds) {
+      await this.sql`
+        INSERT INTO next_private.proposal_sources(workspace_id, proposal_id, source_id)
+        VALUES (${this.workspace}, ${proposalId}, ${srcId})
+        ON CONFLICT DO NOTHING
+      `;
+    }
+
+    if (plan.status === "prepared") {
+      await this.setPlanStatus(planId, "awaiting_review");
+      await this.sql`UPDATE next_private.effect_plans SET requires_review = true WHERE workspace_id=${this.workspace} AND id=${planId}`;
+    }
+
+    await this.sql`
+      UPDATE next_private.mutation_plan_seals SET proposal_id = ${proposalId}
+      WHERE workspace_id = ${this.workspace} AND plan_id = ${planId} AND proposal_id IS NULL
+    `;
+
+    const record = await this.proposalRecord(proposalId);
+    const receipt = await this.record(
+      String(request.mutationId),
+      "submit_proposal",
+      proposalId,
+      "proposal",
+      0,
+      1,
+      hash,
+      record,
+      distinct(scopes),
     );
     return { status: 200, body: { record, receipt } };
   }
