@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 171,
+  "revision": 172,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -173,7 +173,8 @@
     "f1354254-6ed1-4131-96ca-f0ae58615ee4",
     "f897c74e-7e21-45d6-9aad-71c028860e63",
     "ba71d32b-b28a-4a78-929b-6c46059f937b",
-    "481c8b75-6bfd-479e-a7f2-feb1fc218c40"
+    "481c8b75-6bfd-479e-a7f2-feb1fc218c40",
+    "dcc6f3bc-7137-468d-a76f-971cc291197c"
   ],
   "tasks": {
     "NX-000": {
@@ -325,7 +326,7 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:backend-mutations-nx012-01",
       "lease_until": null,
       "branch": "codex/nx-012-task-mutations",
@@ -333,10 +334,11 @@
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/58",
-        "https://github.com/HarshaMatta/projNext/commit/f8d9b420e73475c863c3dd598fd3acb7a77f7e07"
+        "https://github.com/HarshaMatta/projNext/commit/f8d9b420e73475c863c3dd598fd3acb7a77f7e07",
+        "https://github.com/HarshaMatta/projNext/commit/c903ee6784ee532ffe6eda22dc77d2f54325b01f"
       ],
-      "updated_at": "2026-11-07T03:36:12.142878Z",
-      "reviewer": null
+      "updated_at": "2026-11-09T15:33:14.873411Z",
+      "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-013": {
       "status": "planned",
