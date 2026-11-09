@@ -1,0 +1,19 @@
+{
+  "task": "NX-013",
+  "timestamp": "2026-11-09T17:09:42Z",
+  "tested_commit": "dcb5744e351334c3afcd7321606880b2101b5dd0",
+  "command": "/Users/harsha/.codex/venvs/validation/bin/python -m unittest -v tools/tests/test_incremental_sync.py",
+  "returncode": 0,
+  "duration_seconds": 3.1784191131591797,
+  "stdout": "",
+  "stderr": "test_cursor_expiration_and_security (tools.tests.test_incremental_sync.TestIncrementalSync.test_cursor_expiration_and_security)\nVerify cursor 90-day expiration, sequence floor check, and security checks. ... ok\ntest_delete_versus_update_conflict_defined (tools.tests.test_incremental_sync.TestIncrementalSync.test_delete_versus_update_conflict_defined)\nAcceptance Criterion 3: Delete-versus-update conflict defined and tested. ... ok\ntest_offline_creates_retain_identity_after_acknowledgment (tools.tests.test_incremental_sync.TestIncrementalSync.test_offline_creates_retain_identity_after_acknowledgment)\nAcceptance Criterion 2: Offline creates retain identity after acknowledgment. ... ok\ntest_pagination_loses_no_changes_during_concurrent_writes (tools.tests.test_incremental_sync.TestIncrementalSync.test_pagination_loses_no_changes_during_concurrent_writes)\nAcceptance Criterion 1: Pagination loses no changes during concurrent writes. ... ok\ntest_resync_cannot_resurrect_deleted_tasks (tools.tests.test_incremental_sync.TestIncrementalSync.test_resync_cannot_resurrect_deleted_tasks)\nAcceptance Criterion 4: Resync cannot resurrect deleted tasks. ... ok\ntest_snapshot_leases_and_pagination (tools.tests.test_incremental_sync.TestIncrementalSync.test_snapshot_leases_and_pagination)\nVerify 24h lease creation, pagination, and expiration on GET /v2/snapshot. ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 3.073s\n\nOK\n",
+  "passed": true,
+  "test_cases": [
+    "test_pagination_loses_no_changes_during_concurrent_writes",
+    "test_offline_creates_retain_identity_after_acknowledgment",
+    "test_delete_versus_update_conflict_defined",
+    "test_resync_cannot_resurrect_deleted_tasks",
+    "test_cursor_expiration_and_security",
+    "test_snapshot_leases_and_pagination"
+  ]
+}

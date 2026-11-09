@@ -499,5 +499,33 @@
       "title"
     ],
     "additionalProperties": false
+  },
+  "DeleteTask": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "delete_task"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
   }
 }
