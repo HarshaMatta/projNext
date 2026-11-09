@@ -1,0 +1,13 @@
+{
+  "id": "6fa36a5c-7b3e-4975-a13b-c002ccbffb05",
+  "task": "NX-014",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-proposals-nx014",
+  "branch": "codex/nx-014-provenance-and-proposals",
+  "next_action": "Implement provenance storage, assistant proposals, and sync-run receipts",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-09T17:41:13.448732Z",
+  "revision": 177
+}
