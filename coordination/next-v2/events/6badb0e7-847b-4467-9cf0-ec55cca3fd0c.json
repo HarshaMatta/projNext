@@ -1,0 +1,15 @@
+{
+  "id": "6badb0e7-847b-4467-9cf0-ec55cca3fd0c",
+  "task": "NX-022",
+  "action": "review",
+  "actor": "HarshaMatta:native-nx022-sync",
+  "branch": null,
+  "next_action": "Independent reviewer verify outbox sync, cursor pagination, and account isolation",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/64"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T06:07:58.513921Z",
+  "revision": 196
+}

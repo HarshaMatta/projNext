@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 195,
+  "revision": 196,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -197,7 +197,8 @@
     "e542f286-e8d9-4256-9064-af0be7354426",
     "0f74c666-3594-4f50-b745-86ed68db199e",
     "9f70f08e-a9ae-474c-9885-c881f8bff8c5",
-    "13ccb303-bb8f-4930-b48f-d2fbbe6b8023"
+    "13ccb303-bb8f-4930-b48f-d2fbbe6b8023",
+    "6badb0e7-847b-4467-9cf0-ec55cca3fd0c"
   ],
   "tasks": {
     "NX-000": {
@@ -432,14 +433,16 @@
       "reviewer": "HarshaMatta:coordinator-sol-nx021-integration"
     },
     "NX-022": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:native-nx022-sync",
-      "lease_until": "2026-11-10T09:48:32.614247Z",
+      "lease_until": null,
       "branch": "codex/nx-022-native-sync",
-      "next_action": "Build NextSync models, SQLite sync state, outbox draining and cursor feed ingestion",
+      "next_action": "Independent reviewer verify outbox sync, cursor pagination, and account isolation",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-10T05:48:32.614247Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/64"
+      ],
+      "updated_at": "2026-11-10T06:07:58.513921Z",
       "reviewer": null
     },
     "NX-023": {
