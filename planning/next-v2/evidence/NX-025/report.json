@@ -1,0 +1,57 @@
+{
+  "started": "2026-11-10T17:36:38.813638+00:00",
+  "selected_checks": [
+    "storage",
+    "core"
+  ],
+  "results": [
+    {
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextStorage",
+        "--scratch-path",
+        "/private/tmp/next-nx025-evidence/build/storage"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 36.639,
+      "log": "/private/tmp/next-nx025-evidence/artifacts/storage.log",
+      "name": "storage",
+      "passed": true,
+      "passed_tests": 69
+    },
+    {
+      "command": [
+        "swift",
+        "test",
+        "--package-path",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/NextCore",
+        "--scratch-path",
+        "/private/tmp/next-nx025-evidence/build/core"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 10.088,
+      "log": "/private/tmp/next-nx025-evidence/artifacts/core.log",
+      "name": "core",
+      "passed": true
+    }
+  ],
+  "ios_content_size_requested": null,
+  "macos_exclude_owned_window_tests": false,
+  "macos_interactive_focus": false,
+  "ui_tests": [],
+  "macos_tests": [],
+  "macos_derived_data": "/private/tmp/next-nx025-evidence/build/macos",
+  "ios_derived_data": "/private/tmp/next-nx025-evidence/build/ios",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/next-nx025-evidence/build/storage",
+  "source_sha": "f9723c0c7cd7bfc66bc253c2e2382c49b09328ea",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "exit_code": 0,
+  "completed": "2026-11-10T17:37:25.958748+00:00"
+}
