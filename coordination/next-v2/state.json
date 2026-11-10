@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 202,
+  "revision": 203,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -204,7 +204,8 @@
     "6d250a0f-3141-4b95-b0f2-e2949ceb002a",
     "34a5b734-7f43-40ba-9abc-900dab62ecf6",
     "86c33b25-5fe6-4732-b79a-1e77f732d7d9",
-    "11aee0d8-eeef-4984-b3c0-9e82f95160c9"
+    "11aee0d8-eeef-4984-b3c0-9e82f95160c9",
+    "9f2c0f53-b938-4319-91ef-897455054a3f"
   ],
   "tasks": {
     "NX-000": {
@@ -575,14 +576,17 @@
       "reviewer": null
     },
     "NX-040": {
-      "status": "claimed",
+      "status": "in_review",
       "owner": "HarshaMatta:HarshaMatta:gemini-nx040-scheduling",
-      "lease_until": "2026-11-10T10:09:36.628462Z",
+      "lease_until": null,
       "branch": "gemini/nx-040-run-scheduling",
-      "next_action": "Implement schedule policy, configure endpoint, DST tests, verify in disposable postgres and PR",
+      "next_action": "Coordinator accepts NX-040 based on merged PR #66 and verified acceptance checklist",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-10T06:09:36.628462Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/66",
+        "https://github.com/HarshaMatta/projNext/commit/d4216839aa60d2ecbfe0a9e7f781df0bb2ea3d2f"
+      ],
+      "updated_at": "2026-11-10T06:33:29.898133Z",
       "reviewer": null
     },
     "NX-041": {
