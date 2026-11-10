@@ -29,6 +29,15 @@ actor SyntheticFailureRepository: TaskUIActionRepository, LegacyImportRepository
         try await interceptWrite(); return try await base.stage(request, entryId: entryId, createdAt: createdAt, guarding: guardValue)
     }
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+    func fetchSyncState() async throws -> SyncCursorState { try await base.fetchSyncState() }
+    func saveSyncCursor(_ cursor: String, acquiredAt: Instant) async throws { try await base.saveSyncCursor(cursor, acquiredAt: acquiredAt) }
+    func recordSyncAttempt(at: Instant, success: Bool) async throws { try await base.recordSyncAttempt(at: at, success: success) }
+    func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) async throws {
+        try await base.acknowledgeOutboxReceipt(entryId: entryId, receipt: receipt, confirmedRecord: confirmedRecord)
+    }
+    func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) async throws {
+        try await base.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
+    }
     func preview(_ action: TaskUIAction) async throws -> TaskUIActionPreview { try await base.preview(action) }
     func commit(_ preview: TaskUIActionPreview, operationId: LocalTaskOperationID) async throws -> TaskUIActionJournal {
         try await interceptWrite(); return try await base.commit(preview, operationId: operationId)

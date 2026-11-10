@@ -1,0 +1,172 @@
+import Foundation
+import NextDomain
+
+public enum SyncCycleStatus: Equatable, Sendable {
+    case completed(pushedCount: Int, pulledCount: Int)
+    case conflictEncountered(entryId: DomainID, code: String, message: String)
+    case permissionRequired(entryId: DomainID, code: String, message: String)
+    case offline(String)
+    case cursorExpiredRecovered(pushedCount: Int, snapshotCount: Int)
+}
+
+public actor SyncEngine {
+    public let repository: any TaskRepository
+    public let transport: any SyncTransport
+    public let tokenProvider: @Sendable () async throws -> String
+    public let workspaceId: DomainID
+
+    public init(
+        repository: any TaskRepository,
+        transport: any SyncTransport,
+        tokenProvider: @escaping @Sendable () async throws -> String,
+        workspaceId: DomainID
+    ) {
+        self.repository = repository
+        self.transport = transport
+        self.tokenProvider = tokenProvider
+        self.workspaceId = workspaceId
+    }
+
+    /// Pushes pending outbox items sequentially.
+    /// Halts if a 409 conflict, 403 permission required, or network error occurs.
+    public func drainOutbox() async throws -> (pushedCount: Int, blockedReason: SyncCycleStatus?) {
+        let snapshot = try await repository.snapshot()
+        let pendingItems = snapshot.outbox.filter { $0.state == .pending }
+        var pushed = 0
+
+        guard !pendingItems.isEmpty else { return (0, nil) }
+        let token = try await tokenProvider()
+
+        for item in pendingItems {
+            // Transition to inFlight before transmission
+            try await repository.transition(item.clientEntryId, to: .inFlight, error: nil)
+
+            let result = try await transport.pushMutation(item.request, bearerToken: token)
+            switch result {
+            case let .success(receipt):
+                try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: nil)
+                pushed += 1
+            case let .failure(error):
+                switch error {
+                case let .conflict(code, message, _):
+                    let errorJson: JSONValue = .object([
+                        "code": .string(code),
+                        "message": .string(message)
+                    ])
+                    try await repository.transition(item.clientEntryId, to: .conflict, error: errorJson)
+                    return (pushed, .conflictEncountered(entryId: item.clientEntryId, code: code, message: message))
+
+                case let .permissionRequired(code, message):
+                    let errorJson: JSONValue = .object([
+                        "code": .string(code),
+                        "message": .string(message)
+                    ])
+                    try await repository.transition(item.clientEntryId, to: .permissionRequired, error: errorJson)
+                    return (pushed, .permissionRequired(entryId: item.clientEntryId, code: code, message: message))
+
+                case let .networkUnavailable(reason):
+                    // Recover back to pending for retry
+                    try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                    return (pushed, .offline(reason))
+
+                case .cursorExpired, .unauthorized, .rateLimited, .serverError, .invalidPayload:
+                    try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                    throw error
+                }
+            }
+        }
+        return (pushed, nil)
+    }
+
+    /// Pulls incremental changes starting from the stored cursor.
+    /// If no cursor exists or if cursor is expired (410), falls back to snapshot recovery.
+    public func pullChanges() async throws -> (pulledCount: Int, snapshotRecovered: Bool) {
+        let syncState = try await repository.fetchSyncState()
+        guard let cursor = syncState.cursor, !cursor.isEmpty else {
+            let recovered = try await recoverFromSnapshot()
+            return (recovered, true)
+        }
+
+        let token = try await tokenProvider()
+        var currentCursor = cursor
+        var totalPulled = 0
+        var hasMore = true
+
+        while hasMore {
+            let result = try await transport.fetchChanges(workspaceId: workspaceId, cursor: currentCursor, limit: 100, bearerToken: token)
+            switch result {
+            case let .success(page):
+                if !page.changes.isEmpty {
+                    try await repository.cacheConfirmed(page.changes.map(\.record))
+                    totalPulled += page.changes.count
+                }
+                let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+                try await repository.saveSyncCursor(page.nextCursor, acquiredAt: now)
+                currentCursor = page.nextCursor
+                hasMore = page.hasMore
+
+            case .failure(.cursorExpired):
+                // 410 Gone: cursor expired (90d retention or floor). Reset to fresh snapshot!
+                let recovered = try await recoverFromSnapshot()
+                return (recovered, true)
+
+            case let .failure(error):
+                throw error
+            }
+        }
+
+        return (totalPulled, false)
+    }
+
+    /// Paginates through /v2/snapshot, collects all confirmed records, and atomically resets the confirmed cache.
+    public func recoverFromSnapshot() async throws -> Int {
+        let token = try await tokenProvider()
+        var pageToken: String? = nil
+        var accumulatedRecords: [DomainRecord] = []
+        var finalResumeCursor: String? = nil
+
+        repeat {
+            let result = try await transport.fetchSnapshot(workspaceId: workspaceId, pageToken: pageToken, limit: 100, bearerToken: token)
+            switch result {
+            case let .success(page):
+                accumulatedRecords.append(contentsOf: page.records)
+                pageToken = page.nextPageToken
+                if let resume = page.resumeCursor {
+                    finalResumeCursor = resume
+                }
+            case let .failure(error):
+                throw error
+            }
+        } while pageToken != nil
+
+        guard let resumeCursor = finalResumeCursor else {
+            throw SyncError.invalidPayload("Final snapshot page missing resumeCursor")
+        }
+
+        let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+        try await repository.resetToSnapshot(records: accumulatedRecords, resumeCursor: resumeCursor, acquiredAt: now)
+        return accumulatedRecords.count
+    }
+
+    /// Executes a complete synchronization pass: drain outbox, then pull changes (or snapshot).
+    public func syncCycle() async throws -> SyncCycleStatus {
+        let attemptTime = try Instant(ISO8601DateFormatter().string(from: Date()))
+        try await repository.recordSyncAttempt(at: attemptTime, success: false)
+
+        let (pushed, blocked) = try await drainOutbox()
+        if let blocked {
+            return blocked
+        }
+
+        do {
+            let (pulled, snapshotRecovered) = try await pullChanges()
+            try await repository.recordSyncAttempt(at: attemptTime, success: true)
+            if snapshotRecovered {
+                return .cursorExpiredRecovered(pushedCount: pushed, snapshotCount: pulled)
+            }
+            return .completed(pushedCount: pushed, pulledCount: pulled)
+        } catch let SyncError.networkUnavailable(reason) {
+            return .offline(reason)
+        }
+    }
+}

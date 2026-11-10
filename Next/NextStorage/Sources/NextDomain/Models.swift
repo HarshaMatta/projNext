@@ -92,6 +92,23 @@ public struct RecordMetadata: Equatable, Sendable, Codable {
     public let createdAt: Instant, updatedAt: Instant
     public let deletedAt: Instant?, purgeAfter: Instant?
     package static let keys: Set<String> = ["id", "workspaceId", "revision", "createdAt", "updatedAt", "deletedAt", "purgeAfter"]
+    public init(
+        id: DomainID,
+        workspaceId: DomainID,
+        revision: Int64,
+        createdAt: Instant,
+        updatedAt: Instant,
+        deletedAt: Instant? = nil,
+        purgeAfter: Instant? = nil
+    ) {
+        self.id = id
+        self.workspaceId = workspaceId
+        self.revision = revision
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+        self.purgeAfter = purgeAfter
+    }
     package init(json: JSONObject) throws {
         id = try json.id("id"); workspaceId = try json.id("workspaceId"); revision = try json.number("revision")
         guard revision > 0 else { throw RepositoryError.invalidValue("revision") }

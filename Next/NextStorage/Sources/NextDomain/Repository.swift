@@ -1,18 +1,22 @@
 import Foundation
 
 /// Local partition binding, not an authentication claim or server authorization grant.
-public struct WorkspaceBinding: Equatable, Codable, Sendable {
+public struct WorkspaceBinding: Hashable, Equatable, Codable, Sendable {
     public let subject: UUID
     public let workspaceId: DomainID
     public init(subject: UUID, workspaceId: DomainID) { self.subject = subject; self.workspaceId = workspaceId }
 }
 
 public enum MutationAction: String, Codable, Sendable {
-    case createTask = "create_task", updateTask = "update_task", completeTask = "complete_task", reopenTask = "reopen_task"
-    case createProject = "create_project", updateProject = "update_project"
-    case createSession = "create_session", updateSession = "update_session"
+    case createTask = "create_task", updateTask = "update_task", completeTask = "complete_task", reopenTask = "reopen_task", deleteTask = "delete_task"
+    case createProject = "create_project", updateProject = "update_project", deleteProject = "delete_project"
+    case createSession = "create_session", updateSession = "update_session", deleteSession = "delete_session"
     public var entityKind: EntityKind {
-        switch self { case .createTask, .updateTask, .completeTask, .reopenTask: .task; case .createProject, .updateProject: .project; case .createSession, .updateSession: .workSession }
+        switch self {
+        case .createTask, .updateTask, .completeTask, .reopenTask, .deleteTask: .task
+        case .createProject, .updateProject, .deleteProject: .project
+        case .createSession, .updateSession, .deleteSession: .workSession
+        }
     }
     package var creates: Bool { [.createTask, .createProject, .createSession].contains(self) }
 }
@@ -29,7 +33,7 @@ public struct MutationRequest: Equatable, Codable, Sendable {
               (action.creates ? expectedRevision == 0 : expectedRevision > 0) else { throw RepositoryError.invalidValue("expected revision") }
         self.mutationId = mutationId; self.workspaceId = workspaceId; self.entityId = entityId
         self.action = action; self.expectedRevision = expectedRevision; self.data = data
-        let noData = action == .completeTask || action == .reopenTask
+        let noData = action == .completeTask || action == .reopenTask || action == .deleteTask || action == .deleteProject || action == .deleteSession
         guard noData ? data == nil : data != nil else { throw RepositoryError.invalidValue("mutation data") }
         // Validate encodability/safe integers now, before a caller can stage any local change.
         _ = try JSONEncoder().encode(data)
@@ -91,4 +95,11 @@ public protocol TaskRepository: Sendable {
     func cacheConfirmed(_ records: [DomainRecord]) async throws
     @discardableResult func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws
+
+    // Sync extensions (NX-022)
+    func fetchSyncState() async throws -> SyncCursorState
+    func saveSyncCursor(_ cursor: String, acquiredAt: Instant) async throws
+    func recordSyncAttempt(at: Instant, success: Bool) async throws
+    func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) async throws
+    func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) async throws
 }

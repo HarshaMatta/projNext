@@ -14,6 +14,7 @@ package struct RepositoryState: Sendable {
     package var nextOrder: Int64 = 0
     package var imports: [String: LegacyImportJournal] = [:]
     package var uiActions: [String: TaskUIActionJournal] = [:]
+    package var syncState: SyncCursorState = SyncCursorState()
     package init(binding: WorkspaceBinding) { self.binding = binding }
 
     package var snapshot: RepositorySnapshot {
@@ -109,6 +110,15 @@ package struct RepositoryState: Sendable {
             let session = try SessionContent(json: current.json.merging(data) { _, new in new })
             guard case .resolved = session.timing else { throw RepositoryError.unsupportedOperation("legacy session mutation requires import") }
             content = .session(session); affected.insert(session.taskId.rawValue)
+        case .deleteTask:
+            guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
+            content = .task(current)
+        case .deleteProject:
+            guard case let .project(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
+            content = .project(current)
+        case .deleteSession:
+            guard case let .session(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
+            content = .session(current); affected.insert(current.taskId.rawValue)
         }
         // Preserve immutable server preconditions: NX-022 must explicitly reconcile/rebase causal edits.
         guard !outbox.values.contains(where: { !$0.affectedIds.isDisjoint(with: affected) }) else {
@@ -154,6 +164,138 @@ package struct RepositoryState: Sendable {
         return changed
     }
 
+    package mutating func acknowledgeReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) throws {
+        guard let stored = outbox[entryId.rawValue] else { throw RepositoryError.entryNotFound }
+        guard stored.item.request.mutationId == receipt.mutationId,
+              stored.item.request.entityId == receipt.entityId,
+              stored.item.request.action == receipt.action else {
+            throw RepositoryError.payloadMismatch
+        }
+        outbox.removeValue(forKey: entryId.rawValue)
+        let key = receipt.entityId.rawValue
+        if let confirmedRecord {
+            let meta = confirmedRecord.metadata
+            guard meta.workspaceId == binding.workspaceId, meta.id == receipt.entityId else {
+                throw RepositoryError.bindingMismatch
+            }
+            guard meta.revision == receipt.afterRevision else {
+                throw RepositoryError.inconsistentRevision
+            }
+            try cache([confirmedRecord])
+        } else if var entity = entities[key] {
+            if let current = entity.confirmed {
+                let meta = current.metadata
+                var metaJson = meta.json
+                metaJson["revision"] = .integer(receipt.afterRevision)
+                let updatedMeta = try RecordMetadata(json: metaJson)
+                let updated: DomainRecord
+                switch current {
+                case let .task(t):
+                    updated = .task(TaskRecord(metadata: updatedMeta, content: t.content, fieldStates: t.fieldStates))
+                case let .project(p):
+                    updated = .project(ProjectRecord(metadata: updatedMeta, content: p.content))
+                case let .session(s):
+                    updated = .session(WorkSessionRecord(metadata: updatedMeta, content: s.content))
+                }
+                entity.confirmed = updated
+            } else if let draft = entity.draft {
+                let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+                let meta = RecordMetadata(
+                    id: receipt.entityId,
+                    workspaceId: binding.workspaceId,
+                    revision: receipt.afterRevision,
+                    createdAt: now,
+                    updatedAt: now
+                )
+                let confirmedRecord: DomainRecord
+                switch draft {
+                case let .task(content):
+                    confirmedRecord = .task(TaskRecord(metadata: meta, content: content))
+                case let .project(content):
+                    confirmedRecord = .project(ProjectRecord(metadata: meta, content: content))
+                case let .session(content):
+                    confirmedRecord = .session(WorkSessionRecord(metadata: meta, content: content))
+                }
+                entity.confirmed = confirmedRecord
+            }
+            entity.localVersion += 1
+            entities[key] = entity
+        }
+        let stillAffected = outbox.values.contains { $0.affectedIds.contains(key) }
+        if !stillAffected, var entity = entities[key] {
+            entity.draft = nil
+            entities[key] = entity
+        }
+        invalidateUIActions()
+    }
+
+    package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
+        for record in records {
+            guard record.metadata.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
+        }
+        let recordIds = Set(records.map { $0.metadata.id.rawValue })
+        let pendingAffected = Set(outbox.values.flatMap(\.affectedIds))
+        for (id, _) in entities {
+            if !recordIds.contains(id) && !pendingAffected.contains(id) {
+                entities.removeValue(forKey: id)
+                identities.removeValue(forKey: id)
+            }
+        }
+        for record in records {
+            let key = record.metadata.id.rawValue
+            identities[key] = record.kind
+            if var existing = entities[key] {
+                existing.confirmed = record
+                existing.localVersion += 1
+                entities[key] = existing
+            } else {
+                entities[key] = CachedEntity(id: record.metadata.id, workspaceId: record.metadata.workspaceId,
+                    kind: record.kind, confirmed: record, draft: nil, localVersion: 1)
+            }
+        }
+        for entryId in Array(outbox.keys) {
+            let item = outbox[entryId]!
+            for affectedId in item.affectedIds {
+                if let entity = entities[affectedId], let rev = entity.confirmedRevision {
+                    if item.item.request.expectedRevision < rev {
+                        outbox[entryId]!.item.state = .conflict
+                        outbox[entryId]!.item.lastError = .object([
+                            "code": .string("revision_conflict"),
+                            "entityId": .string(affectedId),
+                            "currentRevision": .integer(rev)
+                        ])
+                    }
+                }
+            }
+        }
+        syncState = SyncCursorState(
+            cursor: resumeCursor,
+            cursorAcquiredAt: acquiredAt,
+            lastAttemptedAt: syncState.lastAttemptedAt,
+            lastSuccessfulAt: acquiredAt
+        )
+        try validateReferences()
+        invalidateUIActions()
+    }
+
+    package mutating func updateSyncCursor(_ cursor: String, acquiredAt: Instant) {
+        syncState = SyncCursorState(
+            cursor: cursor,
+            cursorAcquiredAt: acquiredAt,
+            lastAttemptedAt: syncState.lastAttemptedAt,
+            lastSuccessfulAt: acquiredAt
+        )
+    }
+
+    package mutating func recordSyncAttempt(at: Instant, success: Bool) {
+        syncState = SyncCursorState(
+            cursor: syncState.cursor,
+            cursorAcquiredAt: syncState.cursorAcquiredAt,
+            lastAttemptedAt: at,
+            lastSuccessfulAt: success ? at : syncState.lastSuccessfulAt
+        )
+    }
+
     private func allowed(_ data: JSONObject, keys: Set<String>, required: Set<String>, nonempty: Bool = false) throws {
         guard Set(data.keys).isSubset(of: keys), required.isSubset(of: Set(data.keys)), !nonempty || !data.isEmpty else {
             throw RepositoryError.invalidValue("mutation fields")
@@ -194,6 +336,23 @@ public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
     }
     public func transition(_ entryId: DomainID, to next: OutboxState, error: JSONValue?) throws {
         var candidate = state; try candidate.transition(entryId, to: next, error: error); state = candidate
+    }
+    public func fetchSyncState() -> SyncCursorState { state.syncState }
+    public func saveSyncCursor(_ cursor: String, acquiredAt: Instant) {
+        state.updateSyncCursor(cursor, acquiredAt: acquiredAt)
+    }
+    public func recordSyncAttempt(at: Instant, success: Bool) {
+        state.recordSyncAttempt(at: at, success: success)
+    }
+    public func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) throws {
+        var candidate = state
+        try candidate.acknowledgeReceipt(entryId: entryId, receipt: receipt, confirmedRecord: confirmedRecord)
+        state = candidate
+    }
+    public func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
+        var candidate = state
+        try candidate.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
+        state = candidate
     }
 }
 

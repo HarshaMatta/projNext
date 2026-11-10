@@ -15,7 +15,8 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
     init(databaseURL: URL, binding: WorkspaceBinding,
          afterV2Backfill: (@Sendable (Database) throws -> Void)?,
          afterV3Schema: (@Sendable (Database) throws -> Void)? = nil,
-         afterV4Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
+         afterV4Schema: (@Sendable (Database) throws -> Void)? = nil,
+         afterV5Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
         guard databaseURL.isFileURL, !databaseURL.hasDirectoryPath else { throw RepositoryError.invalidValue("database URL") }
         var configuration = Configuration(); configuration.busyMode = .timeout(5)
         let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
@@ -114,6 +115,19 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 """)
             try afterV4Schema?(db)
         }
+        migrator.registerMigration("next_storage_v5") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_sync_state (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+                    cursor TEXT,
+                    cursor_acquired_at TEXT,
+                    snapshot_lease_token TEXT,
+                    last_sync_attempt_at TEXT,
+                    last_sync_success_at TEXT
+                );
+                """)
+            try afterV5Schema?(db)
+        }
         try migrator.migrate(database)
         try database.write { db in
             if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_binding") == 0 {
@@ -165,6 +179,47 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
         try database.write { db in
             var candidate = try Self.load(db, binding: binding)
             try candidate.transition(entryId, to: state, error: error); try Self.save(candidate, db: db)
+        }
+    }
+
+    public func fetchSyncState() throws -> SyncCursorState {
+        let binding = binding
+        return try database.read { db in try Self.load(db, binding: binding).syncState }
+    }
+
+    public func saveSyncCursor(_ cursor: String, acquiredAt: Instant) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            state.updateSyncCursor(cursor, acquiredAt: acquiredAt)
+            try Self.save(state, db: db)
+        }
+    }
+
+    public func recordSyncAttempt(at: Instant, success: Bool) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            state.recordSyncAttempt(at: at, success: success)
+            try Self.save(state, db: db)
+        }
+    }
+
+    public func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            try state.acknowledgeReceipt(entryId: entryId, receipt: receipt, confirmedRecord: confirmedRecord)
+            try Self.save(state, db: db)
+        }
+    }
+
+    public func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            try state.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
+            try Self.save(state, db: db)
         }
     }
 
@@ -320,6 +375,19 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
             let group = LocalTaskActionGroup(operationId: LocalTaskOperationID(try DomainID(id)), preview: preview, payloadBytes: bytes, localConfirmationHash: hash)
             state.uiActions[id] = TaskUIActionJournal(group: group, status: status)
         }
+        if try db.tableExists("next_sync_state"),
+           let syncRow = try Row.fetchOne(db, sql: "SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at FROM next_sync_state WHERE singleton=1") {
+            let cursor: String? = syncRow["cursor"]
+            let acquired: String? = syncRow["cursor_acquired_at"]
+            let attempt: String? = syncRow["last_sync_attempt_at"]
+            let success: String? = syncRow["last_sync_success_at"]
+            state.syncState = SyncCursorState(
+                cursor: cursor,
+                cursorAcquiredAt: try acquired.map(Instant.init),
+                lastAttemptedAt: try attempt.map(Instant.init),
+                lastSuccessfulAt: try success.map(Instant.init)
+            )
+        }
         try state.validateReferences()
         return state
     }
@@ -376,6 +444,24 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                     try db.execute(sql: "INSERT INTO next_ui_action_scope VALUES(?, ?)", arguments: [id, membership.scope.storageKey])
                 }
             }
+        }
+        if try db.tableExists("next_sync_state") {
+            try db.execute(sql: """
+                INSERT INTO next_sync_state(singleton, cursor, cursor_acquired_at, snapshot_lease_token, last_sync_attempt_at, last_sync_success_at)
+                VALUES(1, ?, ?, NULL, ?, ?)
+                ON CONFLICT(singleton) DO UPDATE SET
+                    cursor=excluded.cursor,
+                    cursor_acquired_at=excluded.cursor_acquired_at,
+                    last_sync_attempt_at=excluded.last_sync_attempt_at,
+                    last_sync_success_at=excluded.last_sync_success_at
+                """,
+                arguments: [
+                    state.syncState.cursor,
+                    state.syncState.cursorAcquiredAt?.rawValue,
+                    state.syncState.lastAttemptedAt?.rawValue,
+                    state.syncState.lastSuccessfulAt?.rawValue
+                ]
+            )
         }
     }
 
