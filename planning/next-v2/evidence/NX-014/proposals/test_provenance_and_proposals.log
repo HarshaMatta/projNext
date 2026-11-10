@@ -1,0 +1,7 @@
+test_deno_provenance_and_proposals_test_suite (tools.tests.test_provenance_and_proposals.ProvenanceAndProposalsTestCase.test_deno_provenance_and_proposals_test_suite)
+Execute the comprehensive Deno test suite covering AC1 - AC4 against real PostgreSQL. ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 3.021s
+
+OK

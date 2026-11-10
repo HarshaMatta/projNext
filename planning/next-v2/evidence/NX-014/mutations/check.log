@@ -1,0 +1,8 @@
+[0m[32mCheck[0m _shared/auth.ts
+[0m[32mCheck[0m _shared/postgres_auth.ts
+[0m[32mCheck[0m _shared/apple_auth.ts
+[0m[32mCheck[0m _shared/consent.ts
+[0m[32mCheck[0m _shared/endpoints.ts
+[0m[32mCheck[0m tests/auth_test.ts
+[0m[32mCheck[0m tests/postgres_auth_test.ts
+[0m[32mCheck[0m tests/apple_oauth_test.ts

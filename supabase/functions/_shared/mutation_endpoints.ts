@@ -9,14 +9,18 @@ import {
 } from "./mutation_json.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { TaskMutationEngine } from "./task_mutations.ts";
+import { handleReportRunOutcome, handleStartRun } from "./runs_endpoints.ts";
 
 export function isMutationRoute(request: Request): boolean {
   const path = new URL(request.url).pathname;
   return request.method === "POST" &&
-      (path === "/v2/mutations" || path === "/v2/sync/push" ||
-        path === "/v2/effect-plans" ||
+      (path === "/v2/mutations" || path === "/v2/sync/push" || path === "/v2/effect-plans" ||
+        path === "/v2/proposals" || path === "/v2/runs" ||
         /^\/v2\/effect-plans\/[^/]+\/apply$/.test(path) ||
-        /^\/v2\/proposals\/[^/]+\/decision$/.test(path)) ||
+        /^\/v2\/proposals\/[^/]+\/decision$/.test(path) ||
+        /^\/v2\/tasks\/[^/]+\/sources$/.test(path) ||
+        /^\/v2\/runs\/[^/]+\/effect-plan$/.test(path)) ||
+    request.method === "PATCH" && /^\/v2\/runs\/[^/]+$/.test(path) ||
     request.method === "PUT" && /^\/v2\/tasks\/[^/]+\/protection$/.test(path);
 }
 
@@ -48,11 +52,18 @@ export function createMutationRouter(
       const plan = /^\/v2\/effect-plans\/([^/]+)\/apply$/.exec(path);
       const proposal = /^\/v2\/proposals\/([^/]+)\/decision$/.exec(path);
       const protection = /^\/v2\/tasks\/([^/]+)\/protection$/.exec(path);
-      const pathId = plan?.[1] ?? proposal?.[1] ?? protection?.[1];
+      const taskSources = /^\/v2\/tasks\/([^/]+)\/sources$/.exec(path);
+      const runOutcome = /^\/v2\/runs\/([^/]+)$/.exec(path);
+      const runPlan = /^\/v2\/runs\/([^/]+)\/effect-plan$/.exec(path);
+      const pathId = plan?.[1] ?? proposal?.[1] ?? protection?.[1] ?? taskSources?.[1] ?? runOutcome?.[1] ?? runPlan?.[1];
       if (pathId && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/.test(pathId)) {
         invalid();
       }
       if (path === "/v2/effect-plans") validatePlan(body);
+      else if (path === "/v2/proposals") validateSchema(body, "SubmitProposalData");
+      else if (path === "/v2/runs") validateSchema(body, "StartRunData");
+      else if (runOutcome) validateSchema(body, "RunOutcomeData");
+      else if (runPlan) validatePlan(body);
       else if (plan) validateSchema(body, "ApplyPlanData");
       else if (proposal) validateSchema(body, "ProposalDecisionData");
       else {
@@ -61,17 +72,30 @@ export function createMutationRouter(
           protection &&
           (body.action !== "set_field_protection" || body.entityId !== pathId)
         ) invalid();
+        if (
+          taskSources &&
+          (body.action !== "add_source_reference" ||
+            object(body.data).entityId !== pathId ||
+            object(body.data).entityType !== "task")
+        ) invalid();
       }
       const selector = request.headers.get("X-Effect-Plan-Id");
       if (
         selector !== null &&
         !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/.test(selector)
       ) invalid("invalid_effect_plan");
+
+      const actionName = (proposal || protection)
+        ? "owner"
+        : (path === "/v2/proposals" ? "submit_proposals" : "list");
+      const resourceIds = taskSources ? [taskSources[1]] : undefined;
+
       const result = await authenticator.withAuthorization(identity, {
         // Service derives and checks every current/staged reference after taking the
         // workspace lock. A client never supplies this AccessRequest or its action.
-        action: proposal || protection ? "owner" : "list",
+        action: actionName,
         mutation: true,
+        ...(resourceIds ? { resourceIds } : {}),
         ...(body.workspaceId !== undefined
           ? { selectedWorkspaceId: String(body.workspaceId) }
           : {}),
@@ -81,6 +105,10 @@ export function createMutationRouter(
         }
         const engine = new TaskMutationEngine(tx, access);
         if (path === "/v2/effect-plans") return await engine.prepare(body);
+        if (runPlan) return await engine.prepare(body, runPlan[1]);
+        if (path === "/v2/proposals") return await engine.submitProposal(body);
+        if (path === "/v2/runs") return await handleStartRun(body, access, tx);
+        if (runOutcome) return await handleReportRunOutcome(runOutcome[1], body, access, tx);
         if (plan) return await engine.apply(pathId!, body);
         if (proposal) return await engine.decide(pathId!, body);
         return await engine.mutate(body, selector);

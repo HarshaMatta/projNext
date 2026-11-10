@@ -1,0 +1,10 @@
+running 1 test from ./tests/postgres_provenance_and_proposals_test.ts
+Milestone 2 NX-014: Provenance, Proposals and Sync-Run Receipts ...
+  AC1: Sources never grant authority outside connection scope ... ok (314ms)
+  AC2: Absence from summary never means delete ... ok (188ms)
+  AC3: Undo uses version checks and preserves later edits ... ok (225ms)
+  AC4: Last successful run distinguished from last attempt ... ok (205ms)
+Milestone 2 NX-014: Provenance, Proposals and Sync-Run Receipts ... ok (984ms)
+
+ok | 1 passed (4 steps) | 0 failed (989ms)
+
