@@ -14,8 +14,8 @@ import { handleReportRunOutcome, handleStartRun } from "./runs_endpoints.ts";
 export function isMutationRoute(request: Request): boolean {
   const path = new URL(request.url).pathname;
   return request.method === "POST" &&
-      (path === "/v2/mutations" || path === "/v2/effect-plans" || path === "/v2/proposals" ||
-        path === "/v2/runs" ||
+      (path === "/v2/mutations" || path === "/v2/sync/push" || path === "/v2/effect-plans" ||
+        path === "/v2/proposals" || path === "/v2/runs" ||
         /^\/v2\/effect-plans\/[^/]+\/apply$/.test(path) ||
         /^\/v2\/proposals\/[^/]+\/decision$/.test(path) ||
         /^\/v2\/tasks\/[^/]+\/sources$/.test(path) ||

@@ -249,6 +249,7 @@ export class TaskMutationEngine {
     record: ObjectValue,
     scopes: Scope[],
     actor = this.access.actorId,
+    changeKind: "upsert" | "tombstone" = "upsert",
   ): Promise<Receipt> {
     const now = await this.now();
     const changeId = crypto.randomUUID();
@@ -256,7 +257,7 @@ export class TaskMutationEngine {
       .sql`SELECT next_private.allocate_sequence(${this.workspace}) AS value`;
     await this.sql`INSERT INTO next_private.change_events
       (workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)
-      VALUES (${this.workspace},${changeId},${sequence.value},${entityId},${after},'upsert',
+      VALUES (${this.workspace},${changeId},${sequence.value},${entityId},${after},${changeKind},
         ${
       this.sql.json(record)
     },${now},${now}::timestamptz+interval '2160 hours')`;
@@ -277,10 +278,13 @@ export class TaskMutationEngine {
     expected: number,
     command: ObjectValue,
     scope?: Scope,
+    deleteNow?: string,
   ) {
     const rows = await this
       .sql`UPDATE next_private.entities SET revision=revision+1,updated_at=${await this
       .now()},
+      deleted_at=CASE WHEN ${deleteNow !== undefined} THEN ${deleteNow ?? null}::timestamptz ELSE deleted_at END,
+      purge_after=CASE WHEN ${deleteNow !== undefined} THEN ${deleteNow ?? null}::timestamptz + interval '720 hours' ELSE purge_after END,
       scope_inbox=CASE WHEN ${scope === undefined} THEN scope_inbox ELSE ${
       scope === null
     } END
@@ -522,9 +526,10 @@ export class TaskMutationEngine {
         } else if (command.action === "delete_task") {
           fields = [];
           after.deletedAt = now;
-          after.purgeAfter = new Date(new Date(now).getTime() + 720 * 3600 * 1000).toISOString();
+          const purgeDate = new Date(new Date(now).getTime() + 720 * 3600 * 1000).toISOString();
+          after.purgeAfter = purgeDate;
           if (access.actorKind === "connector") {
-            reasons.push("deletion");
+            reasons.push("deletion_requires_review");
           }
         } else {
           fields = ["status"];
@@ -670,12 +675,15 @@ export class TaskMutationEngine {
           command.mutationId,
           a.projectId as Scope,
         );
-      } else {await this.revision(
+      } else {
+        await this.revision(
           id,
           Number(before.revision),
           command,
           a.projectId as Scope,
-        );}
+          command.action === "delete_task" ? String(a.deletedAt) : undefined,
+        );
+      }
       const due = a.due === null ? null : object(a.due);
       if (!before) {
         await this
@@ -731,6 +739,7 @@ export class TaskMutationEngine {
         a,
         staged.scopes,
         access.actorId,
+        command.action === "delete_task" ? "tombstone" : "upsert",
       );
       const now = await this.now();
       await this
@@ -740,7 +749,7 @@ export class TaskMutationEngine {
         access.actorKind === "connector" ? "assistant" : "owner"
       },
           ${Number(before?.revision ?? 0)},${Number(a.revision)},${
-        this.sql.array(fields)
+        this.sql.array(command.action === "delete_task" ? ["deletedAt", "purgeAfter"] : fields)
       }::text[],${this.sql.json(a)},
           ${now},${now}::timestamptz+interval '2160 hours')`;
       receipts.push(receipt);

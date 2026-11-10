@@ -8,6 +8,7 @@ import {
 import { type ConsentStore } from "./consent.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { createMutationRouter, isMutationRoute } from "./mutation_endpoints.ts";
+import { createSyncRouter, isSyncRoute } from "./sync_endpoints.ts";
 import { handleListTaskSources } from "./source_endpoints.ts";
 import { handleGetProposal, handleListProposals } from "./proposal_endpoints.ts";
 import { handleGetRun, handleListRuns } from "./runs_endpoints.ts";
@@ -311,8 +312,10 @@ export function createGatewayRouter(
   consentStore: ConsentStore,
 ) {
   const mutationRouter = createMutationRouter(authenticator);
+  const syncRouter = createSyncRouter(authenticator);
   return async (request: Request): Promise<Response> => {
     if (isMutationRoute(request)) return await mutationRouter(request);
+    if (isSyncRoute(request)) return await syncRouter(request);
     const url = new URL(request.url);
     const method = request.method;
     const pathname = url.pathname;
