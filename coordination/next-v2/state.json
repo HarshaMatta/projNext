@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 219,
+  "revision": 220,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -221,7 +221,8 @@
     "02a5e1f7-06c4-41b8-a937-21b9f1dee947",
     "33c3bb0f-6138-4265-909d-39c5acb7fd9e",
     "cd36ca7a-b687-41dc-a62d-a3ed381e9fe8",
-    "8f9e8264-aafc-4fe8-a5fc-f0bd3dbabb55"
+    "8f9e8264-aafc-4fe8-a5fc-f0bd3dbabb55",
+    "7029e827-0524-4a88-8788-d99895c8b631"
   ],
   "tasks": {
     "NX-000": {
@@ -665,14 +666,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:coordinator-integrity-audit"
     },
     "NX-051": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx051-incident-recovery",
+      "lease_until": "2026-11-11T01:49:28.219523Z",
+      "branch": "gemini/nx-051-incident-recovery",
+      "next_action": "Implement logging redaction, backup restore rehearsal harness, and operations runbook",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-10T17:49:28.219523Z",
       "reviewer": null
     },
     "NX-052": {
