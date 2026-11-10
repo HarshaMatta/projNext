@@ -411,6 +411,11 @@ export class PostgresAuthTransaction implements AuthTransaction {
       capabilities: r.capabilities,
       projectIds: projsByConn.get(r.id) ?? [],
       includeInbox: r.include_inbox,
+      provider: r.provider,
+      revision: Number(r.revision),
+      schedule: r.schedule,
+      createdAt: r.created_at ? (r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at)) : undefined,
+      updatedAt: r.updated_at ? (r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at)) : undefined,
     }));
   }
 

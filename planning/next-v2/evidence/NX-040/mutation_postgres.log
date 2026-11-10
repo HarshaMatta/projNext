@@ -1,0 +1,31 @@
+[0m[38;5;245mrunning 1 test from ./tests/postgres_mutations_test.ts[0m
+transactional mutation HTTP gateway against real PostgreSQL ...
+  same request replays original receipt and task ID without additional writes ... [0m[32mok[0m [0m[38;5;245m(182ms)[0m
+  same key with changed payload or operation conflicts and omitted differs from null ... [0m[32mok[0m [0m[38;5;245m(92ms)[0m
+  patch omission preserves values, explicit null clears, and completion is authoritative ... [0m[32mok[0m [0m[38;5;245m(235ms)[0m
+  two concurrent expected-version writers produce one success and one structured conflict ... [0m[32mok[0m [0m[38;5;245m(87ms)[0m
+  concurrent identical creates yield one receipt, event and stable ID ... [0m[32mok[0m [0m[38;5;245m(89ms)[0m
+  receipt failure after task and event writes rolls back all effects and sequence ... [0m[32mok[0m [0m[38;5;245m(70ms)[0m
+  history failure after receipt insertion also leaves no partial mutation ... [0m[32mok[0m [0m[38;5;245m(62ms)[0m
+  batch preparation creates no task IDs; owner acceptance atomically applies staged revisions ... [0m[32mok[0m [0m[38;5;245m(223ms)[0m
+  later batch failure rolls back earlier task, receipts and approval state ... [0m[32mok[0m [0m[38;5;245m(129ms)[0m
+  stale batch approval and payload changes never partially apply ... [0m[32mok[0m [0m[38;5;245m(136ms)[0m
+  eligible plan applies through BatchReceipt and survives plaintext effects purge on replay ... [0m[32mok[0m [0m[38;5;245m(164ms)[0m
+  review-required apply remains 202 until owner decision; rejection leaves tasks untouched ... [0m[32mok[0m [0m[38;5;245m(139ms)[0m
+  connector direct aliases require exact principal-bound single-effect seals ... [0m[32mok[0m [0m[38;5;245m(126ms)[0m
+  owner correction protects fields, replay preserves correction, approval retains assistant origin ... [0m[32mok[0m [0m[38;5;245m(234ms)[0m
+  tenant, destination, parent and current receipt scopes are enforced ... [0m[32mok[0m [0m[38;5;245m(175ms)[0m
+  revocation, grant changes and read-only credentials constrain mutations and replay ... [0m[32mok[0m [0m[38;5;245m(166ms)[0m
+  hierarchy cycles and recurrence forgery fail without writes; ordinary edits preserve legacy membership ... [0m[32mok[0m [0m[38;5;245m(105ms)[0m
+  deleted task rejects new edits, while original receipts survive task content purge ... [0m[32mok[0m [0m[38;5;245m(93ms)[0m
+  malformed UTF-8, duplicate JSON keys and forged metadata fail before effects ... [0m[32mok[0m [0m[38;5;245m(39ms)[0m
+  plan seals and lifetime receipt mappings cannot be rewritten by the gateway role ... [0m[32mok[0m [0m[38;5;245m(62ms)[0m
+  proposal-only alias can be approved after its durable submission receipt ... [0m[32mok[0m [0m[38;5;245m(152ms)[0m
+  known multi-task effects cannot be repackaged into an automatically applied singleton ... [0m[32mok[0m [0m[38;5;245m(84ms)[0m
+  prepare, policy and decision receipts survive actual plan and proposal entity purge ... [0m[32mok[0m [0m[38;5;245m(327ms)[0m
+  effect IDs are principal-scoped across two connectors and the owner ... [0m[32mok[0m [0m[38;5;245m(293ms)[0m
+  apply and decision envelope IDs cannot collide with reserved effects ... [0m[32mok[0m [0m[38;5;245m(112ms)[0m
+transactional mutation HTTP gateway against real PostgreSQL ... [0m[32mok[0m [0m[38;5;245m(3s)[0m
+
+[0m[32mok[0m | 1 passed (25 steps) | 0 failed [0m[38;5;245m(3s)[0m
+

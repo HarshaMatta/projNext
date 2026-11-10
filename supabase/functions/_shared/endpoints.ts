@@ -12,7 +12,13 @@ import { createMutationRouter, isMutationRoute } from "./mutation_endpoints.ts";
 import { createSyncRouter, isSyncRoute } from "./sync_endpoints.ts";
 import { handleListTaskSources } from "./source_endpoints.ts";
 import { handleGetProposal, handleListProposals } from "./proposal_endpoints.ts";
-import { handleGetRun, handleListRuns } from "./runs_endpoints.ts";
+import {
+  handleConfigureRunSchedule,
+  handleGetConnection,
+  handleGetConnectionHealth,
+  handleGetRun,
+  handleListRuns,
+} from "./runs_endpoints.ts";
 
 const DOMAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 // deno-lint-ignore no-control-regex
@@ -114,11 +120,11 @@ export async function handleListConnections(
   const items = connectionRecords.slice(0, limit).map((c) => ({
     id: c.id,
     workspaceId: c.workspaceId,
-    revision: 1,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    revision: c.revision ?? 1,
+    createdAt: c.createdAt ?? new Date().toISOString(),
+    updatedAt: c.updatedAt ?? new Date().toISOString(),
     deletedAt: null,
-    provider: "apple",
+    provider: c.provider ?? "apple",
     clientId: c.clientId,
     grant: {
       capabilities: c.capabilities,
@@ -130,7 +136,13 @@ export async function handleListConnections(
     grantVersion: c.grantVersion,
     status: c.status,
     revokedAt: c.revokedAt,
-    schedule: null,
+    schedule: c.schedule && typeof c.schedule === "object" ? {
+      owner: c.schedule.owner,
+      timeZoneId: c.schedule.timeZoneId,
+      localWindows: c.schedule.localWindows,
+      enabled: Boolean(c.schedule.enabled),
+      missedRunPolicy: c.schedule.missedRunPolicy ?? "record_missed_no_catchup_after_next_window",
+    } : null,
   }));
 
   return jsonResponse({ items, nextPageToken: null }, 200);
@@ -352,6 +364,36 @@ export function createGatewayRouter(
         const handler = authenticator.protect(
           () => ({ action: "owner" }),
           (req, access, tx) => handleCreateConnection(req, access, tx, consentStore),
+        );
+        return await handler(request);
+      }
+
+      const scheduleMatch = /^\/v2\/connections\/([^/]+)\/schedule$/.exec(pathname);
+      if (method === "PUT" && scheduleMatch) {
+        const connectionId = decodeURIComponent(scheduleMatch[1]);
+        const handler = authenticator.protect(
+          () => ({ action: "owner" }),
+          (req, access, tx) => handleConfigureRunSchedule(req, access, tx, connectionId),
+        );
+        return await handler(request);
+      }
+
+      const connectionHealthMatch = /^\/v2\/connections\/([^/]+)\/health$/.exec(pathname);
+      if (method === "GET" && connectionHealthMatch) {
+        const connectionId = decodeURIComponent(connectionHealthMatch[1]);
+        const handler = authenticator.protect(
+          () => ({ action: "list" }),
+          (req, access, tx) => handleGetConnectionHealth(req, access, tx, connectionId),
+        );
+        return await handler(request);
+      }
+
+      const connectionMatch = /^\/v2\/connections\/([^/]+)$/.exec(pathname);
+      if (method === "GET" && connectionMatch) {
+        const connectionId = decodeURIComponent(connectionMatch[1]);
+        const handler = authenticator.protect(
+          () => ({ action: "list" }),
+          (req, access, tx) => handleGetConnection(req, access, tx, connectionId),
         );
         return await handler(request);
       }

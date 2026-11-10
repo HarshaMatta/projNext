@@ -44,6 +44,11 @@ export interface ConnectionRecord {
   capabilities: readonly Capability[];
   projectIds: readonly string[];
   includeInbox: boolean;
+  provider?: string;
+  revision?: number;
+  schedule?: Record<string, unknown> | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 export interface ResourceRecord {
   id: string;
