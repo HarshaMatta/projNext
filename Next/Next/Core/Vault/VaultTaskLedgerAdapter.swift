@@ -5,6 +5,7 @@ enum VaultTaskLedgerAdapterError: Error {
     case conflict
 }
 
+@available(*, deprecated, message: "Use TaskRepository for V2 mutations; Markdown write paths are decommissioned")
 final class VaultTaskLedgerAdapter: TaskLedgerWriting, @unchecked Sendable {
     private let worker: any VaultWorkering
     private let targetURL: URL

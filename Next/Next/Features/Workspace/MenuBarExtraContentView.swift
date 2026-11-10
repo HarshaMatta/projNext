@@ -89,7 +89,11 @@ struct MenuBarExtraContentView: View {
     private func addTask() {
         let title = quickAddTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return }
-        workspaceStore.createTask(description: title, projectTitle: nil, scheduledDate: nil)
+        Task {
+            var intent = AddTaskIntent()
+            intent.taskTitle = title
+            _ = try? await intent.perform()
+        }
         quickAddTitle = ""
     }
 }

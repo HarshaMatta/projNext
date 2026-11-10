@@ -220,6 +220,56 @@ import NextStorage
         XCTAssertTrue(blocked.batches.isEmpty && blocked.bundle.hasBlockingExceptions)
     }
 
+    func testUserVaultImportPreviewApplyAndRollbackPreservesExternalFiles() async throws {
+        let vaultDir = FileManager.default.temporaryDirectory.appendingPathComponent("nx026-user-vault-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: vaultDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: vaultDir) }
+
+        let generalFile = vaultDir.appendingPathComponent("General.tasks.md")
+        let originalContent = "- [ ] Task from existing vault <!-- id: aaaaaaaa-1111-2222-3333-444444444444 -->\n- [x] Completed task <!-- id: bbbbbbbb-1111-2222-3333-444444444444 -->\n"
+        try Data(originalContent.utf8).write(to: generalFile)
+
+        let projectsDir = vaultDir.appendingPathComponent("01_Projects", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectsDir, withIntermediateDirectories: true)
+        let projectNote = projectsDir.appendingPathComponent("ProjectAlpha.md")
+        let projectTasks = projectsDir.appendingPathComponent("ProjectAlpha.tasks.md")
+        try Data("# Project Alpha Notes\n".utf8).write(to: projectNote)
+        try Data("- [ ] Alpha task <!-- id: cccccccc-1111-2222-3333-444444444444 -->\n".utf8).write(to: projectTasks)
+
+        let beforeCapture = try ReadOnlyLegacySource.capture(vaultDir)
+
+        let dbDir = FileManager.default.temporaryDirectory.appendingPathComponent("nx026-db-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dbDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dbDir) }
+        let repository = try SQLiteRepository(databaseURL: dbDir.appendingPathComponent("test.sqlite"), binding: SyntheticWorkspaceSeed.binding)
+        let model = RepositoryWorkspaceModel(repository: repository)
+        await model.refresh()
+
+        // 1. Preview vault import
+        await model.previewVaultImport(folderURL: vaultDir)
+        let journal = try XCTUnwrap(model.importJournal)
+        XCTAssertEqual(journal.status, .prepared)
+        XCTAssertEqual(journal.bundle.records.filter { $0.entityType == .task }.count, 3)
+
+        // 2. Apply import
+        await model.applyImport(approvedHash: journal.previewSha256)
+        XCTAssertEqual(model.importJournal?.status, .applied)
+        let snapshotAfterApply = try await repository.snapshot()
+        XCTAssertEqual(snapshotAfterApply.taskProjections.count, 3)
+
+        // 3. Rollback import
+        await model.rollbackImport()
+        XCTAssertEqual(model.importJournal?.status, .rolledBack)
+        let snapshotAfterRollback = try await repository.snapshot()
+        XCTAssertEqual(snapshotAfterRollback.taskProjections.count, 0)
+
+        // 4. Verify external source vault files are 100% untouched and preserved
+        let afterCapture = try ReadOnlyLegacySource.capture(vaultDir)
+        XCTAssertEqual(beforeCapture.map(\.sha256), afterCapture.map(\.sha256), "Source files must not be modified")
+        XCTAssertEqual(try String(contentsOf: generalFile, encoding: .utf8), originalContent)
+
+        try await repository.close()
+    }
 }
 
 private actor ImportRefreshFailureRepository: TaskRepository, LegacyImportRepository {

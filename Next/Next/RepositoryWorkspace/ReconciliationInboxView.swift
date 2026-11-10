@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 import NextDomain
 
@@ -267,4 +266,3 @@ struct ReconciliationInboxView: View {
         return "unreadable"
     }
 }
-#endif

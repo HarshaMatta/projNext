@@ -1,5 +1,7 @@
 import XCTest
 import Combine
+import NextDomain
+import NextStorage
 @testable import Next
 
 final class RepositoryLaunchTests: XCTestCase {
@@ -71,6 +73,31 @@ final class RepositoryLaunchTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: root, withDestinationURL: sibling)
         XCTAssertThrowsError(try SyntheticWorkspaceConfiguration(runID: id, reset: true).prepareRunRoot())
         XCTAssertEqual(try String(contentsOf: sibling.appendingPathComponent("marker"), encoding: .utf8), "safe")
+    }
+
+    func testNewInstallWorksWithoutSelectingFolder() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("nx026-newinstall-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let storageManager = AccountStorageManager(rootDirectory: tempDir)
+        let provider = AppGroupRepositoryProvider(storageManager: storageManager)
+
+        // Opening repository automatically sets up SQLite storage without selecting a folder bookmark
+        let repo = try await provider.repository()
+        let model = await RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+
+        let snapshot = try await repo.snapshot()
+        XCTAssertNotNil(snapshot)
+        XCTAssertEqual(snapshot.binding.workspaceId.rawValue, "workspace-demo")
+
+        // User can create a task directly without folder selection
+        let success = await model.add(title: "Fresh Install Task", description: "Created in SQLite directly", projectID: nil)
+        XCTAssertTrue(success)
+
+        let afterSnapshot = try await repo.snapshot()
+        XCTAssertTrue(afterSnapshot.taskProjections.contains { $0.content.title == "Fresh Install Task" })
     }
 }
 

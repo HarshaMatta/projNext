@@ -1,4 +1,3 @@
-#if DEBUG
 import SwiftUI
 
 /// Interaction state belongs to this window; repository data/refresh are shared by the App session.
@@ -174,4 +173,3 @@ private struct TaskWorkspaceKeyboard: ViewModifier {
         #endif
     }
 }
-#endif

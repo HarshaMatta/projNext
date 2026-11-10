@@ -6,6 +6,7 @@ struct AppGroupBookmarkMigration {
         appGroupDefaults: UserDefaults? = UserDefaults(suiteName: "group.com.matta.Next"),
         key: String = "Next.vaultBookmarkData"
     ) {
+        if AppRuntimeEnvironment.isHostedUnitTest && standardDefaults == .standard { return }
         guard let groupDefaults = appGroupDefaults else { return }
         if let data = standardDefaults.data(forKey: key) {
             if groupDefaults.data(forKey: key) == nil {
