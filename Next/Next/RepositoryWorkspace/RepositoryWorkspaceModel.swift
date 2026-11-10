@@ -60,9 +60,7 @@ import NextDomain
             snapshot = try await repository.snapshot()
             if let importer = repository as? any LegacyImportRepository {
                 importJournal = try await importer.inspectImport(nil).first
-                #if DEBUG
                 checkImportSource()
-                #endif
             }
             proposals = (try? await repository.fetchProposals(status: nil)) ?? snapshot?.proposals ?? []
             let taskRecords = (snapshot?.visibleEntities ?? []).compactMap { entity -> TaskRecord? in
@@ -75,7 +73,8 @@ import NextDomain
         }
         catch { errorMessage = Self.userMessage(error) }
     }
-    #if DEBUG
+    private var customSourceRoot: URL?
+
     static func bundledImportRoot(resumeFixture: Bool) throws -> URL {
         guard let root = Bundle.main.resourceURL?.appendingPathComponent("ImportFixtures", isDirectory: true) else {
             throw LegacyImportError.invalidBundle("missing bundled fixture")
@@ -83,6 +82,7 @@ import NextDomain
         return root.appendingPathComponent(resumeFixture ? "resume" : "baseline", isDirectory: true)
     }
     private func sourceRoot(_ journal: LegacyImportJournal) throws -> URL {
+        if let custom = customSourceRoot { return custom }
         if let importSourceRoot { return try importSourceRoot(journal) }
         return try Self.bundledImportRoot(resumeFixture: journal.bundle.sourceKey == "bundled-resume-v1")
     }
@@ -93,6 +93,16 @@ import NextDomain
             importSourceWarning = observed == (try journal.bundle.manifestSha256) ? nil : "Source changed. Resume uses the approved archived bytes; current changes are excluded."
         } catch {
             importSourceWarning = "Source unavailable. Resume uses the approved archived bytes: \(error)"
+        }
+    }
+    func previewVaultImport(folderURL: URL) async {
+        await perform {
+            guard let importer = self.repository as? any LegacyImportRepository, let snapshot = self.snapshot else { throw RepositoryError.missingReference }
+            self.customSourceRoot = folderURL
+            let bundle = try LegacyVaultImportAdapter.capture(rootURL: folderURL, sourceKey: "vault-\(folderURL.lastPathComponent)", workspaceId: snapshot.binding.workspaceId)
+            self.importJournal = try await importer.prepareImport(bundle)
+            self.importReconciliation = nil
+            self.checkImportSource()
         }
     }
     func previewBundledImport(resumeFixture: Bool = false) async {
@@ -135,7 +145,6 @@ import NextDomain
             self.importReconciliation = "Source \(observed == (try journal.bundle.manifestSha256) ? "unchanged" : "changed; archived source retained") · \(reconciliation)"
         }
     }
-    #endif
     @discardableResult func add(title: String, description: String, projectID: DomainID?) async -> Bool {
         await perform {
             guard let snapshot = self.snapshot else { throw RepositoryError.missingReference }

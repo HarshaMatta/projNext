@@ -24,6 +24,7 @@ enum TaskEngineError: Error, LocalizedError, Sendable {
     }
 }
 
+@available(*, deprecated, message: "Use TaskRepository for V2 mutations; Markdown write paths are decommissioned")
 final class TaskCheckOffEngine {
     private static let uncheckedPrefixRegex = try! NSRegularExpression(pattern: #"^(\s*)-\s\[(?:\s|/)\]"#)
     private static let checkedPrefixRegex = try! NSRegularExpression(pattern: #"^(\s*)-\s\[(x|X)\]"#)

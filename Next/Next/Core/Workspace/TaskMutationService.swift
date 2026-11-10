@@ -24,6 +24,7 @@ nonisolated enum TaskInjectionError: Error, Equatable, LocalizedError, Sendable 
 }
 
 @MainActor
+@available(*, deprecated, message: "Use TaskRepository for V2 mutations; Markdown write paths are decommissioned")
 final class TaskMutationService: TaskMutating {
     private static var _shared: TaskMutationService?
     static var shared: TaskMutationService {

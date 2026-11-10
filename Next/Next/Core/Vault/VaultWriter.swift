@@ -1,5 +1,6 @@
 import Foundation
 
+@available(*, deprecated, message: "Use TaskRepository for V2 mutations; Markdown write paths are decommissioned")
 nonisolated final class VaultWriter: ConflictSafeWriting, @unchecked Sendable {
     private static let fileMutationLock = NSLock()
     private let fileManager: any FileManaging

@@ -49,7 +49,7 @@ struct NextApp: App {
 
     @ViewBuilder private var rootContent: some View {
         switch route {
-        case .normal: legacyContent
+        case .normal: AppRepositoryWorkspaceRoot()
         case .hostedTest:
             Color.clear.accessibilityIdentifier("hosted-test-root")
         case let .invalid(reason):

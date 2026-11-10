@@ -1,5 +1,6 @@
 import Foundation
 
+@available(*, deprecated, message: "Use TaskRepository for V2 mutations; Markdown write paths are decommissioned")
 final class TaskTextEditorEngine {
     private static let taskDescriptionRegex = try! NSRegularExpression(
         pattern: #"^(\s*-\s\[(?: |/|x|X)\]\s*)(.*?)(\s*\[.*)?$"#

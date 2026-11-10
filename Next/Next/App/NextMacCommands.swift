@@ -1,5 +1,6 @@
 #if os(macOS)
 import SwiftUI
+import NextStorage
 
 // MARK: - Next macOS Menu Bar Commands (M5)
 struct NextMacCommands: Commands {
@@ -26,6 +27,11 @@ struct NextMacCommands: Commands {
 
         CommandGroup(after: .newItem) {
             Divider()
+            Button("Reveal Database in Finder") {
+                if let root = try? AccountStorageManager.defaultRootDirectory() {
+                    NSWorkspace.shared.activateFileViewerSelecting([root])
+                }
+            }
             Button("Open Vault…") {
                 NotificationCenter.default.post(name: .macOpenVault, object: nil)
             }
