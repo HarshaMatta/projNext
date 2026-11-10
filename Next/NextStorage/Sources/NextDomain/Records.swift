@@ -11,6 +11,19 @@ public struct FieldState: Equatable, Sendable, Codable {
     public let lastMutationId: DomainID?
     public let isProtected: Bool
     public let protectedAt: Instant?
+    public init(
+        field: FieldName,
+        lastWriterKind: WriterKind,
+        lastMutationId: DomainID? = nil,
+        isProtected: Bool = false,
+        protectedAt: Instant? = nil
+    ) {
+        self.field = field
+        self.lastWriterKind = lastWriterKind
+        self.lastMutationId = lastMutationId
+        self.isProtected = isProtected
+        self.protectedAt = protectedAt
+    }
     package init(json: JSONObject) throws {
         try json.keysExactly(["field", "lastWriterKind", "lastMutationId", "protected", "protectedAt"])
         guard let field = FieldName(rawValue: try json.text("field")), let writer = WriterKind(rawValue: try json.text("lastWriterKind")),
@@ -32,6 +45,11 @@ public struct TaskRecord: Equatable, Sendable, Codable {
     public let metadata: RecordMetadata
     public let content: TaskContent
     public let fieldStates: [FieldState]
+    public init(metadata: RecordMetadata, content: TaskContent, fieldStates: [FieldState] = []) {
+        self.metadata = metadata
+        self.content = content
+        self.fieldStates = fieldStates
+    }
     public init(from decoder: any Decoder) throws {
         let json = try JSONValue(from: decoder).object
         try json.keysExactly(RecordMetadata.keys.union(TaskContent.keys).union(["fieldStates"]))
@@ -49,6 +67,10 @@ public struct TaskRecord: Equatable, Sendable, Codable {
 public struct ProjectRecord: Equatable, Sendable, Codable {
     public let metadata: RecordMetadata
     public let content: ProjectContent
+    public init(metadata: RecordMetadata, content: ProjectContent) {
+        self.metadata = metadata
+        self.content = content
+    }
     public init(from decoder: any Decoder) throws {
         let json = try JSONValue(from: decoder).object
         try json.keysExactly(RecordMetadata.keys.union(ProjectContent.keys)); metadata = try RecordMetadata(json: json)
@@ -60,6 +82,10 @@ public struct ProjectRecord: Equatable, Sendable, Codable {
 public struct WorkSessionRecord: Equatable, Sendable, Codable {
     public let metadata: RecordMetadata
     public let content: SessionContent
+    public init(metadata: RecordMetadata, content: SessionContent) {
+        self.metadata = metadata
+        self.content = content
+    }
     public init(from decoder: any Decoder) throws {
         let json = try JSONValue(from: decoder).object
         try json.keysExactly(RecordMetadata.keys.union(SessionContent.keys)); metadata = try RecordMetadata(json: json)

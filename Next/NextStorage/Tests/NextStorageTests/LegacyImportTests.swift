@@ -228,7 +228,7 @@ private enum ImportInjectedFailure: Error { case interrupted }
     #expect(try await repository.snapshot() == original)
     try await inspector.read { (db: Database) throws -> Void in
         #expect(try String.fetchAll(db, sql: "SELECT hex(payload) FROM next_outbox ORDER BY ordinal") == before)
-        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4"])
+        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4", "next_storage_v5"])
     }
     _ = try await repository.applyNextImportBatch(preview.bundle.importSessionId, approvedPreviewSha256: preview.previewSha256, observedManifestSha256: preview.bundle.manifestSha256)
     try await inspector.read { (db: Database) throws -> Void in

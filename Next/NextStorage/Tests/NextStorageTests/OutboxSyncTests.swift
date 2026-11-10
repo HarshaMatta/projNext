@@ -1,0 +1,395 @@
+import Foundation
+import Testing
+import NextDomain
+@testable import NextStorage
+
+private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
+    var pushResponses: [DomainID: Result<MutationReceipt, SyncError>] = [:]
+    var pushedRequests: [MutationRequest] = []
+    var changesResponses: [String: Result<ChangesPage, SyncError>] = [:]
+    var snapshotResponses: [String?: Result<SnapshotPage, SyncError>] = [:]
+
+    func pushMutation(_ request: MutationRequest, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
+        pushedRequests.append(request)
+        if let response = pushResponses[request.mutationId] {
+            return response
+        }
+        // Default success receipt
+        let receipt = MutationReceipt(
+            receiptId: try! DomainID("receipt-\(request.mutationId.rawValue)"),
+            mutationId: request.mutationId,
+            entityId: request.entityId,
+            action: request.action,
+            beforeRevision: request.expectedRevision,
+            afterRevision: request.expectedRevision + 1,
+            sequence: 1
+        )
+        return .success(receipt)
+    }
+
+    func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError> {
+        if let response = changesResponses[cursor] {
+            return response
+        }
+        return .success(ChangesPage(changes: [], nextCursor: cursor, hasMore: false))
+    }
+
+    func fetchSnapshot(workspaceId: DomainID, pageToken: String?, limit: Int?, bearerToken: String) async throws -> Result<SnapshotPage, SyncError> {
+        if let response = snapshotResponses[pageToken] {
+            return response
+        }
+        return .success(SnapshotPage(records: [], nextPageToken: nil, resumeCursor: "snapshot-cursor-default"))
+    }
+}
+
+private func makeId(_ val: String) -> DomainID { try! DomainID(val) }
+private func makeInstant(_ val: String = "2026-11-10T12:00:00Z") -> Instant { try! Instant(val) }
+private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID = UUID(uuidString: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")!) -> WorkspaceBinding {
+    WorkspaceBinding(subject: subject, workspaceId: makeId(workspace))
+}
+
+// MARK: - AC1: Edits survive app termination before upload
+
+@Test func editsSurviveAppTerminationBeforeUpload() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let dbURL = root.appendingPathComponent("sync.sqlite")
+    let binding = syncBinding()
+
+    // 1. Stage an offline mutation in first repository instance
+    let firstRepo = try SQLiteRepository(databaseURL: dbURL, binding: binding)
+    let request = try MutationRequest(
+        mutationId: makeId("m-offline-1"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-offline-1"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Offline Task 1")]
+    )
+    let item = try await firstRepo.stage(request, entryId: makeId("entry-1"), createdAt: makeInstant())
+    try await firstRepo.transition(makeId("entry-1"), to: .inFlight, error: nil)
+
+    // Simulate abrupt app termination by closing instance without draining
+    try await firstRepo.close()
+
+    // 2. Relaunch app: open new SQLiteRepository on the same file
+    let restartedRepo = try SQLiteRepository(databaseURL: dbURL, binding: binding)
+    let snapshot = try await restartedRepo.snapshot()
+
+    #expect(snapshot.outbox.count == 1)
+    #expect(snapshot.outbox[0].clientEntryId == item.clientEntryId)
+    #expect(snapshot.outbox[0].request == request)
+    // inFlight item was safely recovered to pending on restart
+    #expect(snapshot.outbox[0].state == .pending)
+    #expect(snapshot.outbox[0].attempts == 1)
+
+    // Verify optimistic draft visible in snapshot
+    let entity = try #require(snapshot.entity(makeId("task-offline-1")))
+    #expect(entity.confirmed == nil)
+    if case let .task(content) = entity.visibleContent {
+        #expect(content.title == "Offline Task 1")
+    } else {
+        Issue.record("Expected task content in optimistic draft")
+    }
+
+    try await restartedRepo.close()
+}
+
+// MARK: - AC2: Offline edits reconcile deterministically
+
+@Test func offlineEditsReconcileDeterministically() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let dbURL = root.appendingPathComponent("sync.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: dbURL, binding: binding)
+
+    // 1. Stage multiple offline mutations in sequence
+    let req1 = try MutationRequest(
+        mutationId: makeId("m-seq-1"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-seq-1"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("First Offline Task")]
+    )
+    let req2 = try MutationRequest(
+        mutationId: makeId("m-seq-2"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-seq-2"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Second Offline Task")]
+    )
+
+    _ = try await repo.stage(req1, entryId: makeId("e-1"), createdAt: makeInstant())
+    _ = try await repo.stage(req2, entryId: makeId("e-2"), createdAt: makeInstant())
+
+    let transport = MockSyncTransport()
+    let engine = SyncEngine(
+        repository: repo,
+        transport: transport,
+        tokenProvider: { "synthetic-jwt-token" },
+        workspaceId: binding.workspaceId
+    )
+
+    // Set initial cursor
+    try await repo.saveSyncCursor("cursor-0", acquiredAt: makeInstant())
+
+    // Configure transport for change feed pull with next cursor
+    transport.changesResponses["cursor-0"] = .success(ChangesPage(
+        changes: [],
+        nextCursor: "cursor-1",
+        hasMore: false
+    ))
+
+    // 2. Perform sync cycle: drains outbox and pulls changes
+    let status = try await engine.syncCycle()
+    #expect(status == .completed(pushedCount: 2, pulledCount: 0))
+
+    // 3. Verify pushed in exact sequential order
+    let expectedPushed = [makeId("m-seq-1"), makeId("m-seq-2")]
+    #expect(transport.pushedRequests.map(\.mutationId) == expectedPushed)
+
+    // 4. Verify outbox is completely drained
+    let afterSnapshot = try await repo.snapshot()
+    #expect(afterSnapshot.outbox.isEmpty)
+
+    // 5. Verify sync cursor advanced to cursor-1
+    let syncState = try await repo.fetchSyncState()
+    #expect(syncState.cursor == "cursor-1")
+    #expect(syncState.lastSuccessfulAt != nil)
+
+    try await repo.close()
+}
+
+// MARK: - AC3: Account switching leaks no prior account tasks
+
+@Test func accountSwitchingLeaksNoPriorAccountTasks() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let manager = AccountStorageManager(rootDirectory: root)
+
+    let bindingA = syncBinding("workspace-alpha", subject: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!)
+    let bindingB = syncBinding("workspace-beta", subject: UUID(uuidString: "22222222-2222-4222-8222-222222222222")!)
+
+    // Account A stages private tasks
+    let repoA = try await manager.repository(for: bindingA)
+    let reqA = try MutationRequest(
+        mutationId: makeId("m-private-a"),
+        workspaceId: bindingA.workspaceId,
+        entityId: makeId("task-secret-a"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Account A Private Secrets")]
+    )
+    _ = try await repoA.stage(reqA, entryId: makeId("e-a"), createdAt: makeInstant())
+    #expect(try await repoA.snapshot().entities.count == 1)
+
+    // Switch to Account B
+    let repoB = try await manager.switchAccount(from: bindingA, to: bindingB)
+    let snapshotB = try await repoB.snapshot()
+
+    // Assert Account B has zero tasks, zero outbox, zero cross-pollution
+    #expect(snapshotB.entities.isEmpty)
+    #expect(snapshotB.outbox.isEmpty)
+    #expect(snapshotB.binding == bindingB)
+
+    // Cross-access defense: opening Account A's physical file with Account B's binding throws bindingMismatch
+    let fileA = manager.databaseURL(for: bindingA)
+    do {
+        _ = try SQLiteRepository(databaseURL: fileA, binding: bindingB)
+        Issue.record("Expected binding mismatch on cross-account file access")
+    } catch let error as RepositoryError {
+        #expect(error == .bindingMismatch)
+    }
+
+    // Switch back to Account A: Account A's state is preserved intact
+    let repoAReturn = try await manager.switchAccount(from: bindingB, to: bindingA)
+    let snapshotA = try await repoAReturn.snapshot()
+    #expect(snapshotA.entities.count == 1)
+    #expect(snapshotA.entity(makeId("task-secret-a")) != nil)
+    #expect(snapshotA.outbox.count == 1)
+
+    try await manager.closeAll()
+}
+
+// MARK: - AC4: Server failures remain visible with recoverable outbox entries
+
+@Test func serverFailuresRemainVisibleWithRecoverableOutboxEntries() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let dbURL = root.appendingPathComponent("sync.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: dbURL, binding: binding)
+
+    // 1. Test 409 Conflict isolation
+    let conflictReq = try MutationRequest(
+        mutationId: makeId("m-conflict"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-conflict"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Conflicted Task")]
+    )
+    _ = try await repo.stage(conflictReq, entryId: makeId("e-conflict"), createdAt: makeInstant())
+
+    let transport = MockSyncTransport()
+    transport.pushResponses[makeId("m-conflict")] = .failure(.conflict(
+        code: "revision_conflict",
+        message: "Server revision is ahead",
+        deletedRevision: nil
+    ))
+
+    let engine = SyncEngine(
+        repository: repo,
+        transport: transport,
+        tokenProvider: { "token" },
+        workspaceId: binding.workspaceId
+    )
+
+    let result = try await engine.drainOutbox()
+    #expect(result.pushedCount == 0)
+    #expect(result.blockedReason == .conflictEncountered(entryId: makeId("e-conflict"), code: "revision_conflict", message: "Server revision is ahead"))
+
+    // The outbox item MUST NOT be deleted; it stays marked as .conflict with error payload
+    let snapshot = try await repo.snapshot()
+    #expect(snapshot.outbox.count == 1)
+    let outboxItem = snapshot.outbox[0]
+    #expect(outboxItem.state == .conflict)
+    #expect(outboxItem.lastError == .object([
+        "code": .string("revision_conflict"),
+        "message": .string("Server revision is ahead")
+    ]))
+    // Remains visible with pendingState == .conflict for recovery in UI
+    #expect(snapshot.pendingState(for: makeId("task-conflict")) == .conflict)
+
+    // 2. Test 403 Permission Required
+    let permReq = try MutationRequest(
+        mutationId: makeId("m-perm"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-perm"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Protected Resource")]
+    )
+    _ = try await repo.stage(permReq, entryId: makeId("e-perm"), createdAt: makeInstant())
+    transport.pushResponses[makeId("m-perm")] = .failure(.permissionRequired(
+        code: "insufficient_scope",
+        message: "User permission required"
+    ))
+
+    let permResult = try await engine.drainOutbox()
+    // It skips m-conflict (already .conflict) and hits m-perm
+    #expect(permResult.blockedReason == .permissionRequired(entryId: makeId("e-perm"), code: "insufficient_scope", message: "User permission required"))
+
+    let permSnapshot = try await repo.snapshot()
+    let permItem = try #require(permSnapshot.outbox.first { $0.clientEntryId == makeId("e-perm") })
+    #expect(permItem.state == .permissionRequired)
+
+    // 3. Test Network Offline failure: item resets to .pending for retry
+    let netReq = try MutationRequest(
+        mutationId: makeId("m-net"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-net"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Network Retry Task")]
+    )
+    _ = try await repo.stage(netReq, entryId: makeId("e-net"), createdAt: makeInstant())
+    transport.pushResponses[makeId("m-net")] = .failure(.networkUnavailable("Connection lost"))
+
+    let netResult = try await engine.drainOutbox()
+    #expect(netResult.blockedReason == .offline("Connection lost"))
+
+    let netSnapshot = try await repo.snapshot()
+    let netItem = try #require(netSnapshot.outbox.first { $0.clientEntryId == makeId("e-net") })
+    #expect(netItem.state == .pending) // Restored to pending, ready for retry
+
+    try await repo.close()
+}
+
+// MARK: - AC5: 410 Cursor Expiry and Snapshot Recovery
+
+@Test func cursorExpiryTriggersSnapshotFallbackPreservingDrafts() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let dbURL = root.appendingPathComponent("sync.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: dbURL, binding: binding)
+
+    // Stage a local offline edit (draft)
+    let localReq = try MutationRequest(
+        mutationId: makeId("m-local-draft"),
+        workspaceId: binding.workspaceId,
+        entityId: makeId("task-local-draft"),
+        action: "create_task",
+        expectedRevision: 0,
+        data: ["title": .string("Uncommitted Local Draft")]
+    )
+    _ = try await repo.stage(localReq, entryId: makeId("e-draft"), createdAt: makeInstant())
+
+    // Set an old expired cursor
+    try await repo.saveSyncCursor("expired-cursor-90d", acquiredAt: makeInstant())
+
+    let transport = MockSyncTransport()
+    // Mock changes returning 410 cursor expired
+    transport.changesResponses["expired-cursor-90d"] = .failure(.cursorExpired)
+
+    // Mock snapshot returning fresh server records
+    let serverMeta = RecordMetadata(
+        id: makeId("task-server-1"),
+        workspaceId: binding.workspaceId,
+        revision: 10,
+        createdAt: makeInstant(),
+        updatedAt: makeInstant()
+    )
+    let serverContent = try TaskContent(json: [
+        "title": .string("Fresh Server Task from Snapshot"),
+        "descriptionMarkdown": .string(""),
+        "sortKey": .string("001"),
+        "projectId": .null,
+        "parentId": .null,
+        "status": .string("open"),
+        "completedAt": .null,
+        "due": .null,
+        "priority": .null,
+        "estimateSeconds": .null,
+        "spentSeconds": .null,
+        "tags": .array([]),
+        "links": .array([]),
+        "recurrence": .null
+    ])
+    let serverRecord = DomainRecord.task(TaskRecord(metadata: serverMeta, content: serverContent))
+
+    transport.snapshotResponses[nil] = .success(SnapshotPage(
+        records: [serverRecord],
+        nextPageToken: nil,
+        resumeCursor: "fresh-resume-cursor-after-snapshot"
+    ))
+
+    let engine = SyncEngine(
+        repository: repo,
+        transport: transport,
+        tokenProvider: { "token" },
+        workspaceId: binding.workspaceId
+    )
+
+    // Pull changes: encounters 410 and automatically recovers via snapshot
+    let (pulled, snapshotRecovered) = try await engine.pullChanges()
+    #expect(snapshotRecovered == true)
+    #expect(pulled == 1)
+
+    // Verify snapshot state
+    let snapshot = try await repo.snapshot()
+    // 1. Fresh server task is present in confirmed records
+    let confirmedTask = try #require(snapshot.entity(makeId("task-server-1")))
+    #expect(confirmedTask.confirmedRevision == 10)
+
+    // 2. Local uncommitted draft was NOT discarded! It is still preserved in outbox & draft
+    let draftTask = try #require(snapshot.entity(makeId("task-local-draft")))
+    #expect(draftTask.draft != nil)
+    #expect(snapshot.outbox.count == 1)
+    #expect(snapshot.outbox[0].request.mutationId == makeId("m-local-draft"))
+
+    // 3. Sync cursor is updated to the snapshot resume cursor
+    let syncState = try await repo.fetchSyncState()
+    #expect(syncState.cursor == "fresh-resume-cursor-after-snapshot")
+
+    try await repo.close()
+}
