@@ -1,0 +1,24 @@
+[0m[38;5;245mrunning 1 test from ./tests/apple_oauth_test.ts[0m
+Apple Sign-In OAuth flow, consent lifecycle, and tenant isolation ...
+  Apple ID token RS256 cryptographic verification and claims extraction ... [0m[32mok[0m [0m[38;5;245m(52ms)[0m
+  Apple ID token rejection of tampered tokens and spoofing vectors ... [0m[32mok[0m [0m[38;5;245m(408ms)[0m
+  Stable Apple subject mapping maps native and web tokens to the same Supabase user and workspace ... [0m[32mok[0m [0m[38;5;245m(36ms)[0m
+  Account merging negative: matching private-relay email with different Apple subject is not merged ... [0m[32mok[0m [0m[38;5;245m(29ms)[0m
+  Apple web client-secret JWT generation (.p8 ES256 key, Team ID, Services ID, max 6 months, rotation trigger) ... [0m[32mok[0m [0m[38;5;245m(30ms)[0m
+  OAuth session exchange simulation creates live session in auth.sessions and authenticates Bearer JWT ... [0m[32mok[0m [0m[38;5;245m(46ms)[0m
+  Consent details endpoint GET /v2/consent/{id} returns client metadata and 10-minute single-use nonce ... [0m[32mok[0m [0m[38;5;245m(38ms)[0m
+  Consent details cross-tenant access denied with 404 not_found ... [0m[32mok[0m [0m[38;5;245m(35ms)[0m
+  Connection grant creation POST /v2/connections commits active grant in PostgreSQL ... [0m[32mok[0m [0m[38;5;245m(51ms)[0m
+  Consent nonce single-use replay prevention denies repeated use of the same nonce ... [0m[32mok[0m [0m[38;5;245m(50ms)[0m
+  Client ID tampering in connection creation rejected with 400 invalid_request ... [0m[32mok[0m [0m[38;5;245m(35ms)[0m
+  Two-user isolation: User A cannot read or write User B resources ... [0m[32mok[0m [0m[38;5;245m(56ms)[0m
+  Two-user isolation: Direct SQL under next_gateway cannot update or insert cross-workspace ... [0m[32mok[0m [0m[38;5;245m(50ms)[0m
+  Credential revocation and expiration: expired session and revoked grant deny access ... [0m[32mok[0m [0m[38;5;245m(70ms)[0m
+  Account ID and workspace header/body forgery completely ignored by server-derived identity ... [0m[32mok[0m [0m[38;5;245m(45ms)[0m
+  Zero-token logging and public error sanitization ... [0m[32mok[0m [0m[38;5;245m(41ms)[0m
+  Consuming consent nonce permanently retires authorization request and invalidates sibling nonces ... [0m[32mok[0m [0m[38;5;245m(57ms)[0m
+  Idempotent consent nonce generation and spent request reuse prevention after connection revocation ... [0m[32mok[0m [0m[38;5;245m(79ms)[0m
+Apple Sign-In OAuth flow, consent lifecycle, and tenant isolation ... [0m[32mok[0m [0m[38;5;245m(1s)[0m
+
+[0m[32mok[0m | 1 passed (18 steps) | 0 failed [0m[38;5;245m(1s)[0m
+
