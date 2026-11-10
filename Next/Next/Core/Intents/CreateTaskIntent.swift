@@ -37,10 +37,10 @@ struct CreateTaskIntent: AppIntent, Sendable {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
-        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty else {
-            throw TaskIntentError.invalidTaskTitle
-        }
+        let trimmedTitle = try TaskInputValidator.validateTitle(title)
+        let validatedDate = try TaskInputValidator.validateDate(scheduledDate)
+        let validatedTime = try TaskInputValidator.validateTimeWindow(scheduledTimeWindow)
+        let validatedProjectName = try TaskInputValidator.validateProjectName(projectTitle)
 
         guard let repo = try? await repositoryProvider.repository(),
               let snapshot = try? await repo.snapshot()
@@ -51,30 +51,25 @@ struct CreateTaskIntent: AppIntent, Sendable {
         var resolvedProjectId: DomainID?
         var resolvedProjectName = "General"
 
-        if let pTitle = projectTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !pTitle.isEmpty,
-           pTitle.caseInsensitiveCompare("General") != .orderedSame,
-           pTitle.caseInsensitiveCompare("Inbox") != .orderedSame {
+        if validatedProjectName != "General",
+           validatedProjectName.caseInsensitiveCompare("Inbox") != .orderedSame {
             // Find existing project in snapshot
             for entity in snapshot.visibleEntities where !entity.isDeleted && entity.kind == .project {
                 if case let .project(content) = entity.visibleContent,
-                   content.title.caseInsensitiveCompare(pTitle) == .orderedSame {
+                   content.title.caseInsensitiveCompare(validatedProjectName) == .orderedSame {
                     resolvedProjectId = entity.id
                     resolvedProjectName = content.title
                     break
                 }
             }
             if resolvedProjectId == nil {
-                resolvedProjectName = pTitle
+                resolvedProjectName = validatedProjectName
             }
         }
 
-        let trimmedDate = scheduledDate?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedTime = scheduledTimeWindow?.trimmingCharacters(in: .whitespacesAndNewlines)
-
         var dueJSON: JSONValue?
-        if let trimmedDate, !trimmedDate.isEmpty {
-            dueJSON = .object(["kind": .string("date"), "date": .string(trimmedDate)])
+        if let validatedDate, !validatedDate.isEmpty {
+            dueJSON = .object(["kind": .string("date"), "date": .string(validatedDate)])
         }
 
         let newTaskId = try DomainID("local:task:\(UUID().uuidString)")
@@ -100,15 +95,15 @@ struct CreateTaskIntent: AppIntent, Sendable {
 
         try await repo.stage(request, entryId: entryId, createdAt: nowInstant)
 
-        let effectiveStatusString = (trimmedDate != nil && !trimmedDate!.isEmpty) ? "scheduled" : "active"
+        let effectiveStatusString = (validatedDate != nil && !validatedDate!.isEmpty) ? "scheduled" : "active"
         let entity = TaskEntity(
             id: newTaskId.rawValue,
             title: trimmedTitle,
             project: resolvedProjectName,
             status: effectiveStatusString,
             isCompleted: false,
-            scheduledDate: (trimmedDate?.isEmpty == false) ? trimmedDate : nil,
-            scheduledTimeWindow: (trimmedTime?.isEmpty == false) ? trimmedTime : nil
+            scheduledDate: validatedDate,
+            scheduledTimeWindow: validatedTime
         )
 
         #if canImport(CoreSpotlight)

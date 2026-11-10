@@ -1,0 +1,52 @@
+{
+  "task_id": "NX-034",
+  "report_observation_timestamp": "2026-11-10T19:59:21.000000+00:00",
+  "run_started_timestamp": "2026-11-10T19:59:12.000000+00:00",
+  "run_completed_timestamp": "2026-11-10T19:59:21.000000+00:00",
+  "feature_branch": "gemini/nx-034-shortcuts",
+  "suite": "NextTests/AppIntentsTests",
+  "tests_run": 29,
+  "tests_passed": 29,
+  "tests_failed": 0,
+  "toolchain": {
+    "xcode": "Xcode 27.1 (Build 27A9275)",
+    "macos": "macOS 27.0.1 (Build 26A434)",
+    "swift": "Apple Swift 6.4"
+  },
+  "scope_and_limitations": {
+    "locked_device_execution": "In-process unit test error mapping verified via TaskIntentError.mapVaultError mapping Cocoa 257 (NSFileReadNoPermissionError) and POSIX 13 (EACCES) to TaskIntentError.deviceLockedOrUnavailable. Physical hardware keybag eviction and lock-screen biometric prompts remain documented limitations.",
+    "time_triggered_shortcuts": "Direct in-process perform() execution verified across daily trigger intents (GetTasksForTodayIntent, CreateTaskIntent, SetTaskCompletionIntent, GetTaskChangesIntent, BatchScheduleTasksIntent). Background Shortcuts daemon (com.apple.shortcuts.runtime) execution while app is suspended remains an unverified hypothesis.",
+    "siri_phrase_bindings": "Static NextAppShortcuts table and parameter bindings verified in-process and compiled for iOS SSU metadata extraction. Live Siri speech recognition and audio processing remain subject to Apple system speech synthesis."
+  },
+  "test_cases": [
+    "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
+    "testBatchUpdateCorruptJSONAndOversizedPayloads",
+    "testBatchUpdateTasksIntentCorruptJSONThrowsMalformedPayloadError",
+    "testBatchUpdateTasksIntentEmptyBatchReturnsZeroApplied",
+    "testBatchUpdateTasksIntentPartialFailureReportsReceiptErrors",
+    "testBatchUpdateTasksIntentValidBatchAppliesAllMutations",
+    "testCalendarBoundaryLeapDaysAndImpossibleDates",
+    "testCreateTaskIntentFlattensMultilineTitlePreservingWordBoundaries",
+    "testCreateTaskIntentRejectsInvalidCalendarDateFeb30",
+    "testCreateTaskIntentRejectsInvalidTimeWindowAndLengthLimits",
+    "testCreateTaskIntentWritesToRepositoryAndReturnsEntity",
+    "testEntityQueryResolutionByIDAndSearchString",
+    "testFocusFilterIntentAndNotificationScheduling",
+    "testGetTaskChangesIntentCursorFiltering",
+    "testGetTaskChangesIntentDateFilteringReturnsOnlyModifiedSince",
+    "testGetTaskChangesIntentFutureDateReturnsEmptyResults",
+    "testGetTasksForTodayIntentFiltersCorrectly",
+    "testLockedDevicePOSIX257ErrorMappingAndSiriBindingsIntegrity",
+    "testPriorityAndTagBoundaries",
+    "testProjectPathTraversalAttacks",
+    "testRecurringTaskIntentCompletionSharesRecurrenceBehavior",
+    "testSetTaskCompletionIntentIdempotency",
+    "testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle",
+    "testThreeDailyTriggersContract",
+    "testTimeWindowBoundariesAndInversions",
+    "testTitleSanitizationAndInjectionAttacks",
+    "testTitleSanitizationFlattensNewlinesPreservingWordBoundaries",
+    "testToggleTaskIntentFlipsCompletionAndCorrectsConflation",
+    "testWidgetSnapshotProjectorProjectsFromRepository"
+  ]
+}

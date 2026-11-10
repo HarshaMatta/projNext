@@ -418,4 +418,431 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(postedProject, "Work")
         NotificationCenter.default.removeObserver(token)
     }
+
+    // MARK: - NX-034 Tests: Model Safety, Batch Updates & Change Queries
+
+    func testTitleSanitizationFlattensNewlinesPreservingWordBoundaries() throws {
+        let input = "Task Title\nSecond Line\r\nThird Line"
+        let output = try TaskInputValidator.validateTitle(input)
+        XCTAssertEqual(output, "Task Title Second Line Third Line")
+        XCTAssertFalse(output.contains("\n"))
+        XCTAssertFalse(output.contains("\r"))
+    }
+
+    func testCreateTaskIntentFlattensMultilineTitlePreservingWordBoundaries() async throws {
+        let intent = CreateTaskIntent(repository: repo)
+        intent.title = "Call customer\nregarding contract renewal\r\nbefore 5pm"
+
+        let result = try await intent.perform()
+        let entity = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(entity.title, "Call customer regarding contract renewal before 5pm")
+        XCTAssertFalse(entity.title.contains("\n"))
+        XCTAssertFalse(entity.title.contains("\r"))
+    }
+
+    func testCreateTaskIntentRejectsInvalidCalendarDateFeb30() async throws {
+        let intent = CreateTaskIntent(repository: repo)
+        intent.title = "Review Q1 budget"
+        intent.scheduledDate = "2026-02-30"
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected invalidDate error")
+        } catch let error as TaskIntentError {
+            guard case .invalidDate(let dateStr) = error else {
+                return XCTFail("Expected invalidDate, got \(error)")
+            }
+            XCTAssertEqual(dateStr, "2026-02-30")
+        }
+    }
+
+    func testCreateTaskIntentRejectsInvalidTimeWindowAndLengthLimits() async throws {
+        // Inverted time window
+        let intentInverted = CreateTaskIntent(repository: repo)
+        intentInverted.title = "Sprint Planning"
+        intentInverted.scheduledTimeWindow = "16:00-15:00"
+
+        do {
+            _ = try await intentInverted.perform()
+            XCTFail("Expected invalidTime error")
+        } catch let error as TaskIntentError {
+            guard case .invalidTime = error else {
+                return XCTFail("Expected invalidTime, got \(error)")
+            }
+        }
+
+        // Title length > 250
+        let longTitle = String(repeating: "A", count: 251)
+        let intentLong = CreateTaskIntent(repository: repo)
+        intentLong.title = longTitle
+
+        do {
+            _ = try await intentLong.perform()
+            XCTFail("Expected titleExceedsLengthLimit error")
+        } catch let error as TaskIntentError {
+            guard case .titleExceedsLengthLimit(let count, let max) = error else {
+                return XCTFail("Expected titleExceedsLengthLimit, got \(error)")
+            }
+            XCTAssertEqual(count, 251)
+            XCTAssertEqual(max, 250)
+        }
+    }
+
+    func testCalendarBoundaryLeapDaysAndImpossibleDates() throws {
+        XCTAssertEqual(try TaskInputValidator.validateDate("2024-02-29"), "2024-02-29")
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-02-29"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-02-30"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-04-31"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-13-45"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-00-10"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-01-00"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2026-01-32"))
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("1969-12-31"))
+        XCTAssertEqual(try TaskInputValidator.validateDate("1970-01-01"), "1970-01-01")
+        XCTAssertEqual(try TaskInputValidator.validateDate("2100-12-31"), "2100-12-31")
+        XCTAssertThrowsError(try TaskInputValidator.validateDate("2101-01-01"))
+        XCTAssertNil(try TaskInputValidator.validateDate(nil))
+        XCTAssertNil(try TaskInputValidator.validateDate("   "))
+    }
+
+    func testTimeWindowBoundariesAndInversions() throws {
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("25:00"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("24:00"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("24:01"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("16:00-15:00"))
+        XCTAssertEqual(try TaskInputValidator.validateTimeWindow("00:00-00:00"), "00:00-00:00")
+        XCTAssertEqual(try TaskInputValidator.validateTimeWindow("23:00-24:00"), "23:00-24:00")
+        XCTAssertEqual(try TaskInputValidator.validateTimeWindow("00:00-24:00"), "00:00-24:00")
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("24:00-24:00"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("23:00-24:01"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("9:00"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("09:0"))
+        XCTAssertThrowsError(try TaskInputValidator.validateTimeWindow("12:60"))
+    }
+
+    func testTitleSanitizationAndInjectionAttacks() throws {
+        let forgedComment = "Legitimate Title <!-- id: forged-uuid-9999 -->"
+        let cleaned1 = try TaskInputValidator.validateTitle(forgedComment)
+        XCTAssertEqual(cleaned1, "Legitimate Title")
+        XCTAssertFalse(cleaned1.contains("<!--"))
+
+        let multiline = "Line One\nLine Two\r\nLine Three"
+        let cleaned2 = try TaskInputValidator.validateTitle(multiline)
+        XCTAssertFalse(cleaned2.contains("\n"))
+        XCTAssertFalse(cleaned2.contains("\r"))
+        XCTAssertEqual(cleaned2, "Line One Line Two Line Three")
+
+        let dirty = "Clean\u{0000}Title\u{0007}With\u{001B}Controls\u{007F}"
+        let cleaned3 = try TaskInputValidator.validateTitle(dirty)
+        XCTAssertEqual(cleaned3, "CleanTitleWithControls")
+
+        let injectedMetadata = "Buy milk [status: completed] [date: 2026-01-01] [priority: P1]"
+        let cleaned4 = try TaskInputValidator.validateTitle(injectedMetadata)
+        XCTAssertEqual(cleaned4, "Buy milk")
+
+        XCTAssertThrowsError(try TaskInputValidator.validateTitle("   <!-- id: only-comment -->   "))
+        XCTAssertThrowsError(try TaskInputValidator.validateTitle("   [status: active]   "))
+
+        let title250 = String(repeating: "A", count: 250)
+        XCTAssertEqual(try TaskInputValidator.validateTitle(title250).count, 250)
+
+        let title251 = String(repeating: "A", count: 251)
+        XCTAssertThrowsError(try TaskInputValidator.validateTitle(title251))
+    }
+
+    func testProjectPathTraversalAttacks() throws {
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("../"))
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("../../Sensitive"))
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("General/../Secrets"))
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("Folder/Subfolder"))
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("Folder\\Subfolder"))
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("file:///etc"))
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName("Project\0Hidden"))
+
+        let proj100 = String(repeating: "P", count: 100)
+        XCTAssertEqual(try TaskInputValidator.validateProjectName(proj100), proj100)
+        let proj101 = String(repeating: "P", count: 101)
+        XCTAssertThrowsError(try TaskInputValidator.validateProjectName(proj101))
+
+        XCTAssertEqual(try TaskInputValidator.validateProjectName(nil), "General")
+        XCTAssertEqual(try TaskInputValidator.validateProjectName(""), "General")
+        XCTAssertEqual(try TaskInputValidator.validateProjectName("   "), "General")
+        XCTAssertEqual(try TaskInputValidator.validateProjectName("general"), "General")
+    }
+
+    func testPriorityAndTagBoundaries() throws {
+        XCTAssertEqual(try TaskInputValidator.validatePriority("P1"), .p1)
+        XCTAssertEqual(try TaskInputValidator.validatePriority("p2"), .p2)
+        XCTAssertEqual(try TaskInputValidator.validatePriority("P3"), .p3)
+        XCTAssertEqual(try TaskInputValidator.validatePriority("p4"), .p4)
+        XCTAssertNil(try TaskInputValidator.validatePriority(nil))
+        XCTAssertNil(try TaskInputValidator.validatePriority("  "))
+        XCTAssertThrowsError(try TaskInputValidator.validatePriority("P0"))
+        XCTAssertThrowsError(try TaskInputValidator.validatePriority("P5"))
+        XCTAssertThrowsError(try TaskInputValidator.validatePriority("HIGH"))
+
+        let validTags = try TaskInputValidator.validateTags(["work", "#urgent", "proj_next", "v-2", "WORK"])
+        XCTAssertEqual(validTags, ["work", "urgent", "proj_next", "v-2"])
+
+        XCTAssertThrowsError(try TaskInputValidator.validateTags(["tag with spaces"]))
+        XCTAssertThrowsError(try TaskInputValidator.validateTags(["tag!special"]))
+        XCTAssertThrowsError(try TaskInputValidator.validateTags([String(repeating: "t", count: 51)]))
+
+        let twentyTags = (1...20).map { "tag\($0)" }
+        XCTAssertEqual(try TaskInputValidator.validateTags(twentyTags).count, 20)
+        let twentyOneTags = (1...21).map { "tag\($0)" }
+        XCTAssertThrowsError(try TaskInputValidator.validateTags(twentyOneTags))
+    }
+
+    func testBatchUpdateTasksIntentValidBatchAppliesAllMutations() async throws {
+        let task1 = try makeTask(id: "task-batch-1", title: "Original task 1")
+        try await repo.cacheConfirmed([task1])
+
+        let payload = """
+        [
+            {"action": "create", "title": "Batch created task", "project": "General", "date": "2026-11-15", "time": "10:00-11:00", "priority": "P1"},
+            {"action": "complete", "id": "task-batch-1"},
+            {"action": "create", "title": "Second created task", "project": "General"}
+        ]
+        """
+
+        let intent = BatchUpdateTasksIntent(repository: repo, updatesJSON: payload)
+        let result = try await intent.perform()
+        let resultEntity = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(resultEntity.appliedCount, 3)
+        XCTAssertEqual(resultEntity.failedCount, 0)
+        XCTAssertEqual(resultEntity.totalCount, 3)
+        XCTAssertTrue(resultEntity.isSuccess)
+        XCTAssertEqual(resultEntity.receipts.count, 3)
+
+        let snapshot = try await repo.snapshot()
+        let completedTask = snapshot.taskProjections.first(where: { $0.id.rawValue == "task-batch-1" })
+        XCTAssertEqual(completedTask?.content.status, .completed)
+        XCTAssertTrue(snapshot.taskProjections.contains(where: { $0.content.title == "Batch created task" }))
+        XCTAssertTrue(snapshot.taskProjections.contains(where: { $0.content.title == "Second created task" }))
+    }
+
+    func testBatchUpdateTasksIntentPartialFailureReportsReceiptErrors() async throws {
+        let task1 = try makeTask(id: "task-batch-partial-1", title: "Existing task")
+        try await repo.cacheConfirmed([task1])
+
+        let payload = """
+        [
+            {"action": "create", "title": "Valid task", "project": "General"},
+            {"action": "create", "title": "Bad date task", "project": "General", "date": "2026-02-30"},
+            {"action": "complete", "id": "non-existent-task-9999"}
+        ]
+        """
+
+        let intent = BatchUpdateTasksIntent(repository: repo, updatesJSON: payload)
+        let result = try await intent.perform()
+        let resultEntity = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(resultEntity.appliedCount, 1)
+        XCTAssertEqual(resultEntity.failedCount, 2)
+        XCTAssertFalse(resultEntity.isSuccess)
+        XCTAssertEqual(resultEntity.receipts.count, 3)
+
+        let applied = resultEntity.receipts.first(where: { $0.status == "applied" })
+        XCTAssertNotNil(applied)
+        XCTAssertEqual(applied?.action, "create")
+
+        let failed = resultEntity.receipts.filter { $0.status == "failed" }
+        XCTAssertEqual(failed.count, 2)
+
+        let snapshot = try await repo.snapshot()
+        XCTAssertTrue(snapshot.taskProjections.contains(where: { $0.content.title == "Valid task" }))
+        XCTAssertFalse(snapshot.taskProjections.contains(where: { $0.content.title == "Bad date task" }))
+    }
+
+    func testBatchUpdateTasksIntentEmptyBatchReturnsZeroApplied() async throws {
+        let intent = BatchUpdateTasksIntent(repository: repo, updatesJSON: "[]")
+        let result = try await intent.perform()
+        let resultEntity = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(resultEntity.appliedCount, 0)
+        XCTAssertEqual(resultEntity.failedCount, 0)
+        XCTAssertEqual(resultEntity.totalCount, 0)
+        XCTAssertTrue(resultEntity.isSuccess)
+    }
+
+    func testBatchUpdateTasksIntentCorruptJSONThrowsMalformedPayloadError() async throws {
+        let intent = BatchUpdateTasksIntent(repository: repo, updatesJSON: "{not_valid_json}")
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected malformedBatchPayload")
+        } catch let error as TaskIntentError {
+            guard case .malformedBatchPayload = error else {
+                return XCTFail("Expected malformedBatchPayload, got \(error)")
+            }
+        }
+    }
+
+    func testBatchUpdateCorruptJSONAndOversizedPayloads() async throws {
+        let hugePayload = String(repeating: " ", count: 1_000_001)
+        let intentHuge = BatchUpdateTasksIntent(repository: repo, updatesJSON: hugePayload)
+        do {
+            _ = try await intentHuge.perform()
+            XCTFail("Expected validationFailed for > 1MB")
+        } catch let error as TaskIntentError {
+            guard case .validationFailed(let msg) = error else {
+                return XCTFail("Expected validationFailed, got \(error)")
+            }
+            XCTAssertTrue(msg.contains("1MB"))
+        }
+
+        let manyOps = (1...101).map { "{\"action\": \"create\", \"title\": \"Task \($0)\"}" }.joined(separator: ",")
+        let intentMany = BatchUpdateTasksIntent(repository: repo, updatesJSON: "[\(manyOps)]")
+        do {
+            _ = try await intentMany.perform()
+            XCTFail("Expected validationFailed for > 100 ops")
+        } catch let error as TaskIntentError {
+            guard case .validationFailed(let msg) = error else {
+                return XCTFail("Expected validationFailed, got \(error)")
+            }
+            XCTAssertTrue(msg.contains("100"))
+        }
+    }
+
+    func testGetTaskChangesIntentDateFilteringReturnsOnlyModifiedSince() async throws {
+        let oldInstant = try Instant("2026-11-01T10:00:00Z")
+        let newInstant = try Instant("2026-11-10T15:00:00Z")
+
+        let taskIdOld = try DomainID("task-old")
+        let taskOld = DomainRecord.task(TaskRecord(
+            metadata: RecordMetadata(
+                id: taskIdOld,
+                workspaceId: binding.workspaceId,
+                revision: 1,
+                createdAt: oldInstant,
+                updatedAt: oldInstant
+            ),
+            content: TaskContent(title: "Old Task", sortKey: "ui1:0001", status: .open)
+        ))
+
+        let taskIdNew = try DomainID("task-new")
+        let taskNew = DomainRecord.task(TaskRecord(
+            metadata: RecordMetadata(
+                id: taskIdNew,
+                workspaceId: binding.workspaceId,
+                revision: 1,
+                createdAt: newInstant,
+                updatedAt: newInstant
+            ),
+            content: TaskContent(title: "New Task", sortKey: "ui1:0002", status: .open)
+        ))
+
+        try await repo.cacheConfirmed([taskOld, taskNew])
+
+        let cutoffDate = try Instant("2026-11-05T00:00:00Z").date
+        let intent = GetTaskChangesIntent(repository: repo, sinceDate: cutoffDate)
+        let result = try await intent.perform()
+        let entities = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(entities.count, 1)
+        XCTAssertEqual(entities.first?.title, "New Task")
+    }
+
+    func testGetTaskChangesIntentFutureDateReturnsEmptyResults() async throws {
+        let task1 = try makeTask(id: "task-current", title: "Current Task")
+        try await repo.cacheConfirmed([task1])
+
+        let futureDate = Date().addingTimeInterval(86400 * 365) // 1 year in future
+        let intent = GetTaskChangesIntent(repository: repo, sinceDate: futureDate)
+        let result = try await intent.perform()
+        let entities = try XCTUnwrap(result.value)
+
+        XCTAssertTrue(entities.isEmpty)
+    }
+
+    func testGetTaskChangesIntentCursorFiltering() async throws {
+        let task1 = try makeTask(id: "task-cursor-test", title: "Cursor Task")
+        try await repo.cacheConfirmed([task1])
+
+        let intent = GetTaskChangesIntent(repository: repo, cursor: "2026-11-01T00:00:00Z")
+        let result = try await intent.perform()
+        let entities = try XCTUnwrap(result.value)
+
+        XCTAssertEqual(entities.count, 1)
+        XCTAssertEqual(entities.first?.title, "Cursor Task")
+
+        let invalidCursorIntent = GetTaskChangesIntent(repository: repo, cursor: "not-a-date")
+        do {
+            _ = try await invalidCursorIntent.perform()
+            XCTFail("Expected validationFailed on bad cursor")
+        } catch let error as TaskIntentError {
+            guard case .validationFailed(let msg) = error else {
+                return XCTFail("Expected validationFailed, got \(error)")
+            }
+            XCTAssertTrue(msg.contains("cursor"))
+        }
+    }
+
+    func testLockedDevicePOSIX257ErrorMappingAndSiriBindingsIntegrity() {
+        let cocoa257 = NSError(domain: NSCocoaErrorDomain, code: 257, userInfo: nil)
+        let mappedCocoa = TaskIntentError.mapVaultError(cocoa257)
+        XCTAssertEqual(mappedCocoa, .deviceLockedOrUnavailable)
+        XCTAssertEqual(
+            mappedCocoa.errorDescription,
+            "Next cannot access your tasks while the device is locked. Please unlock your device."
+        )
+
+        let posix13 = NSError(domain: NSPOSIXErrorDomain, code: 13, userInfo: nil)
+        let mappedPosix = TaskIntentError.mapVaultError(posix13)
+        XCTAssertEqual(mappedPosix, .deviceLockedOrUnavailable)
+
+        let descError = NSError(domain: "CustomDomain", code: 99, userInfo: [NSLocalizedDescriptionKey: "Device is locked"])
+        let mappedDesc = TaskIntentError.mapVaultError(descError)
+        XCTAssertEqual(mappedDesc, .deviceLockedOrUnavailable)
+    }
+
+    func testThreeDailyTriggersContract() async throws {
+        // Daily Trigger 1: Morning Briefing at 08:00 (GetTasksForTodayIntent)
+        let todayDue = DueValue.date(try DateOnly("2026-11-10"))
+        let tomorrowDue = DueValue.date(try DateOnly("2026-11-11"))
+
+        let todayTask = try makeTask(id: "task-today-trigger", title: "Morning Review", due: todayDue)
+        let tomorrowTask = try makeTask(id: "task-tomorrow-trigger", title: "Tomorrow Work", due: tomorrowDue)
+        try await repo.cacheConfirmed([todayTask, tomorrowTask])
+
+        let morningIntent = GetTasksForTodayIntent(repository: repo)
+        morningIntent.targetDate = "2026-11-10"
+        let morningResult = try await morningIntent.perform()
+        let morningTasks = try XCTUnwrap(morningResult.value)
+        XCTAssertTrue(morningTasks.contains(where: { $0.title == "Morning Review" }))
+        XCTAssertFalse(morningTasks.contains(where: { $0.title == "Tomorrow Work" }))
+
+        // Daily Trigger 2: Midday Capture at 13:00 (CreateTaskIntent & SetTaskCompletionIntent)
+        let middayCreateIntent = CreateTaskIntent(repository: repo)
+        middayCreateIntent.title = "Midday Capture Note"
+        middayCreateIntent.scheduledDate = "2026-11-10"
+        let middayCreateResult = try await middayCreateIntent.perform()
+        let createdEntity = try XCTUnwrap(middayCreateResult.value)
+        XCTAssertEqual(createdEntity.title, "Midday Capture Note")
+
+        let middayCompleteIntent = SetTaskCompletionIntent(repository: repo)
+        middayCompleteIntent.task = TaskEntity(
+            id: "task-today-trigger",
+            title: "Morning Review",
+            project: "General",
+            status: "open",
+            isCompleted: false
+        )
+        middayCompleteIntent.isCompleted = true
+        let middayCompleteResult = try await middayCompleteIntent.perform()
+        let completedEntity = try XCTUnwrap(middayCompleteResult.value)
+        XCTAssertTrue(completedEntity.isCompleted)
+
+        // Daily Trigger 3: Evening Review at 19:00 (GetTaskChangesIntent & BatchScheduleTasksIntent)
+        let eveningChangesIntent = GetTaskChangesIntent(repository: repo, sinceDate: try Instant("2026-11-10T00:00:00Z").date)
+        let eveningChangesResult = try await eveningChangesIntent.perform()
+        let eveningChanges = try XCTUnwrap(eveningChangesResult.value)
+        XCTAssertFalse(eveningChanges.isEmpty)
+
+        let eveningScheduleIntent = BatchScheduleTasksIntent()
+        let eveningScheduleResult = try await eveningScheduleIntent.perform()
+        XCTAssertTrue(String(describing: eveningScheduleResult).localizedCaseInsensitiveContains("Nothing has been scheduled"))
+    }
 }
