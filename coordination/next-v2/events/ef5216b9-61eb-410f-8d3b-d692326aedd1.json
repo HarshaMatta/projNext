@@ -1,0 +1,15 @@
+{
+  "id": "ef5216b9-61eb-410f-8d3b-d692326aedd1",
+  "task": "NX-032",
+  "action": "review",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx032-muse",
+  "branch": null,
+  "next_action": "Coordinator accepts NX-032 based on merged PR #57",
+  "note": "Meta Muse webhook manifest and event mapping schema delivered in connectors/muse/ in PR #57",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/57"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:54:19.639885Z",
+  "revision": 191
+}
