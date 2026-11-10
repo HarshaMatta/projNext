@@ -1,0 +1,794 @@
+import postgres from "postgres";
+import {
+  createLocalJWKSet,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+} from "jose";
+import {
+  createAuthenticator,
+} from "../_shared/auth.ts";
+import {
+  PostgresAuthStore,
+} from "../_shared/postgres_auth.ts";
+import {
+  MemoryConsentStore,
+} from "../_shared/consent.ts";
+import {
+  createGatewayRouter,
+} from "../_shared/endpoints.ts";
+
+const A = "11111111-1111-4111-8111-111111111111";
+const OWNER = "10000000-0000-4000-8000-000000000001";
+const CONNECTOR = "20000000-0000-4000-8000-000000000001";
+const CLIENT = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const ISSUER = "https://synthetic.example.invalid/auth/v1";
+
+function assert(value: unknown, message = "Assertion failed"): asserts value {
+  if (!value) throw new Error(message);
+}
+
+function equal(a: unknown, b: unknown) {
+  assert(
+    JSON.stringify(a) === JSON.stringify(b),
+    `${JSON.stringify(a)} != ${JSON.stringify(b)}`,
+  );
+}
+
+Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t) => {
+  const url = Deno.env.get("NEXT_AUTH_DATABASE_URL");
+  assert(
+    url,
+    "Use tools/check_next_v2_auth.py for the isolated synthetic database",
+  );
+
+  const admin = postgres(url, {
+    max: 4,
+    onnotice: () => {},
+    connection: { application_name: "mcp-test-admin" },
+  });
+
+  const pools: ReturnType<typeof postgres>[] = [];
+  function gateway(name: string, timeout = 5000) {
+    const pool = postgres(url!, {
+      username: "next_auth_test_login",
+      max: 1,
+      onnotice: () => {},
+      connection: { application_name: name },
+    });
+    pools.push(pool);
+    const store = new PostgresAuthStore(pool, timeout);
+    const auth = createAuthenticator({
+      issuer: ISSUER,
+      audiences: ["authenticated"],
+      keyResolver: resolver,
+    }, store);
+    return { pool, store, auth };
+  }
+
+  const pair = await generateKeyPair("ES256");
+  const resolver = createLocalJWKSet({
+    keys: [{ ...await exportJWK(pair.publicKey), kid: "local", alg: "ES256" }],
+  });
+
+  const app = gateway("mcp-test-main");
+  const seed = await Deno.readTextFile(
+    new URL("./fixtures/postgres_auth_seed.sql", import.meta.url),
+  );
+
+  const consentStore = new MemoryConsentStore();
+  const router = createGatewayRouter(app.auth, consentStore);
+
+  async function token(overrides: Record<string, unknown> = {}) {
+    const now = Math.floor(Date.now() / 1000);
+    return await new SignJWT({
+      role: "authenticated",
+      session_id: OWNER,
+      iss: ISSUER,
+      aud: "authenticated",
+      sub: A,
+      iat: now - 1,
+      exp: now + 600,
+      ...overrides,
+    })
+      .setProtectedHeader({ alg: "ES256", kid: "local" })
+      .sign(pair.privateKey);
+  }
+
+  async function connectorToken(overrides: Record<string, unknown> = {}) {
+    return await token({
+      sub: A,
+      session_id: CONNECTOR,
+      client_id: CLIENT,
+      ...overrides,
+    });
+  }
+
+  async function resetDb() {
+    await admin.unsafe(seed);
+  }
+
+  try {
+    // 1. CORS preflight OPTIONS /v2/mcp
+    await t.step("CORS preflight OPTIONS /v2/mcp returns 204", async () => {
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "OPTIONS",
+      });
+      const res = await router(req);
+      equal(res.status, 204);
+      equal(res.headers.get("access-control-allow-origin"), "*");
+      assert(res.headers.get("access-control-allow-methods")?.includes("POST"));
+    });
+
+    // 2. GET /v2/mcp JSON discovery and SSE handshake
+    await t.step("GET /v2/mcp returns discovery metadata or SSE stream", async () => {
+      // Regular GET
+      const getReq = new Request("https://local.example.invalid/v2/mcp", { method: "GET" });
+      const getRes = await router(getReq);
+      equal(getRes.status, 200);
+      const json = await getRes.json();
+      equal(json.name, "Next V2 Hosted MCP Adapter");
+      equal(json.status, "ready");
+
+      // SSE GET
+      const sseReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "GET",
+        headers: { accept: "text/event-stream" },
+      });
+      const sseRes = await router(sseReq);
+      equal(sseRes.status, 200);
+      equal(sseRes.headers.get("content-type"), "text/event-stream");
+      const text = await sseRes.text();
+      assert(text.includes("event: endpoint"));
+    });
+
+    // 3. MCP JSON-RPC initialize
+    await t.step("MCP initialize returns protocol version and capabilities", async () => {
+      await resetDb();
+      const tkn = await connectorToken();
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: {
+            protocolVersion: "2024-11-05",
+            clientInfo: { name: "test-client", version: "1.0.0" },
+          },
+        }),
+      });
+
+      const res = await router(req);
+      equal(res.status, 200);
+      const json = await res.json();
+      equal(json.jsonrpc, "2.0");
+      equal(json.id, 1);
+      equal(json.result.protocolVersion, "2024-11-05");
+      equal(json.result.serverInfo.name, "Next V2 Hosted MCP Adapter");
+      assert(json.result.capabilities.tools !== undefined);
+    });
+
+    // 4. MCP tools/list
+    await t.step("MCP tools/list returns all 7 tool descriptors with schemas", async () => {
+      await resetDb();
+      const tkn = await connectorToken();
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/list",
+        }),
+      });
+
+      const res = await router(req);
+      equal(res.status, 200);
+      const json = await res.json();
+      equal(json.jsonrpc, "2.0");
+      equal(json.id, 2);
+      const tools = json.result.tools;
+      equal(tools.length, 7);
+      const toolNames = tools.map((t: { name: string }) => t.name).sort();
+      equal(toolNames, [
+        "attach_source",
+        "create_task",
+        "delete_task",
+        "get_task",
+        "list_tasks",
+        "record_sync_result",
+        "update_task",
+      ]);
+    });
+
+    // 5. tools/call create_task in granted project with receipt and events
+    await t.step("tools/call create_task inserts task, allocates sequence, and records receipt", async () => {
+      await resetDb();
+      const tkn = await connectorToken();
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: {
+            name: "create_task",
+            arguments: {
+              mutationId: "mut-create-001",
+              taskId: "task-created-001",
+              title: "Review quarterly targets",
+              projectId: "project-a",
+              priority: "P2",
+              notes: "Detailed quarterly targets for team review",
+              links: ["https://example.com/target-sheet"],
+            },
+          },
+        }),
+      });
+
+      const res = await router(req);
+      equal(res.status, 200);
+      const json = await res.json();
+      equal(json.jsonrpc, "2.0");
+      equal(json.id, 3);
+      assert(!json.result.isError);
+
+      const data = JSON.parse(json.result.content[0].text);
+      equal(data.status, "created");
+      equal(data.taskId, "task-created-001");
+      equal(data.revision, 1);
+      assert(data.sequence > 0);
+      assert(typeof data.receiptId === "string");
+
+      // Verify in PostgreSQL database
+      const [dbTask] = await admin`SELECT * FROM next_private.tasks WHERE id = 'task-created-001'`;
+      equal(dbTask.title, "Review quarterly targets");
+      equal(dbTask.project_id, "project-a");
+      equal(dbTask.priority, "P2");
+
+      const [dbEntity] = await admin`SELECT * FROM next_private.entities WHERE id = 'task-created-001'`;
+      equal(Number(dbEntity.revision), 1);
+      equal(dbEntity.entity_type, "task");
+
+      const [dbReceipt] = await admin`
+        SELECT * FROM next_private.mutation_receipts
+        WHERE workspace_id = 'workspace-a' AND mutation_id = 'mut-create-001'
+      `;
+      equal(dbReceipt.action, "create_task");
+      equal(Number(dbReceipt.after_revision), 1);
+      equal(dbReceipt.outcome, "applied");
+
+      const [dbEvent] = await admin`
+        SELECT * FROM next_private.change_events
+        WHERE workspace_id = 'workspace-a' AND entity_id = 'task-created-001'
+      `;
+      equal(dbEvent.kind, "upsert");
+      equal(Number(dbEvent.revision), 1);
+    });
+
+    // 6. Idempotency replay on duplicate mutationId
+    await t.step("tools/call create_task is idempotent when replayed with same mutationId", async () => {
+      const tkn = await connectorToken();
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: {
+            name: "create_task",
+            arguments: {
+              mutationId: "mut-create-001", // Duplicate
+              taskId: "task-created-001",
+              title: "Review quarterly targets",
+              projectId: "project-a",
+            },
+          },
+        }),
+      });
+
+      const res = await router(req);
+      equal(res.status, 200);
+      const json = await res.json();
+      assert(!json.result.isError);
+      const data = JSON.parse(json.result.content[0].text);
+      equal(data.status, "idempotent_replayed");
+      equal(data.mutationId, "mut-create-001");
+      equal(data.taskId, "task-created-001");
+    });
+
+    // 7. create_task with sourceRef
+    await t.step("tools/call create_task with sourceRef attaches external reference", async () => {
+      const tkn = await connectorToken();
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 5,
+          method: "tools/call",
+          params: {
+            name: "create_task",
+            arguments: {
+              mutationId: "mut-create-002",
+              taskId: "task-created-002",
+              title: "Follow up from chat",
+              projectId: "project-a",
+              sourceRef: {
+                provider: "chatgpt",
+                containerId: "conv-12345",
+                itemId: "msg-67890",
+                url: "https://chatgpt.com/c/conv-12345",
+              },
+            },
+          },
+        }),
+      });
+
+      const res = await router(req);
+      equal(res.status, 200);
+      const json = await res.json();
+      assert(!json.result.isError);
+      const data = JSON.parse(json.result.content[0].text);
+      equal(data.status, "created");
+      assert(typeof data.sourceRefId === "string");
+
+      const [dbSource] = await admin`
+        SELECT * FROM next_private.source_refs WHERE target_entity_id = 'task-created-002'
+      `;
+      equal(dbSource.provider, "chatgpt");
+      equal(dbSource.source_container_id, "conv-12345");
+      equal(dbSource.source_item_id, "msg-67890");
+    });
+
+    // 8. list_tasks and get_task
+    await t.step("tools/call list_tasks and get_task retrieve tasks with attached sources", async () => {
+      const tkn = await connectorToken();
+
+      // List tasks in project-a
+      const listReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 6,
+          method: "tools/call",
+          params: {
+            name: "list_tasks",
+            arguments: { projectId: "project-a" },
+          },
+        }),
+      });
+
+      const listRes = await router(listReq);
+      equal(listRes.status, 200);
+      const listJson = await listRes.json();
+      assert(!listJson.result.isError);
+      const listData = JSON.parse(listJson.result.content[0].text);
+      assert(listData.tasks.length >= 3); // task-a, task-created-001, task-created-002
+
+      // Find task-created-002 and verify its sources
+      const foundTask = listData.tasks.find((t: { id: string }) => t.id === "task-created-002");
+      assert(foundTask !== undefined);
+      equal(foundTask.sources.length, 1);
+      equal(foundTask.sources[0].provider, "chatgpt");
+
+      // get_task for task-created-002
+      const getReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 7,
+          method: "tools/call",
+          params: {
+            name: "get_task",
+            arguments: { taskId: "task-created-002" },
+          },
+        }),
+      });
+
+      const getRes = await router(getReq);
+      equal(getRes.status, 200);
+      const getJson = await getRes.json();
+      assert(!getJson.result.isError);
+      const getData = JSON.parse(getJson.result.content[0].text);
+      equal(getData.id, "task-created-002");
+      equal(getData.title, "Follow up from chat");
+      equal(getData.sources.length, 1);
+    });
+
+    // 9. update_task with optimistic concurrency check
+    await t.step("tools/call update_task advances revision and rejects concurrency conflict", async () => {
+      const tkn = await connectorToken();
+
+      // Successful update from revision 1 -> 2
+      const updateReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 8,
+          method: "tools/call",
+          params: {
+            name: "update_task",
+            arguments: {
+              mutationId: "mut-update-001",
+              taskId: "task-created-001",
+              expectedRevision: 1,
+              title: "Review quarterly targets (approved)",
+              status: "completed",
+            },
+          },
+        }),
+      });
+
+      const updateRes = await router(updateReq);
+      equal(updateRes.status, 200);
+      const updateJson = await updateRes.json();
+      assert(!updateJson.result.isError);
+      const updateData = JSON.parse(updateJson.result.content[0].text);
+      equal(updateData.status, "updated");
+      equal(updateData.beforeRevision, 1);
+      equal(updateData.afterRevision, 2);
+
+      // Verify DB entity revision is 2
+      const [dbEntity] = await admin`SELECT revision FROM next_private.entities WHERE id = 'task-created-001'`;
+      equal(Number(dbEntity.revision), 2);
+
+      // Stale update attempt with expectedRevision 1 -> Conflict error
+      const staleReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 9,
+          method: "tools/call",
+          params: {
+            name: "update_task",
+            arguments: {
+              mutationId: "mut-update-stale",
+              taskId: "task-created-001",
+              expectedRevision: 1, // Stale! Current is 2
+              title: "Overwritten title",
+            },
+          },
+        }),
+      });
+
+      const staleRes = await router(staleReq);
+      equal(staleRes.status, 200);
+      const staleJson = await staleRes.json();
+      equal(staleJson.result.isError, true);
+      const errorData = JSON.parse(staleJson.result.content[0].text);
+      equal(errorData.error, "conflict");
+    });
+
+    // 10. Destructive delete by connector creates EffectPlan and Proposal
+    await t.step("tools/call delete_task by connector creates EffectPlan/Proposal instead of hard deleting", async () => {
+      const tkn = await connectorToken();
+
+      const delReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 10,
+          method: "tools/call",
+          params: {
+            name: "delete_task",
+            arguments: {
+              mutationId: "mut-delete-prop-001",
+              taskId: "task-created-001",
+              expectedRevision: 2,
+              reason: "User requested task cleanup in conversation",
+            },
+          },
+        }),
+      });
+
+      const delRes = await router(delReq);
+      equal(delRes.status, 200);
+      const delJson = await delRes.json();
+      assert(!delJson.result.isError);
+      const delData = JSON.parse(delJson.result.content[0].text);
+      equal(delData.status, "proposed_for_review");
+      assert(typeof delData.proposalId === "string");
+      assert(typeof delData.planId === "string");
+
+      // Verify task is NOT deleted in PostgreSQL
+      const [dbTask] = await admin`SELECT * FROM next_private.tasks WHERE id = 'task-created-001'`;
+      assert(dbTask !== undefined);
+
+      const [dbEntity] = await admin`SELECT deleted_at FROM next_private.entities WHERE id = 'task-created-001'`;
+      equal(dbEntity.deleted_at, null);
+
+      // Verify EffectPlan and Proposal exist in PostgreSQL
+      const [dbPlan] = await admin`SELECT * FROM next_private.effect_plans WHERE id = ${delData.planId}`;
+      equal(dbPlan.origin, "connector");
+      equal(dbPlan.status, "awaiting_review");
+      equal(dbPlan.requires_review, true);
+
+      const [dbProp] = await admin`SELECT * FROM next_private.proposals WHERE id = ${delData.proposalId}`;
+      equal(dbProp.status, "pending");
+    });
+
+    // 11. Destructive delete by owner performs soft deletion
+    await t.step("tools/call delete_task by owner soft-deletes task directly", async () => {
+      const ownerTkn = await token();
+
+      const delReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${ownerTkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 11,
+          method: "tools/call",
+          params: {
+            name: "delete_task",
+            arguments: {
+              mutationId: "mut-delete-owner-001",
+              taskId: "task-created-002",
+              expectedRevision: 1,
+            },
+          },
+        }),
+      });
+
+      const delRes = await router(delReq);
+      equal(delRes.status, 200);
+      const delJson = await delRes.json();
+      assert(!delJson.result.isError);
+      const delData = JSON.parse(delJson.result.content[0].text);
+      equal(delData.status, "deleted");
+      equal(delData.afterRevision, 2);
+
+      // Verify entity deleted_at is set in PostgreSQL
+      const [dbEntity] = await admin`
+        SELECT deleted_at, purge_after FROM next_private.entities WHERE id = 'task-created-002'
+      `;
+      assert(dbEntity.deleted_at !== null);
+      assert(dbEntity.purge_after !== null);
+    });
+
+    // 12. attach_source tool
+    await t.step("tools/call attach_source links external provenance reference", async () => {
+      const tkn = await connectorToken();
+
+      const attReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 12,
+          method: "tools/call",
+          params: {
+            name: "attach_source",
+            arguments: {
+              sourceRefId: "source-attached-001",
+              taskId: "task-a",
+              provider: "muse",
+              containerId: "thread-muse-1",
+              itemId: "card-muse-9",
+              url: "https://muse.internal/t/1",
+            },
+          },
+        }),
+      });
+
+      const attRes = await router(attReq);
+      equal(attRes.status, 200);
+      const attJson = await attRes.json();
+      assert(!attJson.result.isError);
+      const attData = JSON.parse(attJson.result.content[0].text);
+      equal(attData.status, "source_attached");
+      equal(attData.provider, "muse");
+
+      const [dbSource] = await admin`
+        SELECT * FROM next_private.source_refs WHERE id = 'source-attached-001'
+      `;
+      equal(dbSource.provider, "muse");
+      equal(dbSource.source_container_id, "thread-muse-1");
+    });
+
+    // 13. record_sync_result tool
+    await t.step("tools/call record_sync_result writes execution counts and source health", async () => {
+      const tkn = await connectorToken();
+
+      const runReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 13,
+          method: "tools/call",
+          params: {
+            name: "record_sync_result",
+            arguments: {
+              runId: "run-001",
+              occurrenceKey: "occ-20261106-01",
+              status: "succeeded",
+              observed: 12,
+              applied: 2,
+              proposed: 1,
+              rejected: 0,
+              sourceHealth: "healthy",
+            },
+          },
+        }),
+      });
+
+      const runRes = await router(runReq);
+      equal(runRes.status, 200);
+      const runJson = await runRes.json();
+      assert(!runJson.result.isError);
+      const runData = JSON.parse(runJson.result.content[0].text);
+      equal(runData.status, "recorded");
+      equal(runData.syncStatus, "succeeded");
+
+      const [dbRun] = await admin`
+        SELECT * FROM next_private.sync_runs WHERE id = 'run-001'
+      `;
+      equal(dbRun.occurrence_key, "occ-20261106-01");
+      equal(Number(dbRun.observed), 12);
+      equal(Number(dbRun.applied), 2);
+      equal(dbRun.source_health, "healthy");
+    });
+
+    // 14. Project scope boundary enforcement (403 Forbidden)
+    await t.step("Connector attempting to write to ungranted project is rejected with 403", async () => {
+      const tkn = await connectorToken();
+
+      // Attempt create in project-other (ungranted)
+      const ungrantedReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 14,
+          method: "tools/call",
+          params: {
+            name: "create_task",
+            arguments: {
+              mutationId: "mut-ungranted-001",
+              taskId: "task-ungranted-001",
+              title: "Intruder task",
+              projectId: "project-other", // Not in connection-a projectScope!
+            },
+          },
+        }),
+      });
+
+      const ungrantedRes = await router(ungrantedReq);
+      equal(ungrantedRes.status, 403);
+    });
+
+    // 15. Inbox scope boundary enforcement (403 Forbidden)
+    await t.step("Connector without includeInbox attempting inbox write is rejected with 403", async () => {
+      const tkn = await connectorToken();
+
+      // Attempt create in inbox (projectId: null) - connection-a has include_inbox: false
+      const inboxReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 15,
+          method: "tools/call",
+          params: {
+            name: "create_task",
+            arguments: {
+              mutationId: "mut-inbox-001",
+              taskId: "task-inbox-001",
+              title: "Inbox intruder task",
+              projectId: null,
+            },
+          },
+        }),
+      });
+
+      const inboxRes = await router(inboxReq);
+      equal(inboxRes.status, 403);
+    });
+
+    // 16. Two-user tenant boundary isolation
+    await t.step("User A cannot read or mutate User B resources via MCP", async () => {
+      const tknA = await token(); // User A
+
+      const getReq = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${tknA}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 16,
+          method: "tools/call",
+          params: {
+            name: "get_task",
+            arguments: { taskId: "task-b" }, // Belongs to User B / workspace-b
+          },
+        }),
+      });
+
+      const getRes = await router(getReq);
+      equal(getRes.status, 403);
+    });
+
+    // 17. Expired or invalid token rejection
+    await t.step("Expired token is rejected with 401 unauthenticated", async () => {
+      const expTkn = await token({ exp: Math.floor(Date.now() / 1000) - 10 });
+
+      const req = new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${expTkn}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 17,
+          method: "initialize",
+        }),
+      });
+
+      const res = await router(req);
+      equal(res.status, 401);
+    });
+  } finally {
+    for (const pool of pools) {
+      await pool.end();
+    }
+    await admin.end();
+  }
+});

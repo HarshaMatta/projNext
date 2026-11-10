@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json.schemastore.org/mcp-config.json",
+  "mcpServers": {
+    "next-v2": {
+      "command": "deno",
+      "args": [
+        "run",
+        "--allow-net",
+        "--allow-env",
+        "https://api.next.internal/v2/mcp"
+      ],
+      "url": "https://api.next.internal/v2/mcp",
+      "transport": "http",
+      "env": {
+        "NEXT_API_URL": "https://api.next.internal",
+        "NEXT_ACCESS_TOKEN": "${NEXT_ACCESS_TOKEN}"
+      },
+      "capabilities": {
+        "tools": true,
+        "prompts": false,
+        "resources": false
+      },
+      "toolPolicies": {
+        "confirmationAware": {
+          "requiredConfirmationTools": [
+            "delete_task"
+          ],
+          "headlessExecution": "fail_closed",
+          "maxBatchMutations": 10
+        },
+        "quotaPolicy": {
+          "mode": "included_subscription",
+          "provider": "google_ai_pro",
+          "paidSpendAllowed": false
+        }
+      }
+    }
+  }
+}

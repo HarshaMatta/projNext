@@ -88,7 +88,9 @@ def main():
                 deno, "check", "--frozen",
                 "_shared/auth.ts", "_shared/postgres_auth.ts",
                 "_shared/apple_auth.ts", "_shared/consent.ts", "_shared/endpoints.ts",
+                "_shared/mcp.ts", "_shared/mcp_tools.ts",
                 "tests/auth_test.ts", "tests/postgres_auth_test.ts", "tests/apple_oauth_test.ts",
+                "tests/mcp_test.ts",
             ],
             "lint": [deno, "lint", "_shared", "tests"],
             "unit": [deno, "test", "--frozen", "tests/auth_test.ts"],
@@ -105,6 +107,13 @@ def main():
                 "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
                 "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
                 "tests/apple_oauth_test.ts",
+            ],
+            "mcp": [
+                deno, "test", "--frozen",
+                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
+                "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
+                "tests/mcp_test.ts",
             ],
         }
         if args.mutations:

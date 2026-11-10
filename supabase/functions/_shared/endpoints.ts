@@ -7,6 +7,7 @@ import {
 } from "./auth.ts";
 import { type ConsentStore } from "./consent.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
+import { handleMcpRequest, resolveMcpAccessRequest } from "./mcp.ts";
 import { createMutationRouter, isMutationRoute } from "./mutation_endpoints.ts";
 import { createSyncRouter, isSyncRoute } from "./sync_endpoints.ts";
 import { handleListTaskSources } from "./source_endpoints.ts";
@@ -353,6 +354,57 @@ export function createGatewayRouter(
           (req, access, tx) => handleCreateConnection(req, access, tx, consentStore),
         );
         return await handler(request);
+      }
+
+      if (pathname === "/v2/mcp") {
+        if (method === "OPTIONS") {
+          return new Response(null, {
+            status: 204,
+            headers: {
+              "Access-Control-Allow-Origin": "*",
+              "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+              "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept",
+              "Access-Control-Max-Age": "86400",
+            },
+          });
+        }
+
+        if (method === "GET") {
+          const accept = request.headers.get("accept") ?? "";
+          if (accept.includes("text/event-stream")) {
+            const body = `event: endpoint\ndata: ${pathname}\n\n`;
+            return new Response(body, {
+              status: 200,
+              headers: {
+                "Content-Type": "text/event-stream",
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Access-Control-Allow-Origin": "*",
+              },
+            });
+          }
+          return jsonResponse({
+            name: "Next V2 Hosted MCP Adapter",
+            version: "2.0.0",
+            status: "ready",
+            transport: ["http", "sse"],
+          }, 200, { "Access-Control-Allow-Origin": "*" });
+        }
+
+        if (method === "POST") {
+          const handler = authenticator.protect(
+            (req) => resolveMcpAccessRequest(req),
+            (req, access, tx) => handleMcpRequest(req, access, tx as PostgresAuthTransaction),
+          );
+          const response = await handler(request);
+          const headers = new Headers(response.headers);
+          headers.set("Access-Control-Allow-Origin", "*");
+          return new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers,
+          });
+        }
       }
 
       const taskSourcesMatch = /^\/v2\/tasks\/([^/]+)\/sources$/.exec(pathname);

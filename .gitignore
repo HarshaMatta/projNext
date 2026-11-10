@@ -1,6 +1,8 @@
 .DS_Store
 build.log
 .agents/
+__pycache__/
+*.pyc
 
 # Xcode local state
 DerivedData/

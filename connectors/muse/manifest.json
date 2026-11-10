@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "id": "next-meta-muse-v2",
+  "name": "Next Meta Muse Connector",
+  "version": "2.0.0",
+  "description": "Integration manifest and event webhook schema for Meta Muse assistant connected to Next V2 workspace.",
+  "provider": "muse",
+  "protocol": {
+    "primary": "mcp",
+    "mcpVersion": "2024-11-05",
+    "transport": "http-post",
+    "endpoint": "/v2/mcp"
+  },
+  "capabilities": [
+    "read",
+    "routine_write",
+    "submit_proposals"
+  ],
+  "sourceReference": {
+    "providerKey": "muse",
+    "urnTemplate": "muse:{containerId}:{itemId}",
+    "containerType": "thread_or_channel",
+    "itemType": "message_or_card"
+  },
+  "eventSubscriptions": [
+    {
+      "eventType": "action_item_suggested",
+      "targetTool": "create_task",
+      "autoApply": true,
+      "requiresConfirmation": false,
+      "payloadMapping": {
+        "title": "$.event.action_item.title",
+        "notes": "$.event.action_item.context",
+        "scheduledDate": "$.event.action_item.due_date",
+        "sourceRef": {
+          "provider": "muse",
+          "containerId": "$.event.thread_id",
+          "itemId": "$.event.message_id",
+          "url": "$.event.deep_link"
+        }
+      }
+    },
+    {
+      "eventType": "task_completion_detected",
+      "targetTool": "update_task",
+      "autoApply": true,
+      "requiresConfirmation": false,
+      "payloadMapping": {
+        "status": "completed",
+        "taskId": "$.event.task_id",
+        "expectedRevision": "$.event.revision"
+      }
+    },
+    {
+      "eventType": "task_cancellation_requested",
+      "targetTool": "delete_task",
+      "autoApply": false,
+      "requiresConfirmation": true,
+      "safetyPolicy": "generate_effect_plan_proposal"
+    }
+  ],
+  "security": {
+    "authType": "oauth2_bearer",
+    "tokenIssuer": "supabase_auth",
+    "scopeCheck": "granted_projects_only",
+    "hardwareKeyPurgeVerification": "unverified_hypothesis",
+    "destructiveActionsRequireConfirmation": true
+  }
+}
