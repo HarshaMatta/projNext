@@ -1,0 +1,16 @@
+{
+  "source_sha": "7233b96080bdda7a99cc77dabd414f3760c61262",
+  "disaster_rehearsal_status": "succeeded",
+  "t1_entity_count": 6,
+  "t2_entity_count": 8,
+  "restored_entity_count": 6,
+  "data_gap_records": 2,
+  "recovery_time_seconds": 0.0894,
+  "outbox_gap_replay_seconds": 0.074,
+  "final_entity_count": 8,
+  "zero_lost_acknowledged_writes": true,
+  "rto_target_met": true,
+  "alert_routing_verified": true,
+  "cost_ceiling_verified": true,
+  "model_usage_isolated": true
+}
