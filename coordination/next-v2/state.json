@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 180,
+  "revision": 181,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -182,7 +182,8 @@
     "6fa36a5c-7b3e-4975-a13b-c002ccbffb05",
     "f71ff6f3-5d1d-46e3-a311-ce8c3ea0df0d",
     "8b1dccca-37e5-4722-a1a7-acf734b8c495",
-    "e2a499ff-bb34-4f38-ad0d-eeca57373285"
+    "e2a499ff-bb34-4f38-ad0d-eeca57373285",
+    "a22cb228-13fa-4639-8ad1-d039fe162a05"
   ],
   "tasks": {
     "NX-000": {
@@ -365,17 +366,18 @@
       "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-014": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:backend-proposals-nx014",
       "lease_until": null,
       "branch": "codex/nx-014-provenance-and-proposals",
       "next_action": "Separate reviewer: verify NX-014 acceptance evidence at tested code 072ace26f995b3bac6809a10bc20e64cea7a1235, evidence head 279360f and passing CI; integrate through normal PR workflow, rerun checks after conflicts and record accepted integrated SHA.",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/62"
+        "https://github.com/HarshaMatta/projNext/pull/62",
+        "https://github.com/HarshaMatta/projNext/commit/33a9dff21eb83d8ebcba71891ce5fa99139589eb"
       ],
-      "updated_at": "2026-11-09T18:31:10.301010Z",
-      "reviewer": null
+      "updated_at": "2026-11-10T05:34:27.208722Z",
+      "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-020": {
       "status": "done",
