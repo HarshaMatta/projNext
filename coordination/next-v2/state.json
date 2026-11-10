@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 184,
+  "revision": 185,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -186,7 +186,8 @@
     "a22cb228-13fa-4639-8ad1-d039fe162a05",
     "adc1a50c-334d-4f57-b40e-6e4f42133afd",
     "e7ea32f8-1043-4ae6-8bdc-c3ea9489a6d4",
-    "f478f340-6ce6-40b4-b165-ac4e4b3bea2e"
+    "f478f340-6ce6-40b4-b165-ac4e4b3bea2e",
+    "1eb178b9-9b73-4f78-b315-c9e74c7f17a3"
   ],
   "tasks": {
     "NX-000": {
@@ -488,14 +489,16 @@
       "reviewer": null
     },
     "NX-030": {
-      "status": "claimed",
+      "status": "in_review",
       "owner": "HarshaMatta:HarshaMatta:gemini-nx030-mcp",
-      "lease_until": "2026-11-10T09:50:56.989073Z",
+      "lease_until": null,
       "branch": "gemini/nx-030-mcp-connectors",
-      "next_action": "Verify disposable postgres suite, push PR #57, verify CI and accept",
+      "next_action": "Coordinator verifies integrated PR #57 commit dcee812 on main and accepts NX-030",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-10T05:50:56.989073Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/57"
+      ],
+      "updated_at": "2026-11-10T05:53:03.863901Z",
       "reviewer": null
     },
     "NX-031": {
