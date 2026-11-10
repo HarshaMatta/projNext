@@ -14,17 +14,20 @@ public actor SyncEngine {
     public let transport: any SyncTransport
     public let tokenProvider: @Sendable () async throws -> String
     public let workspaceId: DomainID
+    public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
 
     public init(
         repository: any TaskRepository,
         transport: any SyncTransport,
         tokenProvider: @escaping @Sendable () async throws -> String,
-        workspaceId: DomainID
+        workspaceId: DomainID,
+        onSyncDidApplyChanges: (@Sendable () async -> Void)? = nil
     ) {
         self.repository = repository
         self.transport = transport
         self.tokenProvider = tokenProvider
         self.workspaceId = workspaceId
+        self.onSyncDidApplyChanges = onSyncDidApplyChanges
     }
 
     /// Pushes pending outbox items sequentially.
@@ -161,11 +164,17 @@ public actor SyncEngine {
         do {
             let (pulled, snapshotRecovered) = try await pullChanges()
             try await repository.recordSyncAttempt(at: attemptTime, success: true)
+            if pushed > 0 || pulled > 0 || snapshotRecovered {
+                await onSyncDidApplyChanges?()
+            }
             if snapshotRecovered {
                 return .cursorExpiredRecovered(pushedCount: pushed, snapshotCount: pulled)
             }
             return .completed(pushedCount: pushed, pulledCount: pulled)
         } catch let SyncError.networkUnavailable(reason) {
+            if pushed > 0 {
+                await onSyncDidApplyChanges?()
+            }
             return .offline(reason)
         }
     }

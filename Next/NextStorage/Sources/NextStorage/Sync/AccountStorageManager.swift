@@ -9,7 +9,12 @@ public actor AccountStorageManager {
         self.rootDirectory = rootDirectory
     }
 
-    public static func defaultRootDirectory() throws -> URL {
+    public static let defaultAppGroupIdentifier = "group.com.matta.Next"
+
+    public static func defaultRootDirectory(appGroupIdentifier: String = defaultAppGroupIdentifier) throws -> URL {
+        if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) {
+            return container.appendingPathComponent("storage", isDirectory: true)
+        }
         let appSupport = try FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,

@@ -1,45 +1,67 @@
 import AppIntents
 import Foundation
 import NextCore
+import NextDomain
+import NextStorage
 import WidgetKit
 
 struct AddTaskIntent: AppIntent, Sendable {
     static var title: LocalizedStringResource = "Add Task to Inbox"
-    static var description = IntentDescription("Creates an Inbox task directly in the Next markdown vault.")
+    static var description = IntentDescription("Creates an Inbox task directly in Next.")
 
     @Parameter(title: "Task Title")
     var taskTitle: String
 
-    private let worker: any VaultWorkering
-    private let bookmarkResolver: any BookmarkResolving
+    private let repositoryProvider: any RepositoryProviding
 
     init() {
-        worker = BackgroundVaultWorker()
-        bookmarkResolver = UserDefaultsBookmarkResolver()
+        self.repositoryProvider = AppGroupRepositoryProvider.shared
     }
 
-    init(worker: any VaultWorkering, bookmarkResolver: any BookmarkResolving) {
-        self.worker = worker
-        self.bookmarkResolver = bookmarkResolver
+    init(repositoryProvider: any RepositoryProviding) {
+        self.repositoryProvider = repositoryProvider
+    }
+
+    init(repository: any TaskRepository) {
+        self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let rootURL: URL
-        do {
-            rootURL = try bookmarkResolver.resolvedVaultURL()
-        } catch {
-            throw TaskIntentError.missingBookmark
+        let trimmedTitle = taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else {
+            throw TaskIntentError.invalidTaskTitle
         }
 
-        let targetURL = rootURL.appendingPathComponent("General.tasks.md")
-        let writer = NextCore.TaskWriter(
-            ledger: VaultTaskLedgerAdapter(worker: worker, targetURL: targetURL)
+        guard let repo = try? await repositoryProvider.repository(),
+              let snapshot = try? await repo.snapshot()
+        else {
+            throw TaskIntentError.repositoryUnavailable
+        }
+
+        let newTaskId = try DomainID("local:task:\(UUID().uuidString)")
+        let mutationId = try DomainID("local:mutation:\(UUID().uuidString)")
+        let entryId = try DomainID("local:outbox:\(UUID().uuidString)")
+        let nowInstant = try Instant(ISO8601DateFormatter().string(from: Date()))
+
+        let taskData: JSONObject = [
+            "title": .string(trimmedTitle),
+            "descriptionMarkdown": .string(""),
+            "projectId": .null,
+            "due": .null
+        ]
+
+        let request = try MutationRequest(
+            mutationId: mutationId,
+            workspaceId: snapshot.binding.workspaceId,
+            entityId: newTaskId,
+            action: "create_task",
+            expectedRevision: 0,
+            data: taskData
         )
-        let created = try await writer.createTask(title: taskTitle, destination: .inbox)
 
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.today.rawValue)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.quickCapture.rawValue)
+        try await repo.stage(request, entryId: entryId, createdAt: nowInstant)
+        await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
 
-        return .result(value: created.id)
+        return .result(value: newTaskId.rawValue)
     }
 }

@@ -12,10 +12,19 @@ struct NextAppShortcuts: AppShortcutsProvider {
             systemImageName: "plus.circle"
         )
         AppShortcut(
+            intent: SetTaskCompletionIntent(),
+            phrases: [
+                "Set \(\.$task) completion in \(.applicationName)",
+                "Complete \(\.$task) in \(.applicationName)"
+            ],
+            shortTitle: "Set Completion",
+            systemImageName: "checkmark.circle.fill"
+        )
+        AppShortcut(
             intent: ToggleTaskIntent(),
             phrases: [
-                "Mark \(\.$task) done in \(.applicationName)",
-                "Toggle \(\.$task) in \(.applicationName)"
+                "Toggle \(\.$task) in \(.applicationName)",
+                "Mark \(\.$task) done in \(.applicationName)"
             ],
             shortTitle: "Toggle Task",
             systemImageName: "checkmark.circle"
@@ -33,9 +42,9 @@ struct NextAppShortcuts: AppShortcutsProvider {
             intent: BatchScheduleTasksIntent(),
             phrases: [
                 "Plan my week in \(.applicationName)",
-                "Batch schedule in \(.applicationName)"
+                "Preview week plan in \(.applicationName)"
             ],
-            shortTitle: "Plan My Week",
+            shortTitle: "Plan My Week (Preview)",
             systemImageName: "calendar.badge.clock"
         )
     }
