@@ -102,4 +102,22 @@ public protocol TaskRepository: Sendable {
     func recordSyncAttempt(at: Instant, success: Bool) async throws
     func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) async throws
     func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) async throws
+
+    // Scheduling and recurrence extensions (NX-024)
+    @discardableResult
+    func createSession(taskId: DomainID, timing: SessionTiming, sessionId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
+    @discardableResult
+    func updateSession(sessionId: DomainID, timing: SessionTiming, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
+    @discardableResult
+    func deleteSession(sessionId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
+    @discardableResult
+    func completeRecurringTask(
+        taskId: DomainID,
+        completedAt: Instant,
+        nextTaskId: DomainID,
+        ruleParameters: RecurrenceRuleParameters?,
+        completeEntryId: DomainID,
+        createEntryId: DomainID,
+        createdAt: Instant
+    ) async throws -> RecurrenceNextResult
 }

@@ -75,7 +75,7 @@ package struct RepositoryState: Sendable {
         switch request.action {
         case .createTask:
             let data = request.data!
-            try allowed(data, keys: ["title", "descriptionMarkdown", "projectId", "parentId", "due", "priority", "estimateSeconds", "tags", "links"], required: ["title"])
+            try allowed(data, keys: ["title", "descriptionMarkdown", "projectId", "parentId", "due", "priority", "estimateSeconds", "tags", "links", "recurrence"], required: ["title"])
             var fields: JSONObject = ["title": .string(""), "descriptionMarkdown": .string(""), "projectId": .null, "parentId": .null,
                 "due": .null, "priority": .null, "estimateSeconds": .null, "spentSeconds": .null, "tags": .array([]), "links": .array([]),
                 "status": .string("open"), "completedAt": .null, "sortKey": .string(key), "recurrence": .null]
@@ -87,7 +87,6 @@ package struct RepositoryState: Sendable {
             content = .task(try TaskContent(json: current.json.merging(data) { _, new in new }))
         case .completeTask, .reopenTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
-            if case .linked = current.recurrence { throw RepositoryError.unsupportedOperation("recurring completion requires reviewed effects") }
             var fields = current.json; fields["status"] = .string(request.action == .completeTask ? "completed" : "open")
             fields["completedAt"] = .null // Unknown until the authoritative result arrives; never forge a server timestamp.
             content = .task(try TaskContent(json: fields))
@@ -296,6 +295,134 @@ package struct RepositoryState: Sendable {
         )
     }
 
+    package mutating func createSession(
+        taskId: DomainID,
+        timing: SessionTiming,
+        sessionId: DomainID,
+        entryId: DomainID,
+        createdAt: Instant
+    ) throws -> OutboxItem {
+        guard let taskEntity = entities[taskId.rawValue], taskEntity.kind == .task, !taskEntity.isDeleted else {
+            throw RepositoryError.missingReference
+        }
+        let data: JSONObject = [
+            "taskId": .string(taskId.rawValue),
+            "timing": .object(timing.json)
+        ]
+        let request = try MutationRequest(
+            mutationId: entryId,
+            workspaceId: binding.workspaceId,
+            entityId: sessionId,
+            action: "create_session",
+            expectedRevision: 0,
+            data: data
+        )
+        return try stage(request, entryId: entryId, createdAt: createdAt)
+    }
+
+    package mutating func updateSession(
+        sessionId: DomainID,
+        timing: SessionTiming,
+        entryId: DomainID,
+        createdAt: Instant
+    ) throws -> OutboxItem {
+        guard let sessionEntity = entities[sessionId.rawValue], sessionEntity.kind == .workSession, !sessionEntity.isDeleted else {
+            throw RepositoryError.missingReference
+        }
+        let data: JSONObject = [
+            "timing": .object(timing.json)
+        ]
+        let request = try MutationRequest(
+            mutationId: entryId,
+            workspaceId: binding.workspaceId,
+            entityId: sessionId,
+            action: "update_session",
+            expectedRevision: max(1, sessionEntity.confirmedRevision ?? 1),
+            data: data
+        )
+        return try stage(request, entryId: entryId, createdAt: createdAt)
+    }
+
+    package mutating func deleteSession(
+        sessionId: DomainID,
+        entryId: DomainID,
+        createdAt: Instant
+    ) throws -> OutboxItem {
+        guard let sessionEntity = entities[sessionId.rawValue], sessionEntity.kind == .workSession, !sessionEntity.isDeleted else {
+            throw RepositoryError.missingReference
+        }
+        let request = try MutationRequest(
+            mutationId: entryId,
+            workspaceId: binding.workspaceId,
+            entityId: sessionId,
+            action: "delete_session",
+            expectedRevision: max(1, sessionEntity.confirmedRevision ?? 1),
+            data: nil
+        )
+        return try stage(request, entryId: entryId, createdAt: createdAt)
+    }
+
+    package mutating func completeRecurringTask(
+        taskId: DomainID,
+        completedAt: Instant,
+        nextTaskId: DomainID,
+        ruleParameters: RecurrenceRuleParameters?,
+        completeEntryId: DomainID,
+        createEntryId: DomainID,
+        createdAt: Instant
+    ) throws -> RecurrenceNextResult {
+        guard let taskEntity = entities[taskId.rawValue], case let .task(currentTask) = taskEntity.visibleContent, !taskEntity.isDeleted else {
+            throw RepositoryError.missingReference
+        }
+        guard currentTask.status == .open else {
+            throw RepositoryError.invalidValue("task is already completed")
+        }
+        guard let recurrence = currentTask.recurrence else {
+            throw RepositoryError.invalidValue("task has no recurrence")
+        }
+
+        let nextResult = try RecurrenceRuleEngine.calculateNext(
+            currentDue: currentTask.due,
+            recurrence: recurrence,
+            completedAt: completedAt,
+            ruleParameters: ruleParameters
+        )
+
+        let completeRequest = try MutationRequest(
+            mutationId: completeEntryId,
+            workspaceId: binding.workspaceId,
+            entityId: taskId,
+            action: "complete_task",
+            expectedRevision: max(1, taskEntity.confirmedRevision ?? 1),
+            data: nil
+        )
+        _ = try stage(completeRequest, entryId: completeEntryId, createdAt: createdAt)
+
+        let nextData: JSONObject = [
+            "title": .string(currentTask.title),
+            "descriptionMarkdown": .string(currentTask.descriptionMarkdown),
+            "projectId": optionalJSON(currentTask.projectId) { .string($0.rawValue) },
+            "parentId": optionalJSON(currentTask.parentId) { .string($0.rawValue) },
+            "due": .object(nextResult.nextDue.json),
+            "priority": optionalJSON(currentTask.priority) { .string($0.rawValue) },
+            "estimateSeconds": optionalJSON(currentTask.estimateSeconds) { .integer($0) },
+            "tags": .array(currentTask.tags.map(JSONValue.string)),
+            "links": .array(currentTask.links.map(JSONValue.string)),
+            "recurrence": .object(nextResult.nextMembership.json)
+        ]
+        let createRequest = try MutationRequest(
+            mutationId: createEntryId,
+            workspaceId: binding.workspaceId,
+            entityId: nextTaskId,
+            action: "create_task",
+            expectedRevision: 0,
+            data: nextData
+        )
+        _ = try stage(createRequest, entryId: createEntryId, createdAt: createdAt)
+
+        return nextResult
+    }
+
     private func allowed(_ data: JSONObject, keys: Set<String>, required: Set<String>, nonempty: Bool = false) throws {
         guard Set(data.keys).isSubset(of: keys), required.isSubset(of: Set(data.keys)), !nonempty || !data.isEmpty else {
             throw RepositoryError.invalidValue("mutation fields")
@@ -353,6 +480,54 @@ public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
         var candidate = state
         try candidate.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
         state = candidate
+    }
+
+    @discardableResult
+    public func createSession(taskId: DomainID, timing: SessionTiming, sessionId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        var candidate = state
+        let item = try candidate.createSession(taskId: taskId, timing: timing, sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+        state = candidate
+        return item
+    }
+
+    @discardableResult
+    public func updateSession(sessionId: DomainID, timing: SessionTiming, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        var candidate = state
+        let item = try candidate.updateSession(sessionId: sessionId, timing: timing, entryId: entryId, createdAt: createdAt)
+        state = candidate
+        return item
+    }
+
+    @discardableResult
+    public func deleteSession(sessionId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        var candidate = state
+        let item = try candidate.deleteSession(sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+        state = candidate
+        return item
+    }
+
+    @discardableResult
+    public func completeRecurringTask(
+        taskId: DomainID,
+        completedAt: Instant,
+        nextTaskId: DomainID,
+        ruleParameters: RecurrenceRuleParameters?,
+        completeEntryId: DomainID,
+        createEntryId: DomainID,
+        createdAt: Instant
+    ) throws -> RecurrenceNextResult {
+        var candidate = state
+        let result = try candidate.completeRecurringTask(
+            taskId: taskId,
+            completedAt: completedAt,
+            nextTaskId: nextTaskId,
+            ruleParameters: ruleParameters,
+            completeEntryId: completeEntryId,
+            createEntryId: createEntryId,
+            createdAt: createdAt
+        )
+        state = candidate
+        return result
     }
 }
 

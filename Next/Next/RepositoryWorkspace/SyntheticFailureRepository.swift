@@ -38,6 +38,35 @@ actor SyntheticFailureRepository: TaskUIActionRepository, LegacyImportRepository
     func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) async throws {
         try await base.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
     }
+    func createSession(taskId: DomainID, timing: SessionTiming, sessionId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        try await interceptWrite(); return try await base.createSession(taskId: taskId, timing: timing, sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+    }
+    func updateSession(sessionId: DomainID, timing: SessionTiming, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        try await interceptWrite(); return try await base.updateSession(sessionId: sessionId, timing: timing, entryId: entryId, createdAt: createdAt)
+    }
+    func deleteSession(sessionId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        try await interceptWrite(); return try await base.deleteSession(sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+    }
+    func completeRecurringTask(
+        taskId: DomainID,
+        completedAt: Instant,
+        nextTaskId: DomainID,
+        ruleParameters: RecurrenceRuleParameters?,
+        completeEntryId: DomainID,
+        createEntryId: DomainID,
+        createdAt: Instant
+    ) async throws -> RecurrenceNextResult {
+        try await interceptWrite()
+        return try await base.completeRecurringTask(
+            taskId: taskId,
+            completedAt: completedAt,
+            nextTaskId: nextTaskId,
+            ruleParameters: ruleParameters,
+            completeEntryId: completeEntryId,
+            createEntryId: createEntryId,
+            createdAt: createdAt
+        )
+    }
     func preview(_ action: TaskUIAction) async throws -> TaskUIActionPreview { try await base.preview(action) }
     func commit(_ preview: TaskUIActionPreview, operationId: LocalTaskOperationID) async throws -> TaskUIActionJournal {
         try await interceptWrite(); return try await base.commit(preview, operationId: operationId)
