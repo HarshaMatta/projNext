@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 201,
+  "revision": 202,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -203,7 +203,8 @@
     "d6593e47-c90b-4926-9b21-ead58ea689d8",
     "6d250a0f-3141-4b95-b0f2-e2949ceb002a",
     "34a5b734-7f43-40ba-9abc-900dab62ecf6",
-    "86c33b25-5fe6-4732-b79a-1e77f732d7d9"
+    "86c33b25-5fe6-4732-b79a-1e77f732d7d9",
+    "11aee0d8-eeef-4984-b3c0-9e82f95160c9"
   ],
   "tasks": {
     "NX-000": {
@@ -475,17 +476,18 @@
       "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-024": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:native-nx024-schedule",
       "lease_until": null,
       "branch": "codex/nx-024-native-schedule",
       "next_action": "Independent reviewer verify multi-session scheduling, deadline decoupling, recurrence engine and constraint solver",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/65"
+        "https://github.com/HarshaMatta/projNext/pull/65",
+        "https://github.com/HarshaMatta/projNext/commit/6f06b278e3badf07558c579b6a084884cebc3945"
       ],
-      "updated_at": "2026-11-10T06:25:48.873829Z",
-      "reviewer": null
+      "updated_at": "2026-11-10T06:25:58.271020Z",
+      "reviewer": "HarshaMatta:reviewer-nx024"
     },
     "NX-025": {
       "status": "planned",
