@@ -125,6 +125,24 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                     last_sync_attempt_at TEXT,
                     last_sync_success_at TEXT
                 );
+                CREATE TABLE next_proposal (
+                    proposal_id TEXT PRIMARY KEY,
+                    workspace_id TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    plan_id TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    source_connection_id TEXT,
+                    source_title TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    decision_at TEXT,
+                    approved_by_user_id TEXT,
+                    payload BLOB NOT NULL
+                );
+                CREATE TABLE next_connection_preference (
+                    connection_id TEXT PRIMARY KEY,
+                    auto_add INTEGER NOT NULL DEFAULT 1
+                );
                 """)
             try afterV5Schema?(db)
         }
@@ -276,6 +294,59 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
             )
             try Self.save(state, db: db)
             return result
+        }
+    }
+
+    public func fetchProposals(status: ProposalStatus?) throws -> [ProposalRecord] {
+        let binding = binding
+        return try database.read { db in
+            try Self.load(db, binding: binding).fetchProposals(status: status)
+        }
+    }
+
+    public func recordProposal(_ proposal: ProposalRecord) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            state.recordProposal(proposal)
+            try Self.save(state, db: db)
+        }
+    }
+
+    public func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) throws -> MutationReceipt {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let receipt = try state.decideProposal(id: id, decision: decision, mutationId: mutationId)
+            try Self.save(state, db: db)
+            return receipt
+        }
+    }
+
+    public func fetchConnectionSummaries() throws -> [ConnectionSummary] {
+        let binding = binding
+        return try database.read { db in
+            try Self.load(db, binding: binding).fetchConnectionSummaries()
+        }
+    }
+
+    public func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            state.updateConnectionAutoAddPreference(connectionId: connectionId, autoAdd: autoAdd)
+            try Self.save(state, db: db)
+        }
+    }
+
+    @discardableResult
+    public func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let item = try state.resolveDeadlineConflict(taskId: taskId, chosenDeadline: chosenDeadline, expectedRevision: expectedRevision, mutationId: mutationId, entryId: entryId, createdAt: createdAt)
+            try Self.save(state, db: db)
+            return item
         }
     }
 
@@ -444,6 +515,20 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 lastSuccessfulAt: try success.map(Instant.init)
             )
         }
+        if try db.tableExists("next_proposal") {
+            for row in try Row.fetchAll(db, sql: "SELECT proposal_id, payload FROM next_proposal") {
+                let proposal = try decoder.decode(ProposalRecord.self, from: row["payload"])
+                let id: String = row["proposal_id"]
+                state.proposals[id] = proposal
+            }
+        }
+        if try db.tableExists("next_connection_preference") {
+            for row in try Row.fetchAll(db, sql: "SELECT connection_id, auto_add FROM next_connection_preference") {
+                let id: String = row["connection_id"]
+                let autoAdd: Int = row["auto_add"]
+                state.connectionPreferences[id] = (autoAdd != 0)
+            }
+        }
         try state.validateReferences()
         return state
     }
@@ -518,6 +603,36 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                     state.syncState.lastSuccessfulAt?.rawValue
                 ]
             )
+        }
+        if try db.tableExists("next_proposal") {
+            for row in try Row.fetchAll(db, sql: "SELECT proposal_id FROM next_proposal") {
+                let id: String = row["proposal_id"]
+                if state.proposals[id] == nil {
+                    try db.execute(sql: "DELETE FROM next_proposal WHERE proposal_id = ?", arguments: [id])
+                }
+            }
+            for (id, proposal) in state.proposals {
+                let bytes = try encoder.encode(proposal)
+                try db.execute(sql: """
+                    INSERT INTO next_proposal(proposal_id, workspace_id, revision, plan_id, payload_sha256, status, source_connection_id, source_title, created_at, decision_at, approved_by_user_id, payload)
+                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(proposal_id) DO UPDATE SET
+                        revision=excluded.revision, status=excluded.status, decision_at=excluded.decision_at, approved_by_user_id=excluded.approved_by_user_id, payload=excluded.payload
+                """, arguments: [
+                    id, proposal.workspaceId.rawValue, proposal.revision, proposal.planId.rawValue, proposal.payloadSha256,
+                    proposal.status.rawValue, proposal.sourceConnectionId?.rawValue, proposal.sourceTitle,
+                    proposal.createdAt.rawValue, proposal.decisionAt?.rawValue, proposal.approvedByUserId, bytes
+                ])
+            }
+        }
+        if try db.tableExists("next_connection_preference") {
+            for (id, autoAdd) in state.connectionPreferences {
+                try db.execute(sql: """
+                    INSERT INTO next_connection_preference(connection_id, auto_add)
+                    VALUES(?, ?)
+                    ON CONFLICT(connection_id) DO UPDATE SET auto_add=excluded.auto_add
+                """, arguments: [id, autoAdd ? 1 : 0])
+            }
         }
     }
 

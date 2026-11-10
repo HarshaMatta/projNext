@@ -53,7 +53,7 @@ public struct DateOnly: Hashable, Codable, Sendable {
 }
 
 /// Preserve the wire spelling/precision; this value never silently chooses a device timezone.
-public struct Instant: Hashable, Codable, Sendable {
+public struct Instant: Hashable, Codable, Sendable, Comparable {
     public let rawValue: String
     public var date: Date { Self.parse(rawValue)! }
     public init(_ value: String) throws {
@@ -68,6 +68,7 @@ public struct Instant: Hashable, Codable, Sendable {
     }
     public init(from decoder: any Decoder) throws { try self.init(decoder.singleValueContainer().decode(String.self)) }
     public func encode(to encoder: any Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    public static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.date < rhs.date }
 }
 
 public typealias JSONObject = [String: JSONValue]

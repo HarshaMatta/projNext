@@ -90,6 +90,29 @@ nonisolated enum SyntheticWorkspaceSeed {
         let root = try configuration.prepareRunRoot()
         let repository = try SQLiteRepository(databaseURL: root.appendingPathComponent("workspace.sqlite"), binding: binding)
         try await repository.seedIfEmpty(configuration.uiFixtures ? taskUIRecords() : records())
+        if (try await repository.fetchProposals(status: nil)).isEmpty {
+            let sampleProposal = ProposalRecord(
+                id: try DomainID("synthetic:prop:1"),
+                workspaceId: binding.workspaceId,
+                revision: 1,
+                planId: try DomainID("synthetic:plan:1"),
+                payloadSha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                targetEntityIds: [try DomainID("synthetic:task:a")],
+                sourceConnectionId: try DomainID("conn:chatgpt"),
+                sourceTitle: "ChatGPT Custom Actions",
+                status: .pending,
+                reviewReasons: [.protectedField],
+                diffs: [
+                    ProposalFieldDiff(
+                        field: .due,
+                        currentValue: .object(["kind": .string("date"), "date": .string("2026-11-06")]),
+                        proposedValue: .object(["kind": .string("instant"), "at": .string("2026-11-08T18:00:00Z")])
+                    )
+                ],
+                createdAt: try Instant("2026-11-04T20:30:00Z")
+            )
+            try await repository.recordProposal(sampleProposal)
+        }
         return repository
     }
 }

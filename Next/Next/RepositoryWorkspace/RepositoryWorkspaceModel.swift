@@ -13,6 +13,9 @@ import NextDomain
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
+    @Published private(set) var proposals: [ProposalRecord] = []
+    @Published private(set) var deadlineConflicts: [DeadlineConflict] = []
+    @Published private(set) var connectionSummaries: [ConnectionSummary] = []
     private var editorGuards: [UUID: TaskUIWriteGuard] = [:]
     private var editorOrigins: [UUID: TaskEditorValues] = [:]
     private var projectOrigins: [UUID: ProjectEditorDraft] = [:]
@@ -53,14 +56,23 @@ import NextDomain
     func refresh() async {
         guard !isBusy else { return }
         isBusy = true; defer { isBusy = false }
-        do { snapshot = try await repository.snapshot()
+        do {
+            snapshot = try await repository.snapshot()
             if let importer = repository as? any LegacyImportRepository {
                 importJournal = try await importer.inspectImport(nil).first
                 #if DEBUG
                 checkImportSource()
                 #endif
             }
-            errorMessage = nil; requiresReload = false }
+            proposals = (try? await repository.fetchProposals(status: nil)) ?? snapshot?.proposals ?? []
+            let taskRecords = (snapshot?.visibleEntities ?? []).compactMap { entity -> TaskRecord? in
+                if case let .task(tr) = entity.confirmed { return tr }
+                return nil
+            }
+            deadlineConflicts = ReconciliationEngine.detectDeadlineConflicts(tasks: taskRecords, proposals: proposals)
+            connectionSummaries = (try? await repository.fetchConnectionSummaries()) ?? snapshot?.connectionSummaries ?? []
+            errorMessage = nil; requiresReload = false
+        }
         catch { errorMessage = Self.userMessage(error) }
     }
     #if DEBUG
@@ -142,6 +154,62 @@ import NextDomain
             errorMessage = "Recurring completion requires reviewed recurrence effects."; return false
         }
         return await mutate(id, action: task.content.status == .open ? "complete_task" : "reopen_task", data: nil)
+    }
+    func acceptProposal(_ id: DomainID) async -> Bool {
+        await perform {
+            let mutId = try self.freshID("decision")
+            _ = try await self.repository.decideProposal(id: id, decision: .accept, mutationId: mutId)
+        }
+    }
+    func rejectProposal(_ id: DomainID) async -> Bool {
+        await perform {
+            let mutId = try self.freshID("decision")
+            _ = try await self.repository.decideProposal(id: id, decision: .reject, mutationId: mutId)
+        }
+    }
+    func resolveDeadlineConflict(_ conflict: DeadlineConflict, useProposed: Bool) async -> Bool {
+        await perform {
+            guard let task = self.snapshot?.entity(conflict.taskId),
+                  let revision = task.confirmedRevision else {
+                throw RepositoryError.missingReference
+            }
+            let chosenDeadline = useProposed ? conflict.proposedDeadline : conflict.currentDeadline
+            let mutId = try self.freshID("resolve-deadline")
+            let entryId = try self.freshID("entry")
+            let now = try self.localInstant()
+            try await self.repository.resolveDeadlineConflict(
+                taskId: conflict.taskId,
+                chosenDeadline: chosenDeadline,
+                expectedRevision: revision,
+                mutationId: mutId,
+                entryId: entryId,
+                createdAt: now
+            )
+        }
+    }
+    func undoField(taskId: DomainID, field: FieldName, previousValue: JSONValue?, expectedRevision: Int64) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot,
+                  let entity = snapshot.entity(taskId),
+                  case let .task(record) = entity.confirmed else {
+                throw RepositoryError.missingReference
+            }
+            let mutId = try self.freshID("undo")
+            let request = try ReconciliationEngine.generateSelectiveUndoPatch(
+                task: record,
+                workspaceId: snapshot.binding.workspaceId,
+                field: field,
+                previousValue: previousValue,
+                expectedRevision: expectedRevision,
+                mutationId: mutId
+            )
+            try await self.stage(request)
+        }
+    }
+    func toggleConnectionAutoAdd(connectionId: DomainID, autoAdd: Bool) async {
+        await perform {
+            try await self.repository.updateConnectionAutoAddPreference(connectionId: connectionId, autoAdd: autoAdd)
+        }
     }
     private func mutate(_ id: DomainID, action: String, data: JSONObject?) async -> Bool {
         await perform {

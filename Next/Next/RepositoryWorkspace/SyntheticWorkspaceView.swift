@@ -45,6 +45,7 @@ struct RepositoryWorkspaceView: View {
                     .font(.caption).accessibilityIdentifier("synthetic-workspace")
                 Picker("Workspace section", selection: $tab) {
                     Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2); Text("Import").tag(3)
+                    Text("Reconciliation\(model.deadlineConflicts.isEmpty && model.proposals.filter { $0.status == .pending }.isEmpty ? "" : " (\(model.deadlineConflicts.count + model.proposals.filter { $0.status == .pending }.count))")").tag(4)
                 }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
                 if let error = model.errorMessage {
                     Text(error).foregroundStyle(.red).accessibilityIdentifier("repository-error")
@@ -56,13 +57,17 @@ struct RepositoryWorkspaceView: View {
                 if tab == 0 { tasks }
                 else if tab == 1 { schedule }
                 else if tab == 2 { outbox }
-                else { importSection }
+                else if tab == 3 { importSection }
+                else { reconciliation }
             }.padding(.horizontal)
-            .navigationTitle(tab == 0 ? "To-do" : "Workspace diagnostics")
+            .navigationTitle(tab == 0 ? "To-do" : (tab == 4 ? "Reconciliation" : "Workspace diagnostics"))
         }
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 600)
         #endif
+    }
+    private var reconciliation: some View {
+        ReconciliationInboxView(model: model)
     }
     private var tasks: some View {
         RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 })

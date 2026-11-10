@@ -77,6 +77,25 @@ public struct RepositorySnapshot: Equatable, Sendable {
     public let entities: [CachedEntity]
     public let outbox: [OutboxItem]
     public let actionGroups: [TaskUIActionJournal]
+    public let proposals: [ProposalRecord]
+    public let connectionSummaries: [ConnectionSummary]
+
+    public init(
+        binding: WorkspaceBinding,
+        entities: [CachedEntity],
+        outbox: [OutboxItem],
+        actionGroups: [TaskUIActionJournal],
+        proposals: [ProposalRecord] = [],
+        connectionSummaries: [ConnectionSummary] = []
+    ) {
+        self.binding = binding
+        self.entities = entities
+        self.outbox = outbox
+        self.actionGroups = actionGroups
+        self.proposals = proposals
+        self.connectionSummaries = connectionSummaries
+    }
+
     public func entity(_ id: DomainID) -> CachedEntity? { entities.first { $0.id == id } }
     public func pendingState(for id: DomainID) -> OutboxState? {
         outbox.first { item in
@@ -120,4 +139,13 @@ public protocol TaskRepository: Sendable {
         createEntryId: DomainID,
         createdAt: Instant
     ) async throws -> RecurrenceNextResult
+
+    // Reconciliation extensions (NX-043)
+    func fetchProposals(status: ProposalStatus?) async throws -> [ProposalRecord]
+    func recordProposal(_ proposal: ProposalRecord) async throws
+    func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) async throws -> MutationReceipt
+    func fetchConnectionSummaries() async throws -> [ConnectionSummary]
+    func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) async throws
+    @discardableResult
+    func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
 }
