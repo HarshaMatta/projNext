@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 187,
+  "revision": 188,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -189,7 +189,8 @@
     "f478f340-6ce6-40b4-b165-ac4e4b3bea2e",
     "1eb178b9-9b73-4f78-b315-c9e74c7f17a3",
     "7b563f63-86ce-4ce6-829b-0bf3320d3125",
-    "b094d5ea-8d39-4e9d-a0f0-750d3f3e64b9"
+    "b094d5ea-8d39-4e9d-a0f0-750d3f3e64b9",
+    "f5e8462a-8883-4b30-ad99-b00be8830557"
   ],
   "tasks": {
     "NX-000": {
@@ -504,14 +505,16 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-031": {
-      "status": "claimed",
+      "status": "in_review",
       "owner": "HarshaMatta:HarshaMatta:gemini-nx031-chatgpt",
-      "lease_until": "2026-11-10T09:53:42.660053Z",
+      "lease_until": null,
       "branch": "gemini/nx-030-mcp-connectors",
-      "next_action": "Verify ChatGPT Custom Actions OpenAPI 3.1 schema and setup docs in PR #57",
+      "next_action": "Coordinator accepts NX-031 based on merged PR #57",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-10T05:53:42.660053Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/57"
+      ],
+      "updated_at": "2026-11-10T05:53:58.716773Z",
       "reviewer": null
     },
     "NX-032": {
