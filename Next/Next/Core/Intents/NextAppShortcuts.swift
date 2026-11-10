@@ -14,17 +14,17 @@ struct NextAppShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: SetTaskCompletionIntent(),
             phrases: [
-                "Set \(\.$task) completion in \(.applicationName)",
-                "Complete \(\.$task) in \(.applicationName)"
+                "Mark \(\.$task) complete in \(.applicationName)",
+                "Set \(\.$task) completion in \(.applicationName)"
             ],
-            shortTitle: "Set Completion",
+            shortTitle: "Complete Task",
             systemImageName: "checkmark.circle.fill"
         )
         AppShortcut(
             intent: ToggleTaskIntent(),
             phrases: [
-                "Toggle \(\.$task) in \(.applicationName)",
-                "Mark \(\.$task) done in \(.applicationName)"
+                "Mark \(\.$task) done in \(.applicationName)",
+                "Toggle \(\.$task) in \(.applicationName)"
             ],
             shortTitle: "Toggle Task",
             systemImageName: "checkmark.circle"
@@ -37,6 +37,24 @@ struct NextAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Today's Schedule",
             systemImageName: "calendar"
+        )
+        AppShortcut(
+            intent: GetTaskChangesIntent(),
+            phrases: [
+                "Get task changes from \(.applicationName)",
+                "Check for task updates in \(.applicationName)"
+            ],
+            shortTitle: "Get Task Changes",
+            systemImageName: "arrow.triangle.2.circlepath"
+        )
+        AppShortcut(
+            intent: BatchUpdateTasksIntent(),
+            phrases: [
+                "Batch update tasks in \(.applicationName)",
+                "Sync task batch in \(.applicationName)"
+            ],
+            shortTitle: "Batch Update",
+            systemImageName: "square.stack.3d.up"
         )
         AppShortcut(
             intent: BatchScheduleTasksIntent(),
