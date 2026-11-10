@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 189,
+  "revision": 190,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -191,7 +191,8 @@
     "7b563f63-86ce-4ce6-829b-0bf3320d3125",
     "b094d5ea-8d39-4e9d-a0f0-750d3f3e64b9",
     "f5e8462a-8883-4b30-ad99-b00be8830557",
-    "48ecd5c8-5991-4bd0-a138-72a3da755356"
+    "48ecd5c8-5991-4bd0-a138-72a3da755356",
+    "b0967abf-1471-4929-8aad-ff87c0f8466e"
   ],
   "tasks": {
     "NX-000": {
@@ -519,14 +520,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-032": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx032-muse",
+      "lease_until": "2026-11-10T09:54:11.760245Z",
+      "branch": "gemini/nx-030-mcp-connectors",
+      "next_action": "Verify Meta Muse webhook manifest and event mapping schema in PR #57",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-10T05:54:11.760245Z",
       "reviewer": null
     },
     "NX-033": {
