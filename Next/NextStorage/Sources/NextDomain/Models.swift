@@ -194,6 +194,11 @@ public struct ProjectContent: Equatable, Sendable, Codable {
     public let title: String, notesMarkdown: String
     public let palette: String?
     package static let keys: Set<String> = ["title", "notesMarkdown", "palette"]
+    public init(title: String, notesMarkdown: String = "", palette: String? = nil) {
+        self.title = title
+        self.notesMarkdown = notesMarkdown
+        self.palette = palette
+    }
     package init(json: JSONObject) throws {
         try json.keysExactly(Self.keys); title = try nonblank(json.text("title")); notesMarkdown = try json.text("notesMarkdown")
         palette = try json.nullable("palette") { try $0.text }

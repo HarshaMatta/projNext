@@ -1,6 +1,8 @@
 import AppIntents
 import CoreSpotlight
 import Foundation
+import NextDomain
+import NextStorage
 
 struct TaskEntity: AppEntity, IndexedEntity, Sendable {
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Task")
@@ -64,23 +66,45 @@ struct TaskEntity: AppEntity, IndexedEntity, Sendable {
             scheduledTimeWindow: task.scheduledTimeWindow
         )
     }
+
+    init(from projection: TaskProjection, projectTitle: String = "General") {
+        var scheduledDate: String?
+        if let due = projection.content.due {
+            switch due {
+            case let .date(d):
+                scheduledDate = d.rawValue
+            case let .instant(i):
+                let f = DateFormatter()
+                f.locale = Locale(identifier: "en_US_POSIX")
+                f.dateFormat = "yyyy-MM-dd"
+                scheduledDate = f.string(from: i.date)
+            }
+        }
+        self.init(
+            id: projection.id.rawValue,
+            title: projection.content.title,
+            project: projectTitle,
+            status: projection.content.status.rawValue,
+            isCompleted: projection.content.status == .completed,
+            scheduledDate: scheduledDate,
+            scheduledTimeWindow: nil
+        )
+    }
 }
 
 struct TaskEntityQuery: EntityQuery, EnumerableEntityQuery, EntityStringQuery {
-    private let worker: any VaultWorkering
-    private let bookmarkResolver: any BookmarkResolving
+    private let repositoryProvider: any RepositoryProviding
 
     init() {
-        self.worker = BackgroundVaultWorker()
-        self.bookmarkResolver = UserDefaultsBookmarkResolver()
+        self.repositoryProvider = AppGroupRepositoryProvider.shared
     }
 
-    init(
-        worker: any VaultWorkering,
-        bookmarkResolver: any BookmarkResolving = UserDefaultsBookmarkResolver()
-    ) {
-        self.worker = worker
-        self.bookmarkResolver = bookmarkResolver
+    init(repositoryProvider: any RepositoryProviding) {
+        self.repositoryProvider = repositoryProvider
+    }
+
+    init(repository: any TaskRepository) {
+        self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
     func entities(for ids: [String]) async throws -> [TaskEntity] {
@@ -99,15 +123,22 @@ struct TaskEntityQuery: EntityQuery, EnumerableEntityQuery, EntityStringQuery {
     }
 
     func allEntities() async throws -> [TaskEntity] {
-        guard let rootURL = try? bookmarkResolver.resolvedVaultURL() else {
+        guard let repo = try? await repositoryProvider.repository(),
+              let snapshot = try? await repo.snapshot()
+        else {
             return []
         }
-        let (tasks, _, _) = try await worker.loadSnapshotAndParse(rootURL: rootURL)
-        return tasks.compactMap { task in
-            // Per design confirmation: require stableID for intent entity identity.
-            // Tasks without stableID are sanitized on load path, but if one lacks stableID it is skipped.
-            guard task.stableID != nil else { return nil }
-            return TaskEntity(from: task)
+
+        var projectTitles: [DomainID: String] = [:]
+        for entity in snapshot.visibleEntities where !entity.isDeleted && entity.kind == .project {
+            if case let .project(content) = entity.visibleContent {
+                projectTitles[entity.id] = content.title
+            }
+        }
+
+        return snapshot.taskProjections.map { projection in
+            let project = projection.content.projectId.flatMap { projectTitles[$0] } ?? "General"
+            return TaskEntity(from: projection, projectTitle: project)
         }
     }
 }
@@ -117,17 +148,20 @@ enum TaskIntentError: Error, CustomLocalizedStringResourceConvertible, Localized
     case taskNotFound
     case writeConflict
     case invalidTaskTitle
+    case repositoryUnavailable
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .missingBookmark:
-            return "The Next vault is not linked or accessible."
+            return "The Next repository is not accessible."
         case .taskNotFound:
-            return "The specified task could not be found in the vault."
+            return "The specified task could not be found."
         case .writeConflict:
-            return "The task file was modified concurrently. Please try again."
+            return "The task was modified concurrently. Please try again."
         case .invalidTaskTitle:
             return "Task title cannot be empty."
+        case .repositoryUnavailable:
+            return "The Next task repository could not be opened."
         }
     }
 

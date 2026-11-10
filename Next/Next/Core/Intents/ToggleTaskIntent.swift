@@ -2,6 +2,8 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 import NextCore
+import NextDomain
+import NextStorage
 import WidgetKit
 
 struct ToggleTaskIntent: SetValueIntent, Sendable {
@@ -14,89 +16,51 @@ struct ToggleTaskIntent: SetValueIntent, Sendable {
     @Parameter(title: "Completed", default: false)
     var value: Bool
 
-    private let worker: any VaultWorkering
-    private let bookmarkResolver: any BookmarkResolving
-    private let parser: any MarkdownTaskParsing
+    var explicitValue: Bool? = nil
+
+    private let repositoryProvider: any RepositoryProviding
 
     init() {
-        self.worker = BackgroundVaultWorker()
-        self.bookmarkResolver = UserDefaultsBookmarkResolver()
-        self.parser = MarkdownTaskParser()
+        self.repositoryProvider = AppGroupRepositoryProvider.shared
     }
 
-    init(
-        worker: any VaultWorkering,
-        bookmarkResolver: any BookmarkResolving,
-        parser: any MarkdownTaskParsing = MarkdownTaskParser()
-    ) {
-        self.worker = worker
-        self.bookmarkResolver = bookmarkResolver
-        self.parser = parser
+    init(repositoryProvider: any RepositoryProviding) {
+        self.repositoryProvider = repositoryProvider
+    }
+
+    init(repository: any TaskRepository) {
+        self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
-        let rootURL: URL
-        do {
-            rootURL = try bookmarkResolver.resolvedVaultURL()
-        } catch {
-            throw TaskIntentError.missingBookmark
+        guard let repo = try? await repositoryProvider.repository(),
+              let snapshot = try? await repo.snapshot()
+        else {
+            throw TaskIntentError.repositoryUnavailable
         }
 
-        // Re-resolve current on-disk state immediately before write to prevent stale snapshot conflicts
-        let (tasks, _, _) = try await worker.loadSnapshotAndParse(rootURL: rootURL)
-        let targetTask: TaskItem?
+        let targetProjection: TaskProjection?
         if let targetID = task?.id {
-            targetTask = tasks.first(where: { ($0.stableID ?? $0.id) == targetID })
+            targetProjection = snapshot.taskProjections.first(where: { $0.id.rawValue == targetID })
         } else {
-            targetTask = tasks.first(where: { !$0.isCompleted }) ?? tasks.first
+            targetProjection = snapshot.taskProjections.first(where: { $0.content.status != .completed })
+                ?? snapshot.taskProjections.first
         }
-        guard let currentTask = targetTask else {
+
+        guard let currentTask = targetProjection else {
             throw TaskIntentError.taskNotFound
         }
 
-        let shouldComplete = value || !currentTask.isCompleted
-        let updatedLine = try parser.settingCompletion(
-            shouldComplete,
-            in: currentTask.rawLine
-        )
+        let isCurrentCompleted = currentTask.content.status == .completed
+        let shouldComplete = explicitValue ?? !isCurrentCompleted
 
-        let mutation = ConflictSafeLineMutation(
-            fileURL: currentTask.sourceFileURL,
-            lineNumber: currentTask.sourceLineNumber,
-            expectedLineHash: currentTask.sourceLineHash,
-            expectedModificationDate: currentTask.sourceFileModificationDate,
-            updatedLine: updatedLine
-        )
-
-        let result = try await worker.writeMutation(mutation: mutation)
-        if case .conflict = result {
-            throw TaskIntentError.writeConflict
+        let setter = SetTaskCompletionIntent(repositoryProvider: repositoryProvider)
+        setter.task = task
+        setter.isCompleted = shouldComplete
+        let result = try await setter.perform()
+        guard let updatedEntity = result.value else {
+            throw TaskIntentError.taskNotFound
         }
-
-        let entityID = currentTask.stableID ?? currentTask.id
-        let updatedEntity = TaskEntity(
-            id: entityID,
-            title: currentTask.displayDescription,
-            project: currentTask.projectTitle,
-            status: shouldComplete ? "completed" : "active",
-            isCompleted: shouldComplete,
-            scheduledDate: currentTask.scheduledDate,
-            scheduledTimeWindow: currentTask.scheduledTimeWindow
-        )
-
-        #if canImport(CoreSpotlight)
-        Task {
-            try? await CSSearchableIndex.default().indexAppEntities([updatedEntity])
-        }
-        #endif
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.today.rawValue)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.todayGlance.rawValue)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.taskProgressLockScreen.rawValue)
-        if currentTask.scheduledDate != nil {
-            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.upNext.rawValue)
-            WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.nextEventLockScreen.rawValue)
-        }
-
         return .result(value: updatedEntity)
     }
 }

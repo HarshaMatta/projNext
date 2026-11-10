@@ -1,10 +1,110 @@
 import Foundation
 import NextCore
+import NextDomain
+import NextStorage
 import WidgetKit
 
 @MainActor
 protocol WidgetSnapshotCoordinating: AnyObject {
     func refresh(state: any WorkspaceStateApplying)
+    func refresh(from snapshot: RepositorySnapshot)
+}
+
+public struct RepositoryWidgetSnapshotProjector: Sendable {
+    public static func project(
+        snapshot: RepositorySnapshot,
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> (categories: [SnapshotCategorySource], tasks: [SnapshotTaskSource]) {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+
+        var categories: [SnapshotCategorySource] = []
+        categories.append(SnapshotCategorySource(id: "general", name: "Inbox", paletteIdentifier: nil))
+        for entity in snapshot.visibleEntities where !entity.isDeleted && entity.kind == .project {
+            if case let .project(content) = entity.visibleContent {
+                categories.append(SnapshotCategorySource(
+                    id: entity.id.rawValue,
+                    name: content.title,
+                    paletteIdentifier: content.palette
+                ))
+            }
+        }
+
+        var sessionsByTask: [DomainID: [SessionProjection]] = [:]
+        for session in snapshot.scheduleProjection.sessions {
+            sessionsByTask[session.taskId, default: []].append(session)
+        }
+
+        var taskSources: [SnapshotTaskSource] = []
+        for task in snapshot.taskProjections {
+            let categoryID = task.content.projectId?.rawValue ?? "general"
+            let isComplete = task.content.status == .completed
+
+            var scheduledDate: String?
+            var startMinute: Int?
+            var endMinute: Int?
+
+            if let due = task.content.due {
+                switch due {
+                case let .date(d):
+                    scheduledDate = d.rawValue
+                case let .instant(inst):
+                    scheduledDate = formatter.string(from: inst.date)
+                }
+            }
+
+            if let sessions = sessionsByTask[task.id], let firstSession = sessions.first {
+                switch firstSession.timing {
+                case let .legacyLocalUnresolved(localDate, sMin, eMin, _):
+                    scheduledDate = localDate.rawValue
+                    startMinute = Int(sMin)
+                    endMinute = Int(eMin)
+                case let .resolved(startAt, endAt, timeZoneId):
+                    let tz = TimeZone(identifier: timeZoneId) ?? calendar.timeZone
+                    var tzCalendar = calendar
+                    tzCalendar.timeZone = tz
+                    var tzFormatter = formatter
+                    tzFormatter.timeZone = tz
+
+                    scheduledDate = tzFormatter.string(from: startAt.date)
+                    let startComps = tzCalendar.dateComponents([.hour, .minute], from: startAt.date)
+                    let endComps = tzCalendar.dateComponents([.hour, .minute], from: endAt.date)
+                    startMinute = (startComps.hour ?? 0) * 60 + (startComps.minute ?? 0)
+                    endMinute = (endComps.hour ?? 0) * 60 + (endComps.minute ?? 0)
+                }
+            }
+
+            taskSources.append(SnapshotTaskSource(
+                id: task.id.rawValue,
+                title: task.content.title,
+                categoryID: categoryID,
+                scheduledDate: scheduledDate,
+                startMinute: startMinute,
+                endMinute: endMinute,
+                isComplete: isComplete
+            ))
+        }
+
+        return (categories, taskSources)
+    }
+
+    public static func makeSnapshot(
+        from snapshot: RepositorySnapshot,
+        now: Date = .now,
+        calendar: Calendar = .current
+    ) -> WidgetSnapshot {
+        let (categories, tasks) = project(snapshot: snapshot, now: now, calendar: calendar)
+        return WidgetSnapshotBuilder().makeSnapshot(
+            categories: categories,
+            tasks: tasks,
+            now: now,
+            calendar: calendar
+        )
+    }
 }
 
 @MainActor
@@ -42,6 +142,34 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
         affectedKinds(previous: previous, next: next).forEach {
             WidgetCenter.shared.reloadTimelines(ofKind: $0.rawValue)
         }
+    }
+
+    func refresh(from snapshot: RepositorySnapshot) {
+        let previous = try? store.read()
+        let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
+
+        do {
+            try store.write(next)
+        } catch {
+            print("Unable to write widget snapshot: \(error)")
+            return
+        }
+
+        guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
+        affectedKinds(previous: previous, next: next).forEach {
+            WidgetCenter.shared.reloadTimelines(ofKind: $0.rawValue)
+        }
+    }
+
+    nonisolated static func refreshWidgets(
+        from repository: any TaskRepository,
+        store: WidgetSnapshotStore = WidgetSnapshotStore()
+    ) async {
+        guard let snapshot = try? await repository.snapshot() else { return }
+        let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
+        try? store.write(next)
+        guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func categorySources(state: any WorkspaceStateApplying) -> [SnapshotCategorySource] {

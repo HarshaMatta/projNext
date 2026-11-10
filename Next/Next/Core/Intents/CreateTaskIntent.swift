@@ -2,11 +2,13 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 import NextCore
+import NextDomain
+import NextStorage
 import WidgetKit
 
 struct CreateTaskIntent: AppIntent, Sendable {
     static var title: LocalizedStringResource = "Create Task"
-    static var description = IntentDescription("Creates a new task in the Next markdown vault.")
+    static var description = IntentDescription("Creates a new task in Next.")
 
     @Parameter(title: "Title")
     var title: String
@@ -20,24 +22,18 @@ struct CreateTaskIntent: AppIntent, Sendable {
     @Parameter(title: "Scheduled Time")
     var scheduledTimeWindow: String?
 
-    private let worker: any VaultWorkering
-    private let bookmarkResolver: any BookmarkResolving
-    private let parser: any MarkdownTaskParsing
+    private let repositoryProvider: any RepositoryProviding
 
     init() {
-        self.worker = BackgroundVaultWorker()
-        self.bookmarkResolver = UserDefaultsBookmarkResolver()
-        self.parser = MarkdownTaskParser()
+        self.repositoryProvider = AppGroupRepositoryProvider.shared
     }
 
-    init(
-        worker: any VaultWorkering,
-        bookmarkResolver: any BookmarkResolving,
-        parser: any MarkdownTaskParsing = MarkdownTaskParser()
-    ) {
-        self.worker = worker
-        self.bookmarkResolver = bookmarkResolver
-        self.parser = parser
+    init(repositoryProvider: any RepositoryProviding) {
+        self.repositoryProvider = repositoryProvider
+    }
+
+    init(repository: any TaskRepository) {
+        self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
@@ -46,46 +42,69 @@ struct CreateTaskIntent: AppIntent, Sendable {
             throw TaskIntentError.invalidTaskTitle
         }
 
-        let rootURL: URL
-        do {
-            rootURL = try bookmarkResolver.resolvedVaultURL()
-        } catch {
-            throw TaskIntentError.missingBookmark
+        guard let repo = try? await repositoryProvider.repository(),
+              let snapshot = try? await repo.snapshot()
+        else {
+            throw TaskIntentError.repositoryUnavailable
         }
 
-        let resolvedProject: String
-        let targetURL: URL
+        var resolvedProjectId: DomainID?
+        var resolvedProjectName = "General"
 
         if let pTitle = projectTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
            !pTitle.isEmpty,
-           pTitle.caseInsensitiveCompare("General") != .orderedSame {
-            resolvedProject = pTitle
-            targetURL = rootURL
-                .appendingPathComponent("01_Projects", isDirectory: true)
-                .appendingPathComponent("\(pTitle).tasks.md")
-        } else {
-            resolvedProject = "General"
-            targetURL = rootURL.appendingPathComponent("General.tasks.md")
+           pTitle.caseInsensitiveCompare("General") != .orderedSame,
+           pTitle.caseInsensitiveCompare("Inbox") != .orderedSame {
+            // Find existing project in snapshot
+            for entity in snapshot.visibleEntities where !entity.isDeleted && entity.kind == .project {
+                if case let .project(content) = entity.visibleContent,
+                   content.title.caseInsensitiveCompare(pTitle) == .orderedSame {
+                    resolvedProjectId = entity.id
+                    resolvedProjectName = content.title
+                    break
+                }
+            }
+            if resolvedProjectId == nil {
+                resolvedProjectName = pTitle
+            }
         }
 
         let trimmedDate = scheduledDate?.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTime = scheduledTimeWindow?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let destination: TaskDestination = resolvedProject == "General" ? .inbox : .project(resolvedProject)
-        let taskWriter = NextCore.TaskWriter(
-            ledger: VaultTaskLedgerAdapter(worker: worker, targetURL: targetURL)
+
+        var dueJSON: JSONValue?
+        if let trimmedDate, !trimmedDate.isEmpty {
+            dueJSON = .object(["kind": .string("date"), "date": .string(trimmedDate)])
+        }
+
+        let newTaskId = try DomainID("local:task:\(UUID().uuidString)")
+        let mutationId = try DomainID("local:mutation:\(UUID().uuidString)")
+        let entryId = try DomainID("local:outbox:\(UUID().uuidString)")
+        let nowInstant = try Instant(ISO8601DateFormatter().string(from: Date()))
+
+        var taskData: JSONObject = [
+            "title": .string(trimmedTitle),
+            "descriptionMarkdown": .string(""),
+            "projectId": resolvedProjectId.map { .string($0.rawValue) } ?? .null,
+            "due": dueJSON ?? .null
+        ]
+
+        let request = try MutationRequest(
+            mutationId: mutationId,
+            workspaceId: snapshot.binding.workspaceId,
+            entityId: newTaskId,
+            action: "create_task",
+            expectedRevision: 0,
+            data: taskData
         )
-        let created = try await taskWriter.createTask(
-            title: trimmedTitle,
-            destination: destination,
-            scheduledDate: trimmedDate,
-            scheduledTimeWindow: trimmedTime
-        )
+
+        try await repo.stage(request, entryId: entryId, createdAt: nowInstant)
 
         let effectiveStatusString = (trimmedDate != nil && !trimmedDate!.isEmpty) ? "scheduled" : "active"
         let entity = TaskEntity(
-            id: created.id,
+            id: newTaskId.rawValue,
             title: trimmedTitle,
-            project: resolvedProject,
+            project: resolvedProjectName,
             status: effectiveStatusString,
             isCompleted: false,
             scheduledDate: (trimmedDate?.isEmpty == false) ? trimmedDate : nil,
@@ -97,10 +116,8 @@ struct CreateTaskIntent: AppIntent, Sendable {
             try? await CSSearchableIndex.default().indexAppEntities([entity])
         }
         #endif
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.today.rawValue)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.quickCapture.rawValue)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.todayGlance.rawValue)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.taskProgressLockScreen.rawValue)
+
+        await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
 
         return .result(value: entity)
     }

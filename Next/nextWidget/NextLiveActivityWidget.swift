@@ -1,5 +1,7 @@
 import SwiftUI
 import WidgetKit
+/// Experimental / Preview: Dynamic Island / Live Activity widget.
+/// Excluded from production NextWidgetBundle; Live Activities require active foreground session management.
 #if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 

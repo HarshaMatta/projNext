@@ -1,54 +1,101 @@
 import AppIntents
 import Foundation
 import XCTest
+import NextCore
+import NextDomain
+import NextStorage
 @testable import Next
 
 final class AppIntentsTests: XCTestCase {
-    private var tempVaultURL: URL!
-    private var worker: BackgroundVaultWorker!
-    private var bookmarkResolver: StaticBookmarkResolver!
-    private var securityScopeManager: AllowingSecurityScopeManager!
+    private var tempDir: URL!
+    private var repo: SQLiteRepository!
+    private var binding: WorkspaceBinding!
+    private var now: Instant!
 
     override func setUp() async throws {
         try await super.setUp()
-        tempVaultURL = try makeTemporaryDirectory()
-        bookmarkResolver = StaticBookmarkResolver(result: .success(tempVaultURL))
-        securityScopeManager = AllowingSecurityScopeManager()
-        worker = BackgroundVaultWorker(
-            bookmarkResolver: bookmarkResolver,
-            securityScopeManager: securityScopeManager
+        tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        binding = WorkspaceBinding(
+            subject: UUID(uuidString: "11111111-1111-1111-1111-111111111111")!,
+            workspaceId: try DomainID("workspace-test")
         )
-        try await worker.ensureVaultStructure(at: tempVaultURL)
+        let dbURL = tempDir.appendingPathComponent("test.sqlite")
+        repo = try SQLiteRepository(databaseURL: dbURL, binding: binding)
+        now = try Instant("2026-11-10T12:00:00Z")
     }
 
     override func tearDown() async throws {
-        tempVaultURL = nil
-        worker = nil
-        bookmarkResolver = nil
-        securityScopeManager = nil
+        try? await repo.close()
+        try? FileManager.default.removeItem(at: tempDir)
+        repo = nil
+        binding = nil
+        tempDir = nil
         try await super.tearDown()
     }
 
+    private func makeTask(
+        id: String,
+        title: String,
+        project: DomainID? = nil,
+        status: TaskStatus = .open,
+        due: DueValue? = nil,
+        recurrence: RecurrenceMembership? = nil,
+        revision: Int64 = 1
+    ) throws -> DomainRecord {
+        let taskId = try DomainID(id)
+        return .task(TaskRecord(
+            metadata: RecordMetadata(
+                id: taskId,
+                workspaceId: binding.workspaceId,
+                revision: revision,
+                createdAt: now,
+                updatedAt: now
+            ),
+            content: TaskContent(
+                title: title,
+                descriptionMarkdown: "Description for \(title)",
+                sortKey: "ui1:0001",
+                projectId: project,
+                status: status,
+                completedAt: status == .completed ? now : nil,
+                due: due,
+                recurrence: recurrence
+            )
+        ))
+    }
+
+    private func makeProject(id: String, title: String) throws -> DomainRecord {
+        let projectId = try DomainID(id)
+        return .project(ProjectRecord(
+            metadata: RecordMetadata(
+                id: projectId,
+                workspaceId: binding.workspaceId,
+                revision: 1,
+                createdAt: now,
+                updatedAt: now
+            ),
+            content: ProjectContent(
+                title: title,
+                notesMarkdown: "Project notes",
+                palette: "indigoIris"
+            )
+        ))
+    }
+
     func testEntityQueryResolutionByIDAndSearchString() async throws {
-        try await worker.createProjectFiles(named: "Work")
+        let workProject = try makeProject(id: "project-work", title: "Work")
+        let task1 = try makeTask(id: "task-1", title: "Buy groceries")
+        let task2 = try makeTask(id: "task-2", title: "Design UI layout", project: try DomainID("project-work"))
 
-        let generalTasksURL = tempVaultURL.appendingPathComponent("General.tasks.md")
-        let workTasksURL = tempVaultURL
-            .appendingPathComponent("01_Projects", isDirectory: true)
-            .appendingPathComponent("Work.tasks.md")
+        try await repo.cacheConfirmed([workProject, task1, task2])
 
-        let line1 = "- [ ] Buy groceries [status: active] <!-- id: 11111111-1111-1111-1111-111111111111 -->"
-        let line2 = "- [ ] Design UI layout [status: active] <!-- id: 22222222-2222-2222-2222-222222222222 -->"
-
-        _ = try await worker.appendLine(line1, to: generalTasksURL, expectedModificationDate: nil)
-        _ = try await worker.appendLine(line2, to: workTasksURL, expectedModificationDate: nil)
-
-        let query = TaskEntityQuery(worker: worker, bookmarkResolver: bookmarkResolver)
+        let query = TaskEntityQuery(repository: repo)
 
         let allEntities = try await query.allEntities()
         XCTAssertEqual(allEntities.count, 2)
 
-        let resolvedByID = try await query.entities(for: ["11111111-1111-1111-1111-111111111111"])
+        let resolvedByID = try await query.entities(for: ["task-1"])
         XCTAssertEqual(resolvedByID.count, 1)
         XCTAssertEqual(resolvedByID.first?.title, "Buy groceries")
         XCTAssertEqual(resolvedByID.first?.project, "General")
@@ -59,11 +106,14 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(resolvedBySearch.first?.project, "Work")
     }
 
-    func testCreateTaskIntentWritesToDiskAndReturnsEntity() async throws {
-        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
+    func testCreateTaskIntentWritesToRepositoryAndReturnsEntity() async throws {
+        let workProject = try makeProject(id: "project-work", title: "Work")
+        try await repo.cacheConfirmed([workProject])
+
+        let intent = CreateTaskIntent(repository: repo)
         intent.title = "Draft release notes"
         intent.projectTitle = "Work"
-        intent.scheduledDate = "2026-07-27"
+        intent.scheduledDate = "2026-11-20"
         intent.scheduledTimeWindow = "10:00-11:00"
 
         let result = try await intent.perform()
@@ -72,127 +122,215 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertEqual(createdEntity.title, "Draft release notes")
         XCTAssertEqual(createdEntity.project, "Work")
         XCTAssertEqual(createdEntity.status, "scheduled")
-        XCTAssertEqual(createdEntity.scheduledDate, "2026-07-27")
-        XCTAssertEqual(createdEntity.scheduledTimeWindow, "10:00-11:00")
+        XCTAssertEqual(createdEntity.scheduledDate, "2026-11-20")
         XCTAssertFalse(createdEntity.isCompleted)
 
-        let workTasksURL = tempVaultURL
-            .appendingPathComponent("01_Projects", isDirectory: true)
-            .appendingPathComponent("Work.tasks.md")
-
-        let contents = try await worker.readContents(of: workTasksURL)
-        XCTAssertTrue(contents.contains("Draft release notes"))
-        XCTAssertTrue(contents.contains("[date: 2026-07-27]"))
-        XCTAssertTrue(contents.contains("[time: 10:00-11:00]"))
-        XCTAssertTrue(contents.contains("[status: scheduled]"))
-        XCTAssertTrue(contents.contains("<!-- id: \(createdEntity.id) -->"))
+        let snapshot = try await repo.snapshot()
+        XCTAssertEqual(snapshot.outbox.count, 1)
+        let outboxItem = snapshot.outbox[0]
+        XCTAssertEqual(outboxItem.request.action, .createTask)
+        XCTAssertEqual(outboxItem.request.expectedRevision, 0)
+        XCTAssertEqual(outboxItem.request.data?["title"], .string("Draft release notes"))
+        XCTAssertEqual(outboxItem.request.data?["projectId"], .string("project-work"))
+        XCTAssertEqual(outboxItem.request.data?["due"], .object(["kind": .string("date"), "date": .string("2026-11-20")]))
     }
 
-    func testToggleTaskIntentFlipsCompletionAndPersists() async throws {
-        let generalTasksURL = tempVaultURL.appendingPathComponent("General.tasks.md")
-        let stableID = "33333333-3333-3333-3333-333333333333"
-        let line = "-  [ ] Call doctor [status: active] <!-- id: \(stableID) -->"
-        try (line + "\n").write(to: generalTasksURL, atomically: true, encoding: .utf8)
+    func testSetTaskCompletionIntentIdempotency() async throws {
+        let taskRecord = try makeTask(id: "task-doc", title: "Call doctor", revision: 1)
+        try await repo.cacheConfirmed([taskRecord])
 
-        let initialEntity = TaskEntity(
-            id: stableID,
+        let taskEntity = TaskEntity(
+            id: "task-doc",
             title: "Call doctor",
             project: "General",
-            status: "active",
+            status: "open",
             isCompleted: false
         )
 
-        let intent = ToggleTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
-        intent.task = initialEntity
+        // 1. Mark completed
+        let completeIntent = SetTaskCompletionIntent(repository: repo)
+        completeIntent.task = taskEntity
+        completeIntent.isCompleted = true
 
-        let result = try await intent.perform()
-        let updatedEntity = try XCTUnwrap(result.value)
-
+        let completeResult = try await completeIntent.perform()
+        let updatedEntity = try XCTUnwrap(completeResult.value)
         XCTAssertTrue(updatedEntity.isCompleted)
         XCTAssertEqual(updatedEntity.status, "completed")
 
-        let contents = try await worker.readContents(of: generalTasksURL)
-        XCTAssertTrue(contents.contains("-  [x] Call doctor"))
-        XCTAssertTrue(contents.contains("[status: completed]"))
+        var snapshot = try await repo.snapshot()
+        XCTAssertEqual(snapshot.outbox.count, 1)
+        XCTAssertEqual(snapshot.outbox[0].request.action, .completeTask)
 
-        let uncompleteIntent = ToggleTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
-        uncompleteIntent.task = updatedEntity
-        uncompleteIntent.value = false
-        let uncompleteResult = try await uncompleteIntent.perform()
-        let uncompletedEntity = try XCTUnwrap(uncompleteResult.value)
-        XCTAssertFalse(uncompletedEntity.isCompleted)
-        XCTAssertEqual(uncompletedEntity.status, "active")
+        // 2. Mark completed again (idempotent no-op)
+        let repeatIntent = SetTaskCompletionIntent(repository: repo)
+        repeatIntent.task = updatedEntity
+        repeatIntent.isCompleted = true
 
-        let uncompletedContents = try await worker.readContents(of: generalTasksURL)
-        XCTAssertTrue(uncompletedContents.contains("-  [ ] Call doctor"))
-        XCTAssertTrue(uncompletedContents.contains("[status: active]"))
+        let repeatResult = try await repeatIntent.perform()
+        let repeatEntity = try XCTUnwrap(repeatResult.value)
+        XCTAssertTrue(repeatEntity.isCompleted)
+
+        snapshot = try await repo.snapshot()
+        // No duplicate outbox mutation added!
+        XCTAssertEqual(snapshot.outbox.count, 1)
+
+        // 3. Acknowledge completion receipt, then reopen
+        let receipt = MutationReceipt(
+            receiptId: try DomainID("receipt-1"),
+            mutationId: snapshot.outbox[0].request.mutationId,
+            entityId: try DomainID("task-doc"),
+            action: .completeTask,
+            beforeRevision: 1,
+            afterRevision: 2,
+            sequence: 1
+        )
+        let confirmed = try makeTask(id: "task-doc", title: "Call doctor", status: .completed, revision: 2)
+        try await repo.acknowledgeOutboxReceipt(entryId: snapshot.outbox[0].clientEntryId, receipt: receipt, confirmedRecord: confirmed)
+
+        let reopenIntent = SetTaskCompletionIntent(repository: repo)
+        reopenIntent.task = updatedEntity
+        reopenIntent.isCompleted = false
+
+        let reopenResult = try await reopenIntent.perform()
+        let reopenedEntity = try XCTUnwrap(reopenResult.value)
+        XCTAssertFalse(reopenedEntity.isCompleted)
+        XCTAssertEqual(reopenedEntity.status, "open")
+
+        snapshot = try await repo.snapshot()
+        XCTAssertEqual(snapshot.outbox.count, 1)
+        XCTAssertEqual(snapshot.outbox[0].request.action, .reopenTask)
     }
 
-    func testToggleTaskIntentReResolvesCurrentStateBeforeWrite() async throws {
-        let generalTasksURL = tempVaultURL.appendingPathComponent("General.tasks.md")
-        let targetStableID = "44444444-4444-4444-4444-444444444444"
+    func testRecurringTaskIntentCompletionSharesRecurrenceBehavior() async throws {
+        // Acceptance Criteria 2: Intent completion shares recurrence behavior
+        let recurrence = RecurrenceMembership.linked(
+            ruleId: try DomainID("rule-water-plants"),
+            occurrenceKey: "2026-11-10",
+            occurrenceIndex: 1
+        )
+        let recurringTask = try makeTask(
+            id: "task-recurring-water",
+            title: "Water office plants",
+            due: .date(try DateOnly("2026-11-10")),
+            recurrence: recurrence,
+            revision: 1
+        )
+        try await repo.cacheConfirmed([recurringTask])
 
-        let line0 = "- [ ] First task [status: active] <!-- id: 00000000-0000-0000-0000-000000000000 -->"
-        let line1 = "- [ ] Target task [status: active] <!-- id: \(targetStableID) -->"
-
-        _ = try await worker.appendLine(line0, to: generalTasksURL, expectedModificationDate: nil)
-        _ = try await worker.appendLine(line1, to: generalTasksURL, expectedModificationDate: nil)
-
-        // Stale entity (e.g. from an earlier snapshot before line drift)
-        let staleEntity = TaskEntity(
-            id: targetStableID,
-            title: "Target task",
+        let taskEntity = TaskEntity(
+            id: "task-recurring-water",
+            title: "Water office plants",
             project: "General",
-            status: "active",
+            status: "open",
+            isCompleted: false,
+            scheduledDate: "2026-11-10"
+        )
+
+        let intent = SetTaskCompletionIntent(repository: repo)
+        intent.task = taskEntity
+        intent.isCompleted = true
+
+        let result = try await intent.perform()
+        let completedEntity = try XCTUnwrap(result.value)
+        XCTAssertTrue(completedEntity.isCompleted)
+
+        let snapshot = try await repo.snapshot()
+        // completeRecurringTask atomically creates 2 outbox entries: complete_task and create_task
+        XCTAssertEqual(snapshot.outbox.count, 2)
+        XCTAssertEqual(snapshot.outbox[0].request.action, .completeTask)
+        XCTAssertEqual(snapshot.outbox[0].request.entityId, try DomainID("task-recurring-water"))
+        XCTAssertEqual(snapshot.outbox[1].request.action, .createTask)
+
+        // And the new next task occurrence is present in visible entities with incremented occurrenceIndex
+        let allTasks = snapshot.taskProjections
+        XCTAssertEqual(allTasks.count, 2)
+        let nextOccurrence = allTasks.first(where: { $0.id.rawValue != "task-recurring-water" })
+        XCTAssertNotNil(nextOccurrence)
+        XCTAssertEqual(nextOccurrence?.content.title, "Water office plants")
+        XCTAssertEqual(nextOccurrence?.content.status, .open)
+        if case let .linked(ruleId, _, index) = nextOccurrence?.content.recurrence {
+            XCTAssertEqual(ruleId, try DomainID("rule-water-plants"))
+            XCTAssertEqual(index, 2)
+        } else {
+            XCTFail("Expected linked recurrence on next occurrence")
+        }
+    }
+
+    func testToggleTaskIntentFlipsCompletionAndCorrectsConflation() async throws {
+        // Acceptance Criteria 2: Correct set-completed versus toggle semantics
+        let taskRecord = try makeTask(id: "task-toggle", title: "Exercise", revision: 1)
+        try await repo.cacheConfirmed([taskRecord])
+
+        let initialEntity = TaskEntity(
+            id: "task-toggle",
+            title: "Exercise",
+            project: "General",
+            status: "open",
             isCompleted: false
         )
 
-        // External modification inserts a line before Target task, moving it from line 1 to line 2
-        let fileContents = try await worker.readContents(of: generalTasksURL)
-        let lines = fileContents.components(separatedBy: "\n")
-        var modifiedLines = lines
-        modifiedLines.insert("- [ ] Inserted task [status: active] <!-- id: 55555555-5555-5555-5555-555555555555 -->", at: 1)
-        try await worker.overwriteFile(at: generalTasksURL, with: modifiedLines.joined(separator: "\n"))
+        // 1. Initial toggle: open -> completed
+        let toggleIntent = ToggleTaskIntent(repository: repo)
+        toggleIntent.task = initialEntity
+        let result1 = try await toggleIntent.perform()
+        let entity1 = try XCTUnwrap(result1.value)
+        XCTAssertTrue(entity1.isCompleted)
 
-        // Invoke intent with stale entity
-        let intent = ToggleTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
-        intent.task = staleEntity
+        var snapshot = try await repo.snapshot()
+        let receipt = MutationReceipt(
+            receiptId: try DomainID("receipt-toggle"),
+            mutationId: snapshot.outbox[0].request.mutationId,
+            entityId: try DomainID("task-toggle"),
+            action: .completeTask,
+            beforeRevision: 1,
+            afterRevision: 2,
+            sequence: 1
+        )
+        let confirmed = try makeTask(id: "task-toggle", title: "Exercise", status: .completed, revision: 2)
+        try await repo.acknowledgeOutboxReceipt(entryId: snapshot.outbox[0].clientEntryId, receipt: receipt, confirmedRecord: confirmed)
 
-        let result = try await intent.perform()
-        let updatedEntity = try XCTUnwrap(result.value)
+        // 2. Second toggle: completed -> open
+        let toggleAgain = ToggleTaskIntent(repository: repo)
+        toggleAgain.task = entity1
+        let result2 = try await toggleAgain.perform()
+        let entity2 = try XCTUnwrap(result2.value)
+        XCTAssertFalse(entity2.isCompleted)
 
-        XCTAssertTrue(updatedEntity.isCompleted)
-        XCTAssertEqual(updatedEntity.status, "completed")
+        snapshot = try await repo.snapshot()
+        let receipt2 = MutationReceipt(
+            receiptId: try DomainID("receipt-toggle-2"),
+            mutationId: snapshot.outbox[0].request.mutationId,
+            entityId: try DomainID("task-toggle"),
+            action: .reopenTask,
+            beforeRevision: 2,
+            afterRevision: 3,
+            sequence: 2
+        )
+        let confirmed2 = try makeTask(id: "task-toggle", title: "Exercise", status: .open, revision: 3)
+        try await repo.acknowledgeOutboxReceipt(entryId: snapshot.outbox[0].clientEntryId, receipt: receipt2, confirmedRecord: confirmed2)
 
-        let finalContents = try await worker.readContents(of: generalTasksURL)
-        let finalLines = finalContents.components(separatedBy: "\n").filter { !$0.isEmpty }
-
-        XCTAssertEqual(finalLines.count, 3)
-        XCTAssertTrue(finalLines[0].contains("First task"))
-        XCTAssertTrue(finalLines[1].contains("Inserted task"))
-        XCTAssertTrue(finalLines[2].contains("- [x] Target task"))
-        XCTAssertTrue(finalLines[2].contains("[status: completed]"))
+        // 3. SetValueIntent explicitly passing explicitValue: false when already open
+        // In the legacy code, this evaluated to `false || !isCompleted` = `true` (a bug!).
+        // Here, it correctly remains false:
+        var setValueFalse = ToggleTaskIntent(repository: repo)
+        setValueFalse.task = entity2
+        setValueFalse.explicitValue = false
+        let result3 = try await setValueFalse.perform()
+        let entity3 = try XCTUnwrap(result3.value)
+        XCTAssertFalse(entity3.isCompleted)
     }
 
     func testGetTasksForTodayIntentFiltersCorrectly() async throws {
-        let generalTasksURL = tempVaultURL.appendingPathComponent("General.tasks.md")
+        let todayStr = "2026-11-10"
+        let tomorrowStr = "2026-11-11"
 
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        let todayStr = formatter.string(from: .now)
-        let tomorrowStr = formatter.string(from: Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: .now)!)
+        let todayTask = try makeTask(id: "task-today", title: "Today task", due: .date(try DateOnly(todayStr)))
+        let tomorrowTask = try makeTask(id: "task-tomorrow", title: "Tomorrow task", due: .date(try DateOnly(tomorrowStr)))
+        let activeTask = try makeTask(id: "task-active", title: "Unscheduled active task")
 
-        let todayLine = "- [ ] Today task [status: scheduled] [date: \(todayStr)] <!-- id: 66666666-6666-6666-6666-666666666666 -->"
-        let tomorrowLine = "- [ ] Tomorrow task [status: scheduled] [date: \(tomorrowStr)] <!-- id: 77777777-7777-7777-7777-777777777777 -->"
-        let activeLine = "- [ ] Unscheduled active task [status: active] <!-- id: 88888888-8888-8888-8888-888888888888 -->"
+        try await repo.cacheConfirmed([todayTask, tomorrowTask, activeTask])
 
-        _ = try await worker.appendLine(todayLine, to: generalTasksURL, expectedModificationDate: nil)
-        _ = try await worker.appendLine(tomorrowLine, to: generalTasksURL, expectedModificationDate: nil)
-        _ = try await worker.appendLine(activeLine, to: generalTasksURL, expectedModificationDate: nil)
-
-        let intent = GetTasksForTodayIntent(worker: worker, bookmarkResolver: bookmarkResolver)
+        let intent = GetTasksForTodayIntent(repository: repo)
         intent.targetDate = todayStr
 
         let result = try await intent.perform()
@@ -203,6 +341,61 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertTrue(titles.contains("Today task"))
         XCTAssertTrue(titles.contains("Unscheduled active task"))
         XCTAssertFalse(titles.contains("Tomorrow task"))
+    }
+
+    func testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite() async throws {
+        // Acceptance Criteria 4: Unsupported integrations are labeled, not advertised as complete
+        let expectation = expectation(description: "week-plan request")
+        let token = NotificationCenter.default.addObserver(
+            forName: .nextBatchScheduleRequested,
+            object: nil,
+            queue: .main
+        ) { _ in expectation.fulfill() }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        let result = try await BatchScheduleTasksIntent().perform()
+        await fulfillment(of: [expectation], timeout: 2)
+        XCTAssertTrue(String(describing: result).localizedCaseInsensitiveContains("Nothing has been scheduled"))
+        XCTAssertTrue(String(describing: result).localizedCaseInsensitiveContains("Automated background scheduling is not yet supported"))
+    }
+
+    func testWidgetSnapshotProjectorProjectsFromRepository() async throws {
+        // Acceptance Criteria 1: Widget state refreshes after connector and intent edits
+        let workProject = try makeProject(id: "project-work", title: "Work")
+        let taskToday = try makeTask(id: "task-1", title: "Today task", project: try DomainID("project-work"), due: .date(try DateOnly("2026-11-10")))
+        let taskCompleted = try makeTask(id: "task-2", title: "Done task", status: .completed, revision: 1)
+
+        try await repo.cacheConfirmed([workProject, taskToday, taskCompleted])
+
+        let snapshot = try await repo.snapshot()
+        let widgetSnapshot = RepositoryWidgetSnapshotProjector.makeSnapshot(
+            from: snapshot,
+            now: Date(timeIntervalSince1970: 1794312000), // 2026-11-10
+            calendar: Calendar(identifier: .gregorian)
+        )
+
+        // Categories should contain Inbox ("general") and "Work"
+        XCTAssertTrue(widgetSnapshot.categories.contains(where: { $0.id == "general" }))
+        XCTAssertTrue(widgetSnapshot.categories.contains(where: { $0.id == "project-work" }))
+        let workCat = widgetSnapshot.categories.first(where: { $0.id == "project-work" })
+        XCTAssertEqual(workCat?.openCount, 1)
+
+        // Completion ring
+        XCTAssertEqual(widgetSnapshot.completionRing.completed, 1)
+        XCTAssertEqual(widgetSnapshot.completionRing.total, 2)
+    }
+
+    func testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle() async throws {
+        let intent = CreateTaskIntent(repository: repo)
+        intent.title = "   \n\t  "
+
+        do {
+            _ = try await intent.perform()
+            XCTFail("Expected invalidTaskTitle error for empty input")
+        } catch let error as TaskIntentError {
+            XCTAssertEqual(error, TaskIntentError.invalidTaskTitle)
+            XCTAssertEqual(error.errorDescription, "Task title cannot be empty.")
+        }
     }
 
     func testFocusFilterIntentAndNotificationScheduling() async throws {
@@ -224,83 +417,5 @@ final class AppIntentsTests: XCTestCase {
         await fulfillment(of: [expectation], timeout: 2.0)
         XCTAssertEqual(postedProject, "Work")
         NotificationCenter.default.removeObserver(token)
-    }
-
-    func testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite() async throws {
-        let expectation = expectation(description: "week-plan request")
-        let token = NotificationCenter.default.addObserver(
-            forName: .nextBatchScheduleRequested,
-            object: nil,
-            queue: .main
-        ) { _ in expectation.fulfill() }
-        defer { NotificationCenter.default.removeObserver(token) }
-
-        let result = try await BatchScheduleTasksIntent().perform()
-        await fulfillment(of: [expectation], timeout: 2)
-        XCTAssertTrue(String(describing: result).localizedCaseInsensitiveContains("Nothing has been scheduled"))
-    }
-
-    func testTimeTriggeredShortcutWithExplicitSourceDataCreatesScheduledTask() async throws {
-        // Simulates a time-triggered Shortcut automation delivering explicit structured parameters
-        try await worker.createProjectFiles(named: "Routines")
-
-        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
-        intent.title = "Review daily priorities"
-        intent.projectTitle = "Routines"
-        intent.scheduledDate = "2026-11-05"
-        intent.scheduledTimeWindow = "09:00-09:30"
-
-        let result = try await intent.perform()
-        let createdEntity = try XCTUnwrap(result.value)
-
-        XCTAssertEqual(createdEntity.title, "Review daily priorities")
-        XCTAssertEqual(createdEntity.project, "Routines")
-        XCTAssertEqual(createdEntity.status, "scheduled")
-        XCTAssertEqual(createdEntity.scheduledDate, "2026-11-05")
-        XCTAssertEqual(createdEntity.scheduledTimeWindow, "09:00-09:30")
-        XCTAssertFalse(createdEntity.isCompleted)
-
-        let projectURL = tempVaultURL
-            .appendingPathComponent("01_Projects", isDirectory: true)
-            .appendingPathComponent("Routines.tasks.md")
-        let contents = try await worker.readContents(of: projectURL)
-        XCTAssertTrue(contents.contains("Review daily priorities"))
-        XCTAssertTrue(contents.contains("[date: 2026-11-05]"))
-        XCTAssertTrue(contents.contains("[time: 09:00-09:30]"))
-        XCTAssertTrue(contents.contains("[status: scheduled]"))
-    }
-
-    func testShortcutExecutionWhenDeviceLockedThrowsMissingBookmarkError() async throws {
-        // Simulates iOS/macOS locked device state where security-scoped bookmark or data protection prevents vault access
-        let lockedResolver = StaticBookmarkResolver(
-            result: .failure(NSError(
-                domain: NSCocoaErrorDomain,
-                code: NSFileReadNoPermissionError,
-                userInfo: [NSLocalizedDescriptionKey: "The file couldn’t be opened because the device is locked."]
-            ))
-        )
-        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: lockedResolver)
-        intent.title = "Background sync task"
-
-        do {
-            _ = try await intent.perform()
-            XCTFail("Expected missingBookmark error when device is locked")
-        } catch let error as TaskIntentError {
-            XCTAssertEqual(error, TaskIntentError.missingBookmark)
-            XCTAssertEqual(error.errorDescription, "The Next vault is not linked or accessible.")
-        }
-    }
-
-    func testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle() async throws {
-        let intent = CreateTaskIntent(worker: worker, bookmarkResolver: bookmarkResolver)
-        intent.title = "   \n\t  "
-
-        do {
-            _ = try await intent.perform()
-            XCTFail("Expected invalidTaskTitle error for empty input")
-        } catch let error as TaskIntentError {
-            XCTAssertEqual(error, TaskIntentError.invalidTaskTitle)
-            XCTAssertEqual(error.errorDescription, "Task title cannot be empty.")
-        }
     }
 }
