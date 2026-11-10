@@ -1,0 +1,13 @@
+{
+  "id": "e7ea32f8-1043-4ae6-8bdc-c3ea9489a6d4",
+  "task": "NX-022",
+  "action": "start",
+  "actor": "HarshaMatta:native-nx022-sync",
+  "branch": "codex/nx-022-native-sync",
+  "next_action": "Build NextSync models, SQLite sync state, outbox draining and cursor feed ingestion",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:48:32.614247Z",
+  "revision": 183
+}

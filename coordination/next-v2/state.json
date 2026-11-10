@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 182,
+  "revision": 183,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -184,7 +184,8 @@
     "8b1dccca-37e5-4722-a1a7-acf734b8c495",
     "e2a499ff-bb34-4f38-ad0d-eeca57373285",
     "a22cb228-13fa-4639-8ad1-d039fe162a05",
-    "adc1a50c-334d-4f57-b40e-6e4f42133afd"
+    "adc1a50c-334d-4f57-b40e-6e4f42133afd",
+    "e7ea32f8-1043-4ae6-8bdc-c3ea9489a6d4"
   ],
   "tasks": {
     "NX-000": {
@@ -419,14 +420,14 @@
       "reviewer": "HarshaMatta:coordinator-sol-nx021-integration"
     },
     "NX-022": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:native-nx022-sync",
-      "lease_until": "2026-11-10T09:48:22.027093Z",
+      "lease_until": "2026-11-10T09:48:32.614247Z",
       "branch": "codex/nx-022-native-sync",
-      "next_action": "Implement native outbox sync client, cursor persistence, and 410 snapshot recovery",
+      "next_action": "Build NextSync models, SQLite sync state, outbox draining and cursor feed ingestion",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-10T05:48:22.027093Z",
+      "updated_at": "2026-11-10T05:48:32.614247Z",
       "reviewer": null
     },
     "NX-023": {
