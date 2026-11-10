@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 223,
+  "revision": 224,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -225,7 +225,8 @@
     "7029e827-0524-4a88-8788-d99895c8b631",
     "8c2a0b6b-fa81-4912-965e-d45792efa625",
     "01d14ac5-74ec-4f3d-9eee-c5b5a298b081",
-    "d62e6d52-dd5d-46ef-aa2d-a6d17e946b3f"
+    "d62e6d52-dd5d-46ef-aa2d-a6d17e946b3f",
+    "b78832ee-ccf8-4f4f-bef0-549e40353faa"
   ],
   "tasks": {
     "NX-000": {
@@ -525,14 +526,14 @@
       "reviewer": "HarshaMatta:reviewer-nx025"
     },
     "NX-026": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:native-nx026-removal",
+      "lease_until": "2026-11-11T00:00:08.931870Z",
+      "branch": "codex/nx-026-vault-removal",
+      "next_action": "Remove Markdown runtime dependencies and switch normal route to SQLite repository",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-10T20:00:08.931870Z",
       "reviewer": null
     },
     "NX-030": {
