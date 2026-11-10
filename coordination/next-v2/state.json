@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 200,
+  "revision": 201,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -202,7 +202,8 @@
     "ccf46ae7-87f0-4cf8-9d98-498e419c1acc",
     "d6593e47-c90b-4926-9b21-ead58ea689d8",
     "6d250a0f-3141-4b95-b0f2-e2949ceb002a",
-    "34a5b734-7f43-40ba-9abc-900dab62ecf6"
+    "34a5b734-7f43-40ba-9abc-900dab62ecf6",
+    "86c33b25-5fe6-4732-b79a-1e77f732d7d9"
   ],
   "tasks": {
     "NX-000": {
@@ -474,14 +475,16 @@
       "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-024": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:native-nx024-schedule",
-      "lease_until": "2026-11-10T10:08:57.514922Z",
+      "lease_until": null,
       "branch": "codex/nx-024-native-schedule",
-      "next_action": "Implement RecurrenceRuleEngine, multi-session task scheduling, and adapted constraint solver",
+      "next_action": "Independent reviewer verify multi-session scheduling, deadline decoupling, recurrence engine and constraint solver",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-10T06:08:57.514922Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/65"
+      ],
+      "updated_at": "2026-11-10T06:25:48.873829Z",
       "reviewer": null
     },
     "NX-025": {
