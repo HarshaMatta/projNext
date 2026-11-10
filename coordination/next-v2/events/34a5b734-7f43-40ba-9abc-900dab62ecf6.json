@@ -1,0 +1,13 @@
+{
+  "id": "34a5b734-7f43-40ba-9abc-900dab62ecf6",
+  "task": "NX-040",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx040-scheduling",
+  "branch": "gemini/nx-040-run-scheduling",
+  "next_action": "Implement schedule policy, configure endpoint, DST tests, verify in disposable postgres and PR",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T06:09:36.628462Z",
+  "revision": 200
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 199,
+  "revision": 200,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -201,7 +201,8 @@
     "6badb0e7-847b-4467-9cf0-ec55cca3fd0c",
     "ccf46ae7-87f0-4cf8-9d98-498e419c1acc",
     "d6593e47-c90b-4926-9b21-ead58ea689d8",
-    "6d250a0f-3141-4b95-b0f2-e2949ceb002a"
+    "6d250a0f-3141-4b95-b0f2-e2949ceb002a",
+    "34a5b734-7f43-40ba-9abc-900dab62ecf6"
   ],
   "tasks": {
     "NX-000": {
@@ -569,14 +570,14 @@
       "reviewer": null
     },
     "NX-040": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx040-scheduling",
+      "lease_until": "2026-11-10T10:09:36.628462Z",
+      "branch": "gemini/nx-040-run-scheduling",
+      "next_action": "Implement schedule policy, configure endpoint, DST tests, verify in disposable postgres and PR",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-10T06:09:36.628462Z",
       "reviewer": null
     },
     "NX-041": {
