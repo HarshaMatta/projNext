@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 204,
+  "revision": 205,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -206,7 +206,8 @@
     "86c33b25-5fe6-4732-b79a-1e77f732d7d9",
     "11aee0d8-eeef-4984-b3c0-9e82f95160c9",
     "9f2c0f53-b938-4319-91ef-897455054a3f",
-    "281c3336-4e58-4d06-9398-02eafe398168"
+    "281c3336-4e58-4d06-9398-02eafe398168",
+    "1def06e2-0a2d-4157-ab17-01ed49f95826"
   ],
   "tasks": {
     "NX-000": {
@@ -591,14 +592,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:reviewer-accept"
     },
     "NX-041": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx041-chatgpt",
+      "lease_until": "2026-11-10T10:34:24.745589Z",
+      "branch": "gemini/nx-041-042-automation",
+      "next_action": "Publish NX-041 validation evidence and test suite",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-10T06:34:24.745589Z",
       "reviewer": null
     },
     "NX-042": {
