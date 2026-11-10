@@ -1,0 +1,44 @@
+#if DEBUG
+import Foundation
+import NextDomain
+import NextStorage
+
+/// Explicit opt-in boundary fault for synthetic UI verification. This is not a physical
+/// SQLite disk-failure experiment and never acknowledges or unlocks the failed operation.
+actor SyntheticFailureRepository: TaskUIActionRepository, LegacyImportRepository {
+    private let base: SQLiteRepository
+    private var shouldFail = true
+    init(base: SQLiteRepository) { self.base = base }
+    private func interceptWrite() async throws {
+        guard shouldFail else { return }; shouldFail = false
+        let snapshot = try await base.snapshot()
+        let id = try DomainID("ui:task:completion")
+        guard let entity = snapshot.entity(id), case let .task(record) = entity.confirmed else { throw RepositoryError.missingReference }
+        var json = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(record))
+        json["revision"] = .integer(record.metadata.revision + 1); json["title"] = .string("Concurrent synthetic update")
+        let changed = try JSONDecoder().decode(TaskRecord.self, from: JSONEncoder().encode(json))
+        try await base.cacheConfirmed([.task(changed)])
+        throw CocoaError(.fileWriteOutOfSpace, userInfo: [NSLocalizedDescriptionKey: "Synthetic one-shot repository boundary failure"])
+    }
+    func snapshot() async throws -> RepositorySnapshot { try await base.snapshot() }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        try await interceptWrite(); return try await base.stage(request, entryId: entryId, createdAt: createdAt)
+    }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) async throws -> OutboxItem {
+        try await interceptWrite(); return try await base.stage(request, entryId: entryId, createdAt: createdAt, guarding: guardValue)
+    }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+    func preview(_ action: TaskUIAction) async throws -> TaskUIActionPreview { try await base.preview(action) }
+    func commit(_ preview: TaskUIActionPreview, operationId: LocalTaskOperationID) async throws -> TaskUIActionJournal {
+        try await interceptWrite(); return try await base.commit(preview, operationId: operationId)
+    }
+    func inspect(_ operationId: LocalTaskOperationID?) async throws -> [TaskUIActionJournal] { try await base.inspect(operationId) }
+    func cancel(_ operationId: LocalTaskOperationID) async throws -> TaskUIActionJournal { try await base.cancel(operationId) }
+    func prepareImport(_ bundle: LegacyImportBundle) async throws -> LegacyImportJournal { try await base.prepareImport(bundle) }
+    func inspectImport(_ sessionId: DomainID?) async throws -> [LegacyImportJournal] { try await base.inspectImport(sessionId) }
+    func applyNextImportBatch(_ sessionId: DomainID, approvedPreviewSha256: String, observedManifestSha256: String?) async throws -> LegacyImportJournal { try await base.applyNextImportBatch(sessionId, approvedPreviewSha256: approvedPreviewSha256, observedManifestSha256: observedManifestSha256) }
+    func resumeImport(_ sessionId: DomainID, approvedPreviewSha256: String) async throws -> LegacyImportJournal { try await base.resumeImport(sessionId, approvedPreviewSha256: approvedPreviewSha256) }
+    func rollbackImport(_ sessionId: DomainID) async throws -> LegacyImportJournal { try await base.rollbackImport(sessionId) }
+}
+#endif

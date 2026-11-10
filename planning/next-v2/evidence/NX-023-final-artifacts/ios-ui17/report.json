@@ -1,0 +1,180 @@
+{
+  "started": "2026-11-08T22:09:00.675634+00:00",
+  "selected_checks": [
+    "ios-ui"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "D4EA2626-1895-4EF5-8432-F147F079A75C"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.879,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "D4EA2626-1895-4EF5-8432-F147F079A75C",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 45.375,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=D4EA2626-1895-4EF5-8432-F147F079A75C",
+        "-derivedDataPath",
+        "/Users/harsha/Library/Caches/NextV2/NX023/ios",
+        "-resultBundlePath",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextRepositoryUITests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1434.217,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.log",
+      "name": "ios-ui",
+      "passed": true,
+      "xcresult": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.xcresult",
+      "passed_tests": 17,
+      "attachments_export": {
+        "command": [
+          "xcrun",
+          "xcresulttool",
+          "export",
+          "attachments",
+          "--path",
+          "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.xcresult",
+          "--output-path",
+          "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots"
+        ],
+        "exit_code": 0,
+        "timed_out": false,
+        "duration_seconds": 1.601,
+        "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-attachments.log",
+        "name": "ios-ui-attachments",
+        "passed": true
+      },
+      "screenshots": [
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/C52E7FFA-7CA5-4A19-9395-1595CBF5B5A3.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/AF16B06A-A89B-4CAD-BE6C-7B62B196DAE6.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/8A4C8385-A90C-4B85-8A79-9654FCDEA06B.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/0D8A307C-1A65-42F2-8268-CEB0AE423661.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/40223981-6F65-4C43-82A4-2C2FEB016ACA.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/0F68AF78-13C8-408C-B88D-E515DF5AD9AC.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/64E8EF8E-9467-4E65-8F0A-4DD1B8909A87.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/17E49AA1-DA38-476D-9B2B-D22FF4B7E096.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/8B859E1A-38B7-438E-ACDD-EF7B9CC2CB90.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/3C7EE686-F3B7-48E3-AB80-D6FB023292F8.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/FE888553-94F3-4090-A6C0-8D40BF12BD99.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/645C0E0C-E9AA-4EF6-9416-BF7826084866.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/D9583639-F781-4566-9C62-A54D83945005.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/051683BA-DB1F-4490-B922-E5EE50591F7F.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/3AF24DC7-FC33-4BAE-B3D5-C4FBDFC5FF8F.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/F379D562-B35B-4E12-BFBD-C740EFA6D940.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/AE2B32A4-F611-4080-816F-2A6995368FE6.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/278D97C6-0198-434B-8011-FD11F5787981.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/977D6042-C4F8-4621-B5FF-AABF604DF374.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/0E12FEB0-7CF5-4D7F-B24F-973D633B766D.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/C194D698-23BF-4390-A896-8A0503321E48.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/620ABF61-8727-40FE-BEFB-CC43D95C7D83.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/8A1AF2EC-51F2-4370-8E59-3A2ABFE7CD30.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/965523BA-BDBC-4E9D-9A28-B85A50251AD2.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/5CC167A9-39A6-4630-B279-D5B7C2A45BC3.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/60F08C8A-E46D-48F1-ABD9-AC26608BB1AB.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/10B66F98-4664-4159-A8E0-D404F6F464E8.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/0F753A83-F149-41E4-8DCD-ABDD8CA64205.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/E769042B-9537-4588-8043-2B3F554E6D44.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/90B111BD-47FC-4445-9408-8750758462FA.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/1C3FB3BB-E716-4C91-8A75-CBD5E9306046.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/47FAF25F-7492-4183-A885-9ECD05092285.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/BE18CF40-753B-4DA1-90AF-B4195810B3B5.png",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui-screenshots/36C95C94-212D-459C-B7B6-14EB485E3432.png"
+      ]
+    }
+  ],
+  "ios_content_size_requested": null,
+  "macos_exclude_owned_window_tests": false,
+  "macos_interactive_focus": false,
+  "ui_tests": [],
+  "macos_tests": [],
+  "macos_derived_data": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/build/macos",
+  "ios_derived_data": "/Users/harsha/Library/Caches/NextV2/NX023/ios",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/build/storage",
+  "source_sha": "15431654dd6467b3c4886fe3151d15f456d16378",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "D4EA2626-1895-4EF5-8432-F147F079A75C",
+    "name": "Next-NX020-c9a00228-c17e-4ec5-b4c2-d2299fd08213",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "exit_code": 0,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "D4EA2626-1895-4EF5-8432-F147F079A75C"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.642,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "D4EA2626-1895-4EF5-8432-F147F079A75C"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.248,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-08T22:33:49.139420+00:00"
+}

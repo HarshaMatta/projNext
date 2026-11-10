@@ -1,0 +1,20 @@
+{
+  "app_active" : false,
+  "app_url" : "\/tmp\/next-nx023-macos-derived\/Build\/Products\/Debug\/Next.app",
+  "expires_at" : "2026-11-08T15:50:37Z",
+  "first_responder" : "KeyViewProxy",
+  "frame" : {
+    "height" : 902,
+    "width" : 1100,
+    "x" : 50,
+    "y" : 30
+  },
+  "is_key_window" : false,
+  "pid" : 69708,
+  "run_uuid" : "86F2C36C-950D-451C-9FF5-9DA999AC81B1",
+  "source_sha" : "5cba2768410adc687b37bd3b50549f32b44728dc",
+  "status" : "closed",
+  "updated_at" : "2026-11-08T15:50:37Z",
+  "window_number" : 93246,
+  "window_title" : "NX023-Owned-86F2C36C-950D-451C-9FF5-9DA999AC81B1"
+}

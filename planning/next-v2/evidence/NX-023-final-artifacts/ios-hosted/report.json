@@ -1,0 +1,126 @@
+{
+  "started": "2026-11-08T22:05:02.983646+00:00",
+  "selected_checks": [
+    "ios-hosted"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "boot",
+        "5E4F190E-2DB6-4D79-9D96-6DB5000CBD31"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 1.948,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/simulator-boot.log",
+      "name": "simulator-boot",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "bootstatus",
+        "5E4F190E-2DB6-4D79-9D96-6DB5000CBD31",
+        "-b"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 50.759,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/simulator-bootstatus.log",
+      "name": "simulator-bootstatus",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "NextRepository",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=iOS Simulator,id=5E4F190E-2DB6-4D79-9D96-6DB5000CBD31",
+        "-derivedDataPath",
+        "/Users/harsha/Library/Caches/NextV2/NX023/ios",
+        "-resultBundlePath",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/ios-hosted.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-only-testing:NextRepositoryTests",
+        "CODE_SIGNING_ALLOWED=NO",
+        "test"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 125.269,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/ios-hosted.log",
+      "name": "ios-hosted",
+      "passed": true,
+      "xcresult": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/ios-hosted.xcresult",
+      "passed_tests": 39
+    }
+  ],
+  "ios_content_size_requested": null,
+  "macos_exclude_owned_window_tests": false,
+  "macos_interactive_focus": false,
+  "ui_tests": [],
+  "macos_tests": [],
+  "macos_derived_data": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/build/macos",
+  "ios_derived_data": "/Users/harsha/Library/Caches/NextV2/NX023/ios",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/build/storage",
+  "source_sha": "3ca859500f791e72bc670bb1a74a8464ce3c5415",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "runtime": {
+    "name": "iOS 26.5",
+    "version": "26.5",
+    "buildversion": "23F77",
+    "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+  },
+  "device": {
+    "udid": "5E4F190E-2DB6-4D79-9D96-6DB5000CBD31",
+    "name": "Next-NX020-c4d7b467-c64a-4d99-b954-096a670084f5",
+    "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+    "disposable": true
+  },
+  "exit_code": 0,
+  "cleanup": [
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "shutdown",
+        "5E4F190E-2DB6-4D79-9D96-6DB5000CBD31"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 3.597,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/simulator-shutdown.log",
+      "name": "simulator-shutdown",
+      "passed": true
+    },
+    {
+      "command": [
+        "xcrun",
+        "simctl",
+        "delete",
+        "5E4F190E-2DB6-4D79-9D96-6DB5000CBD31"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "duration_seconds": 0.25,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2204-ios-hosted-3ca8595/artifacts/simulator-delete.log",
+      "name": "simulator-delete",
+      "passed": true
+    }
+  ],
+  "completed": "2026-11-08T22:08:06.416407+00:00"
+}

@@ -1,0 +1,54 @@
+{
+  "started": "2026-11-08T22:35:01.306657+00:00",
+  "selected_checks": [
+    "macos-full"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/Users/harsha/.codex/worktrees/next-v2-native/projNext/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS",
+        "-derivedDataPath",
+        "/Users/harsha/Library/Caches/NextV2/NX023/macos-73c4dbb",
+        "-resultBundlePath",
+        "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2235-mac-full-single-0b5120b/artifacts/macos-full.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-parallel-testing-enabled",
+        "NO",
+        "NEXT_V2_MAC_INTERACTIVE_FOCUS=1",
+        "NEXT_V2_MAC_TEST_SOURCE_SHA=0b5120bbeb18084d1cfba2aa350dafbd79e5973a",
+        "test"
+      ],
+      "exit_code": -15,
+      "timed_out": false,
+      "duration_seconds": 443.607,
+      "log": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2235-mac-full-single-0b5120b/artifacts/macos-full.log",
+      "name": "macos-full",
+      "xcresult": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2235-mac-full-single-0b5120b/artifacts/macos-full.xcresult",
+      "verification_error": "xcresult summary unavailable; inspect raw command output",
+      "passed": false
+    }
+  ],
+  "ios_content_size_requested": null,
+  "macos_exclude_owned_window_tests": false,
+  "macos_interactive_focus": true,
+  "ui_tests": [],
+  "macos_tests": [],
+  "macos_derived_data": "/Users/harsha/Library/Caches/NextV2/NX023/macos-73c4dbb",
+  "ios_derived_data": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2235-mac-full-single-0b5120b/build/ios",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/Users/harsha/Library/Logs/NextV2/NX023/20261108T2235-mac-full-single-0b5120b/build/storage",
+  "source_sha": "0b5120bbeb18084d1cfba2aa350dafbd79e5973a",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "exit_code": 1,
+  "completed": "2026-11-08T22:42:25.753905+00:00"
+}

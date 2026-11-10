@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-11-08T22:33:41.014394+00:00",
+  "target_pid": 74445,
+  "parent_pid": 66837,
+  "command": "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/Resources/bin/simctl diagnose -l -b --timeout=600 --log-option=--last --log-option=23m --output=/Users/harsha/Library/Logs/NextV2/NX023/20261108T2209-ios-ui17-1543165/artifacts/ios-ui.xcresult/Staging/1_Test/Diagnostics/simctl_diagnostics --no-archive --udid=D4EA2626-1895-4EF5-8432-F147F079A75C",
+  "signal": "SIGTERM",
+  "reason": "Coordinator approved diagnostic-only truncation after actual17/17 UI tests passed; preserve eventual genuine xcodebuild and runner exits. No test/app/xcodebuild killed.",
+  "status_override": false
+}

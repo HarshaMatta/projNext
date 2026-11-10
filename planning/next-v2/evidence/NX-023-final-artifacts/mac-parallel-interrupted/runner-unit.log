@@ -1,0 +1,7 @@
+test_failure_retains_output_and_cannot_be_hidden_by_other_successes (tools.tests.test_native_checks.NativeRunnerResults.test_failure_retains_output_and_cannot_be_hidden_by_other_successes) ... ok
+test_hanging_check_is_bounded_and_retains_partial_output (tools.tests.test_native_checks.NativeRunnerResults.test_hanging_check_is_bounded_and_retains_partial_output) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 1.055s
+
+OK

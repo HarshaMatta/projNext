@@ -499,5 +499,280 @@
       "title"
     ],
     "additionalProperties": false
+  },
+  "DeleteTask": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "delete_task"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
+  },
+  "SubmitProposalData": {
+    "type": "object",
+    "properties": {
+      "planId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "sourceReferenceIds": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Id"
+        },
+        "uniqueItems": true
+      },
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "proposalId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "expectedRevision": {
+        "const": 0
+      },
+      "expectedPlanRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "planId",
+      "sourceReferenceIds",
+      "mutationId",
+      "proposalId",
+      "expectedRevision",
+      "expectedPlanRevision"
+    ],
+    "additionalProperties": false,
+    "description": "Connector must have current read+submit_proposals rights for every affected project; submitting never applies effects."
+  },
+  "AddSourceReference": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "add_source_reference"
+      },
+      "expectedRevision": {
+        "const": 0
+      },
+      "data": {
+        "$ref": "#/components/schemas/SourceData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "SourceData": {
+    "type": "object",
+    "properties": {
+      "entityType": {
+        "type": "string",
+        "enum": [
+          "task",
+          "project",
+          "work_session"
+        ]
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "provider": {
+        "type": "string",
+        "minLength": 1
+      },
+      "sourceAccountId": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sourceContainerId": {
+        "$ref": "#/components/schemas/ExternalId"
+      },
+      "sourceItemId": {
+        "$ref": "#/components/schemas/ExternalId"
+      },
+      "url": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "uri"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "observedAt": {
+        "$ref": "#/components/schemas/Instant"
+      }
+    },
+    "required": [
+      "entityType",
+      "entityId",
+      "provider",
+      "sourceAccountId",
+      "sourceContainerId",
+      "sourceItemId",
+      "url",
+      "observedAt"
+    ],
+    "additionalProperties": false
+  },
+  "ExternalId": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 2048,
+    "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+    "description": "Provider-opaque identifier compared exactly, without trimming or Next-domain ID normalization. URL-shaped values are representable; this does not assert selected-provider CIMD support."
+  },
+  "StartRunData": {
+    "type": "object",
+    "properties": {
+      "connectionId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "occurrenceKey": {
+        "type": "string",
+        "minLength": 1
+      },
+      "scheduledFor": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Instant"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "runId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "expectedRevision": {
+        "const": 0
+      }
+    },
+    "required": [
+      "connectionId",
+      "occurrenceKey",
+      "scheduledFor",
+      "mutationId",
+      "runId",
+      "expectedRevision"
+    ],
+    "additionalProperties": false,
+    "description": "Idempotent uniqueness by connection+occurrenceKey; provider invocation and run identity are server-bound, not a caller actorKind field."
+  },
+  "RunOutcomeData": {
+    "type": "object",
+    "properties": {
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "awaiting_approval",
+          "succeeded",
+          "partial",
+          "failed",
+          "missed",
+          "cancelled"
+        ]
+      },
+      "effectPlanId": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Id"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "receiptIds": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Id"
+        },
+        "uniqueItems": true
+      },
+      "errorCode": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "sourceHealth": {
+        "type": "string",
+        "enum": [
+          "healthy",
+          "degraded",
+          "unavailable",
+          "unknown"
+        ]
+      },
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "required": [
+      "expectedRevision",
+      "status",
+      "effectPlanId",
+      "receiptIds",
+      "errorCode",
+      "sourceHealth",
+      "mutationId"
+    ],
+    "additionalProperties": false,
+    "description": "Connector can report only its currently authorized bound run. Server derives counts from receipts/proposals; callers cannot assert arbitrary applied counts."
   }
 }

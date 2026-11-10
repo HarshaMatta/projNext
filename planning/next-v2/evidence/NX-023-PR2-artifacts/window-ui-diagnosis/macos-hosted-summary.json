@@ -1,0 +1,70 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "arm64",
+        "deviceId": "00006000-001428943606801E",
+        "deviceName": "My Mac",
+        "modelName": "MacBook Pro",
+        "osBuildNumber": "26A434",
+        "osVersion": "27.0.1",
+        "platform": "macOS"
+      },
+      "expectedFailures": 0,
+      "failedTests": 4,
+      "passedTests": 0,
+      "skippedTests": 0,
+      "testPlanConfiguration": {
+        "configurationId": "1",
+        "configurationName": "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription": "Next \u00b7 Built with macOS 27.0.1",
+  "expectedFailures": 0,
+  "failedTests": 4,
+  "finishTime": 1794096534.197,
+  "passedTests": 0,
+  "result": "Failed",
+  "runtimeWarnings": [],
+  "skippedTests": 0,
+  "startTime": 1794096340.8,
+  "statistics": [],
+  "testFailures": [
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Task list mounted at usable size \u00b7 windows: (450.0, 340.0, 900.0, 450.0) firstResponder=Optional(<SwiftUI.AppKitWindow: 0x107092f20>) sheet=nil; (0.0, 0.0, 32.0, 0.0) firstResponder=Optional(<NSStatusBarWindow: 0x784b1eea80>) sheet=nil; (50.0, 30.0, 1100.0, 902.0) firstResponder=Optional(<SwiftUI.KeyViewProxy: 0x784bc18600>) sheet=nil",
+      "targetName": "NextTests",
+      "testIdentifier": 1,
+      "testIdentifierString": "RepositoryTaskWindowTests/testActualWindowArrowReturnEscapeCompletionAndFocus()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextTests/RepositoryTaskWindowTests/testActualWindowArrowReturnEscapeCompletionAndFocus",
+      "testName": "testActualWindowArrowReturnEscapeCompletionAndFocus()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Task list mounted at usable size \u00b7 windows: (450.0, 340.0, 900.0, 450.0) firstResponder=Optional(<SwiftUI.AppKitWindow: 0x107092f20>) sheet=nil; (0.0, 0.0, 32.0, 0.0) firstResponder=Optional(<NSStatusBarWindow: 0x784b1eea80>) sheet=nil; (50.0, 30.0, 1100.0, 902.0) firstResponder=Optional(<SwiftUI.KeyViewProxy: 0x784bc18600>) sheet=nil; (0.0, 0.0, 500.0, 500.0) firstResponder=Optional(<TUINSWindow: 0x784c946d00>) sheet=nil; (809.0, 494.0, 312.0, 237.0) firstResponder=Optional(<SPRoundedWindow: 0x784c986a80>) sheet=nil; (50.0, 30.0, 1100.0, 902.0) firstResponder=Optional(<SwiftUI.KeyViewProxy: 0x784b771e00>) sheet=nil",
+      "targetName": "NextTests",
+      "testIdentifier": 2,
+      "testIdentifierString": "RepositoryTaskWindowTests/testActualWindowQuickCaptureShortcutAndReturnSave()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextTests/RepositoryTaskWindowTests/testActualWindowQuickCaptureShortcutAndReturnSave",
+      "testName": "testActualWindowQuickCaptureShortcutAndReturnSave()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Task list mounted at usable size \u00b7 windows: (450.0, 340.0, 900.0, 450.0) firstResponder=Optional(<SwiftUI.AppKitWindow: 0x107092f20>) sheet=nil; (0.0, 0.0, 32.0, 0.0) firstResponder=Optional(<NSStatusBarWindow: 0x784b1eea80>) sheet=nil; (0.0, 0.0, 500.0, 500.0) firstResponder=Optional(<TUINSWindow: 0x784c946d00>) sheet=nil; (809.0, 494.0, 312.0, 237.0) firstResponder=Optional(<SPRoundedWindow: 0x784c986a80>) sheet=nil; (50.0, 30.0, 1100.0, 902.0) firstResponder=Optional(<SwiftUI.KeyViewProxy: 0x784b770c00>) sheet=nil",
+      "targetName": "NextTests",
+      "testIdentifier": 3,
+      "testIdentifierString": "RepositoryTaskWindowTests/testActualWindowSiblingReorderAndDeleteRequireConfirmation()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextTests/RepositoryTaskWindowTests/testActualWindowSiblingReorderAndDeleteRequireConfirmation",
+      "testName": "testActualWindowSiblingReorderAndDeleteRequireConfirmation()"
+    },
+    {
+      "failureText": "XCTAssertEqual failed: (\"XCTWaiterResult(rawValue: 2)\") is not equal to (\"XCTWaiterResult(rawValue: 1)\") - Task list mounted at usable size \u00b7 windows: (450.0, 340.0, 900.0, 450.0) firstResponder=Optional(<SwiftUI.AppKitWindow: 0x107092f20>) sheet=nil; (0.0, 0.0, 32.0, 0.0) firstResponder=Optional(<NSStatusBarWindow: 0x784b1eea80>) sheet=nil; (0.0, 0.0, 500.0, 500.0) firstResponder=Optional(<TUINSWindow: 0x784c946d00>) sheet=nil; (809.0, 494.0, 312.0, 237.0) firstResponder=Optional(<SPRoundedWindow: 0x784c986a80>) sheet=nil; (50.0, 30.0, 1100.0, 902.0) firstResponder=Optional(<SwiftUI.KeyViewProxy: 0x784b770c00>) sheet=nil; (50.0, 30.0, 1100.0, 902.0) firstResponder=Optional(<SwiftUI.KeyViewProxy: 0x784c007000>) sheet=nil",
+      "targetName": "NextTests",
+      "testIdentifier": 4,
+      "testIdentifierString": "RepositoryTaskWindowTests/testLargeTypeKeepsControlsAccessible()",
+      "testIdentifierURL": "test://com.apple.xcode/Next/NextTests/RepositoryTaskWindowTests/testLargeTypeKeepsControlsAccessible",
+      "testName": "testLargeTypeKeepsControlsAccessible()"
+    }
+  ],
+  "title": "Test - Next",
+  "topInsights": [],
+  "totalTestCount": 4
+}

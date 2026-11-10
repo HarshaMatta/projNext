@@ -18,12 +18,23 @@ enum PaperTheme {
     static let proposalAccentWidth: CGFloat = 3
     static let sidebarInsetShadowRadius: CGFloat = 6
 
+    static func isolatedLocationTheme(for route: RepositoryLaunchRoute) -> LocationTheme? {
+        #if DEBUG
+        if case .synthetic = route { return .cupertino }
+        #endif
+        return nil
+    }
+    private static var usesSyntheticAppearance: Bool {
+        isolatedLocationTheme(for: RepositoryLaunchRoute.select(arguments: ProcessInfo.processInfo.arguments,
+            environment: ProcessInfo.processInfo.environment)) != nil
+    }
     private static var activeLocationTheme: LocationTheme {
-        AppearanceController.current?.locationTheme ?? AppearanceController.resolveLocationTheme()
+        if usesSyntheticAppearance { return .cupertino }
+        return AppearanceController.current?.locationTheme ?? AppearanceController.resolveLocationTheme()
     }
 
     private static var activeColorScheme: ColorScheme {
-        switch AppearanceController.current?.mode ?? .system {
+        switch usesSyntheticAppearance ? .system : (AppearanceController.current?.mode ?? .system) {
         case .light: return .light
         case .dark: return .dark
         case .system:

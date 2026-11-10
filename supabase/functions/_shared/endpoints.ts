@@ -9,6 +9,10 @@ import { type ConsentStore } from "./consent.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { handleMcpRequest, resolveMcpAccessRequest } from "./mcp.ts";
 import { createMutationRouter, isMutationRoute } from "./mutation_endpoints.ts";
+import { createSyncRouter, isSyncRoute } from "./sync_endpoints.ts";
+import { handleListTaskSources } from "./source_endpoints.ts";
+import { handleGetProposal, handleListProposals } from "./proposal_endpoints.ts";
+import { handleGetRun, handleListRuns } from "./runs_endpoints.ts";
 
 const DOMAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 // deno-lint-ignore no-control-regex
@@ -309,8 +313,10 @@ export function createGatewayRouter(
   consentStore: ConsentStore,
 ) {
   const mutationRouter = createMutationRouter(authenticator);
+  const syncRouter = createSyncRouter(authenticator);
   return async (request: Request): Promise<Response> => {
     if (isMutationRoute(request)) return await mutationRouter(request);
+    if (isSyncRoute(request)) return await syncRouter(request);
     const url = new URL(request.url);
     const method = request.method;
     const pathname = url.pathname;
@@ -399,6 +405,52 @@ export function createGatewayRouter(
             headers,
           });
         }
+      }
+
+      const taskSourcesMatch = /^\/v2\/tasks\/([^/]+)\/sources$/.exec(pathname);
+      if (method === "GET" && taskSourcesMatch) {
+        const taskId = taskSourcesMatch[1];
+        const handler = authenticator.protect(
+          () => ({ action: "read", resourceIds: [taskId] }),
+          (req, access, tx) => handleListTaskSources(req, access, tx, taskId),
+        );
+        return await handler(request);
+      }
+
+      if (method === "GET" && pathname === "/v2/proposals") {
+        const handler = authenticator.protect(
+          () => ({ action: "list" }),
+          (req, access, tx) => handleListProposals(req, access, tx),
+        );
+        return await handler(request);
+      }
+
+      const proposalMatch = /^\/v2\/proposals\/([^/]+)$/.exec(pathname);
+      if (method === "GET" && proposalMatch) {
+        const proposalId = proposalMatch[1];
+        const handler = authenticator.protect(
+          () => ({ action: "list" }),
+          (req, access, tx) => handleGetProposal(req, access, tx, proposalId),
+        );
+        return await handler(request);
+      }
+
+      if (method === "GET" && pathname === "/v2/runs") {
+        const handler = authenticator.protect(
+          () => ({ action: "list" }),
+          (req, access, tx) => handleListRuns(req, access, tx),
+        );
+        return await handler(request);
+      }
+
+      const runMatch = /^\/v2\/runs\/([^/]+)$/.exec(pathname);
+      if (method === "GET" && runMatch) {
+        const runId = runMatch[1];
+        const handler = authenticator.protect(
+          () => ({ action: "list" }),
+          (req, access, tx) => handleGetRun(req, access, tx, runId),
+        );
+        return await handler(request);
       }
 
       return errorResponse("not_found", "Route not found", 404);

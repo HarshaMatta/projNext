@@ -117,9 +117,10 @@ def main():
             ],
         }
         if args.mutations:
-            commands["mutation_check"] = [deno, "check", "--frozen", "tests/mutation_json_test.ts", "tests/postgres_mutations_test.ts"]
+            commands["mutation_check"] = [deno, "check", "--frozen", "tests/mutation_json_test.ts", "tests/postgres_mutations_test.ts", "tests/postgres_sync_test.ts"]
             commands["mutation_unit"] = [deno, "test", "--frozen", "--allow-read=_shared/mutation_contract.json,../../planning/next-v2/contracts/openapi.draft.json", "tests/mutation_json_test.ts"]
             commands["mutation_postgres"] = [*commands["postgres"][:-1], "tests/postgres_mutations_test.ts"]
+            commands["sync_postgres"] = [*commands["postgres"][:-1], "tests/postgres_sync_test.ts"]
         report["logs"] = {}
         for name, command in commands.items():
             log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
