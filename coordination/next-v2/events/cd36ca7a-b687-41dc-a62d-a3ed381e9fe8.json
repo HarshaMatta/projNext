@@ -1,0 +1,15 @@
+{
+  "id": "cd36ca7a-b687-41dc-a62d-a3ed381e9fe8",
+  "task": "NX-050",
+  "action": "review",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx050-integrity-matrix",
+  "branch": "gemini/nx-050-integrity-matrix",
+  "next_action": "Coordinator review and accept PR #70 for NX-050",
+  "note": "Exercised two-client/two-assistant races, idempotency deduplication across concurrent requests, fault injection (write rollback, stale cursor 410, revoked token 403, malformed args 400), and zero cross-account leakage.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/70"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T17:48:36.012737Z",
+  "revision": 218
+}
