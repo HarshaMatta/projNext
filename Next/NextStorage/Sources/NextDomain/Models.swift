@@ -133,6 +133,37 @@ public struct TaskContent: Equatable, Sendable, Codable {
     public let tags: [String], links: [String]
     public let recurrence: RecurrenceMembership?
     package static let keys: Set<String> = ["title", "descriptionMarkdown", "sortKey", "projectId", "parentId", "status", "completedAt", "due", "priority", "estimateSeconds", "spentSeconds", "tags", "links", "recurrence"]
+    public init(
+        title: String,
+        descriptionMarkdown: String = "",
+        sortKey: String = "ui1:0001",
+        projectId: DomainID? = nil,
+        parentId: DomainID? = nil,
+        status: TaskStatus = .open,
+        completedAt: Instant? = nil,
+        due: DueValue? = nil,
+        priority: Priority? = nil,
+        estimateSeconds: Int64? = nil,
+        spentSeconds: Int64? = nil,
+        tags: [String] = [],
+        links: [String] = [],
+        recurrence: RecurrenceMembership? = nil
+    ) {
+        self.title = title
+        self.descriptionMarkdown = descriptionMarkdown
+        self.sortKey = sortKey
+        self.projectId = projectId
+        self.parentId = parentId
+        self.status = status
+        self.completedAt = completedAt
+        self.due = due
+        self.priority = priority
+        self.estimateSeconds = estimateSeconds
+        self.spentSeconds = spentSeconds
+        self.tags = tags
+        self.links = links
+        self.recurrence = recurrence
+    }
     package init(json: JSONObject) throws {
         try json.keysExactly(Self.keys)
         title = try nonblank(json.text("title")); descriptionMarkdown = try json.text("descriptionMarkdown"); sortKey = try json.text("sortKey")
@@ -176,6 +207,10 @@ public struct SessionContent: Equatable, Sendable, Codable {
     public let taskId: DomainID
     public let timing: SessionTiming
     package static let keys: Set<String> = ["taskId", "timing"]
+    public init(taskId: DomainID, timing: SessionTiming) {
+        self.taskId = taskId
+        self.timing = timing
+    }
     package init(json: JSONObject) throws { try json.keysExactly(Self.keys); taskId = try json.id("taskId"); timing = try SessionTiming(json: json.required("timing").object) }
     package var json: JSONObject { ["taskId": .string(taskId.rawValue), "timing": .object(timing.json)] }
     public init(from decoder: any Decoder) throws { try self.init(json: JSONValue(from: decoder).object) }

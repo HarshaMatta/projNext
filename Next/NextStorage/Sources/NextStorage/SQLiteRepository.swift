@@ -223,6 +223,62 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
         }
     }
 
+    public func createSession(taskId: DomainID, timing: SessionTiming, sessionId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let item = try state.createSession(taskId: taskId, timing: timing, sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+            try Self.save(state, db: db)
+            return item
+        }
+    }
+
+    public func updateSession(sessionId: DomainID, timing: SessionTiming, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let item = try state.updateSession(sessionId: sessionId, timing: timing, entryId: entryId, createdAt: createdAt)
+            try Self.save(state, db: db)
+            return item
+        }
+    }
+
+    public func deleteSession(sessionId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let item = try state.deleteSession(sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+            try Self.save(state, db: db)
+            return item
+        }
+    }
+
+    public func completeRecurringTask(
+        taskId: DomainID,
+        completedAt: Instant,
+        nextTaskId: DomainID,
+        ruleParameters: RecurrenceRuleParameters?,
+        completeEntryId: DomainID,
+        createEntryId: DomainID,
+        createdAt: Instant
+    ) throws -> RecurrenceNextResult {
+        let binding = binding
+        return try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let result = try state.completeRecurringTask(
+                taskId: taskId,
+                completedAt: completedAt,
+                nextTaskId: nextTaskId,
+                ruleParameters: ruleParameters,
+                completeEntryId: completeEntryId,
+                createEntryId: createEntryId,
+                createdAt: createdAt
+            )
+            try Self.save(state, db: db)
+            return result
+        }
+    }
+
     public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in

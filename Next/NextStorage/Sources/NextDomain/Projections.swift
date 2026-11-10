@@ -42,6 +42,7 @@ extension RepositorySnapshot {
     public var taskProjections: [TaskProjection] {
         visibleEntities.compactMap { entity in
             guard !entity.isDeleted, case let .task(content) = entity.visibleContent else { return nil }
+            if outbox.contains(where: { $0.request.entityId == entity.id && $0.request.action == .deleteTask }) { return nil }
             return TaskProjection(id: entity.id, content: content, confirmedRevision: entity.confirmedRevision,
                                   localVersion: entity.localVersion, pendingState: pendingState(for: entity.id), localActionStatus: localActionStatus(for: entity.id), importProvenance: entity.importProvenance)
         }.sorted { lhs, rhs in
@@ -64,6 +65,7 @@ extension RepositorySnapshot {
         let sessions = visibleEntities.compactMap { entity -> SessionProjection? in
             guard !entity.isDeleted, case let .session(content) = entity.visibleContent,
                   visibleTaskIds.contains(content.taskId) else { return nil }
+            if outbox.contains(where: { $0.request.entityId == entity.id && $0.request.action == .deleteSession }) { return nil }
             return SessionProjection(id: entity.id, taskId: content.taskId, timing: content.timing,
                                      pendingState: pendingState(for: entity.id), localActionStatus: localActionStatus(for: entity.id), importProvenance: entity.importProvenance)
         }.sorted { $0.id < $1.id }
