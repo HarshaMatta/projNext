@@ -1,0 +1,13 @@
+{
+  "id": "1f02f108-9edd-4e84-af9f-bf6e390156da",
+  "task": "NX-050",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx050-integrity-matrix",
+  "branch": "gemini/nx-050-integrity-matrix",
+  "next_action": "Implement Deno integration matrix and Python acceptance suite for multi-actor races, fault injection, and cross-account isolation",
+  "note": "Claiming NX-050 to exercise data integrity and security integration matrix",
+  "evidence": [],
+  "lease_hours": 8.0,
+  "timestamp": "2026-11-10T17:38:56.936374Z",
+  "revision": 215
+}
