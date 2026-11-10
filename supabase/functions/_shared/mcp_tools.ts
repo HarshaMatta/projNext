@@ -570,6 +570,8 @@ export async function executeCreateTask(
   `;
 
   // 6. Record change event
+  const nowIso = new Date().toISOString();
+
   const taskRecord = {
     id: taskId,
     workspaceId,
@@ -589,7 +591,7 @@ export async function executeCreateTask(
       workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at
     ) VALUES (
       ${workspaceId}, ${changeId}, ${sequence}, ${taskId}, 1, 'upsert',
-      ${tx.sql.json(taskRecord)}, clock_timestamp(), clock_timestamp() + interval '2160 hours'
+      ${tx.sql.json(taskRecord)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
     )
   `;
 
@@ -760,6 +762,8 @@ export async function executeUpdateTask(
   `;
 
   // 5. Change event
+  const nowIso = new Date().toISOString();
+
   const updatedRecord = {
     id: taskId,
     workspaceId,
@@ -776,7 +780,7 @@ export async function executeUpdateTask(
       workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at
     ) VALUES (
       ${workspaceId}, ${changeId}, ${sequence}, ${taskId}, ${nextRev}, 'upsert',
-      ${tx.sql.json(updatedRecord)}, clock_timestamp(), clock_timestamp() + interval '2160 hours'
+      ${tx.sql.json(updatedRecord)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
     )
   `;
 
@@ -938,14 +942,13 @@ export async function executeDeleteTask(
 
   // If owner: perform direct soft delete
   const nextRev = expectedRevision + 1;
+  const nowIso = new Date().toISOString();
   await tx.sql`
-    WITH ts AS (SELECT clock_timestamp() AS now_ts)
     UPDATE next_private.entities SET
       revision = ${nextRev},
-      updated_at = ts.now_ts,
-      deleted_at = ts.now_ts,
-      purge_after = ts.now_ts + interval '720 hours'
-    FROM ts
+      updated_at = ${nowIso}::timestamptz,
+      deleted_at = ${nowIso}::timestamptz,
+      purge_after = ${nowIso}::timestamptz + interval '720 hours'
     WHERE workspace_id = ${workspaceId} AND id = ${taskId}
   `;
 
@@ -971,7 +974,7 @@ export async function executeDeleteTask(
       workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at
     ) VALUES (
       ${workspaceId}, ${changeId}, ${sequence}, ${taskId}, ${nextRev}, 'tombstone',
-      ${tx.sql.json({ id: taskId, deletedAt: new Date().toISOString() })}, clock_timestamp(), clock_timestamp() + interval '2160 hours'
+      ${tx.sql.json({ id: taskId, deletedAt: nowIso })}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
     )
   `;
 
