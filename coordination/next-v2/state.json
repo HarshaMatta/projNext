@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 220,
+  "revision": 221,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -222,7 +222,8 @@
     "33c3bb0f-6138-4265-909d-39c5acb7fd9e",
     "cd36ca7a-b687-41dc-a62d-a3ed381e9fe8",
     "8f9e8264-aafc-4fe8-a5fc-f0bd3dbabb55",
-    "7029e827-0524-4a88-8788-d99895c8b631"
+    "7029e827-0524-4a88-8788-d99895c8b631",
+    "8c2a0b6b-fa81-4912-965e-d45792efa625"
   ],
   "tasks": {
     "NX-000": {
@@ -666,14 +667,16 @@
       "reviewer": "HarshaMatta:HarshaMatta:coordinator-integrity-audit"
     },
     "NX-051": {
-      "status": "claimed",
+      "status": "in_review",
       "owner": "HarshaMatta:HarshaMatta:gemini-nx051-incident-recovery",
-      "lease_until": "2026-11-11T01:49:28.219523Z",
+      "lease_until": null,
       "branch": "gemini/nx-051-incident-recovery",
-      "next_action": "Implement logging redaction, backup restore rehearsal harness, and operations runbook",
+      "next_action": "Coordinator review and accept PR #71 for NX-051",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-10T17:49:28.219523Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/71"
+      ],
+      "updated_at": "2026-11-10T17:54:11.009667Z",
       "reviewer": null
     },
     "NX-052": {
