@@ -1,0 +1,13 @@
+{
+  "id": "36988ce0-030a-4d24-9fd1-dedf544dac80",
+  "task": "NX-025",
+  "action": "claim",
+  "actor": "HarshaMatta:native-nx025-integrations",
+  "branch": "codex/nx-025-widgets-intents",
+  "next_action": "Migrate widgets, intents, and projections onto repository",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T17:09:55.895219Z",
+  "revision": 211
+}
