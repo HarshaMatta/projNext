@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 216,
+  "revision": 217,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -218,7 +218,8 @@
     "05740716-d111-4ae9-88d1-c4b34066a4ff",
     "5dacacef-609d-4ffb-b186-8385d5bec143",
     "1f02f108-9edd-4e84-af9f-bf6e390156da",
-    "02a5e1f7-06c4-41b8-a937-21b9f1dee947"
+    "02a5e1f7-06c4-41b8-a937-21b9f1dee947",
+    "33c3bb0f-6138-4265-909d-39c5acb7fd9e"
   ],
   "tasks": {
     "NX-000": {
@@ -504,17 +505,18 @@
       "reviewer": "HarshaMatta:reviewer-nx024"
     },
     "NX-025": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:native-nx025-integrations",
       "lease_until": null,
       "branch": "codex/nx-025-widgets-intents",
       "next_action": "Independent reviewer verify PR #69, App Group container access, widget refresh, and recurrence behavior",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/69"
+        "https://github.com/HarshaMatta/projNext/pull/69",
+        "https://github.com/HarshaMatta/projNext/commit/b0e9bb3"
       ],
-      "updated_at": "2026-11-10T17:40:23.254386Z",
-      "reviewer": null
+      "updated_at": "2026-11-10T17:41:00.481813Z",
+      "reviewer": "HarshaMatta:reviewer-nx025"
     },
     "NX-026": {
       "status": "planned",
