@@ -1,0 +1,221 @@
+Building for debugging...
+[Computing dependencies]
+[1 / 1]
+Build complete! (0.49 sec)
+Test Suite 'All tests' started at 2026-11-10 12:25:55.125.
+Test Suite 'All tests' passed at 2026-11-10 12:25:55.126.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Reconciliation and User Correction Tests" started.
+◇ Suite "Multi-Session and Scheduling Tests" started.
+◇ Test frozenV1MigratesWithoutRewritingQueuedPayloadsAndReopens() started.
+◇ Test associationCorruptionIsRejectedRatherThanDroppingAggregateGuard() started.
+◇ Test uiBaseVersionMembershipBindingAndSubmittedGuardsAreIndependentOfOverlay() started.
+◇ Test uiSQLiteActionFailureAndConcurrentWritersAreAtomic() started.
+◇ Test uiProjectDeletionBothDispositionsComposeEveryProjection(sqlite:) started.
+◇ Suite "Recurrence Rule Engine Tests" started.
+◇ Test twoStoreInstancesDoNotLoseIndependentWrites() started.
+◇ Test uiImportApplyRespectsStructuralScopesWithoutChangingJournal(sqlite:) started.
+◇ Test reconciliationRejectsSameCountIdentityKindContentProvenanceAndBaselineMismatches() started.
+◇ Test uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test openingDifferentAccountOrWorkspaceCannotReuseCache() started.
+◇ Test uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test pendingDraftAndExactRequestSurviveRestartAndUncertainSend() started.
+◇ Test uiMovesCombineRootPatchAndPreserveDescendantIdentityAndTime(sqlite:) started.
+◇ Test uiFrozenRealV3MigrationRollbackBindingAndReopenPreserveHistoricalBytes() started.
+◇ Test bindingMismatchDoesNotMigrateHistoricalDatabase() started.
+◇ Test uiMalformedCrossProjectParentageCannotHideOrReorderExternalChildren(sqlite:) started.
+◇ Test importBatchTransactionRollbackAndConcurrentStoreResumeAreAtomic() started.
+◇ Test uiStalePreviewAndEditorGuardNeverOverwriteLatest(sqlite:) started.
+◇ Test frozenV2ForwardMigrationAndInjectedRollbackPreserveEveryOriginalQueuedByte() started.
+◇ Test cursorExpiryTriggersSnapshotFallbackPreservingDrafts() started.
+◇ Test invalidGraphCorruptEvidenceAndCompletedContainerChangesFailClosed() started.
+◇ Test frozenImportSchemaExamplesRoundTripAsExactCanonicalObjects() started.
+◇ Test uiPreviewIsPureAndLocalGroupReplayIsImmutable(sqlite:) started.
+◇ Test uiMemorySQLiteParityReopenAndDenseRanksHandleArbitraryTies() started.
+◇ Test blockingPreviewArchivesPerLineEvidenceEvenWithNoWireBatchesAndCannotApplyOrResume(sqlite:) started.
+◇ Test frozenCanonicalExamplesRoundTripWithoutSemanticLoss() started.
+◇ Test projectionsHaveMemoryDiskParityAndSeparateDeadlinesFromIntervals() started.
+◇ Test uiCyclesPartialOrdersAndRoutineStructuralBypassAreRejected(sqlite:) started.
+◇ Test uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test previewIsJournalOnlyAndFirstApplyRequiresExactApprovalAndFreshSource(sqlite:) started.
+◇ Test uiRemoteChangesDisableOverlayKeepGuardsAndCancelRevealsFreshBase(sqlite:) started.
+◇ Test accountSwitchingLeaksNoPriorAccountTasks() started.
+◇ Test serverFailuresRemainVisibleWithRecoverableOutboxEntries() started.
+◇ Test uiDeleteModesHaveExplicitPromotionAndSessionEffects(sqlite:) started.
+◇ Test uiReviewedReorderRejectsUnconfirmedAndMalformedDescendants(sqlite:) started.
+◇ Test uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test uiPendingLocksReserveMembershipButAllowDisjointActions(sqlite:) started.
+◇ Test canonicalIngestionRevisionsAndConflictPreserveDraft(sqlite:) started.
+◇ Test editsSurviveAppTerminationBeforeUpload() started.
+◇ Test sourceCapturePreservesCRLFUnicodeAndRejectsSymlinksAndDuringCaptureChanges() started.
+◇ Test failedV2MigrationRollsBackSchemaBackfillAndVersionWithOriginalBytes() started.
+◇ Test invalidReferencesAndIdempotencyAreAtomic(sqlite:) started.
+◇ Test rollbackPreflightRejectsChangedConfirmedOutboxAndExternalReferencesWithoutPartialRemoval() started.
+◇ Test deterministicMemorySQLiteBatchesRestartAndRollbackPreserveIdentityReservations() started.
+◇ Test uiKnownEffectLimitRejectsWholeGroupWithoutSplitting(count:) started.
+◇ Test uiReviewedReorderGuardCountDoesNotConsumeEffectLimit(sqlite:) started.
+◇ Test offlineEditsReconcileDeterministically() started.
+◇ Test failedSQLiteCommitRollsBackEntityIdentityAndOutboxTogether() started.
+◇ Test uiReviewedAllChildScopesGuardProspectiveImportMembership() started.
+◇ Test uiReviewedReorderRejectsImportedDescendantProvenance(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to uiProjectDeletionBothDispositionsComposeEveryProjection(sqlite:) started.
+◇ Test case passing 1 argument sqlite → false to uiProjectDeletionBothDispositionsComposeEveryProjection(sqlite:) started.
+◇ Test case passing 1 argument sqlite → false to uiImportApplyRespectsStructuralScopesWithoutChangingJournal(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to uiImportApplyRespectsStructuralScopesWithoutChangingJournal(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, change → "child" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 2 arguments sqlite → false, state → .pending to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 2 arguments sqlite → false, change → "cross-child" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 1 argument sqlite → false to uiMovesCombineRootPatchAndPreserveDescendantIdentityAndTime(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, state → .inFlight to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 1 argument sqlite → true to uiMovesCombineRootPatchAndPreserveDescendantIdentityAndTime(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, change → "revision" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 1 argument sqlite → false to uiMalformedCrossProjectParentageCannotHideOrReorderExternalChildren(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, state → .conflict to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 1 argument sqlite → true to uiMalformedCrossProjectParentageCannotHideOrReorderExternalChildren(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, change → "session" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 1 argument sqlite → false to uiStalePreviewAndEditorGuardNeverOverwriteLatest(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, state → .permissionRequired to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 1 argument sqlite → true to uiStalePreviewAndEditorGuardNeverOverwriteLatest(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, change → "child" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 2 arguments sqlite → true, state → .pending to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 2 arguments sqlite → true, change → "cross-child" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 2 arguments sqlite → true, state → .inFlight to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 2 arguments sqlite → true, change → "revision" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 2 arguments sqlite → true, state → .conflict to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 1 argument sqlite → false to uiPreviewIsPureAndLocalGroupReplayIsImmutable(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, change → "session" to uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) started.
+◇ Test case passing 1 argument sqlite → true to uiPreviewIsPureAndLocalGroupReplayIsImmutable(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, state → .permissionRequired to uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) started.
+◇ Test case passing 1 argument sqlite → false to blockingPreviewArchivesPerLineEvidenceEvenWithNoWireBatchesAndCannotApplyOrResume(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to blockingPreviewArchivesPerLineEvidenceEvenWithNoWireBatchesAndCannotApplyOrResume(sqlite:) started.
+◇ Test case passing 1 argument sqlite → false to uiCyclesPartialOrdersAndRoutineStructuralBypassAreRejected(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to uiCyclesPartialOrdersAndRoutineStructuralBypassAreRejected(sqlite:) started.
+◇ Test case passing 1 argument sqlite → false to previewIsJournalOnlyAndFirstApplyRequiresExactApprovalAndFreshSource(sqlite:) started.
+◇ Test "SQLite reconciliation persistence and reopen parity" started.
+◇ Test case passing 1 argument sqlite → false to uiRemoteChangesDisableOverlayKeepGuardsAndCancelRevealsFreshBase(sqlite:) started.
+◇ Test "AC1: Conflicting deadlines remain visible for resolution" started.
+◇ Test case passing 1 argument sqlite → true to previewIsJournalOnlyAndFirstApplyRequiresExactApprovalAndFreshSource(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, mode → "delete-task" to uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test "AC1: One task supports multiple distinct work sessions" started.
+◇ Test "AC4: Deletion and completion never inferred from omission" started.
+◇ Test case passing 1 argument sqlite → true to uiRemoteChangesDisableOverlayKeepGuardsAndCancelRevealsFreshBase(sqlite:) started.
+◇ Test "Scheduling Conflict Validator detects inactive days and lunch conflicts" started.
+◇ Test "AC3: Recurring completion creates exactly one next occurrence" started.
+◇ Test "Per-connection auto-add preference toggling and persistence" started.
+◇ Test "AC3: User sees source and last successful sync with dual timestamps" started.
+◇ Test "AC2: Moving or deleting a session never changes the task deadline" started.
+◇ Test "Scheduling Constraint Solver V2 prioritizes by deadline and fits into availability" started.
+◇ Test case passing 2 arguments sqlite → false, mode → "delete-project" to uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test "AC2: Undo preserves newer changes and checks versions" started.
+◇ Test case passing 2 arguments sqlite → false, mode → "move" to uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test case passing 2 arguments sqlite → true, mode → "delete-task" to uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test case passing 2 arguments sqlite → true, mode → "delete-project" to uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test case passing 1 argument sqlite → false to uiReviewedReorderRejectsUnconfirmedAndMalformedDescendants(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to uiReviewedReorderRejectsUnconfirmedAndMalformedDescendants(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, mode → "move" to uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) started.
+◇ Test case passing 1 argument sqlite → false to uiPendingLocksReserveMembershipButAllowDisjointActions(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, status → .pending to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument sqlite → true to uiPendingLocksReserveMembershipButAllowDisjointActions(sqlite:) started.
+◇ Test case passing 1 argument sqlite → false to canonicalIngestionRevisionsAndConflictPreserveDraft(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, status → .inFlight to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument sqlite → true to canonicalIngestionRevisionsAndConflictPreserveDraft(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, status → .conflict to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument sqlite → false to uiDeleteModesHaveExplicitPromotionAndSessionEffects(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → false, status → .permissionRequired to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument sqlite → true to uiDeleteModesHaveExplicitPromotionAndSessionEffects(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, status → .pending to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 2 arguments sqlite → true, status → .inFlight to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument sqlite → false to invalidReferencesAndIdempotencyAreAtomic(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, status → .conflict to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument sqlite → true to invalidReferencesAndIdempotencyAreAtomic(sqlite:) started.
+◇ Test case passing 2 arguments sqlite → true, status → .permissionRequired to uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) started.
+◇ Test case passing 1 argument count → 100 to uiKnownEffectLimitRejectsWholeGroupWithoutSplitting(count:) started.
+◇ Test case passing 1 argument count → 101 to uiKnownEffectLimitRejectsWholeGroupWithoutSplitting(count:) started.
+◇ Test case passing 1 argument sqlite → false to uiReviewedReorderGuardCountDoesNotConsumeEffectLimit(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to uiReviewedReorderGuardCountDoesNotConsumeEffectLimit(sqlite:) started.
+◇ Test "Timezone crossing preserves local wall-clock in target timezone" started.
+◇ Test "DST spring-forward gap resolves cleanly without skipping days or crashing" started.
+◇ Test "DST fall-back fold resolves deterministically" started.
+◇ Test "Month-end clamping handles short months and leap years deterministically" started.
+◇ Test "Overdue task: scheduled anchor preserves cadence, completion anchor advances from completion date" started.
+◇ Test "Daily, weekly, monthly, and yearly date-only recurrence advance correctly" started.
+◇ Test "Linked recurrence increments occurrenceIndex and updates occurrenceKey" started.
+◇ Test "Midnight instant scenarios preserve 00:00:00 across day boundaries" started.
+◇ Test case passing 1 argument sqlite → false to uiReviewedReorderRejectsImportedDescendantProvenance(sqlite:) started.
+◇ Test case passing 1 argument sqlite → true to uiReviewedReorderRejectsImportedDescendantProvenance(sqlite:) started.
+✔ Test reconciliationRejectsSameCountIdentityKindContentProvenanceAndBaselineMismatches() passed after 5.966 seconds.
+✔ Test openingDifferentAccountOrWorkspaceCannotReuseCache() passed after 5.966 seconds.
+✔ Test pendingDraftAndExactRequestSurviveRestartAndUncertainSend() passed after 6.023 seconds.
+✔ Test uiBaseVersionMembershipBindingAndSubmittedGuardsAreIndependentOfOverlay() passed after 6.023 seconds.
+✔ Test uiProjectDeletionBothDispositionsComposeEveryProjection(sqlite:) with 2 test cases passed after 6.024 seconds.
+✔ Test uiNormalOutboxStatesBlockStructuralPreview(sqlite:state:) with 8 test cases passed after 6.024 seconds.
+✔ Test uiReviewedReorderCapturesDescendantChangesAndReleasesOnlyOnCancel(sqlite:change:) with 8 test cases passed after 6.024 seconds.
+✔ Test uiMovesCombineRootPatchAndPreserveDescendantIdentityAndTime(sqlite:) with 2 test cases passed after 6.024 seconds.
+✔ Test uiMalformedCrossProjectParentageCannotHideOrReorderExternalChildren(sqlite:) with 2 test cases passed after 6.024 seconds.
+✔ Test uiStalePreviewAndEditorGuardNeverOverwriteLatest(sqlite:) with 2 test cases passed after 6.026 seconds.
+✔ Test cursorExpiryTriggersSnapshotFallbackPreservingDrafts() passed after 6.057 seconds.
+✔ Test frozenImportSchemaExamplesRoundTripAsExactCanonicalObjects() passed after 6.151 seconds.
+✔ Test invalidGraphCorruptEvidenceAndCompletedContainerChangesFailClosed() passed after 6.230 seconds.
+✔ Test frozenCanonicalExamplesRoundTripWithoutSemanticLoss() passed after 6.230 seconds.
+✔ Test uiCyclesPartialOrdersAndRoutineStructuralBypassAreRejected(sqlite:) with 2 test cases passed after 6.271 seconds.
+✔ Test uiMemorySQLiteParityReopenAndDenseRanksHandleArbitraryTies() passed after 6.294 seconds.
+✔ Test accountSwitchingLeaksNoPriorAccountTasks() passed after 6.294 seconds.
+✔ Test uiRemoteChangesDisableOverlayKeepGuardsAndCancelRevealsFreshBase(sqlite:) with 2 test cases passed after 6.308 seconds.
+✔ Test uiReviewedExternalChildInsertionInvalidatesAffectedStructuralOverlay(sqlite:mode:) with 6 test cases passed after 6.422 seconds.
+✔ Test serverFailuresRemainVisibleWithRecoverableOutboxEntries() passed after 6.423 seconds.
+✔ Test uiReviewedReorderRejectsUnconfirmedAndMalformedDescendants(sqlite:) with 2 test cases passed after 6.423 seconds.
+✔ Test projectionsHaveMemoryDiskParityAndSeparateDeadlinesFromIntervals() passed after 6.423 seconds.
+✔ Test uiPendingLocksReserveMembershipButAllowDisjointActions(sqlite:) with 2 test cases passed after 6.423 seconds.
+✔ Test uiReviewedReorderRejectsEveryPendingDescendantState(sqlite:status:) with 8 test cases passed after 6.423 seconds.
+✔ Test canonicalIngestionRevisionsAndConflictPreserveDraft(sqlite:) with 2 test cases passed after 6.423 seconds.
+✔ Test editsSurviveAppTerminationBeforeUpload() passed after 6.423 seconds.
+✔ Test uiDeleteModesHaveExplicitPromotionAndSessionEffects(sqlite:) with 2 test cases passed after 6.423 seconds.
+✔ Test sourceCapturePreservesCRLFUnicodeAndRejectsSymlinksAndDuringCaptureChanges() passed after 6.423 seconds.
+✔ Test invalidReferencesAndIdempotencyAreAtomic(sqlite:) with 2 test cases passed after 6.428 seconds.
+✔ Test rollbackPreflightRejectsChangedConfirmedOutboxAndExternalReferencesWithoutPartialRemoval() passed after 6.428 seconds.
+✔ Test uiKnownEffectLimitRejectsWholeGroupWithoutSplitting(count:) with 2 test cases passed after 6.431 seconds.
+✔ Test uiReviewedAllChildScopesGuardProspectiveImportMembership() passed after 6.463 seconds.
+✔ Test associationCorruptionIsRejectedRatherThanDroppingAggregateGuard() passed after 6.464 seconds.
+✔ Test bindingMismatchDoesNotMigrateHistoricalDatabase() passed after 6.464 seconds.
+✔ Test offlineEditsReconcileDeterministically() passed after 6.466 seconds.
+✔ Test blockingPreviewArchivesPerLineEvidenceEvenWithNoWireBatchesAndCannotApplyOrResume(sqlite:) with 2 test cases passed after 6.736 seconds.
+✔ Test "AC1: Conflicting deadlines remain visible for resolution" passed after 4.310 seconds.
+✔ Test "AC4: Deletion and completion never inferred from omission" passed after 4.261 seconds.
+✔ Test previewIsJournalOnlyAndFirstApplyRequiresExactApprovalAndFreshSource(sqlite:) with 2 test cases passed after 6.820 seconds.
+✔ Test "Scheduling Conflict Validator detects inactive days and lunch conflicts" passed after 4.168 seconds.
+✔ Test "AC1: One task supports multiple distinct work sessions" passed after 4.262 seconds.
+✔ Test "Per-connection auto-add preference toggling and persistence" passed after 4.168 seconds.
+✔ Test "SQLite reconciliation persistence and reopen parity" passed after 4.427 seconds.
+✔ Test "AC3: Recurring completion creates exactly one next occurrence" passed after 4.168 seconds.
+✔ Test "Scheduling Constraint Solver V2 prioritizes by deadline and fits into availability" passed after 4.168 seconds.
+✔ Test "AC3: User sees source and last successful sync with dual timestamps" passed after 4.168 seconds.
+✔ Test "AC2: Undo preserves newer changes and checks versions" passed after 4.166 seconds.
+✔ Test "Timezone crossing preserves local wall-clock in target timezone" passed after 1.009 seconds.
+✔ Test "DST spring-forward gap resolves cleanly without skipping days or crashing" passed after 1.009 seconds.
+✔ Test "DST fall-back fold resolves deterministically" passed after 1.009 seconds.
+✔ Test "Month-end clamping handles short months and leap years deterministically" passed after 1.009 seconds.
+✔ Test "Daily, weekly, monthly, and yearly date-only recurrence advance correctly" passed after 1.009 seconds.
+✔ Test "Overdue task: scheduled anchor preserves cadence, completion anchor advances from completion date" passed after 1.009 seconds.
+✔ Test "Linked recurrence increments occurrenceIndex and updates occurrenceKey" passed after 1.009 seconds.
+✔ Test "Midnight instant scenarios preserve 00:00:00 across day boundaries" passed after 1.109 seconds.
+✔ Test twoStoreInstancesDoNotLoseIndependentWrites() passed after 6.976 seconds.
+✔ Test "AC2: Moving or deleting a session never changes the task deadline" passed after 4.324 seconds.
+✔ Test failedV2MigrationRollsBackSchemaBackfillAndVersionWithOriginalBytes() passed after 7.049 seconds.
+✔ Test uiSQLiteActionFailureAndConcurrentWritersAreAtomic() passed after 7.050 seconds.
+✔ Suite "Reconciliation and User Correction Tests" passed after 7.050 seconds.
+✔ Test frozenV1MigratesWithoutRewritingQueuedPayloadsAndReopens() passed after 7.050 seconds.
+✔ Suite "Multi-Session and Scheduling Tests" passed after 7.050 seconds.
+✔ Suite "Recurrence Rule Engine Tests" passed after 7.050 seconds.
+✔ Test uiImportApplyRespectsStructuralScopesWithoutChangingJournal(sqlite:) with 2 test cases passed after 7.050 seconds.
+✔ Test failedSQLiteCommitRollsBackEntityIdentityAndOutboxTogether() passed after 7.050 seconds.
+✔ Test uiReviewedReorderRejectsImportedDescendantProvenance(sqlite:) with 2 test cases passed after 7.201 seconds.
+✔ Test uiPreviewIsPureAndLocalGroupReplayIsImmutable(sqlite:) with 2 test cases passed after 7.262 seconds.
+✔ Test uiReviewedReorderGuardCountDoesNotConsumeEffectLimit(sqlite:) with 2 test cases passed after 7.288 seconds.
+✔ Test frozenV2ForwardMigrationAndInjectedRollbackPreserveEveryOriginalQueuedByte() passed after 7.316 seconds.
+✔ Test importBatchTransactionRollbackAndConcurrentStoreResumeAreAtomic() passed after 7.574 seconds.
+✔ Test uiFrozenRealV3MigrationRollbackBindingAndReopenPreserveHistoricalBytes() passed after 8.236 seconds.
+✔ Test deterministicMemorySQLiteBatchesRestartAndRollbackPreserveIdentityReservations() passed after 8.567 seconds.
+✔ Test run with 69 tests in 3 suites passed after 8.568 seconds.

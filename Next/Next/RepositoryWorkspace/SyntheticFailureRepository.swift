@@ -78,5 +78,25 @@ actor SyntheticFailureRepository: TaskUIActionRepository, LegacyImportRepository
     func applyNextImportBatch(_ sessionId: DomainID, approvedPreviewSha256: String, observedManifestSha256: String?) async throws -> LegacyImportJournal { try await base.applyNextImportBatch(sessionId, approvedPreviewSha256: approvedPreviewSha256, observedManifestSha256: observedManifestSha256) }
     func resumeImport(_ sessionId: DomainID, approvedPreviewSha256: String) async throws -> LegacyImportJournal { try await base.resumeImport(sessionId, approvedPreviewSha256: approvedPreviewSha256) }
     func rollbackImport(_ sessionId: DomainID) async throws -> LegacyImportJournal { try await base.rollbackImport(sessionId) }
+    func fetchProposals(status: ProposalStatus?) async throws -> [ProposalRecord] {
+        try await base.fetchProposals(status: status)
+    }
+    func recordProposal(_ proposal: ProposalRecord) async throws {
+        try await base.recordProposal(proposal)
+    }
+    func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) async throws -> MutationReceipt {
+        try await interceptWrite()
+        return try await base.decideProposal(id: id, decision: decision, mutationId: mutationId)
+    }
+    func fetchConnectionSummaries() async throws -> [ConnectionSummary] {
+        try await base.fetchConnectionSummaries()
+    }
+    func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) async throws {
+        try await base.updateConnectionAutoAddPreference(connectionId: connectionId, autoAdd: autoAdd)
+    }
+    func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        try await interceptWrite()
+        return try await base.resolveDeadlineConflict(taskId: taskId, chosenDeadline: chosenDeadline, expectedRevision: expectedRevision, mutationId: mutationId, entryId: entryId, createdAt: createdAt)
+    }
 }
 #endif

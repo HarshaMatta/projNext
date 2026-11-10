@@ -15,12 +15,17 @@ package struct RepositoryState: Sendable {
     package var imports: [String: LegacyImportJournal] = [:]
     package var uiActions: [String: TaskUIActionJournal] = [:]
     package var syncState: SyncCursorState = SyncCursorState()
+    package var proposals: [String: ProposalRecord] = [:]
+    package var connections: [String: ConnectionSummary] = [:]
+    package var connectionPreferences: [String: Bool] = [:]
     package init(binding: WorkspaceBinding) { self.binding = binding }
 
     package var snapshot: RepositorySnapshot {
         RepositorySnapshot(binding: binding, entities: entities.values.sorted { $0.id < $1.id },
                            outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item),
-                           actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId })
+                           actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId },
+                           proposals: proposals.values.sorted { $0.createdAt < $1.createdAt },
+                           connectionSummaries: fetchConnectionSummaries())
     }
 
     package mutating func cache(_ records: [DomainRecord]) throws {
@@ -448,6 +453,208 @@ package struct RepositoryState: Sendable {
             }
         }
     }
+
+    package mutating func recordProposal(_ proposal: ProposalRecord) {
+        proposals[proposal.id.rawValue] = proposal
+    }
+
+    package func fetchProposals(status: ProposalStatus?) -> [ProposalRecord] {
+        proposals.values
+            .filter { status == nil || $0.status == status }
+            .sorted { $0.createdAt < $1.createdAt }
+    }
+
+    package mutating func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) throws -> MutationReceipt {
+        guard var proposal = proposals[id.rawValue] else {
+            throw RepositoryError.missingReference
+        }
+        guard proposal.status == .pending else {
+            throw RepositoryError.invalidTransition
+        }
+
+        let newStatus: ProposalStatus = (decision == .accept ? .accepted : .rejected)
+        let nowStr = ISO8601DateFormatter().string(from: Date())
+        let nowInstant = try Instant(nowStr)
+
+        proposal = ProposalRecord(
+            id: proposal.id,
+            workspaceId: proposal.workspaceId,
+            revision: proposal.revision + 1,
+            planId: proposal.planId,
+            payloadSha256: proposal.payloadSha256,
+            targetEntityIds: proposal.targetEntityIds,
+            sourceReferenceIds: proposal.sourceReferenceIds,
+            sourceConnectionId: proposal.sourceConnectionId,
+            sourceTitle: proposal.sourceTitle,
+            status: newStatus,
+            reviewReasons: proposal.reviewReasons,
+            diffs: proposal.diffs,
+            createdAt: proposal.createdAt,
+            decisionAt: nowInstant,
+            approvedByUserId: decision == .accept ? "owner" : nil
+        )
+        proposals[id.rawValue] = proposal
+
+        if decision == .accept {
+            for targetId in proposal.targetEntityIds {
+                if let entity = entities[targetId.rawValue], case let .task(task) = entity.visibleContent {
+                    var updatedFields = task.json
+                    var newFieldStates: [FieldState] = []
+                    if case let .task(tr) = entity.confirmed {
+                        newFieldStates = tr.fieldStates
+                    }
+                    for diff in proposal.diffs {
+                        if let proposed = diff.proposedValue {
+                            updatedFields[diff.field.rawValue] = proposed
+                            if let idx = newFieldStates.firstIndex(where: { $0.field == diff.field }) {
+                                newFieldStates[idx] = FieldState(field: diff.field, lastWriterKind: .assistant, lastMutationId: mutationId, isProtected: true, protectedAt: nowInstant)
+                            } else {
+                                newFieldStates.append(FieldState(field: diff.field, lastWriterKind: .assistant, lastMutationId: mutationId, isProtected: true, protectedAt: nowInstant))
+                            }
+                        }
+                    }
+                    let updatedTask = TaskRecord(
+                        metadata: RecordMetadata(
+                            id: targetId,
+                            workspaceId: binding.workspaceId,
+                            revision: (entity.confirmedRevision ?? 0) + 1,
+                            createdAt: entity.confirmed?.metadata.createdAt ?? nowInstant,
+                            updatedAt: nowInstant
+                        ),
+                        content: try TaskContent(json: updatedFields),
+                        fieldStates: newFieldStates
+                    )
+                    try cache([.task(updatedTask)])
+                }
+            }
+        }
+
+        return MutationReceipt(
+            receiptId: try DomainID("rcpt:\(mutationId.rawValue)"),
+            mutationId: mutationId,
+            entityId: id,
+            action: .updateTask,
+            beforeRevision: proposal.revision,
+            afterRevision: proposal.revision + 1,
+            sequence: nextOrder
+        )
+    }
+
+    package func fetchConnectionSummaries() -> [ConnectionSummary] {
+        if !connections.isEmpty {
+            return connections.values.map { conn in
+                ConnectionSummary(
+                    connectionId: conn.connectionId,
+                    title: conn.title,
+                    provider: conn.provider,
+                    capabilities: conn.capabilities,
+                    isHostManaged: conn.isHostManaged,
+                    lastAttemptedAt: conn.lastAttemptedAt,
+                    lastSuccessfulAt: conn.lastSuccessfulAt,
+                    healthStatus: ReconciliationEngine.evaluateConnectionHealth(lastAttemptedAt: conn.lastAttemptedAt, lastSuccessfulAt: conn.lastSuccessfulAt),
+                    autoAddPreference: connectionPreferences[conn.connectionId.rawValue] ?? conn.autoAddPreference
+                )
+            }.sorted { $0.title < $1.title }
+        }
+
+        let chatgptId = try! DomainID("conn:chatgpt")
+        let museId = try! DomainID("conn:muse")
+        let now = try! Instant(ISO8601DateFormatter().string(from: Date()))
+
+        return [
+            ConnectionSummary(
+                connectionId: chatgptId,
+                title: "ChatGPT Custom Actions",
+                provider: "chatgpt",
+                capabilities: ["read", "routine_write", "submit_proposals"],
+                isHostManaged: true,
+                lastAttemptedAt: syncState.lastAttemptedAt,
+                lastSuccessfulAt: syncState.lastSuccessfulAt,
+                healthStatus: ReconciliationEngine.evaluateConnectionHealth(lastAttemptedAt: syncState.lastAttemptedAt, lastSuccessfulAt: syncState.lastSuccessfulAt, now: now),
+                autoAddPreference: connectionPreferences[chatgptId.rawValue] ?? true
+            ),
+            ConnectionSummary(
+                connectionId: museId,
+                title: "Meta Muse Tracker",
+                provider: "muse",
+                capabilities: ["read", "routine_write", "submit_proposals"],
+                isHostManaged: false,
+                lastAttemptedAt: syncState.lastAttemptedAt,
+                lastSuccessfulAt: syncState.lastSuccessfulAt,
+                healthStatus: ReconciliationEngine.evaluateConnectionHealth(lastAttemptedAt: syncState.lastAttemptedAt, lastSuccessfulAt: syncState.lastSuccessfulAt, now: now),
+                autoAddPreference: connectionPreferences[museId.rawValue] ?? false
+            )
+        ].sorted { $0.title < $1.title }
+    }
+
+    package mutating func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) {
+        connectionPreferences[connectionId.rawValue] = autoAdd
+        if let conn = connections[connectionId.rawValue] {
+            connections[connectionId.rawValue] = ConnectionSummary(
+                connectionId: conn.connectionId,
+                title: conn.title,
+                provider: conn.provider,
+                capabilities: conn.capabilities,
+                isHostManaged: conn.isHostManaged,
+                lastAttemptedAt: conn.lastAttemptedAt,
+                lastSuccessfulAt: conn.lastSuccessfulAt,
+                healthStatus: conn.healthStatus,
+                autoAddPreference: autoAdd
+            )
+        }
+    }
+
+    package mutating func resolveDeadlineConflict(
+        taskId: DomainID,
+        chosenDeadline: DueValue?,
+        expectedRevision: Int64,
+        mutationId: DomainID,
+        entryId: DomainID,
+        createdAt: Instant
+    ) throws -> OutboxItem {
+        guard let entity = entities[taskId.rawValue] else {
+            throw RepositoryError.missingReference
+        }
+        guard entity.confirmedRevision == expectedRevision else {
+            throw RepositoryError.revisionConflict
+        }
+
+        var patch: JSONObject = [:]
+        patch["due"] = chosenDeadline.map { .object($0.json) } ?? .null
+
+        let request = try MutationRequest(
+            mutationId: mutationId,
+            workspaceId: binding.workspaceId,
+            entityId: taskId,
+            action: "update_task",
+            expectedRevision: expectedRevision,
+            data: patch
+        )
+
+        let item = try stage(request, entryId: entryId, createdAt: createdAt)
+
+        for (propId, prop) in proposals where prop.targetEntityIds.contains(taskId) && prop.status == .pending {
+            proposals[propId] = ProposalRecord(
+                id: prop.id,
+                workspaceId: prop.workspaceId,
+                revision: prop.revision + 1,
+                planId: prop.planId,
+                payloadSha256: prop.payloadSha256,
+                targetEntityIds: prop.targetEntityIds,
+                sourceReferenceIds: prop.sourceReferenceIds,
+                sourceConnectionId: prop.sourceConnectionId,
+                sourceTitle: prop.sourceTitle,
+                status: .accepted,
+                reviewReasons: prop.reviewReasons,
+                diffs: prop.diffs,
+                createdAt: prop.createdAt,
+                decisionAt: createdAt,
+                approvedByUserId: "owner"
+            )
+        }
+
+        return item
+    }
 }
 
 /// Uses the same domain reducer as SQLite; it is an actual repository, not a replacement parser/model.
@@ -528,6 +735,32 @@ public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
         )
         state = candidate
         return result
+    }
+
+    public func fetchProposals(status: ProposalStatus?) -> [ProposalRecord] {
+        state.fetchProposals(status: status)
+    }
+    public func recordProposal(_ proposal: ProposalRecord) {
+        state.recordProposal(proposal)
+    }
+    public func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) throws -> MutationReceipt {
+        var candidate = state
+        let receipt = try candidate.decideProposal(id: id, decision: decision, mutationId: mutationId)
+        state = candidate
+        return receipt
+    }
+    public func fetchConnectionSummaries() -> [ConnectionSummary] {
+        state.fetchConnectionSummaries()
+    }
+    public func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) {
+        state.updateConnectionAutoAddPreference(connectionId: connectionId, autoAdd: autoAdd)
+    }
+    @discardableResult
+    public func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        var candidate = state
+        let item = try candidate.resolveDeadlineConflict(taskId: taskId, chosenDeadline: chosenDeadline, expectedRevision: expectedRevision, mutationId: mutationId, entryId: entryId, createdAt: createdAt)
+        state = candidate
+        return item
     }
 }
 
