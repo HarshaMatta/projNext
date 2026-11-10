@@ -1,0 +1,24 @@
+{
+  "task": "NX-040",
+  "files": {
+    "20261104200500_next_v2_foundation.log": "a623a301d43f0503ca323f655e9445da2042233d7e58f11385c8f71a1d4d8580",
+    "20261105011000_auth_store_boundary.log": "543f2ddda7403b756c445193ba7e97774d7f6e0e27c360f63b56cbfa5c271cfe",
+    "20261105070000_preview_and_grant_lock_safety.log": "b336281dde3a4ba4b9a661ea236c020bfdbb29a40efd5dedbb08813dc015620c",
+    "20261105080000_import_preview_replacement_boundary.log": "af3113e04385e2cd6ba6ef261d1a7bc5c404a5ddaf4915f07a008960bf8bed7a",
+    "20261106210000_transactional_task_mutations.log": "76c46858910c9d951961439b1ee18a151e45c64ef3bf045c6c75feecd9a7f2b1",
+    "20261107034000_mutation_plan_replay.log": "70a5577a7dce0d3c2c4f67d072daf1b5c47e90c3779a99af45f5291c1889cb76",
+    "apple_oauth.log": "4e861f33b620a89cbc23040acc0041f2acfa5fbbc05e79ef38be8204729b3f40",
+    "automation_output.log": "08105576a28a480c2b2f24b215cbb1548a8030e0d9411c6a1252e75432941d8b",
+    "check.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lint.log": "74e923ccc1d6cefebc932b4f8b757b490a1fb2aa7dc39a532a71cfa2143ab242",
+    "mcp.log": "4ace7a393297e8d1c16d0e64829edac3e26434f91440e985217bbf0ea19e8c1e",
+    "mutation_check.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "mutation_postgres.log": "0f61c678bc5b4d59ef03c5528cec112e4d58ebf3049313d304156c82a8c8c3ac",
+    "mutation_unit.log": "e3a7801e33aabc3d91b647e111f903c1c97181e911b0607f06f7aea0c7e6f95e",
+    "postgres.log": "6b74ba4d117c5bbbaf9205eea06d853840c89f2458c1ad532794138c3aca9f84",
+    "report.json": "6fc73b78fa41703c7a66337161b4e4aac1fbba4492e67ed48c3e9f531ef1ea2d",
+    "schedule.log": "51f1549ae4b98cb0a730ed71bd02fee0c7fa224ea45a2be396af9f46b30efdea",
+    "sync_postgres.log": "b97d6d469cc8964a827a3bb9b55737e923a8cf8f56354f4945c8f7caffc0688b",
+    "unit.log": "e2ffd0837aa8d4cb7f4fec1ab921f4b5262f5ace347f049b95635306ed7d8219"
+  }
+}

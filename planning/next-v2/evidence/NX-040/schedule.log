@@ -1,0 +1,19 @@
+[0m[38;5;245mrunning 6 tests from ./tests/schedule_test.ts[0m
+DST Policy: Gap advances to first valid local minute (policy-cases.json) ... [0m[32mok[0m [0m[38;5;245m(499ms)[0m
+DST Policy: Fold resolves to earlier UTC instant (policy-cases.json) ... [0m[32mok[0m [0m[38;5;245m(14ms)[0m
+Daily slot calculation: Resolves 3 sorted UTC instants ... [0m[32mok[0m [0m[38;5;245m(54ms)[0m
+Next scheduled attempt: Chronological calculation with deterministic occurrence key ... [0m[32mok[0m [0m[38;5;245m(40ms)[0m
+Connector Health: Distinguishes host-managed vs next-managed and evaluates status ... [0m[32mok[0m [0m[38;5;245m(89ms)[0m
+Milestone 4 NX-040: Run Scheduling and Connector Health UX ...
+  Configure schedule advances revision and stores schedule ... [0m[32mok[0m [0m[38;5;245m(62ms)[0m
+  Revision mismatch returns 409 conflict ... [0m[32mok[0m [0m[38;5;245m(8ms)[0m
+  Connector cannot configure schedule (403 owner_required) ... [0m[32mok[0m [0m[38;5;245m(10ms)[0m
+  Invalid schedule schemas rejected (400) ... [0m[32mok[0m [0m[38;5;245m(13ms)[0m
+  Host-managed schedule configured and reported ... [0m[32mok[0m [0m[38;5;245m(67ms)[0m
+  Dual timestamps: failed run preserves lastSuccessfulAt ... [0m[32mok[0m [0m[38;5;245m(184ms)[0m
+  GET /v2/connections/:id returns configured schedule ... [0m[32mok[0m [0m[38;5;245m(10ms)[0m
+  Connector access boundaries on GET /v2/connections/:id ... [0m[32mok[0m [0m[38;5;245m(18ms)[0m
+Milestone 4 NX-040: Run Scheduling and Connector Health UX ... [0m[32mok[0m [0m[38;5;245m(471ms)[0m
+
+[0m[32mok[0m | 6 passed (8 steps) | 0 failed [0m[38;5;245m(1s)[0m
+

@@ -774,5 +774,69 @@
     ],
     "additionalProperties": false,
     "description": "Connector can report only its currently authorized bound run. Server derives counts from receipts/proposals; callers cannot assert arbitrary applied counts."
+  },
+  "LocalTime": {
+    "type": "string",
+    "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+  },
+  "RunSchedule": {
+    "type": "object",
+    "properties": {
+      "owner": {
+        "type": "string",
+        "enum": [
+          "next",
+          "provider"
+        ]
+      },
+      "timeZoneId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "localWindows": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/LocalTime"
+        },
+        "minItems": 3,
+        "maxItems": 3,
+        "uniqueItems": true
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "missedRunPolicy": {
+        "const": "record_missed_no_catchup_after_next_window"
+      }
+    },
+    "required": [
+      "owner",
+      "timeZoneId",
+      "localWindows",
+      "enabled",
+      "missedRunPolicy"
+    ],
+    "additionalProperties": false,
+    "description": "One schedule owner per connection; exactly three chosen daily local windows. Occurrence IDs deduplicate schedule retries. DST gap first valid local time, fold earlier instant; a missed run is visible and not silently called successful."
+  },
+  "ConfigureScheduleData": {
+    "type": "object",
+    "properties": {
+      "expectedConnectionRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "schedule": {
+        "$ref": "#/components/schemas/RunSchedule"
+      },
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "required": [
+      "expectedConnectionRevision",
+      "schedule",
+      "mutationId"
+    ],
+    "additionalProperties": false
   }
 }

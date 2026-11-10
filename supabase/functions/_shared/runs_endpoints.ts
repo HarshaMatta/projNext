@@ -6,11 +6,17 @@ import {
 import { DomainError, invalid } from "./domain_error.ts";
 import {
   payloadHash,
+  type Json,
   type ObjectValue,
   validateSchema,
 } from "./mutation_json.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { TaskMutationEngine } from "./task_mutations.ts";
+import {
+  evaluateConnectionHealth,
+  isValidIanaTimeZone,
+  type RunSchedule,
+} from "./schedule_policy.ts";
 
 const DOMAIN_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 
@@ -496,3 +502,311 @@ export async function handleGetRun(
 
   return jsonResponse(rows[0].item, 200);
 }
+
+export function formatConnection(c: Record<string, unknown>, grantProjects: string[] = []): ObjectValue {
+  const grant = c.grant && typeof c.grant === "object" ? (c.grant as Record<string, unknown>) : null;
+  const grantProjectsFromObj = grant && typeof grant.projects === "object" && grant.projects !== null && Array.isArray((grant.projects as Record<string, unknown>).projectIds)
+    ? ((grant.projects as Record<string, unknown>).projectIds as string[])
+    : [];
+  const sched = c.schedule && typeof c.schedule === "object" ? (c.schedule as Record<string, unknown>) : null;
+  return {
+    id: String(c.id),
+    workspaceId: String(c.workspace_id ?? c.workspaceId),
+    revision: Number(c.revision),
+    createdAt: c.created_at instanceof Date ? c.created_at.toISOString() : String(c.created_at ?? c.createdAt),
+    updatedAt: c.updated_at instanceof Date ? c.updated_at.toISOString() : String(c.updated_at ?? c.updatedAt),
+    deletedAt: c.deleted_at ? (c.deleted_at instanceof Date ? c.deleted_at.toISOString() : String(c.deleted_at)) : null,
+    provider: String(c.provider),
+    clientId: String(c.client_id ?? c.clientId),
+    grant: {
+      capabilities: (c.capabilities ?? grant?.capabilities ?? []) as string[],
+      projects: {
+        projectIds: grantProjects.length > 0 ? grantProjects : (c.projectIds as string[] ?? grantProjectsFromObj),
+        includeInbox: Boolean(c.include_inbox ?? c.includeInbox ?? (grant?.projects as Record<string, unknown>)?.includeInbox),
+      },
+    },
+    grantVersion: Number(c.grant_version ?? c.grantVersion),
+    status: String(c.status),
+    revokedAt: c.revoked_at ? (c.revoked_at instanceof Date ? c.revoked_at.toISOString() : String(c.revoked_at)) : null,
+    schedule: sched ? {
+      owner: String(sched.owner),
+      timeZoneId: String(sched.timeZoneId),
+      localWindows: (sched.localWindows as string[]) ?? [],
+      enabled: Boolean(sched.enabled),
+      missedRunPolicy: String(sched.missedRunPolicy ?? "record_missed_no_catchup_after_next_window"),
+    } : null,
+  };
+}
+
+export async function handleConfigureRunSchedule(
+  request: Request,
+  access: AuthorizedAccess,
+  tx: AuthTransaction,
+  connectionId: string,
+): Promise<Response> {
+  if (!(tx instanceof PostgresAuthTransaction)) {
+    throw new AuthorizationError("authorization_unavailable", 503);
+  }
+  if (access.actorKind !== "owner") {
+    throw new AuthorizationError("owner_required", 403);
+  }
+  if (!DOMAIN_ID.test(connectionId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+
+  let bodyRaw: unknown;
+  try {
+    bodyRaw = await request.json();
+  } catch {
+    throw new DomainError(400, {
+      code: "invalid_request",
+      message: "Malformed JSON body",
+      retryable: false,
+    });
+  }
+
+  const body = validateSchema(bodyRaw as Json, "ConfigureScheduleData");
+  const sched = body.schedule as Record<string, unknown>;
+
+  // Verify IANA timezone
+  if (!isValidIanaTimeZone(String(sched.timeZoneId))) {
+    throw new DomainError(400, {
+      code: "invalid_request",
+      message: `Invalid IANA timezone: ${sched.timeZoneId}`,
+      retryable: false,
+    });
+  }
+
+  const engine = new TaskMutationEngine(tx, access);
+  const replay = await engine.readReceipt(String(body.mutationId), access.actorId);
+
+  // Load connection with lock
+  const connRows = await tx.sql`
+    SELECT c.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+    FROM next_private.connections c
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE c.workspace_id = ${access.workspaceId}
+      AND c.id = ${connectionId}
+      AND e.deleted_at IS NULL
+      AND e.purged_at IS NULL
+    FOR UPDATE
+  `;
+
+  if (!connRows.length) {
+    throw new DomainError(404, {
+      code: "not_found",
+      mutationId: body.mutationId,
+      entityId: connectionId,
+      message: "Connection not found",
+      retryable: false,
+    });
+  }
+
+  const conn = connRows[0];
+  const currentRevision = Number(conn.revision);
+  const expectedRevision = Number(body.expectedConnectionRevision);
+
+  if (replay) {
+    const projRows = await tx.sql`
+      SELECT project_id FROM next_private.connection_projects
+      WHERE workspace_id = ${access.workspaceId} AND connection_id = ${connectionId}
+      ORDER BY project_id
+    `;
+    const grantProjects = projRows.map((p) => String(p.project_id));
+    return jsonResponse({
+      record: formatConnection(conn, grantProjects),
+      receipt: replay,
+    }, 200);
+  }
+
+  if (expectedRevision !== currentRevision) {
+    throw new DomainError(409, {
+      code: "revision_conflict",
+      mutationId: body.mutationId,
+      entityId: connectionId,
+      expectedRevision,
+      currentRevision,
+      message: "Connection revision mismatch",
+      retryable: false,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextRevision = currentRevision + 1;
+
+  // Preserve existing lastAttemptedAt and lastSuccessfulAt if present in DB
+  const existingSchedule = (conn.schedule && typeof conn.schedule === "object") ? conn.schedule : {};
+  const mergedSchedule = {
+    ...sched,
+    lastAttemptedAt: existingSchedule.lastAttemptedAt ?? null,
+    lastSuccessfulAt: existingSchedule.lastSuccessfulAt ?? null,
+  };
+
+  // Update entity revision
+  await tx.sql`
+    UPDATE next_private.entities
+    SET revision = ${nextRevision}, updated_at = ${nowIso}::timestamptz
+    WHERE workspace_id = ${access.workspaceId} AND id = ${connectionId}
+  `;
+
+  // Update connections table
+  await tx.sql`
+    UPDATE next_private.connections
+    SET schedule = ${tx.sql.json(mergedSchedule)}
+    WHERE workspace_id = ${access.workspaceId} AND id = ${connectionId}
+  `;
+
+  const projRows = await tx.sql`
+    SELECT project_id FROM next_private.connection_projects
+    WHERE workspace_id = ${access.workspaceId} AND connection_id = ${connectionId}
+    ORDER BY project_id
+  `;
+  const grantProjects = projRows.map((p) => String(p.project_id));
+
+  const updatedConnRows = await tx.sql`
+    SELECT c.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+    FROM next_private.connections c
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE c.workspace_id = ${access.workspaceId} AND c.id = ${connectionId}
+  `;
+  const record = formatConnection(updatedConnRows[0], grantProjects);
+
+  const [sequence] = await tx.sql`SELECT next_private.allocate_sequence(${access.workspaceId}) AS value`;
+  const changeId = crypto.randomUUID();
+  await tx.sql`
+    INSERT INTO next_private.change_events
+      (workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at)
+    VALUES (
+      ${access.workspaceId}, ${changeId}, ${sequence.value}, ${connectionId}, ${nextRevision}, 'upsert',
+      ${tx.sql.json(record)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
+    )
+  `;
+
+  const receiptId = crypto.randomUUID();
+  const hash = await payloadHash({ connectionId, ...body });
+  await tx.sql`
+    INSERT INTO next_private.mutation_receipts
+      (workspace_id, principal_id, mutation_id, receipt_id, actor_id, action, entity_id, entity_type,
+       before_revision, after_revision, change_id, sequence, committed_at, payload_sha256)
+    VALUES (
+      ${access.workspaceId}, ${access.actorId}, ${String(body.mutationId)}, ${receiptId}, ${access.actorId},
+      'configure_run_schedule', ${connectionId}, 'connection', ${currentRevision}, ${nextRevision}, ${changeId},
+      ${sequence.value}, ${nowIso}::timestamptz, ${hash}
+    )
+  `;
+
+  const receipt = (await engine.readReceipt(String(body.mutationId), access.actorId))!;
+  return jsonResponse({ record, receipt }, 200);
+}
+
+export async function handleGetConnection(
+  request: Request,
+  access: AuthorizedAccess,
+  tx: AuthTransaction,
+  connectionId: string,
+): Promise<Response> {
+  if (!(tx instanceof PostgresAuthTransaction)) {
+    throw new AuthorizationError("authorization_unavailable", 503);
+  }
+  const url = new URL(request.url);
+  const requestedWorkspaceId = url.searchParams.get("workspaceId");
+  if (!requestedWorkspaceId || !DOMAIN_ID.test(requestedWorkspaceId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+  if (requestedWorkspaceId !== access.workspaceId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+  if (!DOMAIN_ID.test(connectionId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+  if (access.actorKind === "connector" && access.connectionId !== connectionId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  const connRows = await tx.sql`
+    SELECT c.*, e.revision, e.created_at, e.updated_at, e.deleted_at
+    FROM next_private.connections c
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE c.workspace_id = ${access.workspaceId}
+      AND c.id = ${connectionId}
+      AND e.deleted_at IS NULL
+      AND e.purged_at IS NULL
+  `;
+  if (!connRows.length) {
+    throw new AuthorizationError("not_found", 404);
+  }
+
+  const projRows = await tx.sql`
+    SELECT project_id FROM next_private.connection_projects
+    WHERE workspace_id = ${access.workspaceId} AND connection_id = ${connectionId}
+    ORDER BY project_id
+  `;
+  const grantProjects = projRows.map((p) => String(p.project_id));
+  return jsonResponse(formatConnection(connRows[0], grantProjects), 200);
+}
+
+export async function handleGetConnectionHealth(
+  request: Request,
+  access: AuthorizedAccess,
+  tx: AuthTransaction,
+  connectionId: string,
+): Promise<Response> {
+  if (!(tx instanceof PostgresAuthTransaction)) {
+    throw new AuthorizationError("authorization_unavailable", 503);
+  }
+  const url = new URL(request.url);
+  const requestedWorkspaceId = url.searchParams.get("workspaceId");
+  if (!requestedWorkspaceId || !DOMAIN_ID.test(requestedWorkspaceId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+  if (requestedWorkspaceId !== access.workspaceId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+  if (!DOMAIN_ID.test(connectionId)) {
+    throw new AuthorizationError("invalid_request", 400);
+  }
+  if (access.actorKind === "connector" && access.connectionId !== connectionId) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+
+  const connRows = await tx.sql`
+    SELECT c.*, e.revision
+    FROM next_private.connections c
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE c.workspace_id = ${access.workspaceId}
+      AND c.id = ${connectionId}
+      AND e.deleted_at IS NULL
+      AND e.purged_at IS NULL
+  `;
+  if (!connRows.length) {
+    throw new AuthorizationError("not_found", 404);
+  }
+
+  const conn = connRows[0];
+  const sched = (conn.schedule && typeof conn.schedule === "object") ? (conn.schedule as RunSchedule) : null;
+  const lastAttemptedAt = sched?.lastAttemptedAt ? String(sched.lastAttemptedAt) : null;
+  const lastSuccessfulAt = sched?.lastSuccessfulAt ? String(sched.lastSuccessfulAt) : null;
+
+  const recentRunRows = await tx.sql`
+    SELECT r.status, r.started_at, r.error_code
+    FROM next_private.sync_runs r
+    WHERE r.workspace_id = ${access.workspaceId}
+      AND r.connection_id = ${connectionId}
+    ORDER BY r.started_at DESC
+    LIMIT 10
+  `;
+
+  const health = evaluateConnectionHealth(
+    sched,
+    lastAttemptedAt,
+    lastSuccessfulAt,
+    recentRunRows.map((r) => ({
+      status: String(r.status),
+      started_at: r.started_at ? String(r.started_at) : undefined,
+      error_code: r.error_code ? String(r.error_code) : null,
+    })),
+  );
+
+  return jsonResponse(health, 200);
+}
+
