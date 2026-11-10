@@ -1,0 +1,15 @@
+{
+  "id": "02a5e1f7-06c4-41b8-a937-21b9f1dee947",
+  "task": "NX-025",
+  "action": "review",
+  "actor": "HarshaMatta:native-nx025-integrations",
+  "branch": null,
+  "next_action": "Independent reviewer verify PR #69, App Group container access, widget refresh, and recurrence behavior",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/69"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T17:40:23.254386Z",
+  "revision": 216
+}
