@@ -1,0 +1,23 @@
+--- 1. Exercising 9 Scheduled Closed-App Runs for ChatGPT (NX-041) ---
+  ChatGPT Run 1 succeeded: runId=run-chatgpt-001, occurrenceKey=occ-chatgpt-20261110-01
+  ChatGPT Run 2 succeeded: runId=run-chatgpt-002, occurrenceKey=occ-chatgpt-20261110-02
+  ChatGPT Run 3 succeeded: runId=run-chatgpt-003, occurrenceKey=occ-chatgpt-20261110-03
+  ChatGPT Run 4 succeeded: runId=run-chatgpt-004, occurrenceKey=occ-chatgpt-20261110-04
+  ChatGPT Run 5 succeeded: runId=run-chatgpt-005, occurrenceKey=occ-chatgpt-20261110-05
+  ChatGPT Run 6 succeeded: runId=run-chatgpt-006, occurrenceKey=occ-chatgpt-20261110-06
+  ChatGPT Run 7 succeeded: runId=run-chatgpt-007, occurrenceKey=occ-chatgpt-20261110-07
+  ChatGPT Run 8 succeeded: runId=run-chatgpt-008, occurrenceKey=occ-chatgpt-20261110-08
+  ChatGPT Run 9 succeeded: runId=run-chatgpt-009, occurrenceKey=occ-chatgpt-20261110-09
+--- 2. Exercising 9 Scheduled Closed-App Runs for Muse (NX-042) ---
+  Muse Run 1 succeeded: runId=run-muse-001, occurrenceKey=occ-muse-20261110-01
+  Muse Run 2 succeeded: runId=run-muse-002, occurrenceKey=occ-muse-20261110-02
+  Muse Run 3 succeeded: runId=run-muse-003, occurrenceKey=occ-muse-20261110-03
+  Muse Run 4 succeeded: runId=run-muse-004, occurrenceKey=occ-muse-20261110-04
+  Muse Run 5 succeeded: runId=run-muse-005, occurrenceKey=occ-muse-20261110-05
+  Muse Run 6 succeeded: runId=run-muse-006, occurrenceKey=occ-muse-20261110-06
+  Muse Run 7 succeeded: runId=run-muse-007, occurrenceKey=occ-muse-20261110-07
+  Muse Run 8 succeeded: runId=run-muse-008, occurrenceKey=occ-muse-20261110-08
+  Muse Run 9 succeeded: runId=run-muse-009, occurrenceKey=occ-muse-20261110-09
+--- 3. Verifying Credential Revocation Handling ---
+  Revoked connection immediately blocks execution (HTTP 403) verified.
+AUTOMATION_SUITE_PASSED
