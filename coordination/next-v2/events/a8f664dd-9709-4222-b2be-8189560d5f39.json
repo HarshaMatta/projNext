@@ -1,0 +1,13 @@
+{
+  "id": "a8f664dd-9709-4222-b2be-8189560d5f39",
+  "task": "NX-072",
+  "action": "start",
+  "actor": "HarshaMatta:codex-wire-1112",
+  "branch": null,
+  "next_action": "Implement title command adapter and exercise approval and replay",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T21:28:41.207545Z",
+  "revision": 249
+}
