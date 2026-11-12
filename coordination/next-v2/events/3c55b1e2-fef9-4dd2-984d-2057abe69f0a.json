@@ -1,0 +1,13 @@
+{
+  "id": "3c55b1e2-fef9-4dd2-984d-2057abe69f0a",
+  "task": "NX-023",
+  "action": "start",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "",
+  "note": "role=next_native; requested_model=gpt-6.1-sol; reasoning=high; actual_model=unknown; PR1 repository action groups and additive migration only; PR2 UI integration waits for PM integration gate",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T19:39:42.232852Z",
+  "revision": 131
+}

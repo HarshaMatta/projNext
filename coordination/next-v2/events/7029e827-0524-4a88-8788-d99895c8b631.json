@@ -1,0 +1,13 @@
+{
+  "id": "7029e827-0524-4a88-8788-d99895c8b631",
+  "task": "NX-051",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx051-incident-recovery",
+  "branch": "gemini/nx-051-incident-recovery",
+  "next_action": "Implement logging redaction, backup restore rehearsal harness, and operations runbook",
+  "note": "Claiming NX-051 to prepare operations and incident recovery",
+  "evidence": [],
+  "lease_hours": 8.0,
+  "timestamp": "2026-11-10T17:49:28.219523Z",
+  "revision": 220
+}

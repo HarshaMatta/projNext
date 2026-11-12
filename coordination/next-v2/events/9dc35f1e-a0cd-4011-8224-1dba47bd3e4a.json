@@ -1,0 +1,15 @@
+{
+  "id": "9dc35f1e-a0cd-4011-8224-1dba47bd3e4a",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Finish exact-SHA PR1 checks, record partial evidence, submit PR for independent Sol review; keep PR2 integration gate",
+  "note": "PR1 local structural groups/additive v4 committed. Frozen v3 generated from accepted c0e087b6 package; original v1-v3 migration bodies byte-identical. First storage run compiled, 37 tests with only imported-parent fixture precondition mismatch; corrected fixture plus explicit stale-capture preflight in 7e820af. Current exact-source storage and generic iOS package/app/test compile running serially. No UI integration or task acceptance.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/7e820af"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T19:54:46.611546Z",
+  "revision": 137
+}

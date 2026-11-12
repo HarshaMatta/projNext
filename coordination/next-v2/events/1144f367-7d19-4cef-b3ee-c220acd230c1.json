@@ -1,0 +1,13 @@
+{
+  "id": "1144f367-7d19-4cef-b3ee-c220acd230c1",
+  "task": "NX-060",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-focus-1112",
+  "branch": "codex/nx060-window-regression",
+  "next_action": "Repair owned-window XCTest readiness and run full regression on integrated main",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T21:26:17.781123Z",
+  "revision": 245
+}

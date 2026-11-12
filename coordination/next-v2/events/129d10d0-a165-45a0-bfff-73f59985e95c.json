@@ -1,0 +1,15 @@
+{
+  "id": "129d10d0-a165-45a0-bfff-73f59985e95c",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "PM diagnoses foreground activation capability; owner implements approved accessible clear controls and completes awake UI, then final exact-source evidence",
+  "note": "Exact5cba276 one Mac genuine-focus handoff failed safely at180s: activefalse/keyfalse, owned window closed before ACK/keys. Raw report0passed retained; no retry. Product fb7 reviewed P2 fixes hosted39PASS; awake UI cleared effort then exposed test selection-driver defect. dab native SelectAll unavailable (blank-centered press), awaiting PM explicit-clear UI direction. No task acceptance. Requested Sol/high, actual unknown.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/60"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T15:54:05.353088Z",
+  "revision": 161
+}

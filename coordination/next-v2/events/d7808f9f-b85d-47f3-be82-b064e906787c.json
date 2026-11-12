@@ -1,0 +1,13 @@
+{
+  "id": "d7808f9f-b85d-47f3-be82-b064e906787c",
+  "task": "NX-062",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx062-storage-1112",
+  "branch": null,
+  "next_action": "Verify final commit, retain baseline suite failure and submit independent review.",
+  "note": "Generated disk fixtures with both historical Swift implementations. Both upgrade cases pass on macOS, including injected rollback, wrong-account refusal, durable proposal/preference and original outbox bytes/cursor.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T15:35:57.244946Z",
+  "revision": 235
+}

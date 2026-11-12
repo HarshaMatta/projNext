@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 127,
+  "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
+  "revision": 246,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -129,7 +129,126 @@
     "80289a52-2632-41f7-9a75-44915885505d",
     "7537803d-67b2-430f-a125-ffa5fe88cbd6",
     "7b70d8f8-ad26-47a9-a097-ec8eb6da9974",
-    "c9bd1289-7520-46b2-939f-79ab6fa96884"
+    "c9bd1289-7520-46b2-939f-79ab6fa96884",
+    "b089878e-2579-4e37-8567-4f874f159bd9",
+    "cb4d565c-b3b9-4bef-80c7-53a24f8b7b65",
+    "816fd6c9-548b-475a-974a-1a2f65c860a1",
+    "3c55b1e2-fef9-4dd2-984d-2057abe69f0a",
+    "9b3d00ee-36cd-4fc8-8201-860e567e6be0",
+    "4b6a0f1f-cc12-4854-b070-fd8298891293",
+    "feef4a07-e9ab-4571-bbbb-39ebd8e7f933",
+    "152ed27f-9a50-4174-8845-79f2636547de",
+    "845075af-de7b-43d2-8a9c-b61fc3700579",
+    "9dc35f1e-a0cd-4011-8224-1dba47bd3e4a",
+    "1727a803-549a-4bd5-ac5b-54d950648166",
+    "d858a190-91b6-4cb0-a547-9b80090adcad",
+    "6a9a23d8-5323-4cfd-8d07-a0557043b410",
+    "418ab9a2-991e-4b41-b2a2-73a51606d829",
+    "a0c057e6-5c2b-43be-8bed-7cdf42787138",
+    "bf7c7131-23de-4a4e-9fe7-876f13bc67b2",
+    "70d39f2c-70b2-46c5-bedc-4d711520f05d",
+    "5cecc190-356d-4cfa-a861-b3f483636731",
+    "c0d5b8da-08f3-4c42-91ce-a15717cc5621",
+    "f9196ef7-0e14-4bb9-90dc-6a352d2c3a2c",
+    "fee6f59b-4f08-4e2c-b51a-fa65af698401",
+    "72d3ecba-1e3c-4dd6-ae6b-3e2d90128618",
+    "37d372c8-e217-4d85-a4b7-19f678035d09",
+    "5243432d-7c00-478e-8611-64f9e9bb4a88",
+    "5ed736bd-f3be-498b-a423-3409e74511e9",
+    "0e0beeb9-1043-4584-a73d-b9770aeb5357",
+    "5180834d-40d7-4ffd-9379-e85fc4ab8e0c",
+    "62242286-601b-454e-a6b2-0d9c5f7ff74e",
+    "9f1e180a-9067-4aaf-b52a-4eb5c3e4632b",
+    "b5adc2b5-5667-47a1-a3f7-44b4df5d5776",
+    "9a8f5b2a-4d1b-4ffc-8658-aa986af8754f",
+    "60082a77-95ab-403b-996f-d82205a5441a",
+    "54a451a4-94a2-4901-b105-70fe694cb2e2",
+    "129d10d0-a165-45a0-bfff-73f59985e95c",
+    "43ed86a1-86be-49c0-b7e8-11740cce8f8d",
+    "4e068a7e-8c59-4cf7-85ff-100329f80906",
+    "ab659991-c09e-40c3-903c-6113877ee175",
+    "d853ea19-86a7-4880-a596-2cadda46ed95",
+    "b749efb9-03f4-4c27-84d9-0e5e98e13b73",
+    "885ce012-4864-4a85-adf6-9fb056ce24ad",
+    "f1354254-6ed1-4131-96ca-f0ae58615ee4",
+    "f897c74e-7e21-45d6-9aad-71c028860e63",
+    "ba71d32b-b28a-4a78-929b-6c46059f937b",
+    "481c8b75-6bfd-479e-a7f2-feb1fc218c40",
+    "dcc6f3bc-7137-468d-a76f-971cc291197c",
+    "4211a399-37a0-44a3-bfbc-1e2cc2294c0d",
+    "df063926-f7b6-4058-b596-8574b914ce5f",
+    "5d7566bf-ce74-41c6-a561-f7df4c7323ad",
+    "d3af2baa-ad14-4f70-b5ef-313ea4d2c4f0",
+    "6fa36a5c-7b3e-4975-a13b-c002ccbffb05",
+    "f71ff6f3-5d1d-46e3-a311-ce8c3ea0df0d",
+    "8b1dccca-37e5-4722-a1a7-acf734b8c495",
+    "e2a499ff-bb34-4f38-ad0d-eeca57373285",
+    "a22cb228-13fa-4639-8ad1-d039fe162a05",
+    "adc1a50c-334d-4f57-b40e-6e4f42133afd",
+    "e7ea32f8-1043-4ae6-8bdc-c3ea9489a6d4",
+    "f478f340-6ce6-40b4-b165-ac4e4b3bea2e",
+    "1eb178b9-9b73-4f78-b315-c9e74c7f17a3",
+    "7b563f63-86ce-4ce6-829b-0bf3320d3125",
+    "b094d5ea-8d39-4e9d-a0f0-750d3f3e64b9",
+    "f5e8462a-8883-4b30-ad99-b00be8830557",
+    "48ecd5c8-5991-4bd0-a138-72a3da755356",
+    "b0967abf-1471-4929-8aad-ff87c0f8466e",
+    "ef5216b9-61eb-410f-8d3b-d692326aedd1",
+    "e542f286-e8d9-4256-9064-af0be7354426",
+    "0f74c666-3594-4f50-b745-86ed68db199e",
+    "9f70f08e-a9ae-474c-9885-c881f8bff8c5",
+    "13ccb303-bb8f-4930-b48f-d2fbbe6b8023",
+    "6badb0e7-847b-4467-9cf0-ec55cca3fd0c",
+    "ccf46ae7-87f0-4cf8-9d98-498e419c1acc",
+    "d6593e47-c90b-4926-9b21-ead58ea689d8",
+    "6d250a0f-3141-4b95-b0f2-e2949ceb002a",
+    "34a5b734-7f43-40ba-9abc-900dab62ecf6",
+    "86c33b25-5fe6-4732-b79a-1e77f732d7d9",
+    "11aee0d8-eeef-4984-b3c0-9e82f95160c9",
+    "9f2c0f53-b938-4319-91ef-897455054a3f",
+    "281c3336-4e58-4d06-9398-02eafe398168",
+    "1def06e2-0a2d-4157-ab17-01ed49f95826",
+    "a1442013-d7ae-4360-a37b-72e4e80d3552",
+    "52541a1d-49a8-4de9-b75a-6e90123f993f",
+    "ed3383d0-fa96-4bf2-b633-37d619c2852c",
+    "bff0a030-2d12-4111-a7f1-59b3605807c7",
+    "b420751c-4962-4874-ad04-9c4911194658",
+    "36988ce0-030a-4d24-9fd1-dedf544dac80",
+    "725665b8-fcc0-4bd8-bfc9-d7bf6a3b0263",
+    "05740716-d111-4ae9-88d1-c4b34066a4ff",
+    "5dacacef-609d-4ffb-b186-8385d5bec143",
+    "1f02f108-9edd-4e84-af9f-bf6e390156da",
+    "02a5e1f7-06c4-41b8-a937-21b9f1dee947",
+    "33c3bb0f-6138-4265-909d-39c5acb7fd9e",
+    "cd36ca7a-b687-41dc-a62d-a3ed381e9fe8",
+    "8f9e8264-aafc-4fe8-a5fc-f0bd3dbabb55",
+    "7029e827-0524-4a88-8788-d99895c8b631",
+    "8c2a0b6b-fa81-4912-965e-d45792efa625",
+    "01d14ac5-74ec-4f3d-9eee-c5b5a298b081",
+    "d62e6d52-dd5d-46ef-aa2d-a6d17e946b3f",
+    "b78832ee-ccf8-4f4f-bef0-549e40353faa",
+    "f457a0ab-7fa8-4a23-ad42-f15c2f89f162",
+    "c82a68da-e8a7-421e-963a-ee0403663ec8",
+    "74069158-905b-42f4-9218-ad84692b971d",
+    "05a49725-de92-4012-a5be-322d2a1a3d60",
+    "f1a33bda-af21-462b-84a3-0b356a48bc9e",
+    "00500640-fc4c-47d6-b7a8-ea5c3554eb38",
+    "4ebe7d17-250a-410c-8421-221acb447564",
+    "1d7fd59e-2929-4f57-a20d-b0c733644096",
+    "5f993e28-621c-47b4-8c54-ef2cda95565c",
+    "9b6507e4-4864-4922-802a-670f3621c5d7",
+    "d7808f9f-b85d-47f3-be82-b064e906787c",
+    "c143f225-9c14-445e-a5b6-a083215fdf7d",
+    "d2a1fa59-97ef-47b4-b048-ccd8b05eebe6",
+    "4fecc083-72a6-43e0-9582-52352f6e33ad",
+    "26a7fda3-5e05-4f97-a583-3c7a19dae4e9",
+    "0a0008a8-3ec7-4d3f-9af5-897a3a72d10c",
+    "1cfe205b-6dbd-419e-9398-6679c18cd2b2",
+    "88c72dfd-d4d0-47c9-878c-cd0cc6d5f30d",
+    "63318203-7022-40d5-99b7-a085ff8cf3b5",
+    "0e24388d-aebb-451e-8b3e-c25d1ad4876a",
+    "1144f367-7d19-4cef-b3ee-c220acd230c1",
+    "b527728d-91de-4a1c-8287-58bf7467aae1"
   ],
   "tasks": {
     "NX-000": {
@@ -180,33 +299,36 @@
       "reviewer": "HarshaMatta:reviewer-01"
     },
     "NX-003": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:gemini-flash-muse-01",
       "lease_until": null,
       "branch": "gemini/nx-003-muse",
       "next_action": "Reviewer: verify Meta Muse connector evidence, ordinary-write permission receipts, closed-app scheduled run, and personal chat boundaries in PR #25, then accept",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/25"
+        "https://github.com/HarshaMatta/projNext/pull/25",
+        "https://github.com/HarshaMatta/projNext/commit/c1fc77c"
       ],
-      "updated_at": "2026-11-06T04:05:24.557383Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T19:24:19.752471Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-004": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx004-evidence",
       "lease_until": null,
       "branch": "gemini/nx-004-evidence-refinement",
-      "next_action": "Repair PR23 using reviewer-supplied actual fullSHAs and immutable NX020report/log; keep source ancestry separate from actual testedrun. Qualify every untested host/device claim individually. Preserve historicalreceipt; no new research or rerun needed for this correction; live provider/device gates remain open.",
+      "next_action": "Reviewer: verify refined evidence in PR #55 and accept NX-004",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/20",
         "https://github.com/HarshaMatta/projNext/pull/20#issuecomment-6675997011",
         "https://github.com/HarshaMatta/projNext/pull/23",
-        "https://github.com/HarshaMatta/projNext/pull/23#issuecomment-6676747789"
+        "https://github.com/HarshaMatta/projNext/pull/23#issuecomment-6676747789",
+        "https://github.com/HarshaMatta/projNext/pull/55",
+        "https://github.com/HarshaMatta/projNext/commit/521fa874ad4f83557fbd8ea497c321952d512d40"
       ],
-      "updated_at": "2026-11-06T04:17:35.820937Z",
-      "reviewer": "HarshaMatta:coordinator-sol-capability-audit"
+      "updated_at": "2026-11-06T19:49:35.987589Z",
+      "reviewer": "HarshaMatta:HarshaMatta:coordinator-sol-capability-audit"
     },
     "NX-005": {
       "status": "done",
@@ -261,7 +383,7 @@
       "reviewer": "HarshaMatta:pm-sol-integration"
     },
     "NX-011": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:backend-auth-worker-01",
       "lease_until": null,
       "branch": "codex/next-v2-postgres-auth",
@@ -271,43 +393,56 @@
         "https://github.com/HarshaMatta/projNext/pull/11",
         "https://github.com/HarshaMatta/projNext/pull/17",
         "https://github.com/HarshaMatta/projNext/commit/bd75bd7f639c7d6490fe649752d2cebcdf0ba571",
-        "https://github.com/HarshaMatta/projNext/pull/52"
+        "https://github.com/HarshaMatta/projNext/pull/52",
+        "https://github.com/HarshaMatta/projNext/commit/2f66bb6"
       ],
-      "updated_at": "2026-11-06T18:00:56.551399Z",
-      "reviewer": null
+      "updated_at": "2026-11-06T19:20:16.699767Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-012": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:backend-mutations-nx012-01",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-012-task-mutations",
+      "next_action": "Separate reviewer: verify NX-012 acceptance evidence at tested code f8d9b420e73475c863c3dd598fd3acb7a77f7e07, evidence head 66f882545c27c1d7e724d2a0049bdcb6edda81e9 and passing final CI; integrate through normal PR workflow, rerun checks after conflicts and record accepted integrated SHA. Recurrence expansion and broader proposal/sync work remain deferred.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/58",
+        "https://github.com/HarshaMatta/projNext/commit/f8d9b420e73475c863c3dd598fd3acb7a77f7e07",
+        "https://github.com/HarshaMatta/projNext/commit/c903ee6784ee532ffe6eda22dc77d2f54325b01f"
+      ],
+      "updated_at": "2026-11-09T15:33:14.873411Z",
+      "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-013": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:backend-sync-nx013",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-013-incremental-sync",
+      "next_action": "Independent reviewer verifies test_incremental_sync.py and commit dcb5744e351334c3afcd7321606880b2101b5dd0 on codex/nx-013-incremental-sync",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/commit/dcb5744e351334c3afcd7321606880b2101b5dd0",
+        "https://github.com/HarshaMatta/projNext/commit/d8d4495babdb85a621ef24cd86798c0762c9027a",
+        "https://github.com/HarshaMatta/projNext/pull/61",
+        "https://github.com/HarshaMatta/projNext/commit/5da432095f9cfa7aafe727776bcfd35b91a921d7"
+      ],
+      "updated_at": "2026-11-09T18:28:41.343124Z",
+      "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-014": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:backend-proposals-nx014",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-014-provenance-and-proposals",
+      "next_action": "Separate reviewer: verify NX-014 acceptance evidence at tested code 072ace26f995b3bac6809a10bc20e64cea7a1235, evidence head 279360f and passing CI; integrate through normal PR workflow, rerun checks after conflicts and record accepted integrated SHA.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/62",
+        "https://github.com/HarshaMatta/projNext/commit/33a9dff21eb83d8ebcba71891ce5fa99139589eb"
+      ],
+      "updated_at": "2026-11-10T05:34:27.208722Z",
+      "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-020": {
       "status": "done",
@@ -348,185 +483,248 @@
       "reviewer": "HarshaMatta:coordinator-sol-nx021-integration"
     },
     "NX-022": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:native-nx022-sync",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-022-native-sync",
+      "next_action": "Independent reviewer verify outbox sync, cursor pagination, and account isolation",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/64",
+        "https://github.com/HarshaMatta/projNext/commit/d7a7e7ad0a7d0b123137c86160c8b395c3931f97"
+      ],
+      "updated_at": "2026-11-10T06:08:05.113165Z",
+      "reviewer": "HarshaMatta:reviewer-nx022"
     },
     "NX-023": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:native-sol-nx023-final",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/next-v2-task-ui",
+      "next_action": "Independent reviewer verifies integrated PR #60 commit abfe3ca on main and accepts NX-023",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/commit/7e820af",
+        "https://github.com/HarshaMatta/projNext/pull/56",
+        "https://github.com/HarshaMatta/projNext/pull/59",
+        "https://github.com/HarshaMatta/projNext/pull/59#issuecomment-6701610657",
+        "https://github.com/HarshaMatta/projNext/pull/60",
+        "https://github.com/HarshaMatta/projNext/commit/e07468191eac600c69934e99bec93542f7f916fb",
+        "https://github.com/HarshaMatta/projNext/commit/3d9b5a2632902c1eead7c6157b8ac45dd24a396b",
+        "https://github.com/HarshaMatta/projNext/commit/e839c2f",
+        "https://github.com/HarshaMatta/projNext/commit/312a5fd2fb0305798113e4d0a4c73863227652be",
+        "https://github.com/HarshaMatta/projNext/commit/abfe3ca8eb792cd8ede5f9cc045ca967ab77e2b1",
+        "https://github.com/HarshaMatta/projNext/pull/60#issuecomment-6728511632"
+      ],
+      "updated_at": "2026-11-08T23:15:52.514076Z",
+      "reviewer": "HarshaMatta:gemini-reviewer"
     },
     "NX-024": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:native-nx024-schedule",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-024-native-schedule",
+      "next_action": "Independent reviewer verify multi-session scheduling, deadline decoupling, recurrence engine and constraint solver",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/65",
+        "https://github.com/HarshaMatta/projNext/commit/6f06b278e3badf07558c579b6a084884cebc3945"
+      ],
+      "updated_at": "2026-11-10T06:25:58.271020Z",
+      "reviewer": "HarshaMatta:reviewer-nx024"
     },
     "NX-025": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:native-nx025-integrations",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-025-widgets-intents",
+      "next_action": "Independent reviewer verify PR #69, App Group container access, widget refresh, and recurrence behavior",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/69",
+        "https://github.com/HarshaMatta/projNext/commit/b0e9bb3"
+      ],
+      "updated_at": "2026-11-10T17:41:00.481813Z",
+      "reviewer": "HarshaMatta:reviewer-nx025"
     },
     "NX-026": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:native-nx026-removal",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "codex/nx-026-vault-removal",
+      "next_action": "Independent reviewer verify removal of Markdown write dependencies and SQLite repository runtime authority",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/73"
+      ],
+      "updated_at": "2026-11-10T20:19:13.692685Z",
+      "reviewer": "HarshaMatta:coordinator-reviewer"
     },
     "NX-030": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx030-mcp",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-030-mcp-connectors",
+      "next_action": "Coordinator verifies integrated PR #57 commit dcee812 on main and accepts NX-030",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/57"
+      ],
+      "updated_at": "2026-11-10T05:53:25.906515Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-031": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx031-chatgpt",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-030-mcp-connectors",
+      "next_action": "Coordinator accepts NX-031 based on merged PR #57",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/57"
+      ],
+      "updated_at": "2026-11-10T05:54:05.216757Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-032": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx032-muse",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-030-mcp-connectors",
+      "next_action": "Coordinator accepts NX-032 based on merged PR #57",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/57"
+      ],
+      "updated_at": "2026-11-10T05:54:26.173953Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-033": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx033-gemini",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-030-mcp-connectors",
+      "next_action": "Coordinator accepts NX-033 based on merged PR #57",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/57"
+      ],
+      "updated_at": "2026-11-10T05:54:50.290515Z",
+      "reviewer": "HarshaMatta:HarshaMatta:gemini-reviewer"
     },
     "NX-034": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx034-shortcuts",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-034-shortcuts",
+      "next_action": "Coordinator accepts NX-034 following PR #72 merge",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/72",
+        "https://github.com/HarshaMatta/projNext/commit/956a6fd"
+      ],
+      "updated_at": "2026-11-10T20:01:47.698277Z",
+      "reviewer": "HarshaMatta:HarshaMatta:coordinator-sol-shortcuts-audit"
     },
     "NX-040": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx040-scheduling",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-040-run-scheduling",
+      "next_action": "Coordinator accepts NX-040 based on merged PR #66 and verified acceptance checklist",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/66",
+        "https://github.com/HarshaMatta/projNext/commit/d4216839aa60d2ecbfe0a9e7f781df0bb2ea3d2f"
+      ],
+      "updated_at": "2026-11-10T06:33:43.296557Z",
+      "reviewer": "HarshaMatta:HarshaMatta:reviewer-accept"
     },
     "NX-041": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx041-chatgpt",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-041-042-automation",
+      "next_action": "Coordinator accepts NX-041 based on merged PR #67",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/67",
+        "https://github.com/HarshaMatta/projNext/commit/d3932057396a58bc26e84fa93d0382ce47ce2c88"
+      ],
+      "updated_at": "2026-11-10T06:36:51.239699Z",
+      "reviewer": "HarshaMatta:HarshaMatta:reviewer-accept"
     },
     "NX-042": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx042-muse",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-041-042-automation",
+      "next_action": "Coordinator accepts NX-042 based on merged PR #67",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/67",
+        "https://github.com/HarshaMatta/projNext/commit/d3932057396a58bc26e84fa93d0382ce47ce2c88"
+      ],
+      "updated_at": "2026-11-10T06:37:07.113379Z",
+      "reviewer": "HarshaMatta:HarshaMatta:reviewer-accept"
     },
     "NX-043": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx043-reconciliation",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-043-reconciliation",
+      "next_action": "Coordinator verified PR #68 commit f37d194 on main and accepted NX-043",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/68",
+        "https://github.com/HarshaMatta/projNext/commit/f37d19425c79c55e199e4fb3af0706b6cd649ceb"
+      ],
+      "updated_at": "2026-11-10T17:28:19.570876Z",
+      "reviewer": "HarshaMatta:HarshaMatta:coordinator-reconciliation-audit"
     },
     "NX-050": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx050-integrity-matrix",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-050-integrity-matrix",
+      "next_action": "Coordinator verified PR #70 commit 7233b96 on main and accepted NX-050",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/70",
+        "https://github.com/HarshaMatta/projNext/commit/7233b96080bdda7a99cc77dabd414f3760c61262"
+      ],
+      "updated_at": "2026-11-10T17:49:03.004684Z",
+      "reviewer": "HarshaMatta:HarshaMatta:coordinator-integrity-audit"
     },
     "NX-051": {
-      "status": "planned",
-      "owner": null,
+      "status": "done",
+      "owner": "HarshaMatta:HarshaMatta:gemini-nx051-incident-recovery",
       "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "branch": "gemini/nx-051-incident-recovery",
+      "next_action": "Coordinator verified PR #71 commit bd5ae14 on main and accepted NX-051",
       "blocker": "",
-      "evidence": [],
-      "updated_at": null,
-      "reviewer": null
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/71",
+        "https://github.com/HarshaMatta/projNext/commit/bd5ae143d9cd47ad12d9b31235d500bcbcda88ab"
+      ],
+      "updated_at": "2026-11-10T17:54:33.251239Z",
+      "reviewer": "HarshaMatta:HarshaMatta:coordinator-operations-audit"
     },
     "NX-052": {
       "status": "planned",
       "owner": null,
       "lease_until": null,
+      "branch": "codex/next-v2-audit-catalog",
+      "next_action": "Hold pilot pending catalog reconciliation, reviewed repairs and observed hosted and native evidence.",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": "2026-11-12T15:13:38.950355Z",
+      "reviewer": null
+    },
+    "NX-053": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": null,
       "next_action": "",
       "blocker": "",
@@ -534,7 +732,167 @@
       "updated_at": null,
       "reviewer": null
     },
-    "NX-053": {
+    "NX-060": {
+      "status": "in_progress",
+      "owner": "HarshaMatta:codex-focus-1112",
+      "lease_until": "2026-11-13T01:26:24.363473Z",
+      "branch": "codex/nx060-window-regression",
+      "next_action": "Exercise window focus on integrated main",
+      "blocker": "",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/77"
+      ],
+      "updated_at": "2026-11-12T21:26:24.363473Z",
+      "reviewer": null
+    },
+    "NX-061": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-062": {
+      "status": "in_review",
+      "owner": "HarshaMatta:codex-nx062-storage-1112",
+      "lease_until": null,
+      "branch": "codex/nx-062-v5-upgrade",
+      "next_action": "Independent reviewer: verify both fixtures, migration rollback and reopened values; check the documented baseline health assertion before integration.",
+      "blocker": "",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/75"
+      ],
+      "updated_at": "2026-11-12T15:38:01.623886Z",
+      "reviewer": null
+    },
+    "NX-063": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-064": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-065": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-066": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-067": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-068": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-069": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-070": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-071": {
+      "status": "in_review",
+      "owner": "HarshaMatta:codex-nx071-1112",
+      "lease_until": null,
+      "branch": "codex/nx071-pilot",
+      "next_action": "Verify matrix decisions and per-surface evidence, merge and accept independently.",
+      "blocker": "",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/76"
+      ],
+      "updated_at": "2026-11-12T16:07:24.328495Z",
+      "reviewer": null
+    },
+    "NX-072": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-073": {
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
+      "branch": null,
+      "next_action": "",
+      "blocker": "",
+      "evidence": [],
+      "updated_at": null,
+      "reviewer": null
+    },
+    "NX-074": {
       "status": "planned",
       "owner": null,
       "lease_until": null,

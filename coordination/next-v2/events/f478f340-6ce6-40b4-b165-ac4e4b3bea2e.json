@@ -1,0 +1,13 @@
+{
+  "id": "f478f340-6ce6-40b4-b165-ac4e4b3bea2e",
+  "task": "NX-030",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx030-mcp",
+  "branch": "gemini/nx-030-mcp-connectors",
+  "next_action": "Verify disposable postgres suite, push PR #57, verify CI and accept",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:50:56.989073Z",
+  "revision": 184
+}

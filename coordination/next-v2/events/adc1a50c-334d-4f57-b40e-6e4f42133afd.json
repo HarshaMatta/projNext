@@ -1,0 +1,13 @@
+{
+  "id": "adc1a50c-334d-4f57-b40e-6e4f42133afd",
+  "task": "NX-022",
+  "action": "claim",
+  "actor": "HarshaMatta:native-nx022-sync",
+  "branch": "codex/nx-022-native-sync",
+  "next_action": "Implement native outbox sync client, cursor persistence, and 410 snapshot recovery",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:48:22.027093Z",
+  "revision": 182
+}

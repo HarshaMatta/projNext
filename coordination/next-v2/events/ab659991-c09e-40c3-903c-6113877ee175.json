@@ -1,0 +1,15 @@
+{
+  "id": "ab659991-c09e-40c3-903c-6113877ee175",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Release unfinished claim; PM investigates authentic raw artifact recovery and preserves DRAFT PR60. Later coordinate five real Mac foreground cases and final independent evidence/integration review.",
+  "note": "Durable partial handoff pushed3d9b5a2632902c1eead7c6157b8ac45dd24a396b (documentation only; tested sourcee074 unchanged). PR60 verified DRAFT and body updated. Fresh repo evidence NX-023-PR2-RUNTIME-HANDOFF.md records direct observed passes, exact unavailable raw-path limitation and five pending Mac focus cases; no runner JSON/screenshots/hashes reconstructed. Cause of temporary artifact disappearance UNKNOWN; PM reports no cleanup and investigates authentic recovery. Historical1574 evidence unchanged. No native checks active; slot returned; user unavailable for genuine foreground focus. No full review/merge/acceptance.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/3d9b5a2632902c1eead7c6157b8ac45dd24a396b"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T17:29:15.041213Z",
+  "revision": 164
+}

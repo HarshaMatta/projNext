@@ -1,0 +1,13 @@
+{
+  "id": "b0967abf-1471-4929-8aad-ff87c0f8466e",
+  "task": "NX-032",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx032-muse",
+  "branch": "gemini/nx-030-mcp-connectors",
+  "next_action": "Verify Meta Muse webhook manifest and event mapping schema in PR #57",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:54:11.760245Z",
+  "revision": 190
+}

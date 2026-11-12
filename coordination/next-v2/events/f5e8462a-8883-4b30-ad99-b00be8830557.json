@@ -1,0 +1,15 @@
+{
+  "id": "f5e8462a-8883-4b30-ad99-b00be8830557",
+  "task": "NX-031",
+  "action": "review",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx031-chatgpt",
+  "branch": null,
+  "next_action": "Coordinator accepts NX-031 based on merged PR #57",
+  "note": "OpenAPI 3.1.0 schema, idempotency, and instructions delivered in connectors/chatgpt/ in PR #57",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/57"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:53:58.716773Z",
+  "revision": 188
+}

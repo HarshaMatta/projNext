@@ -1,0 +1,13 @@
+{
+  "id": "88c72dfd-d4d0-47c9-878c-cd0cc6d5f30d",
+  "task": "NX-060",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx060-1112",
+  "branch": null,
+  "next_action": "Verify provisioned CI and full Mac rerun on revised window readiness.",
+  "note": "PR 77: initial Linux discovery verified schedule steps and both prerequisite failures; isolated the CryptoKit-only check into a macOS job. macOS storage suite 71 passed. Initial unfiltered Xcode run: 466 passed, two focus failures, two skips; all 29 App Intents tests passed.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T16:13:53.716461Z",
+  "revision": 242
+}

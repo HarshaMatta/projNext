@@ -1,0 +1,13 @@
+{
+  "id": "b527728d-91de-4a1c-8287-58bf7467aae1",
+  "task": "NX-060",
+  "action": "start",
+  "actor": "HarshaMatta:codex-focus-1112",
+  "branch": null,
+  "next_action": "Exercise window focus on integrated main",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T21:26:24.363473Z",
+  "revision": 246
+}

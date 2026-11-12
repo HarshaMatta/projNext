@@ -1,0 +1,13 @@
+{
+  "id": "60082a77-95ab-403b-996f-d82205a5441a",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Run one failed capture case awake on exact47 with wall/monotonic receipt; if pass continue remaining UI cases then full suite once",
+  "note": "Resumed preserved exact47f4084 after transport disconnect:37 hosted and generic iOS build PASS overall0; c5993 UI passes retained. PM power log confirms clamshell sleep during failed remaining UI runs. Requested Sol/high, actual model unknown. No product/test change before awake replay.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-08T15:18:01.466019Z",
+  "revision": 159
+}

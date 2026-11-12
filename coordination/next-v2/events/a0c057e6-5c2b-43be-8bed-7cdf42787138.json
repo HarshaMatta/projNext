@@ -1,0 +1,13 @@
+{
+  "id": "a0c057e6-5c2b-43be-8bed-7cdf42787138",
+  "task": "NX-012",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-mutations-nx012-01",
+  "branch": "codex/nx-012-task-mutations",
+  "next_action": "Preserve existing isolated implementation, complete exact-SHA tests and independent review; prior lease history has no takeover and no PR exists",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-07T03:18:52.421256Z",
+  "revision": 142
+}

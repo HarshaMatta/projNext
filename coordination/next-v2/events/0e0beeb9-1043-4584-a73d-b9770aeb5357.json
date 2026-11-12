@@ -1,0 +1,13 @@
+{
+  "id": "0e0beeb9-1043-4584-a73d-b9770aeb5357",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "Diagnose first Mac/UI runtime result, finish full UI workflows/relaunch/screenshots and final regression/evidence for draft PR2",
+  "note": "PR2 current3644d09 committed: neutral To-do workflows, guarded editors/combined structural saves, route-scoped appearance, original6-record seed unchanged with opt-in UI fixtures, synthetic one-shot boundary fault, Mac keyboard/window tests. Prior0fb680c passed33 iOS hosted tests including new13 backend-parity workflow tests. Current Mac hosted + selected iOS UI smoke running serially, no source edits during checks. Configured Sol/high actualunknown.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-07T23:46:50.813472Z",
+  "revision": 153
+}

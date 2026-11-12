@@ -1,0 +1,13 @@
+{
+  "id": "5f993e28-621c-47b4-8c54-ef2cda95565c",
+  "task": "NX-062",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx062-storage-1112",
+  "branch": "codex/nx-062-v5-upgrade",
+  "next_action": "Repair v5 migration and verify disk-backed fixtures on macOS",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T15:33:06.950055Z",
+  "revision": 233
+}

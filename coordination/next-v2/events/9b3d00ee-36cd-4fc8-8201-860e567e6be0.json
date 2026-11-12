@@ -1,0 +1,13 @@
+{
+  "id": "9b3d00ee-36cd-4fc8-8201-860e567e6be0",
+  "task": "NX-023",
+  "action": "note",
+  "actor": "HarshaMatta:native-sol-nx023-ui",
+  "branch": null,
+  "next_action": "PM architecture review then implement bounded repository/storage PR1; UI PR2 held for integration gate",
+  "note": "PR1 architecture packet sent to PM before edits: separate immutable local action groups/overlay, additive SQLite v4, shared reducer guards and frozen-v3 migration fixture; requested Sol/high actual unknown. Xcode27.1 27A9275 available. No implementation edits yet.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-06T19:41:40.751162Z",
+  "revision": 132
+}

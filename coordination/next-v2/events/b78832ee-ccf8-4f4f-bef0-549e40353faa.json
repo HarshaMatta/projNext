@@ -1,0 +1,13 @@
+{
+  "id": "b78832ee-ccf8-4f4f-bef0-549e40353faa",
+  "task": "NX-026",
+  "action": "claim",
+  "actor": "HarshaMatta:native-nx026-removal",
+  "branch": "codex/nx-026-vault-removal",
+  "next_action": "Remove Markdown runtime dependencies and switch normal route to SQLite repository",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T20:00:08.931870Z",
+  "revision": 224
+}

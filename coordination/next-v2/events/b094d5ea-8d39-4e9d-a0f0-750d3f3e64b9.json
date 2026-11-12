@@ -1,0 +1,13 @@
+{
+  "id": "b094d5ea-8d39-4e9d-a0f0-750d3f3e64b9",
+  "task": "NX-031",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx031-chatgpt",
+  "branch": "gemini/nx-030-mcp-connectors",
+  "next_action": "Verify ChatGPT Custom Actions OpenAPI 3.1 schema and setup docs in PR #57",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:53:42.660053Z",
+  "revision": 187
+}

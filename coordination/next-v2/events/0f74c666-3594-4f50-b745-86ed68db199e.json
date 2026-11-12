@@ -1,0 +1,13 @@
+{
+  "id": "0f74c666-3594-4f50-b745-86ed68db199e",
+  "task": "NX-033",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx033-gemini",
+  "branch": "gemini/nx-030-mcp-connectors",
+  "next_action": "Verify Gemini confirmation-aware MCP client config and zero-paid quota policy in PR #57",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T05:54:34.041592Z",
+  "revision": 193
+}

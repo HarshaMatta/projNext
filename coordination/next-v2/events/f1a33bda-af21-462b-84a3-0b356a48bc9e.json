@@ -1,0 +1,13 @@
+{
+  "id": "f1a33bda-af21-462b-84a3-0b356a48bc9e",
+  "task": "NX-052",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx052-pilot",
+  "branch": "gemini/nx-052-cohesion-and-pilot",
+  "next_action": "Implement Package 1 wire repairs and Package 2 storage upgrade fixes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T20:26:00.747411Z",
+  "revision": 229
+}

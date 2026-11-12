@@ -1,0 +1,13 @@
+{
+  "id": "725665b8-fcc0-4bd8-bfc9-d7bf6a3b0263",
+  "task": "NX-043",
+  "action": "claim",
+  "actor": "HarshaMatta:HarshaMatta:gemini-nx043-reconciliation",
+  "branch": "gemini/nx-043-reconciliation",
+  "next_action": "Implement reconciliation models, conflict inbox, and user correction UI",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-10T17:10:02.817831Z",
+  "revision": 212
+}

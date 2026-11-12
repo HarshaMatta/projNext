@@ -1,0 +1,13 @@
+{
+  "id": "4211a399-37a0-44a3-bfbc-1e2cc2294c0d",
+  "task": "NX-013",
+  "action": "claim",
+  "actor": "HarshaMatta:backend-sync-nx013",
+  "branch": "codex/nx-013-incremental-sync",
+  "next_action": "Implement incremental sync cursors, pull/push endpoints, and tombstones",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-09T16:40:25.594286Z",
+  "revision": 173
+}
