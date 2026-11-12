@@ -133,6 +133,13 @@ def main():
             log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
+            if name == "mcp" and args.mutations:
+                snapshots = [line.removeprefix(b"NX072_SNAPSHOT ") for line in log.splitlines()
+                             if line.startswith(b"NX072_SNAPSHOT ")]
+                if len(snapshots) != 1:
+                    raise RuntimeError("Expected one fresh protected-title snapshot from the MCP database test")
+                (output / "approved-inbox-snapshot.json").write_bytes(snapshots[0])
+
 
         # Zero-token log leak detection
         token_pattern = re.compile(r"Bearer\s+ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")

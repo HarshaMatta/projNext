@@ -1,5 +1,8 @@
 import type { AuthorizedAccess } from "./auth.ts";
-import { PostgresAuthTransaction } from "./postgres_auth.ts";
+import { DomainError } from "./domain_error.ts";
+import { validateMutation } from "./mutation_json.ts";
+import { TaskMutationEngine } from "./task_mutations.ts";
+import { PostgresAuthTransaction, type TransactionQuery } from "./postgres_auth.ts";
 
 export async function sha256Hex(str: string): Promise<string> {
   const data = new TextEncoder().encode(str);
@@ -608,6 +611,44 @@ export async function executeCreateTask(
   });
 }
 
+// A connector prepares the same single effect that a REST caller seals before mutation.
+async function editTitle(
+  title: string,
+  mutationId: string,
+  taskId: string,
+  expectedRevision: number,
+  access: AuthorizedAccess,
+  tx: PostgresAuthTransaction,
+): Promise<ToolResult> {
+  const workspaceId = access.workspaceId;
+  try {
+    const command = validateMutation({
+      workspaceId, mutationId, entityId: taskId, expectedRevision, action: "update_task",
+      data: { title },
+    });
+    const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, mutationId]));
+    const planId = "mcp-title-plan:" + key;
+    return await tx.sql.savepoint(async (sql) => {
+      const engine = new TaskMutationEngine(new PostgresAuthTransaction(sql as TransactionQuery), access);
+      if (access.actorKind === "connector") {
+        const prepared = await engine.prepare({
+          workspaceId, planId, mutationId: "mcp-title-prepare:" + key,
+          expectedRevision: 0, effects: [command],
+        });
+        if (prepared.status === 202) {
+          return toolSuccess({ status: "proposed_for_review", planId, ...prepared.body });
+        }
+      }
+      const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null);
+      return toolSuccess({ ...result.body, status: "updated", taskId, title });
+    });
+  } catch (error) {
+    // The savepoint rolls back before a domain rejection becomes an MCP tool result.
+    if (!(error instanceof DomainError)) throw error;
+    return toolError(error.body.code === "revision_conflict" ? "conflict" : String(error.body.code), error.message);
+  }
+}
+
 /**
  * Update task with revision conflict check, receipt, and audit trail
  */
@@ -627,6 +668,24 @@ export async function executeUpdateTask(
   }
 
   const workspaceId = access.workspaceId;
+
+  if (Object.hasOwn(args, "title")) {
+    if (typeof args.title !== "string" || !args.title.trim()) {
+      return toolError("invalid_request", "A title must contain text");
+    }
+    const [task] = await tx.sql`SELECT project_id FROM next_private.tasks
+      WHERE workspace_id=${workspaceId} AND id=${taskId}`;
+    const movingToInbox = Object.hasOwn(args, "projectId") &&
+      !(typeof args.projectId === "string" && args.projectId.trim());
+    if (task?.project_id === null || movingToInbox) {
+      if (!Object.keys(args).every((key) =>
+        ["mutationId", "taskId", "expectedRevision", "title"].includes(key)
+      )) {
+        return toolError("invalid_request", "Submit the Inbox title as a separate edit");
+      }
+      return await editTitle(args.title.trim(), mutationId, taskId, expectedRevision, access, tx);
+    }
+  }
 
   // Idempotency check
   const existingReceipts = await tx.sql`

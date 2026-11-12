@@ -6,6 +6,7 @@ on:
       - 'supabase/migrations/**'
       - 'planning/next-v2/contracts/**'
       - 'tools/check_next_v2_auth.py'
+      - 'Next/NextStorage/**'
       - '.github/workflows/next-v2-mutations.yml'
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - 'supabase/migrations/**'
       - 'planning/next-v2/contracts/**'
       - 'tools/check_next_v2_auth.py'
+      - 'Next/NextStorage/**'
       - '.github/workflows/next-v2-mutations.yml'
 permissions:
   contents: read
@@ -42,3 +44,19 @@ jobs:
           retention-days: 7
       - uses: ./.github/actions/test-evidence
         if: always()
+
+  swift-wire:
+    needs: mutations
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: next-v2-mutations-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mutation-evidence
+      - name: Decode fresh PostgreSQL-backed snapshot through native transport
+        env:
+          NEXT_TITLE_SNAPSHOT: ${{ runner.temp }}/mutation-evidence/approved-inbox-snapshot.json
+        run: |
+          test -s "$NEXT_TITLE_SNAPSHOT"
+          swift test --package-path Next/NextStorage --filter approvedInboxTitleFromServerSnapshot
