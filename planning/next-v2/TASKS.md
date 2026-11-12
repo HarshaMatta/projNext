@@ -635,14 +635,15 @@ Evidence: PR URL, exact tested SHA, commands/results, relevant screenshots or ru
 ## NX-052 — Run small closed pilot
 
 Phase: **P5** · Lane: **product**
-Dependencies: NX-026, NX-031, NX-041, NX-043, NX-050, NX-051, NX-065
+Dependencies: NX-026, NX-031, NX-041, NX-043, NX-050, NX-051, NX-065, NX-060, NX-064, NX-074
 Reserved resources: pilot
 
 Implementation steps:
 
-1. Recruit consenting testers and disclose verified capability matrix
-2. Observe capture quality and repeated daily reconciliation
-3. Record missed/duplicate tasks, corrections, latency and onboarding friction
+1. Before invitations, name the product decision owner and who can pause invitations, disable connector writes and initiate recovery. Agree on cohort, platform limits, latency target and observation window.
+2. Recruit consenting testers and disclose verified capability matrix
+3. Observe capture quality and repeated daily reconciliation
+4. Record missed/duplicate tasks, corrections, latency and onboarding friction
 
 Acceptance checklist:
 
@@ -650,6 +651,8 @@ Acceptance checklist:
 - [ ] No unresolved critical data-loss or isolation bugs
 - [ ] Pilot outcomes recorded without fabricated adoption metrics
 - [ ] Other providers may remain explicitly beta/blocked
+- [ ] Record build and provider configuration, counts and denominators for onboarding, convergence and corrections, reconnect latency, incidents and abandonment. Pause expansion for cross-account disclosure or unexplained loss of an acknowledged write.
+- [ ] The product owner records the pilot outcome and decision to expand, continue, narrow or pause, with blockers and evidence.
 
 Evidence: PR URL, exact tested SHA, commands/results, relevant screenshots or run receipts, known limitations.
 
@@ -671,6 +674,7 @@ Acceptance checklist:
 - [ ] Migration and restore instructions available
 - [ ] Public claims match tested provider modes
 - [ ] All critical blockers closed or release stopped
+- [ ] General release requires the accepted pilot decision and the independently verified broader release candidate, including provider and device coverage and rollback evidence.
 
 Evidence: PR URL, exact tested SHA, commands/results, relevant screenshots or run receipts, known limitations.
 
@@ -691,7 +695,7 @@ Acceptance checklist:
 ## NX-061 — Unify Inbox mutations, receipts and change feeds
 
 Phase: **P5** · Lane: **backend**
-Dependencies: NX-060, NX-012, NX-013, NX-014
+Dependencies: NX-072, NX-012, NX-013, NX-014
 Reserved resources: backend-mutations, backend-sync, wire-contract
 
 Implementation steps:
@@ -701,6 +705,8 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Decode real PostgreSQL results in Swift. Exercise rollback, identical replay, changed payload, protection, reviewed deletion, concurrent writes, interleaved pages, snapshot churn, cursor expiry and signing key rotation.
+- [ ] Deny replay after revocation without disclosing a receipt. Decode a mixed MCP create, REST edit and MCP delete through production Swift, including null field clearing, date-only and offset timestamps.
+- [ ] Verify rejected pages preserve the prior cursor, revoked cached content is removed and task-only snapshots preserve cached projects and sessions.
 
 ## NX-062 — Upgrade both issued SQLite v5 layouts
 
@@ -715,11 +721,12 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Open fixtures from both v5 layouts, interrupt migration and reopen. Compare original bytes and cursor and verify new proposal and preference saves survive restart.
+- [ ] Reject a wrong-account binding before migration. Run against disposable copies, compare the original fixture hashes and verify existing task and project identities survive upgrade.
 
 ## NX-063 — Connect account-bound native clients to canonical sync
 
 Phase: **P5** · Lane: **native**
-Dependencies: NX-061, NX-062
+Dependencies: NX-061, NX-062, NX-073
 Reserved resources: native-storage, native-app, backend-auth, wire-contract
 
 Implementation steps:
@@ -729,6 +736,8 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Verify normal iOS and macOS offline create, crash recovery, cross-client editing, completion, reopen and deletion. Exercise both acknowledgment crash windows, unrelated pulls during conflict, A/B/A switching, projection refresh, startup retry and demo-store isolation.
+- [ ] Recover from interrupted sign-in and refresh. Show conflicting fields and retain the draft until discard or deliberate reapply, including deletion versus edit.
+- [ ] Switch accounts with an in-flight request across simultaneous windows and a restarted extension. Sign-out removes the prior account projection. Verify ordinary capture, edit and delete preserve disposable legacy vault bytes.
 
 ## NX-064 — Recover and reconcile real macOS imports
 
@@ -743,20 +752,22 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Interrupt before first apply and between batches using duplicate filenames and changed source bytes. Verify rollback, source integrity, reconciliation and a subsequent ordinary edit.
+- [ ] Interrupt just before finalization and repeat an approved import without duplicates. Rollback preserves subsequent user edits. Observe an imported task edit on the second client.
 
-## NX-065 — Verify hosted ChatGPT, recovery and pilot readiness
+## NX-065 — Verify hosted ChatGPT identity, proposals and closed-app runs
 
 Phase: **P5** · Lane: **integration**
-Dependencies: NX-063, NX-064, NX-051
-Reserved resources: operations, connectors, pilot
+Dependencies: NX-063
+Reserved resources: connectors
 
 Implementation steps:
 
-1. Align descriptors with served routes. Observe hosted consent, a provider write, native sync and a closed-app trigger. Recover acknowledged writes from server backup/logs and uncertain writes by client replay.
+1. Verify hosted sign-in, token exchange, expiry, refresh and logout against the served descriptor. Correlate the provider trigger, grant, run ID, mutation ID, receipt and reopened app revision with both apps closed.
 
 Acceptance checklist:
 
-- [ ] Correlate real trigger, receipt and native state. Verify correction, duplicate and missed runs, revocation, isolation, alert delivery and cost controls. Compare the recovery ledger by identities, payload hashes and revisions. Set pilot metrics before observations.
+- [ ] Compare two accounts and two differently scoped grants for one account. Verify correction, duplicate and missed runs, isolation and immediate revocation. Distinguish a no-work check from a write.
+- [ ] Review two proposals for one task independently. Resolve only the reviewed proposal, require fresh review after a stale approval, and verify owner correction protection and replay across clients.
 
 ## NX-066 — Synchronize projects and work sessions
 
@@ -771,6 +782,7 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Two clients converge after create, edit, move and delete. Resetting a cursor preserves references and unrelated pending edits.
+- [ ] Create, edit, move and remove two sessions for one task through ordinary UI. A timezone change preserves both clients’ agreement, deadline independence and persisted Shortcuts inputs.
 
 ## NX-067 — Dispatch reviewed structural operations atomically
 
@@ -785,6 +797,7 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Interrupt and retry multi-item changes, reject a stale preview and verify exact all-or-nothing membership on both clients.
+- [ ] Cancel a reviewed hierarchy change and verify both clients retain the original parent, project and sibling order.
 
 ## NX-068 — Implement atomic recurrence and reconnect planner
 
@@ -799,6 +812,7 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Verify weekly, month-end and DST cases, retries, relaunch and concurrent clients produce the same dates and one successor.
+- [ ] Cover scheduled and completion anchors, DST gaps and folds, reopening and future occurrence edits under a documented policy. Distinguish unlinked legacy imports.
 
 ## NX-069 — Verify iOS import and remaining assistant modes
 
@@ -813,6 +827,7 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Record installation, consent, invocation, receipt, native observations and revocation per provider. Record locked-device behavior and exclude unsupported claims.
+- [ ] Record subscription, hardware and OS limits for each advertised mode, including approval, background execution and locked-device observations.
 
 ## NX-070 — Profile representative stores and verify release candidate
 
@@ -827,3 +842,65 @@ Implementation steps:
 Acceptance checklist:
 
 - [ ] Retain comparable timings, fixture identities and integrity results. Record all suite results at the integrated candidate SHA for release review.
+- [ ] Include a realistically sized imported workspace and a large pending queue. Compare query counts and launch, edit and sync durations on identical fixtures before and after optimization.
+
+## NX-071 — Define the Inbox pilot promise
+
+Phase: **P5** · Lane: **product**
+Dependencies: NX-005
+Reserved resources: pilot-surface
+
+Implementation steps:
+
+1. Publish a product-owned matrix of capture, edit, complete, reopen, reviewed delete, offline use and assistant authorization across Mac, iOS, App Intents and ChatGPT.
+
+Acceptance checklist:
+
+- [ ] Mark each cell supported, unavailable or awaiting verification. Link every supported cell to an executable check and specify the visible behavior for unavailable actions.
+- [ ] Decide pending edits, same-field conflicts, routine assistant edits, owner field protection and deletion review policy for nonrecurring Inbox tasks.
+
+## NX-072 — Prove one protected-title edit through REST and MCP
+
+Phase: **P5** · Lane: **backend**
+Dependencies: NX-071, NX-012, NX-014
+Reserved resources: backend-mutations, wire-contract
+
+Implementation steps:
+
+1. Use the same transactional command service for a protected-title edit through both adapters. Run against disposable PostgreSQL and fail the test if its database prerequisite is missing.
+
+Acceptance checklist:
+
+- [ ] Using equivalent principals and grants, compare the review decision and verify that authorized replay returns the original receipt. Approve the proposal and assert one durable edit and one corresponding change event.
+- [ ] Decode fresh canonical handler response bytes using production Swift. Retain failing-before and passing-after results with database assertions at the tested commits.
+
+## NX-073 — Reconcile the canonical title after interruption
+
+Phase: **P5** · Lane: **native**
+Dependencies: NX-072, NX-022
+Reserved resources: native-sync-engine
+
+Implementation steps:
+
+1. Use the production sync engine and transport with the PostgreSQL-backed handler to change title A at revision 1 to B. Reopen the store after each interruption and sync a second client.
+
+Acceptance checklist:
+
+- [ ] Before send, recover B as pending with the original request bytes and mutation ID. After server commit and lost response, replay returns the original receipt with one task and one edit event.
+- [ ] After receipt, A never appears confirmed at revision 2. After canonical application and before cursor persistence, replay the page harmlessly. Both clients show the canonical B at the server revision, remain editable and advance their cursors.
+
+## NX-074 — Rehearse server recovery and native replay
+
+Phase: **P5** · Lane: **operations**
+Dependencies: NX-063, NX-051
+Reserved resources: operations
+
+Implementation steps:
+
+1. Set recovery time and acceptable data-loss targets before a disposable rehearsal. Record an independent observer and a pre-incident ledger.
+
+Acceptance checklist:
+
+- [ ] Recover a post-backup acknowledged write from server backup/logs and separately replay an uncertain write from the restarted native client with its original ID and bytes. Compare identities, payload hashes, revisions, receipts, events and history. Record measured recovery time and gap.
+- [ ] After restore, a client detects the history gap, resyncs to a coherent snapshot, preserves an outstanding draft and cannot resurrect a deletion.
+- [ ] Retain separate observations for recovery, delivery of a test alert through an approved route, and spend controls. Identify costs that can only be monitored.
