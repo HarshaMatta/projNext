@@ -1,0 +1,13 @@
+{
+  "id": "0a0008a8-3ec7-4d3f-9af5-897a3a72d10c",
+  "task": "NX-060",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx060-1112",
+  "branch": "codex/nx060-pilot",
+  "next_action": "Implement the accepted task and retain verification evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T16:07:33.786790Z",
+  "revision": 240
+}
