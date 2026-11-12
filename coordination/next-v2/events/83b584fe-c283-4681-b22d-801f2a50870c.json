@@ -1,0 +1,13 @@
+{
+  "id": "83b584fe-c283-4681-b22d-801f2a50870c",
+  "task": "NX-072",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-wire-1112",
+  "branch": "codex/nx072-protected-title",
+  "next_action": "Unify protected title editing across adapters and verify database-to-Swift bytes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T21:28:35.054261Z",
+  "revision": 248
+}
