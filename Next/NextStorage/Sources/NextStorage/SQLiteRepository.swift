@@ -16,7 +16,8 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
          afterV2Backfill: (@Sendable (Database) throws -> Void)?,
          afterV3Schema: (@Sendable (Database) throws -> Void)? = nil,
          afterV4Schema: (@Sendable (Database) throws -> Void)? = nil,
-         afterV5Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
+         afterV5Schema: (@Sendable (Database) throws -> Void)? = nil,
+         afterV6Schema: (@Sendable (Database) throws -> Void)? = nil) throws {
         guard databaseURL.isFileURL, !databaseURL.hasDirectoryPath else { throw RepositoryError.invalidValue("database URL") }
         var configuration = Configuration(); configuration.busyMode = .timeout(5)
         let database = try DatabaseQueue(path: databaseURL.path, configuration: configuration)
@@ -145,6 +146,30 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 );
                 """)
             try afterV5Schema?(db)
+        }
+        // Early v5 databases recorded the migration after creating only next_sync_state.
+        migrator.registerMigration("next_storage_v6") { db in
+            try db.execute(sql: """
+                CREATE TABLE IF NOT EXISTS next_proposal (
+                    proposal_id TEXT PRIMARY KEY,
+                    workspace_id TEXT NOT NULL,
+                    revision INTEGER NOT NULL,
+                    plan_id TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    source_connection_id TEXT,
+                    source_title TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    decision_at TEXT,
+                    approved_by_user_id TEXT,
+                    payload BLOB NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS next_connection_preference (
+                    connection_id TEXT PRIMARY KEY,
+                    auto_add INTEGER NOT NULL DEFAULT 1
+                );
+                """)
+            try afterV6Schema?(db)
         }
         try migrator.migrate(database)
         try database.write { db in
@@ -502,8 +527,7 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
             let group = LocalTaskActionGroup(operationId: LocalTaskOperationID(try DomainID(id)), preview: preview, payloadBytes: bytes, localConfirmationHash: hash)
             state.uiActions[id] = TaskUIActionJournal(group: group, status: status)
         }
-        if try db.tableExists("next_sync_state"),
-           let syncRow = try Row.fetchOne(db, sql: "SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at FROM next_sync_state WHERE singleton=1") {
+        if let syncRow = try Row.fetchOne(db, sql: "SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at FROM next_sync_state WHERE singleton=1") {
             let cursor: String? = syncRow["cursor"]
             let acquired: String? = syncRow["cursor_acquired_at"]
             let attempt: String? = syncRow["last_sync_attempt_at"]
@@ -515,19 +539,15 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 lastSuccessfulAt: try success.map(Instant.init)
             )
         }
-        if try db.tableExists("next_proposal") {
-            for row in try Row.fetchAll(db, sql: "SELECT proposal_id, payload FROM next_proposal") {
-                let proposal = try decoder.decode(ProposalRecord.self, from: row["payload"])
-                let id: String = row["proposal_id"]
-                state.proposals[id] = proposal
-            }
+        for row in try Row.fetchAll(db, sql: "SELECT proposal_id, payload FROM next_proposal") {
+            let proposal = try decoder.decode(ProposalRecord.self, from: row["payload"])
+            let id: String = row["proposal_id"]
+            state.proposals[id] = proposal
         }
-        if try db.tableExists("next_connection_preference") {
-            for row in try Row.fetchAll(db, sql: "SELECT connection_id, auto_add FROM next_connection_preference") {
-                let id: String = row["connection_id"]
-                let autoAdd: Int = row["auto_add"]
-                state.connectionPreferences[id] = (autoAdd != 0)
-            }
+        for row in try Row.fetchAll(db, sql: "SELECT connection_id, auto_add FROM next_connection_preference") {
+            let id: String = row["connection_id"]
+            let autoAdd: Int = row["auto_add"]
+            state.connectionPreferences[id] = (autoAdd != 0)
         }
         try state.validateReferences()
         return state
@@ -586,53 +606,47 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 }
             }
         }
-        if try db.tableExists("next_sync_state") {
+        try db.execute(sql: """
+            INSERT INTO next_sync_state(singleton, cursor, cursor_acquired_at, snapshot_lease_token, last_sync_attempt_at, last_sync_success_at)
+            VALUES(1, ?, ?, NULL, ?, ?)
+            ON CONFLICT(singleton) DO UPDATE SET
+                cursor=excluded.cursor,
+                cursor_acquired_at=excluded.cursor_acquired_at,
+                last_sync_attempt_at=excluded.last_sync_attempt_at,
+                last_sync_success_at=excluded.last_sync_success_at
+            """,
+            arguments: [
+                state.syncState.cursor,
+                state.syncState.cursorAcquiredAt?.rawValue,
+                state.syncState.lastAttemptedAt?.rawValue,
+                state.syncState.lastSuccessfulAt?.rawValue
+            ]
+        )
+        for row in try Row.fetchAll(db, sql: "SELECT proposal_id FROM next_proposal") {
+            let id: String = row["proposal_id"]
+            if state.proposals[id] == nil {
+                try db.execute(sql: "DELETE FROM next_proposal WHERE proposal_id = ?", arguments: [id])
+            }
+        }
+        for (id, proposal) in state.proposals {
+            let bytes = try encoder.encode(proposal)
             try db.execute(sql: """
-                INSERT INTO next_sync_state(singleton, cursor, cursor_acquired_at, snapshot_lease_token, last_sync_attempt_at, last_sync_success_at)
-                VALUES(1, ?, ?, NULL, ?, ?)
-                ON CONFLICT(singleton) DO UPDATE SET
-                    cursor=excluded.cursor,
-                    cursor_acquired_at=excluded.cursor_acquired_at,
-                    last_sync_attempt_at=excluded.last_sync_attempt_at,
-                    last_sync_success_at=excluded.last_sync_success_at
-                """,
-                arguments: [
-                    state.syncState.cursor,
-                    state.syncState.cursorAcquiredAt?.rawValue,
-                    state.syncState.lastAttemptedAt?.rawValue,
-                    state.syncState.lastSuccessfulAt?.rawValue
-                ]
-            )
+                INSERT INTO next_proposal(proposal_id, workspace_id, revision, plan_id, payload_sha256, status, source_connection_id, source_title, created_at, decision_at, approved_by_user_id, payload)
+                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(proposal_id) DO UPDATE SET
+                    revision=excluded.revision, status=excluded.status, decision_at=excluded.decision_at, approved_by_user_id=excluded.approved_by_user_id, payload=excluded.payload
+            """, arguments: [
+                id, proposal.workspaceId.rawValue, proposal.revision, proposal.planId.rawValue, proposal.payloadSha256,
+                proposal.status.rawValue, proposal.sourceConnectionId?.rawValue, proposal.sourceTitle,
+                proposal.createdAt.rawValue, proposal.decisionAt?.rawValue, proposal.approvedByUserId, bytes
+            ])
         }
-        if try db.tableExists("next_proposal") {
-            for row in try Row.fetchAll(db, sql: "SELECT proposal_id FROM next_proposal") {
-                let id: String = row["proposal_id"]
-                if state.proposals[id] == nil {
-                    try db.execute(sql: "DELETE FROM next_proposal WHERE proposal_id = ?", arguments: [id])
-                }
-            }
-            for (id, proposal) in state.proposals {
-                let bytes = try encoder.encode(proposal)
-                try db.execute(sql: """
-                    INSERT INTO next_proposal(proposal_id, workspace_id, revision, plan_id, payload_sha256, status, source_connection_id, source_title, created_at, decision_at, approved_by_user_id, payload)
-                    VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(proposal_id) DO UPDATE SET
-                        revision=excluded.revision, status=excluded.status, decision_at=excluded.decision_at, approved_by_user_id=excluded.approved_by_user_id, payload=excluded.payload
-                """, arguments: [
-                    id, proposal.workspaceId.rawValue, proposal.revision, proposal.planId.rawValue, proposal.payloadSha256,
-                    proposal.status.rawValue, proposal.sourceConnectionId?.rawValue, proposal.sourceTitle,
-                    proposal.createdAt.rawValue, proposal.decisionAt?.rawValue, proposal.approvedByUserId, bytes
-                ])
-            }
-        }
-        if try db.tableExists("next_connection_preference") {
-            for (id, autoAdd) in state.connectionPreferences {
-                try db.execute(sql: """
-                    INSERT INTO next_connection_preference(connection_id, auto_add)
-                    VALUES(?, ?)
-                    ON CONFLICT(connection_id) DO UPDATE SET auto_add=excluded.auto_add
-                """, arguments: [id, autoAdd ? 1 : 0])
-            }
+        for (id, autoAdd) in state.connectionPreferences {
+            try db.execute(sql: """
+                INSERT INTO next_connection_preference(connection_id, auto_add)
+                VALUES(?, ?)
+                ON CONFLICT(connection_id) DO UPDATE SET auto_add=excluded.auto_add
+            """, arguments: [id, autoAdd ? 1 : 0])
         }
     }
 
