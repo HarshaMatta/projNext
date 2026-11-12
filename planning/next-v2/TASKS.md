@@ -635,7 +635,7 @@ Evidence: PR URL, exact tested SHA, commands/results, relevant screenshots or ru
 ## NX-052 — Run small closed pilot
 
 Phase: **P5** · Lane: **product**
-Dependencies: NX-026, NX-031, NX-041, NX-043, NX-050, NX-051
+Dependencies: NX-026, NX-031, NX-041, NX-043, NX-050, NX-051, NX-065
 Reserved resources: pilot
 
 Implementation steps:
@@ -656,7 +656,7 @@ Evidence: PR URL, exact tested SHA, commands/results, relevant screenshots or ru
 ## NX-053 — Release V2 and archive V1 operating instructions
 
 Phase: **P5** · Lane: **integration**
-Dependencies: NX-052
+Dependencies: NX-052, NX-070
 Reserved resources: release
 
 Implementation steps:
@@ -673,3 +673,157 @@ Acceptance checklist:
 - [ ] All critical blockers closed or release stopped
 
 Evidence: PR URL, exact tested SHA, commands/results, relevant screenshots or run receipts, known limitations.
+
+## NX-060 — Repair required CI and native evidence
+
+Phase: **P5** · Lane: **integration**
+Dependencies: NX-006
+Reserved resources: ci
+
+Implementation steps:
+
+1. Provision the required Deno, PostgreSQL, recovery image and API validator. Fail required database runs on missing prerequisites or missing assertions.
+
+Acceptance checklist:
+
+- [ ] Retain clean tested SHAs, raw results and skips. Rerun NX-034 and the unfiltered Mac window and keyboard regression.
+
+## NX-061 — Unify Inbox mutations, receipts and change feeds
+
+Phase: **P5** · Lane: **backend**
+Dependencies: NX-060, NX-012, NX-013, NX-014
+Reserved resources: backend-mutations, backend-sync, wire-contract
+
+Implementation steps:
+
+1. Delegate REST and MCP to the same mutation, proposal and run services. Return canonical records and scoped tombstones. Materialize scoped snapshots and bind signed continuations to caller and filters.
+
+Acceptance checklist:
+
+- [ ] Decode real PostgreSQL results in Swift. Exercise rollback, identical replay, changed payload, protection, reviewed deletion, concurrent writes, interleaved pages, snapshot churn, cursor expiry and signing key rotation.
+
+## NX-062 — Upgrade both issued SQLite v5 layouts
+
+Phase: **P5** · Lane: **native**
+Dependencies: NX-020
+Reserved resources: native-storage
+
+Implementation steps:
+
+1. Add an additive GRDB migration, validate required tables and surface failed persistence. Preserve old request bytes and cursors.
+
+Acceptance checklist:
+
+- [ ] Open fixtures from both v5 layouts, interrupt migration and reopen. Compare original bytes and cursor and verify new proposal and preference saves survive restart.
+
+## NX-063 — Connect account-bound native clients to canonical sync
+
+Phase: **P5** · Lane: **native**
+Dependencies: NX-061, NX-062
+Reserved resources: native-storage, native-app, backend-auth, wire-contract
+
+Implementation steps:
+
+1. Serve the router, persist issuer/subject identity, bind Keychain sessions to durable stores and serialize sends. Apply canonical receipts atomically. Rebind windows, widgets and intents, remove fixture fallbacks and reconcile proposals by reviewed identity.
+
+Acceptance checklist:
+
+- [ ] Verify normal iOS and macOS offline create, crash recovery, cross-client editing, completion, reopen and deletion. Exercise both acknowledgment crash windows, unrelated pulls during conflict, A/B/A switching, projection refresh, startup retry and demo-store isolation.
+
+## NX-064 — Recover and reconcile real macOS imports
+
+Phase: **P5** · Lane: **native**
+Dependencies: NX-063, NX-021
+Reserved resources: native-app, native-storage
+
+Implementation steps:
+
+1. Resume from archived bytes or require a matching reselected source. Keep specimen imports on synthetic launch.
+
+Acceptance checklist:
+
+- [ ] Interrupt before first apply and between batches using duplicate filenames and changed source bytes. Verify rollback, source integrity, reconciliation and a subsequent ordinary edit.
+
+## NX-065 — Verify hosted ChatGPT, recovery and pilot readiness
+
+Phase: **P5** · Lane: **integration**
+Dependencies: NX-063, NX-064, NX-051
+Reserved resources: operations, connectors, pilot
+
+Implementation steps:
+
+1. Align descriptors with served routes. Observe hosted consent, a provider write, native sync and a closed-app trigger. Recover acknowledged writes from server backup/logs and uncertain writes by client replay.
+
+Acceptance checklist:
+
+- [ ] Correlate real trigger, receipt and native state. Verify correction, duplicate and missed runs, revocation, isolation, alert delivery and cost controls. Compare the recovery ledger by identities, payload hashes and revisions. Set pilot metrics before observations.
+
+## NX-066 — Synchronize projects and work sessions
+
+Phase: **P5** · Lane: **backend**
+Dependencies: NX-063
+Reserved resources: backend-mutations, backend-sync, native-storage, native-app
+
+Implementation steps:
+
+1. Extend typed commands, receipts, tombstones, snapshots and feed coverage to projects and sessions. Resolve project references and persist scheduling inputs.
+
+Acceptance checklist:
+
+- [ ] Two clients converge after create, edit, move and delete. Resetting a cursor preserves references and unrelated pending edits.
+
+## NX-067 — Dispatch reviewed structural operations atomically
+
+Phase: **P5** · Lane: **native**
+Dependencies: NX-066
+Reserved resources: backend-mutations, native-storage, native-app
+
+Implementation steps:
+
+1. Compile reviewed moves, reorders and deletions into idempotent atomic plans. Connect the local group journal to cancellation, dispatch and canonical reconciliation.
+
+Acceptance checklist:
+
+- [ ] Interrupt and retry multi-item changes, reject a stale preview and verify exact all-or-nothing membership on both clients.
+
+## NX-068 — Implement atomic recurrence and reconnect planner
+
+Phase: **P5** · Lane: **native**
+Dependencies: NX-067
+Reserved resources: backend-mutations, native-storage, native-app
+
+Implementation steps:
+
+1. Persist recurrence rules, timezone and occurrence identities. Share atomic occurrence completion across window and intents. Reconnect planner and Mac commands and retire superseded runtime paths.
+
+Acceptance checklist:
+
+- [ ] Verify weekly, month-end and DST cases, retries, relaunch and concurrent clients produce the same dates and one successor.
+
+## NX-069 — Verify iOS import and remaining assistant modes
+
+Phase: **P5** · Lane: **integration**
+Dependencies: NX-065, NX-068
+Reserved resources: native-app, connectors
+
+Implementation steps:
+
+1. Extend real folder selection and resumable import to iOS. Exercise Muse and Gemini separately and verify device Shortcuts and each advertised scheduling mode.
+
+Acceptance checklist:
+
+- [ ] Record installation, consent, invocation, receipt, native observations and revocation per provider. Record locked-device behavior and exclude unsupported claims.
+
+## NX-070 — Profile representative stores and verify release candidate
+
+Phase: **P5** · Lane: **integration**
+Dependencies: NX-068, NX-069
+Reserved resources: native-storage, operations, ci
+
+Implementation steps:
+
+1. Profile SQLite open, read, stage, save and sync on representative fixtures. Optimize measured bottlenecks and run full integrity, native, recovery and rollback suites.
+
+Acceptance checklist:
+
+- [ ] Retain comparable timings, fixture identities and integrity results. Record all suite results at the integrated candidate SHA for release review.

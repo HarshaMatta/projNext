@@ -36,7 +36,9 @@ class Transitions(unittest.TestCase):
     def test_catalog_is_valid(self):
         catalog = json.loads(p.CATALOG_PATH.read_text())
         p.validate_catalog(catalog)
-        self.assertEqual(len(catalog['tasks']), 32)
+        checklist = p.CATALOG_PATH.with_name('TASKS.md').read_text()
+        headings = [line for line in checklist.splitlines() if line.startswith('## NX-')]
+        self.assertEqual(headings, [f"## {task['id']} — {task['title']}" for task in catalog['tasks']])
         for item in catalog['tasks']:
             self.assertTrue(item['steps'])
             self.assertTrue(item['acceptance'])
