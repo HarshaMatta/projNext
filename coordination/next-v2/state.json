@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 243,
+  "revision": 244,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -245,7 +245,8 @@
     "0a0008a8-3ec7-4d3f-9af5-897a3a72d10c",
     "1cfe205b-6dbd-419e-9398-6679c18cd2b2",
     "88c72dfd-d4d0-47c9-878c-cd0cc6d5f30d",
-    "63318203-7022-40d5-99b7-a085ff8cf3b5"
+    "63318203-7022-40d5-99b7-a085ff8cf3b5",
+    "0e24388d-aebb-451e-8b3e-c25d1ad4876a"
   ],
   "tasks": {
     "NX-000": {
@@ -730,16 +731,16 @@
       "reviewer": null
     },
     "NX-060": {
-      "status": "blocked",
-      "owner": "HarshaMatta:codex-nx060-1112",
-      "lease_until": "2026-11-12T20:22:34.341761Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx060-pilot",
-      "next_action": "Resume on an attended Mac with the exact test-owned window available.",
-      "blocker": "All hosted CI checks and all 29 in-process intents passed; unfiltered owned-window activation/key-focus failed and interactive handoff expired.",
+      "next_action": "Claim to rerun the full Mac suite in an attended, genuinely focused owned window; verify all five keyboard cases and link evidence.",
+      "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/77"
       ],
-      "updated_at": "2026-11-12T16:22:34.341761Z",
+      "updated_at": "2026-11-12T16:22:41.827839Z",
       "reviewer": null
     },
     "NX-061": {

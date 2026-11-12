@@ -1,0 +1,15 @@
+{
+  "id": "0e24388d-aebb-451e-8b3e-c25d1ad4876a",
+  "task": "NX-060",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx060-1112",
+  "branch": null,
+  "next_action": "Claim to rerun the full Mac suite in an attended, genuinely focused owned window; verify all five keyboard cases and link evidence.",
+  "note": "Evidence and exact tested SHAs retained in PR 77. Pilot gate remains open.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/77"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T16:22:41.827839Z",
+  "revision": 244
+}
