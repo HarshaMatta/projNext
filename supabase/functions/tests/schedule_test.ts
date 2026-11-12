@@ -120,8 +120,7 @@ Deno.test("Connector Health: Distinguishes host-managed vs next-managed and eval
 Deno.test("Milestone 4 NX-040: Run Scheduling and Connector Health UX", async (t) => {
   const url = Deno.env.get("NEXT_AUTH_DATABASE_URL");
   if (!url) {
-    console.log("Skipping database tests: NEXT_AUTH_DATABASE_URL not set");
-    return;
+    throw new Error("NEXT_AUTH_DATABASE_URL is required for scheduling integration tests");
   }
 
   const admin = postgres(url, {

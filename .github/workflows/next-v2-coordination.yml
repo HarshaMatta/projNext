@@ -8,6 +8,7 @@ on:
       - 'tools/smoke_next_progress.py'
       - 'tools/project_board.py'
       - 'tools/tests/**'
+      - 'supabase/functions/tests/schedule_test.ts'
       - '.github/workflows/next-v2-coordination.yml'
   push:
     branches: [main]
@@ -18,6 +19,7 @@ on:
       - 'tools/smoke_next_progress.py'
       - 'tools/project_board.py'
       - 'tools/tests/**'
+      - 'supabase/functions/tests/schedule_test.ts'
       - '.github/workflows/next-v2-coordination.yml'
 permissions:
   contents: read
@@ -29,6 +31,50 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest discover -s tools/tests -v
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: '2.9.6'
+      - name: Provision test prerequisites
+        shell: bash
+        run: |
+          set -eo pipefail
+          {
+            deno --version
+            docker pull postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
+            python -m pip install -r planning/next-v2/contracts/requirements-validation.txt
+          } 2>&1 | tee "$RUNNER_TEMP/prerequisites.log"
+      - name: Verify API contract and run full Python discovery
+        shell: bash
+        run: |
+          set -eo pipefail
+          python tools/validate_next_v2_contract.py 2>&1 | tee "$RUNNER_TEMP/contract.log"
+          python -m unittest discover -s tools/tests -v 2>&1 | tee "$RUNNER_TEMP/discovery.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coordination-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/prerequisites.log
+            ${{ runner.temp }}/contract.log
+            ${{ runner.temp }}/discovery.log
+      - uses: ./.github/actions/test-evidence
+        if: always()
+
+  native-storage-recovery:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise native SQLite crash recovery on Apple platforms
+        working-directory: tools/tests
+        shell: bash
+        run: |
+          set -eo pipefail
+          swift --version
+          python3 -m unittest -v test_data_integrity_matrix.NativeStorageRecoveryTests 2>&1 | tee "$RUNNER_TEMP/native-storage.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-storage-log-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-storage.log
       - uses: ./.github/actions/test-evidence
         if: always()

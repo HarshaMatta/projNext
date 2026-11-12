@@ -1,0 +1,152 @@
+{
+  "source_sha": "f711f9c4ed9e022df9f5c4f447b19f16b915dd7a",
+  "execution": "in-process macOS XCTest, full Next scheme",
+  "xcode": "27.1 (27A9275)",
+  "tests": [
+    {
+      "name": "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
+      "result": "passed",
+      "seconds": 0.141
+    },
+    {
+      "name": "testBatchUpdateCorruptJSONAndOversizedPayloads",
+      "result": "passed",
+      "seconds": 0.148
+    },
+    {
+      "name": "testBatchUpdateTasksIntentCorruptJSONThrowsMalformedPayloadError",
+      "result": "passed",
+      "seconds": 0.136
+    },
+    {
+      "name": "testBatchUpdateTasksIntentEmptyBatchReturnsZeroApplied",
+      "result": "passed",
+      "seconds": 0.2
+    },
+    {
+      "name": "testBatchUpdateTasksIntentPartialFailureReportsReceiptErrors",
+      "result": "passed",
+      "seconds": 0.06
+    },
+    {
+      "name": "testBatchUpdateTasksIntentValidBatchAppliesAllMutations",
+      "result": "passed",
+      "seconds": 0.178
+    },
+    {
+      "name": "testCalendarBoundaryLeapDaysAndImpossibleDates",
+      "result": "passed",
+      "seconds": 0.116
+    },
+    {
+      "name": "testCreateTaskIntentFlattensMultilineTitlePreservingWordBoundaries",
+      "result": "passed",
+      "seconds": 0.136
+    },
+    {
+      "name": "testCreateTaskIntentRejectsInvalidCalendarDateFeb30",
+      "result": "passed",
+      "seconds": 0.224
+    },
+    {
+      "name": "testCreateTaskIntentRejectsInvalidTimeWindowAndLengthLimits",
+      "result": "passed",
+      "seconds": 0.127
+    },
+    {
+      "name": "testCreateTaskIntentWritesToRepositoryAndReturnsEntity",
+      "result": "passed",
+      "seconds": 0.154
+    },
+    {
+      "name": "testEntityQueryResolutionByIDAndSearchString",
+      "result": "passed",
+      "seconds": 0.154
+    },
+    {
+      "name": "testFocusFilterIntentAndNotificationScheduling",
+      "result": "passed",
+      "seconds": 0.124
+    },
+    {
+      "name": "testGetTaskChangesIntentCursorFiltering",
+      "result": "passed",
+      "seconds": 0.154
+    },
+    {
+      "name": "testGetTaskChangesIntentDateFilteringReturnsOnlyModifiedSince",
+      "result": "passed",
+      "seconds": 0.144
+    },
+    {
+      "name": "testGetTaskChangesIntentFutureDateReturnsEmptyResults",
+      "result": "passed",
+      "seconds": 0.135
+    },
+    {
+      "name": "testGetTasksForTodayIntentFiltersCorrectly",
+      "result": "passed",
+      "seconds": 0.142
+    },
+    {
+      "name": "testLockedDevicePOSIX257ErrorMappingAndSiriBindingsIntegrity",
+      "result": "passed",
+      "seconds": 0.121
+    },
+    {
+      "name": "testPriorityAndTagBoundaries",
+      "result": "passed",
+      "seconds": 0.131
+    },
+    {
+      "name": "testProjectPathTraversalAttacks",
+      "result": "passed",
+      "seconds": 0.126
+    },
+    {
+      "name": "testRecurringTaskIntentCompletionSharesRecurrenceBehavior",
+      "result": "passed",
+      "seconds": 0.178
+    },
+    {
+      "name": "testSetTaskCompletionIntentIdempotency",
+      "result": "passed",
+      "seconds": 0.184
+    },
+    {
+      "name": "testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle",
+      "result": "passed",
+      "seconds": 0.217
+    },
+    {
+      "name": "testThreeDailyTriggersContract",
+      "result": "passed",
+      "seconds": 0.094
+    },
+    {
+      "name": "testTimeWindowBoundariesAndInversions",
+      "result": "passed",
+      "seconds": 0.112
+    },
+    {
+      "name": "testTitleSanitizationAndInjectionAttacks",
+      "result": "passed",
+      "seconds": 0.115
+    },
+    {
+      "name": "testTitleSanitizationFlattensNewlinesPreservingWordBoundaries",
+      "result": "passed",
+      "seconds": 0.014
+    },
+    {
+      "name": "testToggleTaskIntentFlipsCompletionAndCorrectsConflation",
+      "result": "passed",
+      "seconds": 0.193
+    },
+    {
+      "name": "testWidgetSnapshotProjectorProjectsFromRepository",
+      "result": "passed",
+      "seconds": 0.122
+    }
+  ]
+}

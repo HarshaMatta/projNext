@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import unittest
 import uuid
@@ -140,16 +141,19 @@ class DataIntegrityMatrixTestCase(unittest.TestCase):
         self.assertFalse(jwt_pattern.search(test_text), "Raw JWT leak detected in test logs")
         self.assertFalse(key_pattern.search(test_text), "Private key leak detected in test logs")
 
+
+@unittest.skipUnless(sys.platform == "darwin", "Apple CryptoKit storage checks run in the macOS storage job")
+class NativeStorageRecoveryTests(unittest.TestCase):
     def test_native_sqlite_crash_and_reconnect_resilience(self):
         """Execute native Swift SQLite tests proving offline crash recovery and zero lost acknowledged writes."""
         swift = shutil.which("swift")
         if not swift:
-            raise unittest.SkipTest("swift CLI not available in environment")
+            self.fail("The macOS storage job requires Swift")
 
         swift_out = run([
             swift, "test", "--package-path", "Next/NextStorage",
             "--filter", "pendingDraftAndExactRequestSurviveRestartAndUncertainSend|editsSurviveAppTerminationBeforeUpload"
-        ], timeout=180)
+        ], timeout=600)
 
         swift_text = swift_out.decode()
         self.assertIn("Test pendingDraftAndExactRequestSurviveRestartAndUncertainSend() passed", swift_text)
