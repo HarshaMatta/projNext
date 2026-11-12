@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "dbe4d97f048f151c707fb94c7e3e0d5f6afefb243564c50a9bf122d3c696eae4",
-  "revision": 230,
+  "revision": 231,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -232,7 +232,8 @@
     "74069158-905b-42f4-9218-ad84692b971d",
     "05a49725-de92-4012-a5be-322d2a1a3d60",
     "f1a33bda-af21-462b-84a3-0b356a48bc9e",
-    "00500640-fc4c-47d6-b7a8-ea5c3554eb38"
+    "00500640-fc4c-47d6-b7a8-ea5c3554eb38",
+    "4ebe7d17-250a-410c-8421-221acb447564"
   ],
   "tasks": {
     "NX-000": {
@@ -695,14 +696,14 @@
       "reviewer": "HarshaMatta:HarshaMatta:coordinator-operations-audit"
     },
     "NX-052": {
-      "status": "claimed",
-      "owner": "HarshaMatta:codex-audit-handoff-1112",
-      "lease_until": "2026-11-12T19:13:24.666780Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-v2-audit-catalog",
-      "next_action": "Resolve expired pilot lease and hand off pending repairs for catalog review; pilot remains on hold.",
+      "next_action": "Hold pilot pending catalog reconciliation, reviewed repairs and observed hosted and native evidence.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-12T15:13:24.666780Z",
+      "updated_at": "2026-11-12T15:13:38.950355Z",
       "reviewer": null
     },
     "NX-053": {

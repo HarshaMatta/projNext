@@ -1,0 +1,13 @@
+{
+  "id": "4ebe7d17-250a-410c-8421-221acb447564",
+  "task": "NX-052",
+  "action": "release",
+  "actor": "HarshaMatta:codex-audit-handoff-1112",
+  "branch": null,
+  "next_action": "Hold pilot pending catalog reconciliation, reviewed repairs and observed hosted and native evidence.",
+  "note": "Prior uncommitted migration, sync, feed and regression work remains in the gemini/nx-052-cohesion-and-pilot worktree (projNext-gemini-nx004). Review and port eligible changes under their repair tasks.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T15:13:38.950355Z",
+  "revision": 231
+}
