@@ -59,3 +59,22 @@ jobs:
             ${{ runner.temp }}/discovery.log
       - uses: ./.github/actions/test-evidence
         if: always()
+
+  native-storage-recovery:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise native SQLite crash recovery on Apple platforms
+        working-directory: tools/tests
+        shell: bash
+        run: |
+          set -eo pipefail
+          swift --version
+          python3 -m unittest -v test_data_integrity_matrix.NativeStorageRecoveryTests 2>&1 | tee "$RUNNER_TEMP/native-storage.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-storage-log-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-storage.log
+      - uses: ./.github/actions/test-evidence
+        if: always()
