@@ -1,0 +1,13 @@
+{
+  "id": "9b6507e4-4864-4922-802a-670f3621c5d7",
+  "task": "NX-062",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx062-storage-1112",
+  "branch": null,
+  "next_action": "Build upgrade fixtures and run the storage suite",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-12T15:33:12.579525Z",
+  "revision": 234
+}
