@@ -669,6 +669,26 @@ export async function executeUpdateTask(
 
   const workspaceId = access.workspaceId;
 
+  // Preserve exact retries of receipts issued by the original MCP adapter.
+  const existingReceipts = await tx.sql`
+    SELECT * FROM next_private.mutation_receipts
+    WHERE workspace_id = ${workspaceId}
+      AND principal_id = ${access.actorId}
+      AND mutation_id = ${mutationId}
+  `;
+  const existing = existingReceipts[0];
+  if (existing?.action === "update_task" && existing.entity_id === taskId &&
+      existing.payload_sha256 === await sha256Hex(JSON.stringify(args))) {
+    return toolSuccess({
+      status: "idempotent_replayed",
+      receiptId: existing.receipt_id,
+      mutationId: existing.mutation_id,
+      sequence: Number(existing.sequence),
+      afterRevision: Number(existing.after_revision),
+      taskId: existing.entity_id,
+    });
+  }
+
   if (Object.hasOwn(args, "title")) {
     if (typeof args.title !== "string" || !args.title.trim()) {
       return toolError("invalid_request", "A title must contain text");
@@ -687,23 +707,12 @@ export async function executeUpdateTask(
     }
   }
 
-  // Idempotency check
-  const existingReceipts = await tx.sql`
-    SELECT * FROM next_private.mutation_receipts
-    WHERE workspace_id = ${workspaceId}
-      AND principal_id = ${access.actorId}
-      AND mutation_id = ${mutationId}
-  `;
-  if (existingReceipts.length === 1) {
-    const existing = existingReceipts[0];
-    return toolSuccess({
-      status: "idempotent_replayed",
-      receiptId: existing.receipt_id,
-      mutationId: existing.mutation_id,
-      sequence: Number(existing.sequence),
-      afterRevision: Number(existing.after_revision),
-      taskId: existing.entity_id,
-    });
+  // A legacy field update must not consume a mutation ID already reserved for a reviewed edit.
+  const [reserved] = await tx.sql`SELECT 1 FROM next_private.plan_operation_bindings
+    WHERE workspace_id=${workspaceId} AND principal_id=${access.actorId}
+      AND (mutation_id=${mutationId} OR child_mutation_id=${mutationId})`;
+  if (existing || reserved) {
+    return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
   }
 
   // Lock existing entity and task

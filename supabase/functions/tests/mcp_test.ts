@@ -837,6 +837,14 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         equal((await crossAdapter.json()).creationReceipt.receiptId, review.creationReceipt.receiptId);
         const different = await requestEdit("Different operation");
         equal(different.code ?? different.error, "idempotency_payload_mismatch");
+        if (adapter === "mcp") {
+          const changedFields = await post("/v2/mcp", {
+            jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "update_task", arguments: {
+              taskId: entityId, mutationId: command.mutationId, expectedRevision: 2, notes: "Unrelated",
+            } },
+          }, connector);
+          equal(JSON.parse((await changedFields.json()).result.content[0].text).error, "idempotency_payload_mismatch");
+        }
         const [before] = await admin`SELECT title FROM next_private.tasks WHERE id=${entityId}`;
         equal(before.title, "Synthetic inbox");
         const decision = {
