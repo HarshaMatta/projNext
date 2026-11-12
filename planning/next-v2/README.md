@@ -40,3 +40,5 @@ See [WORKING_AGREEMENT.md](WORKING_AGREEMENT.md) for exact commands and takeover
 | templates/ | Per-task acceptance record and handoff format |
 
 Historical root plans describe the V1 Markdown implementation. For V2, this hub takes precedence. Historical documents are retained for migration context, not used as current release evidence.
+
+The [Inbox pilot promise](INBOX_PILOT.md) defines supported-action criteria and the evidence required for each native and assistant entry point.
