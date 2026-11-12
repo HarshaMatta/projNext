@@ -188,7 +188,9 @@ struct ReconciliationTests {
         let repo = InMemoryRepository(binding: workspaceBinding)
 
         // 1. Initial attempt: run attempted at 10:00 but failed (lastSuccessfulAt remains nil)
-        let attempt1 = try Instant("2026-11-10T10:00:00Z")
+        let now = Date()
+        let clock = ISO8601DateFormatter()
+        let attempt1 = try Instant(clock.string(from: now.addingTimeInterval(-900)))
         await repo.recordSyncAttempt(at: attempt1, success: false)
 
         var connections = await repo.fetchConnectionSummaries()
@@ -199,7 +201,7 @@ struct ReconciliationTests {
         #expect(chatgpt?.healthStatus == "degraded")
 
         // 2. Successful attempt: run succeeded at 10:15
-        let attempt2 = try Instant("2026-11-10T10:15:00Z")
+        let attempt2 = try Instant(clock.string(from: now))
         await repo.recordSyncAttempt(at: attempt2, success: true)
 
         connections = await repo.fetchConnectionSummaries()
@@ -209,7 +211,7 @@ struct ReconciliationTests {
         #expect(chatgptSuccess?.healthStatus == "healthy")
 
         // 3. Stale detection: after 25 hours without success, status is stale
-        let future = try Instant("2026-11-11T12:00:00Z")
+        let future = try Instant(clock.string(from: now.addingTimeInterval(25 * 3600)))
         let staleHealth = ReconciliationEngine.evaluateConnectionHealth(
             lastAttemptedAt: attempt2,
             lastSuccessfulAt: attempt2,

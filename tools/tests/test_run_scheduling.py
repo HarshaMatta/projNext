@@ -96,19 +96,13 @@ class RunSchedulingTestCase(unittest.TestCase):
             subprocess.run(["docker", "rm", "--force", cls.container], capture_output=True, timeout=30)
             cls.container = None
 
-    def test_deno_schedule_test_suite(self):
+    def schedule_command(self):
         """Execute the complete Deno schedule test suite against PostgreSQL."""
         deno = shutil.which("deno")
         if not deno:
             raise unittest.SkipTest("deno CLI not installed")
 
-        functions_dir = ROOT / "supabase/functions"
-        env = {
-            **os.environ,
-            "NEXT_AUTH_DATABASE_URL": self.db_url,
-        }
-
-        cmd = [
+        return [
             deno, "test", "--frozen",
             "--allow-env=NEXT_AUTH_DATABASE_URL",
             "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
@@ -116,8 +110,24 @@ class RunSchedulingTestCase(unittest.TestCase):
             "--allow-read=tests/fixtures",
             "tests/schedule_test.ts",
         ]
-        output = run(cmd, cwd=functions_dir, env=env, timeout=60).decode("utf-8")
-        self.assertIn("6 passed", output)
+
+    def test_deno_schedule_test_suite(self):
+        output = run(self.schedule_command(), cwd=ROOT / "supabase/functions",
+                     env={**os.environ, "NO_COLOR": "1", "NEXT_AUTH_DATABASE_URL": self.db_url},
+                     timeout=60).decode()
+        steps = [
+            "Configure schedule advances revision and stores schedule",
+            "Revision mismatch returns 409 conflict",
+            "Connector cannot configure schedule (403 owner_required)",
+            "Invalid schedule schemas rejected (400)",
+            "Host-managed schedule configured and reported",
+            "Dual timestamps: failed run preserves lastSuccessfulAt",
+            "GET /v2/connections/:id returns configured schedule",
+            "Connector access boundaries on GET /v2/connections/:id",
+        ]
+        for step in steps:
+            self.assertRegex(output, re.escape(step) + r" \.\.\. ok")
+
 
         # Verify zero token / credential leaks in output
         token_pattern = re.compile(r"Bearer\s+ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
@@ -126,6 +136,20 @@ class RunSchedulingTestCase(unittest.TestCase):
         self.assertFalse(token_pattern.search(output), "Token leaked in test output")
         self.assertFalse(jwt_pattern.search(output), "JWT leaked in test output")
         self.assertFalse(key_pattern.search(output), "Private key leaked in test output")
+        print(output)
+
+    def test_required_database_failures(self):
+        for url, cause in [(None, "NEXT_AUTH_DATABASE_URL is required"),
+                           ("postgres://postgres@127.0.0.1:1/postgres", "ECONNREFUSED|[Cc]onnection refused")]:
+            with self.subTest(url=url):
+                env = {**os.environ, "NO_COLOR": "1"}
+                env.pop("NEXT_AUTH_DATABASE_URL", None)
+                if url:
+                    env["NEXT_AUTH_DATABASE_URL"] = url
+                result = subprocess.run(self.schedule_command(), cwd=ROOT / "supabase/functions",
+                                        env=env, capture_output=True, text=True, timeout=60)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertRegex(result.stdout + result.stderr, cause)
 
 
 if __name__ == "__main__":
