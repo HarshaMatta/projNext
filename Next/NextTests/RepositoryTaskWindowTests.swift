@@ -70,8 +70,6 @@ import NextStorage
                 // window. No synthetic activation, callback invocation or key assertion bypass.
                 try await wait("Genuine activation of the verified test-owned window", timeout: focusTimeRemaining(since: start)) { NSApp.isActive }
             } else {
-                // Give the hosted app a visible key-window candidate before requesting activation.
-                window.makeKeyAndOrderFront(nil)
                 NSApp.activate(ignoringOtherApps: true)
                 try await wait("Application activation completes before requesting key window") { NSApp.isActive }
             }
