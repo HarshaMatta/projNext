@@ -36,7 +36,9 @@ class Transitions(unittest.TestCase):
     def test_catalog_is_valid(self):
         catalog = json.loads(p.CATALOG_PATH.read_text())
         p.validate_catalog(catalog)
-        self.assertEqual(len(catalog['tasks']), 32)
+        checklist = p.CATALOG_PATH.with_name('TASKS.md').read_text()
+        headings = [line for line in checklist.splitlines() if line.startswith('## NX-')]
+        self.assertEqual(headings, [f"## {task['id']} — {task['title']}" for task in catalog['tasks']])
         for item in catalog['tasks']:
             self.assertTrue(item['steps'])
             self.assertTrue(item['acceptance'])
@@ -158,6 +160,53 @@ class Transitions(unittest.TestCase):
         output = p.report(self.state, self.catalog)
         self.assertIn('waiting: A', output)
         self.assertIn('Done 0/4', output)
+
+
+class RecoveryCatalogClaims(unittest.TestCase):
+    def setUp(self):
+        self.catalog = json.loads(p.CATALOG_PATH.read_text())
+        self.state = p.initial_state(self.catalog)
+
+    def complete(self, *tasks):
+        for task in tasks:
+            self.state['tasks'][task].update(status='done', lease_until=None)
+
+    def claim(self, task):
+        self.state = p.transition(self.state, self.catalog, event(task=task), NOW)
+        self.assertEqual(self.state['tasks'][task]['status'], 'claimed')
+
+    def test_migration_and_first_cross_client_proof_can_progress_with_ci_open(self):
+        self.complete('NX-020')
+        self.claim('NX-062')
+        self.complete('NX-005', 'NX-006', 'NX-012', 'NX-013', 'NX-014', 'NX-022')
+        self.claim('NX-060')
+        self.claim('NX-071')
+        with self.assertRaisesRegex(ValueError, 'Unfinished dependencies: NX-071'):
+            self.claim('NX-072')
+        self.complete('NX-071')
+        self.claim('NX-072')
+        with self.assertRaisesRegex(ValueError, 'Unfinished dependencies: NX-072'):
+            self.claim('NX-073')
+        self.complete('NX-072')
+        self.claim('NX-061')
+        self.claim('NX-073')
+
+    def check_gates(self, target, gates):
+        self.complete(*gates)
+        for gate in gates:
+            with self.subTest(target=target, missing=gate):
+                self.state['tasks'][gate]['status'] = 'in_review'
+                with self.assertRaisesRegex(ValueError, f'Unfinished dependencies: {gate}$'):
+                    self.claim(target)
+                self.complete(gate)
+        self.claim(target)
+
+    def test_pilot_requires_every_gate(self):
+        self.check_gates('NX-052', ['NX-026', 'NX-031', 'NX-041', 'NX-043', 'NX-050',
+                                    'NX-051', 'NX-060', 'NX-064', 'NX-065', 'NX-074'])
+
+    def test_general_release_requires_pilot_and_release_candidate(self):
+        self.check_gates('NX-053', ['NX-052', 'NX-070'])
 
 
 class FakeGitHub:
