@@ -363,12 +363,14 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
       if (destProjId !== undefined) {
         return {
           action: "routine_write",
+          mutation: true,
           resourceIds: [taskId],
           destinationProjectId: destProjId,
         };
       }
       return {
         action: "routine_write",
+        mutation: true,
         resourceIds: [taskId],
       };
     }

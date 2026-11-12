@@ -97,7 +97,7 @@ class McpAdapterTestCase(unittest.TestCase):
             cls.container = None
 
     def test_deno_mcp_test_suite(self):
-        """Execute the comprehensive Deno test suite covering all 17 MCP adapter test steps."""
+        """Execute the comprehensive Deno test suite covering all MCP adapter test steps."""
         functions_dir = ROOT / "supabase/functions"
         env = os.environ.copy()
         env["NEXT_AUTH_DATABASE_URL"] = self.db_url
@@ -126,7 +126,7 @@ class McpAdapterTestCase(unittest.TestCase):
         test_text = test_out.decode()
         self.assertIn("tools/call delete_task by owner soft-deletes task directly ... ok", test_text)
         self.assertIn("tools/call delete_task by connector creates EffectPlan/Proposal instead of hard deleting ... ok", test_text)
-        self.assertIn("ok | 1 passed (17 steps)", test_text)
+        self.assertIn("ok | 1 passed (18 steps)", test_text)
 
         # 3. Zero-token leak detection
         token_pattern = re.compile(r"Bearer\s+ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")

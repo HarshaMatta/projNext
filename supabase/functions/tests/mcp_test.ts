@@ -1,3 +1,4 @@
+import { payloadHash } from "../_shared/mutation_json.ts";
 import postgres from "postgres";
 import {
   createLocalJWKSet,
@@ -784,6 +785,92 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
 
       const res = await router(req);
       equal(res.status, 401);
+    });
+    await t.step("protected Inbox title uses common review, replay and canonical publication", async () => {
+      async function post(path: string, body: unknown, bearer: string) {
+        return await router(new Request("https://local.example.invalid" + path, {
+          method: path.endsWith("/protection") ? "PUT" : "POST",
+          headers: { authorization: "Bearer " + bearer, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }));
+      }
+      const workspaceId = "workspace-a", entityId = "task-inbox";
+      const title = "Approved Inbox title";
+      for (const adapter of ["rest", "mcp"]) {
+        await resetDb();
+        await admin`UPDATE next_private.connections SET include_inbox=true WHERE id='connection-a'`;
+        const owner = await token(), connector = await connectorToken();
+        const protect = await post("/v2/tasks/task-inbox/protection", {
+          workspaceId, entityId, expectedRevision: 1, action: "set_field_protection",
+          mutationId: "protect-title", data: { fields: ["title"], enabled: true },
+        }, owner);
+        equal(protect.status, 200);
+        const command = {
+          workspaceId, entityId, mutationId: "title-edit", expectedRevision: 2,
+          action: "update_task", data: { title },
+        };
+        const requestEdit = async (value: string) => {
+          if (adapter === "rest") {
+            const res = await post("/v2/effect-plans", {
+              workspaceId, planId: "rest-title-plan", mutationId: "prepare-title", expectedRevision: 0,
+              effects: [{ ...command, data: { title: value } }],
+            }, connector);
+            return { ...await res.json(), planId: "rest-title-plan" };
+          }
+          const res = await post("/v2/mcp", {
+            jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "update_task", arguments: {
+              taskId: entityId, mutationId: command.mutationId, expectedRevision: 2, title: value,
+            } },
+          }, connector);
+          const rpc = await res.json();
+          return JSON.parse(rpc.result.content[0].text);
+        };
+        const review = await requestEdit(title);
+        assert(review.creationReceipt?.receiptId, "Expected a durable review receipt: " + JSON.stringify(review));
+        assert(review.reasons.includes("protected_field"));
+        equal((await requestEdit(title)).creationReceipt.receiptId, review.creationReceipt.receiptId);
+        const crossAdapter = await post("/v2/effect-plans", {
+          workspaceId, planId: review.planId, mutationId: review.creationReceipt.mutationId,
+          expectedRevision: 0, effects: [command],
+        }, connector);
+        equal(crossAdapter.status, 202);
+        equal((await crossAdapter.json()).creationReceipt.receiptId, review.creationReceipt.receiptId);
+        const different = await requestEdit("Different operation");
+        equal(different.code ?? different.error, "idempotency_payload_mismatch");
+        if (adapter === "mcp") {
+          const changedFields = await post("/v2/mcp", {
+            jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "update_task", arguments: {
+              taskId: entityId, mutationId: command.mutationId, expectedRevision: 2, notes: "Unrelated",
+            } },
+          }, connector);
+          equal(JSON.parse((await changedFields.json()).result.content[0].text).error, "idempotency_payload_mismatch");
+        }
+        const [before] = await admin`SELECT title FROM next_private.tasks WHERE id=${entityId}`;
+        equal(before.title, "Synthetic inbox");
+        const decision = {
+          mutationId: "accept-title", planId: review.planId, expectedRevision: review.creationReceipt.afterRevision,
+          payloadSha256: await payloadHash([command]), decision: "accept",
+        };
+        const path = "/v2/proposals/" + review.proposalId + "/decision";
+        const approved = await post(path, decision, owner);
+        equal(approved.status, 200);
+        const approvedBody = await approved.json();
+        const again = await post(path, decision, owner);
+        equal((await again.json()).receipt.receiptId, approvedBody.receipt.receiptId);
+        const events = await admin`SELECT record FROM next_private.change_events
+          WHERE entity_id=${entityId} AND revision=3`;
+        equal(events.length, 1);
+        equal(events[0].record.title, title);
+        const snapshot = await router(new Request("https://local.example.invalid/v2/snapshot?workspaceId=workspace-a", {
+          headers: { authorization: "Bearer " + owner },
+        }));
+        equal(snapshot.status, 200);
+        const bytes = await snapshot.text();
+        const task = JSON.parse(bytes).records.find((r: {id: string}) => r.id === entityId);
+        equal(task.title, title);
+        equal(task.revision, 3);
+        if (adapter === "mcp") console.log("NX072_SNAPSHOT " + bytes);
+      }
     });
   } finally {
     for (const pool of pools) {
