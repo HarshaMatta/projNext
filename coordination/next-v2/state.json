@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 234,
+  "revision": 235,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -236,7 +236,8 @@
     "4ebe7d17-250a-410c-8421-221acb447564",
     "1d7fd59e-2929-4f57-a20d-b0c733644096",
     "5f993e28-621c-47b4-8c54-ef2cda95565c",
-    "9b6507e4-4864-4922-802a-670f3621c5d7"
+    "9b6507e4-4864-4922-802a-670f3621c5d7",
+    "d7808f9f-b85d-47f3-be82-b064e906787c"
   ],
   "tasks": {
     "NX-000": {
@@ -745,12 +746,12 @@
     "NX-062": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx062-storage-1112",
-      "lease_until": "2026-11-12T19:33:12.579525Z",
+      "lease_until": "2026-11-12T19:35:57.244946Z",
       "branch": "codex/nx-062-v5-upgrade",
-      "next_action": "Build upgrade fixtures and run the storage suite",
+      "next_action": "Verify final commit, retain baseline suite failure and submit independent review.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-12T15:33:12.579525Z",
+      "updated_at": "2026-11-12T15:35:57.244946Z",
       "reviewer": null
     },
     "NX-063": {
