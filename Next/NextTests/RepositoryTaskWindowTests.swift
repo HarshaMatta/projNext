@@ -70,7 +70,16 @@ import NextStorage
                 // window. No synthetic activation, callback invocation or key assertion bypass.
                 try await wait("Genuine activation of the verified test-owned window", timeout: focusTimeRemaining(since: start)) { NSApp.isActive }
             } else {
-                NSApp.activate(ignoringOtherApps: true)
+                // Other installations share the bundle ID. Activate this running test host by URL.
+                window.orderFront(nil)
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.allowsRunningApplicationSubstitution = false
+                configuration.promptsUserIfNeeded = false
+                let host = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL,
+                                                                         configuration: configuration)
+                guard host.processIdentifier == ProcessInfo.processInfo.processIdentifier else {
+                    throw NativeReadinessFailure.failed("Launch Services selected a different test host")
+                }
                 try await wait("Application activation completes before requesting key window") { NSApp.isActive }
             }
             window.makeKeyAndOrderFront(nil); window.layoutIfNeeded()

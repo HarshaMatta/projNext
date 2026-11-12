@@ -1,0 +1,229 @@
+{
+  "source_sha": "0f4694a1052d207adea86b870ed7bdcf47ac0347",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "command": [
+    "xcodebuild",
+    "-project",
+    "/private/tmp/next-nx060-focus/Next/Next.xcodeproj",
+    "-scheme",
+    "Next",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "platform=macOS",
+    "-derivedDataPath",
+    "/private/tmp/nx060-focus-derived",
+    "-resultBundlePath",
+    "/private/tmp/nx060-focus-exact-host/artifacts/macos-full.xcresult",
+    "CODE_SIGNING_ALLOWED=NO",
+    "-parallel-testing-enabled",
+    "NO",
+    "test"
+  ],
+  "results": [
+    {
+      "suite": "AppIntentsTests",
+      "name": "testBatchScheduleIntentRequestsPreviewWithoutClaimingWrite",
+      "result": "passed",
+      "seconds": 0.138
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testBatchUpdateCorruptJSONAndOversizedPayloads",
+      "result": "passed",
+      "seconds": 0.147
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testBatchUpdateTasksIntentCorruptJSONThrowsMalformedPayloadError",
+      "result": "passed",
+      "seconds": 0.129
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testBatchUpdateTasksIntentEmptyBatchReturnsZeroApplied",
+      "result": "passed",
+      "seconds": 0.189
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testBatchUpdateTasksIntentPartialFailureReportsReceiptErrors",
+      "result": "passed",
+      "seconds": 0.091
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testBatchUpdateTasksIntentValidBatchAppliesAllMutations",
+      "result": "passed",
+      "seconds": 0.217
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testCalendarBoundaryLeapDaysAndImpossibleDates",
+      "result": "passed",
+      "seconds": 0.112
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testCreateTaskIntentFlattensMultilineTitlePreservingWordBoundaries",
+      "result": "passed",
+      "seconds": 0.141
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testCreateTaskIntentRejectsInvalidCalendarDateFeb30",
+      "result": "passed",
+      "seconds": 0.219
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testCreateTaskIntentRejectsInvalidTimeWindowAndLengthLimits",
+      "result": "passed",
+      "seconds": 0.127
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testCreateTaskIntentWritesToRepositoryAndReturnsEntity",
+      "result": "passed",
+      "seconds": 0.159
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testEntityQueryResolutionByIDAndSearchString",
+      "result": "passed",
+      "seconds": 0.148
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testFocusFilterIntentAndNotificationScheduling",
+      "result": "passed",
+      "seconds": 0.12
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testGetTaskChangesIntentCursorFiltering",
+      "result": "passed",
+      "seconds": 0.164
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testGetTaskChangesIntentDateFilteringReturnsOnlyModifiedSince",
+      "result": "passed",
+      "seconds": 0.164
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testGetTaskChangesIntentFutureDateReturnsEmptyResults",
+      "result": "passed",
+      "seconds": 0.147
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testGetTasksForTodayIntentFiltersCorrectly",
+      "result": "passed",
+      "seconds": 0.148
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testLockedDevicePOSIX257ErrorMappingAndSiriBindingsIntegrity",
+      "result": "passed",
+      "seconds": 0.124
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testPriorityAndTagBoundaries",
+      "result": "passed",
+      "seconds": 0.016
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testProjectPathTraversalAttacks",
+      "result": "passed",
+      "seconds": 0.118
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testRecurringTaskIntentCompletionSharesRecurrenceBehavior",
+      "result": "passed",
+      "seconds": 0.194
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testSetTaskCompletionIntentIdempotency",
+      "result": "passed",
+      "seconds": 0.189
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testShortcutExecutionWithEmptyOrWhitespaceTitleThrowsInvalidTaskTitle",
+      "result": "passed",
+      "seconds": 0.222
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testThreeDailyTriggersContract",
+      "result": "passed",
+      "seconds": 0.19
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testTimeWindowBoundariesAndInversions",
+      "result": "passed",
+      "seconds": 0.122
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testTitleSanitizationAndInjectionAttacks",
+      "result": "passed",
+      "seconds": 0.123
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testTitleSanitizationFlattensNewlinesPreservingWordBoundaries",
+      "result": "passed",
+      "seconds": 0.13
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testToggleTaskIntentFlipsCompletionAndCorrectsConflation",
+      "result": "passed",
+      "seconds": 0.099
+    },
+    {
+      "suite": "AppIntentsTests",
+      "name": "testWidgetSnapshotProjectorProjectsFromRepository",
+      "result": "passed",
+      "seconds": 0.122
+    },
+    {
+      "suite": "RepositoryTaskWindowTests",
+      "name": "testActualWindowArrowReturnEscapeCompletionAndFocus",
+      "result": "passed",
+      "seconds": 5.892
+    },
+    {
+      "suite": "RepositoryTaskWindowTests",
+      "name": "testActualWindowDeleteEscapeAndReturnUseExplicitConfirmation",
+      "result": "passed",
+      "seconds": 6.747
+    },
+    {
+      "suite": "RepositoryTaskWindowTests",
+      "name": "testActualWindowQuickCaptureShortcutAndReturnSave",
+      "result": "passed",
+      "seconds": 5.846
+    },
+    {
+      "suite": "RepositoryTaskWindowTests",
+      "name": "testActualWindowSiblingReorderConfirmsOnceAndReopensFromSQLite",
+      "result": "passed",
+      "seconds": 9.579
+    },
+    {
+      "suite": "RepositoryTaskWindowTests",
+      "name": "testLargeTypeLayoutKeepsNativeCaptureFocusAndControlsUsable",
+      "result": "passed",
+      "seconds": 4.599
+    }
+  ]
+}
