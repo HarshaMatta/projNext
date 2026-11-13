@@ -2,7 +2,7 @@ import Foundation
 import NextDomain
 
 public protocol SyncTransport: Sendable {
-    func pushMutation(_ request: MutationRequest, bearerToken: String) async throws -> Result<MutationReceipt, SyncError>
+    func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError>
     func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError>
     func fetchSnapshot(workspaceId: DomainID, pageToken: String?, limit: Int?, bearerToken: String) async throws -> Result<SnapshotPage, SyncError>
 }
@@ -16,16 +16,14 @@ public final class URLSessionSyncTransport: SyncTransport {
         self.session = session
     }
 
-    public func pushMutation(_ request: MutationRequest, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
+    public func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
         let endpoint = baseURL.appendingPathComponent("v2/sync/push")
         var urlRequest = URLRequest(url: endpoint)
         urlRequest.httpMethod = "POST"
         urlRequest.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        urlRequest.httpBody = try encoder.encode(request)
+        urlRequest.httpBody = requestBytes
 
         let data: Data
         let response: URLResponse

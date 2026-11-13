@@ -872,6 +872,51 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         if (adapter === "mcp") console.log("NX072_SNAPSHOT " + bytes);
       }
     });
+    if ((await Deno.permissions.query({ name: "env", variable: "NEXT_NATIVE_TITLE_REPLAY" })).state === "granted" &&
+        Deno.env.get("NEXT_NATIVE_TITLE_REPLAY") === "1") {
+      await t.step("native SQLite clients recover across interrupted HTTP title edits", async () => {
+        await resetDb();
+        await admin`UPDATE next_private.tasks SET project_id=NULL WHERE workspace_id='workspace-a'`;
+        await admin`UPDATE next_private.tasks SET title='A' WHERE id='task-inbox'`;
+        const bearer = await token();
+        let loseReply = true;
+        const replies: string[] = [];
+        const requests: string[] = [];
+        const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
+          if (new URL(request.url).pathname !== "/v2/sync/push") return await router(request);
+          requests.push(await request.clone().text());
+          const response = await router(request);
+          if (response.status === 200) {
+            replies.push(await response.clone().text());
+            if (loseReply) {
+              loseReply = false;
+              return new Response("reply lost after commit", { status: 503 });
+            }
+          }
+          return response;
+        });
+        try {
+          const result = await new Deno.Command("swift", {
+            args: ["test", "--package-path", "../../Next/NextStorage", "--filter", "interruptedTitleWithPostgres"],
+            env: { NEXT_NATIVE_REPLAY_URL: "http://127.0.0.1:" + server.addr.port, NEXT_NATIVE_REPLAY_TOKEN: bearer },
+            stdout: "piped", stderr: "piped",
+          }).output();
+          const output = new TextDecoder().decode(result.stdout) + new TextDecoder().decode(result.stderr);
+          assert(result.success && output.includes("interruptedTitleWithPostgres() passed"), output);
+          equal(requests.length, 2);
+          equal(requests[0], requests[1]);
+          equal(replies.length, 2);
+          equal(JSON.parse(replies[0]), JSON.parse(replies[1]));
+          const rows = await admin`SELECT revision,record FROM next_private.change_events WHERE entity_id='task-inbox' AND revision=2`;
+          equal(rows.length, 1);
+          equal(rows[0].record.title, "B");
+          const [task] = await admin`SELECT count(*)::int AS count FROM next_private.tasks WHERE id='task-inbox'`;
+          equal(task.count, 1);
+        } finally {
+          await server.shutdown();
+        }
+      });
+    }
   } finally {
     for (const pool of pools) {
       await pool.end();

@@ -111,7 +111,18 @@ export function createMutationRouter(
         if (runOutcome) return await handleReportRunOutcome(runOutcome[1], body, access, tx);
         if (plan) return await engine.apply(pathId!, body);
         if (proposal) return await engine.decide(pathId!, body);
-        return await engine.mutate(body, selector);
+        const result = await engine.mutate(body, selector);
+        if (path === "/v2/sync/push" && access.actorKind !== "connector" &&
+            body.action === "update_task" && result.status === 200) {
+          // Use the immutable change for this receipt, even on replay after a later edit.
+          const [event] = await tx.sql`SELECT record FROM next_private.change_events
+            WHERE workspace_id=${String(body.workspaceId)} AND change_id=${String(result.body.changeId)}`;
+          if (!event) throw new DomainError(410, {
+            code: "change_expired", message: "Committed change is no longer retained", retryable: false,
+          });
+          return { status: 200, body: { ...result.body, confirmedRecord: event.record } };
+        }
+        return result;
       });
       return Response.json(result.body, { status: result.status, headers });
     } catch (error) {

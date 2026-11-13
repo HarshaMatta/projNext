@@ -9,7 +9,8 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     var changesResponses: [String: Result<ChangesPage, SyncError>] = [:]
     var snapshotResponses: [String?: Result<SnapshotPage, SyncError>] = [:]
 
-    func pushMutation(_ request: MutationRequest, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
+    func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
+        let request = try JSONDecoder().decode(MutationRequest.self, from: requestBytes)
         pushedRequests.append(request)
         if let response = pushResponses[request.mutationId] {
             return response
@@ -78,6 +79,7 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
     #expect(snapshot.outbox.count == 1)
     #expect(snapshot.outbox[0].clientEntryId == item.clientEntryId)
     #expect(snapshot.outbox[0].request == request)
+    #expect(snapshot.outbox[0].requestBytes == item.requestBytes)
     // inFlight item was safely recovered to pending on restart
     #expect(snapshot.outbox[0].state == .pending)
     #expect(snapshot.outbox[0].attempts == 1)
