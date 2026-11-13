@@ -1,0 +1,32 @@
+running 1 test from ./tests/mcp_test.ts
+Hosted MCP adapter and AI connector routes over PostgreSQL ...
+  CORS preflight OPTIONS /v2/mcp returns 204 ... ok (4ms)
+  GET /v2/mcp returns discovery metadata or SSE stream ... ok (3ms)
+  MCP initialize returns protocol version and capabilities ... ok (167ms)
+  MCP tools/list returns all 7 tool descriptors with schemas ... ok (40ms)
+  tools/call create_task inserts task, allocates sequence, and records receipt ... ok (57ms)
+  tools/call create_task is idempotent when replayed with same mutationId ... ok (11ms)
+  tools/call create_task with sourceRef attaches external reference ... ok (23ms)
+  tools/call list_tasks and get_task retrieve tasks with attached sources ... ok (29ms)
+  tools/call update_task advances revision and rejects concurrency conflict ... ok (36ms)
+  tools/call delete_task by connector creates EffectPlan/Proposal instead of hard deleting ... ok (27ms)
+  tools/call delete_task by owner soft-deletes task directly ... ok (15ms)
+  tools/call attach_source links external provenance reference ... ok (16ms)
+  tools/call record_sync_result writes execution counts and source health ... ok (13ms)
+  Connector attempting to write to ungranted project is rejected with 403 ... ok (9ms)
+  Connector without includeInbox attempting inbox write is rejected with 403 ... ok (7ms)
+  User A cannot read or mutate User B resources via MCP ... ok (5ms)
+  Expired token is rejected with 401 unauthenticated ... ok (2ms)
+  protected Inbox title uses common review, replay and canonical publication ...
+------- output -------
+NX072_SNAPSHOT {"snapshotId":"87b29f81-258a-44ca-b4dc-e06ed9eebdf7","records":[{"id":"task-a","due":null,"tags":[],"links":[],"title":"Synthetic A","status":"open","sortKey":"a","parentId":null,"priority":null,"revision":1,"createdAt":"2026-11-13T06:22:19.923961+00:00","deletedAt":null,"projectId":"project-a","updatedAt":"2026-11-13T06:22:19.923961+00:00","purgeAfter":null,"recurrence":null,"completedAt":null,"fieldStates":[],"workspaceId":"workspace-a","spentSeconds":null,"estimateSeconds":null,"descriptionMarkdown":""},{"id":"task-inbox","due":null,"tags":[],"links":[],"title":"Approved Inbox title","status":"open","sortKey":"b","parentId":null,"priority":null,"revision":3,"createdAt":"2026-11-13T06:22:19.923961+00:00","deletedAt":null,"projectId":null,"updatedAt":"2026-11-13T06:22:20.09+00:00","purgeAfter":null,"recurrence":null,"completedAt":null,"fieldStates":[{"field":"title","protected":true,"protectedAt":"2026-11-13T06:22:19.961+00:00","lastMutationId":"title-edit","lastWriterKind":"assistant"}],"workspaceId":"workspace-a","spentSeconds":null,"estimateSeconds":null,"descriptionMarkdown":""}],"nextPageToken":null,"resumeCursor":"eyJ2IjoxLCJ3Ijoid29ya3NwYWNlLWEiLCJzIjo2LCJ0IjoiMjAyNi0xMS0xM1QwNjoyMjoyMC4xNjhaIiwic2lnIjoiZDE4UE1rUG1TYnAyUkZMS1NIMlB1OHlQSFFRZGZYc29hRlMzRGZEdXY3TSJ9"}
+----- output end -----
+  protected Inbox title uses common review, replay and canonical publication ... ok (490ms)
+  native SQLite clients recover across interrupted HTTP title edits ...
+------- output -------
+Deno.serve: request.signal aborts on successful responses (legacy behavior). To detect when a request has been fully delivered use the `completed` promise on the handler's info argument. Move cleanup to the handler's return path, or opt in to the new behavior with --unstable-no-legacy-abort. See https://docs.deno.com/go/unstable-no-legacy-abort
+----- output end -----
+  native SQLite clients recover across interrupted HTTP title edits ... ok (12s)
+Hosted MCP adapter and AI connector routes over PostgreSQL ... ok (13s)
+
+ok | 1 passed (19 steps) | 0 failed (13s)
