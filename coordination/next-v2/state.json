@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 253,
+  "revision": 254,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -255,7 +255,8 @@
     "e957cd86-3e99-492c-ab9e-3c1ee50e4d43",
     "89a01602-f87d-40fd-9fe6-01f2591e2e36",
     "f5476b17-3062-4fdc-9dde-8ab6344690d8",
-    "04652c2b-7a7e-4087-9e67-0f318589499e"
+    "04652c2b-7a7e-4087-9e67-0f318589499e",
+    "11d1c30f-fb76-4bde-abf2-e36724d65734"
   ],
   "tasks": {
     "NX-000": {
@@ -894,14 +895,14 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-073": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-native-replay-1113",
-      "lease_until": "2026-11-13T10:15:26.516407Z",
+      "lease_until": "2026-11-13T10:22:28.964700Z",
       "branch": "codex/nx073-native-replay",
-      "next_action": "Exercise the production sync engine and transport across the four title-edit interruption boundaries.",
+      "next_action": "Verify clean SHA e02fbac with PostgreSQL and two native SQLite clients, then submit the evidence.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-13T06:15:26.516407Z",
+      "updated_at": "2026-11-13T06:22:28.964700Z",
       "reviewer": null
     },
     "NX-074": {

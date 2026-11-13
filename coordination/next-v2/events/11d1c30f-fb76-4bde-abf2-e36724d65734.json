@@ -1,0 +1,13 @@
+{
+  "id": "11d1c30f-fb76-4bde-abf2-e36724d65734",
+  "task": "NX-073",
+  "action": "start",
+  "actor": "HarshaMatta:codex-native-replay-1113",
+  "branch": null,
+  "next_action": "Verify clean SHA e02fbac with PostgreSQL and two native SQLite clients, then submit the evidence.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-13T06:22:28.964700Z",
+  "revision": 254
+}
