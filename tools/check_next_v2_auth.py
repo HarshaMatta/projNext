@@ -33,6 +33,7 @@ def main():
     parser.add_argument("--deno", default="deno")
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--mutations", action="store_true", help="Also run NX-012 mutation and transaction scenarios")
+    parser.add_argument("--native-title-replay", action="store_true", help="Exercise the Swift engine against the local PostgreSQL-backed router (macOS)")
     args = parser.parse_args()
     output = args.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -123,6 +124,10 @@ def main():
                 "tests/mcp_test.ts",
             ],
         }
+        if args.native_title_replay:
+            env["NEXT_NATIVE_TITLE_REPLAY"] = "1"
+            commands["mcp"].insert(-1, "--allow-run=swift")
+            commands["mcp"].insert(-1, "--allow-env=NEXT_NATIVE_TITLE_REPLAY,NEXT_AUTH_DATABASE_URL")
         if args.mutations:
             commands["mutation_check"] = [deno, "check", "--frozen", "tests/mutation_json_test.ts", "tests/postgres_mutations_test.ts", "tests/postgres_sync_test.ts"]
             commands["mutation_unit"] = [deno, "test", "--frozen", "--allow-read=_shared/mutation_contract.json,../../planning/next-v2/contracts/openapi.draft.json", "tests/mutation_json_test.ts"]
@@ -130,7 +135,8 @@ def main():
             commands["sync_postgres"] = [*commands["postgres"][:-1], "tests/postgres_sync_test.ts"]
         report["logs"] = {}
         for name, command in commands.items():
-            log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"))
+            log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"),
+                      timeout=600 if name == "mcp" and args.native_title_replay else 120)
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
             if name == "mcp" and args.mutations:

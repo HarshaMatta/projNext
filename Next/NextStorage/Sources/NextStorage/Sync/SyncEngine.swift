@@ -44,10 +44,23 @@ public actor SyncEngine {
             // Transition to inFlight before transmission
             try await repository.transition(item.clientEntryId, to: .inFlight, error: nil)
 
-            let result = try await transport.pushMutation(item.request, bearerToken: token)
+            let result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
             switch result {
             case let .success(receipt):
-                try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: nil)
+                do {
+                    let record = try receipt.confirmedRecord.map { try DomainRecord(json: $0) }
+                    if item.request.action == .updateTask {
+                        guard case .task = record,
+                              receipt.beforeRevision == item.request.expectedRevision,
+                              receipt.afterRevision == receipt.beforeRevision + 1 else {
+                            throw SyncError.invalidPayload("Task edit requires its committed record and revision")
+                        }
+                    }
+                    try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: record)
+                } catch {
+                    try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                    throw error
+                }
                 pushed += 1
             case let .failure(error):
                 switch error {
@@ -84,6 +97,10 @@ public actor SyncEngine {
     /// Pulls incremental changes starting from the stored cursor.
     /// If no cursor exists or if cursor is expired (410), falls back to snapshot recovery.
     public func pullChanges() async throws -> (pulledCount: Int, snapshotRecovered: Bool) {
+        try await pullChanges(afterApplyingPage: {})
+    }
+
+    internal func pullChanges(afterApplyingPage: () throws -> Void) async throws -> (pulledCount: Int, snapshotRecovered: Bool) {
         let syncState = try await repository.fetchSyncState()
         guard let cursor = syncState.cursor, !cursor.isEmpty else {
             let recovered = try await recoverFromSnapshot()
@@ -101,6 +118,7 @@ public actor SyncEngine {
             case let .success(page):
                 if !page.changes.isEmpty {
                     try await repository.cacheConfirmed(page.changes.map(\.record))
+                    try afterApplyingPage()
                     totalPulled += page.changes.count
                 }
                 let now = try Instant(ISO8601DateFormatter().string(from: Date()))

@@ -20,6 +20,7 @@ public struct SyncCursorState: Equatable, Codable, Sendable {
 }
 
 public struct MutationReceipt: Equatable, Codable, Sendable {
+    public let confirmedRecord: JSONObject?
     public let receiptId: DomainID
     public let mutationId: DomainID
     public let entityId: DomainID
@@ -35,8 +36,10 @@ public struct MutationReceipt: Equatable, Codable, Sendable {
         action: MutationAction,
         beforeRevision: Int64,
         afterRevision: Int64,
-        sequence: Int64
+        sequence: Int64,
+        confirmedRecord: JSONObject? = nil
     ) {
+        self.confirmedRecord = confirmedRecord
         self.receiptId = receiptId
         self.mutationId = mutationId
         self.entityId = entityId
