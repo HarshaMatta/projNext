@@ -1,0 +1,13 @@
+{
+  "id": "04652c2b-7a7e-4087-9e67-0f318589499e",
+  "task": "NX-073",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-native-replay-1113",
+  "branch": "codex/nx073-native-replay",
+  "next_action": "Exercise the production sync engine and transport across the four title-edit interruption boundaries.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-13T06:15:26.516407Z",
+  "revision": 253
+}
