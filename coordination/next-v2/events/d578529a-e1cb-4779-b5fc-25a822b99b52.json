@@ -1,0 +1,13 @@
+{
+  "id": "d578529a-e1cb-4779-b5fc-25a822b99b52",
+  "task": "NX-061",
+  "action": "start",
+  "actor": "HarshaMatta:codex-inbox-061",
+  "branch": null,
+  "next_action": "Verify materialized task snapshots across writes and repair signed authorization continuations.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-14T18:18:12.781992Z",
+  "revision": 257
+}

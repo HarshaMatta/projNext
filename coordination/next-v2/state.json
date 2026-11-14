@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 256,
+  "revision": 257,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -258,7 +258,8 @@
     "04652c2b-7a7e-4087-9e67-0f318589499e",
     "11d1c30f-fb76-4bde-abf2-e36724d65734",
     "df198d22-7466-49e7-b078-c8322e21eaaf",
-    "19300376-ef8d-4b3c-9f9c-0308afe53c7c"
+    "19300376-ef8d-4b3c-9f9c-0308afe53c7c",
+    "d578529a-e1cb-4779-b5fc-25a822b99b52"
   ],
   "tasks": {
     "NX-000": {
@@ -757,14 +758,14 @@
       "reviewer": null
     },
     "NX-061": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-inbox-061",
-      "lease_until": "2026-11-14T22:16:18.946952Z",
+      "lease_until": "2026-11-14T22:18:12.781992Z",
       "branch": "codex/nx061-inbox",
-      "next_action": "Repair scoped feed pagination and exercise real PostgreSQL boundaries before completing adapter parity.",
+      "next_action": "Verify materialized task snapshots across writes and repair signed authorization continuations.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-14T18:16:18.946952Z",
+      "updated_at": "2026-11-14T18:18:12.781992Z",
       "reviewer": null
     },
     "NX-062": {
