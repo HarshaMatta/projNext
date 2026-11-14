@@ -116,6 +116,13 @@ public actor SyncEngine {
             let result = try await transport.fetchChanges(workspaceId: workspaceId, cursor: currentCursor, limit: 100, bearerToken: token)
             switch result {
             case let .success(page):
+                guard !page.nextCursor.isEmpty,
+                      !page.hasMore || (page.nextCursor != currentCursor && !page.changes.isEmpty),
+                      page.changes.allSatisfy({ $0.entityId == $0.record.metadata.id &&
+                          $0.record.metadata.workspaceId == workspaceId &&
+                          ($0.kind == .tombstone) == ($0.record.metadata.deletedAt != nil) }),
+                      zip(page.changes, page.changes.dropFirst()).allSatisfy({ $0.sequence < $1.sequence })
+                else { throw SyncError.invalidPayload("Rejected inconsistent task change page") }
                 if !page.changes.isEmpty {
                     try await repository.cacheConfirmed(page.changes.map(\.record))
                     try afterApplyingPage()

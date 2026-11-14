@@ -1,36 +1,60 @@
-import { invalid } from "./domain_error.ts";
+import { AuthorizationError, type AuthorizedAccess } from "./auth.ts";
+import { DomainError, invalid } from "./domain_error.ts";
 
-let envSecret: string | undefined;
-try {
-  envSecret = Deno.env.get("NEXT_SYNC_CURSOR_SECRET");
-} catch {
-  // Permission denied in restricted test sandbox
+type Scope = Pick<
+  AuthorizedAccess,
+  | "subjectUserId"
+  | "workspaceId"
+  | "connectionId"
+  | "grantVersion"
+  | "projectScope"
+>;
+type KeyRing = { current: string; previous?: string };
+
+export function cursorScope(access: Scope) {
+  return {
+    w: access.workspaceId,
+    subject: access.subjectUserId,
+    connection: access.connectionId,
+    grant: access.grantVersion,
+    filter: JSON.stringify([
+      "task",
+      access.projectScope.allOwned,
+      access.projectScope.includeInbox,
+      [...access.projectScope.projectIds].sort(),
+    ]),
+  };
 }
-const SYNC_SECRET = envSecret ?? "next-v2-incremental-sync-hmac-secret-32b";
+type Binding = ReturnType<typeof cursorScope>;
 
-function base64urlEncode(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
+function configuredKeys(): KeyRing {
+  const current = Deno.env.get("NEXT_SYNC_CURSOR_SECRET");
+  const previous = Deno.env.get("NEXT_SYNC_CURSOR_PREVIOUS_SECRET");
+  if (!current || current.length < 32 || (previous && previous.length < 32)) {
+    throw new AuthorizationError("authorization_unavailable", 503);
   }
-  return btoa(binary)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
+  return { current, previous };
 }
 
-function base64urlDecode(str: string): Uint8Array {
-  let base64 = str.replaceAll("-", "+").replaceAll("_", "/");
-  while (base64.length % 4 !== 0) base64 += "=";
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+function encode(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll(
+    "/",
+    "_",
+  ).replaceAll("=", "");
+}
+
+function decode(value: string): Uint8Array<ArrayBuffer> {
+  try {
+    return Uint8Array.from(
+      atob(value.replaceAll("-", "+").replaceAll("_", "/")),
+      (c) => c.charCodeAt(0),
+    );
+  } catch {
+    invalid();
   }
-  return bytes;
 }
 
-async function getHmacKey(secret = SYNC_SECRET): Promise<CryptoKey> {
+async function key(secret: string) {
   return await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
@@ -40,179 +64,102 @@ async function getHmacKey(secret = SYNC_SECRET): Promise<CryptoKey> {
   );
 }
 
-export type CursorPayload = {
-  v: 1;
-  w: string;
-  s: number;
-  t: string;
-};
-
-export type PageTokenPayload = {
-  v: 1;
-  id: string;
-  w: string;
-  last: string;
-  cutoff: number;
-  exp: string;
-};
-
-export async function createSignedCursor(
-  workspaceId: string,
-  sequence: number,
-  issuedAt?: string,
-  secret = SYNC_SECRET,
-): Promise<string> {
-  const t = issuedAt ?? new Date().toISOString();
-  const canonical = JSON.stringify({ s: sequence, t, v: 1, w: workspaceId });
-  const key = await getHmacKey(secret);
-  const sigBuffer = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(canonical),
+type Position =
+  | { kind: "changes"; s: number; t: string }
+  | { kind: "snapshot"; id: string; last: string; cutoff: number };
+async function sign(binding: Binding, position: Position, keys: KeyRing) {
+  const data = new TextEncoder().encode(
+    JSON.stringify({ ...binding, ...position }),
   );
-  const sig = base64urlEncode(new Uint8Array(sigBuffer));
-  const full = JSON.stringify({ v: 1, w: workspaceId, s: sequence, t, sig });
-  return base64urlEncode(new TextEncoder().encode(full));
+  const sig = await crypto.subtle.sign("HMAC", await key(keys.current), data);
+  return encode(data) + "." + encode(new Uint8Array(sig));
+}
+
+function expired(): never {
+  throw new DomainError(410, {
+    code: "cursor_expired",
+    snapshotRequired: true,
+    message: "Obtain a fresh scoped snapshot",
+  });
+}
+
+async function verify(
+  token: string,
+  kind: Position["kind"],
+  binding: Binding,
+  keys: KeyRing,
+) {
+  const parts = token.split(".");
+  if (parts.length === 1) {
+    // Existing clients may still hold v1 positions. Restart only; never consume their offsets.
+    try {
+      if (JSON.parse(new TextDecoder().decode(decode(token)))?.v === 1) {
+        expired();
+      }
+    } catch (error) {
+      if (error instanceof DomainError && error.status === 410) throw error;
+    }
+    invalid();
+  }
+  if (parts.length !== 2) invalid();
+  const data = decode(parts[0]), signature = decode(parts[1]);
+  const verifies = async (secret: string) =>
+    await crypto.subtle.verify("HMAC", await key(secret), signature, data);
+  if (
+    !await verifies(keys.current) &&
+    !(keys.previous && await verifies(keys.previous))
+  ) invalid();
+  const payload = JSON.parse(new TextDecoder().decode(data)) as
+    & Binding
+    & Position;
+  if (payload.kind !== kind) invalid();
+  if (
+    payload.w !== binding.w || payload.subject !== binding.subject ||
+    payload.connection !== binding.connection
+  ) {
+    throw new AuthorizationError("forbidden", 403);
+  }
+  if (payload.grant !== binding.grant || payload.filter !== binding.filter) {
+    expired();
+  }
+  return payload;
+}
+
+export function createSignedCursor(
+  binding: Binding,
+  sequence: number,
+  issuedAt = new Date().toISOString(),
+  keys = configuredKeys(),
+) {
+  return sign(binding, { kind: "changes", s: sequence, t: issuedAt }, keys);
 }
 
 export async function verifySignedCursor(
   token: string,
-  secret = SYNC_SECRET,
-): Promise<CursorPayload> {
-  if (!token || typeof token !== "string") invalid();
-  let parsed: Record<string, unknown>;
-  try {
-    const raw = new TextDecoder().decode(base64urlDecode(token));
-    parsed = JSON.parse(raw);
-  } catch {
-    invalid();
-  }
-  if (
-    parsed.v !== 1 ||
-    typeof parsed.w !== "string" ||
-    typeof parsed.s !== "number" ||
-    !Number.isSafeInteger(parsed.s) ||
-    parsed.s < 0 ||
-    typeof parsed.t !== "string" ||
-    typeof parsed.sig !== "string"
-  ) {
-    invalid();
-  }
-  const canonical = JSON.stringify({
-    s: parsed.s,
-    t: parsed.t,
-    v: 1,
-    w: parsed.w,
-  });
-  const key = await getHmacKey(secret);
-  let validSig = false;
-  try {
-    validSig = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      new Uint8Array(base64urlDecode(parsed.sig as string)),
-      new TextEncoder().encode(canonical),
-    );
-  } catch {
-    validSig = false;
-  }
-  if (!validSig) invalid();
-  return {
-    v: 1,
-    w: parsed.w as string,
-    s: parsed.s as number,
-    t: parsed.t as string,
-  };
+  binding: Binding,
+  keys = configuredKeys(),
+) {
+  const payload = await verify(token, "changes", binding, keys);
+  if (payload.kind !== "changes") invalid();
+  return payload;
 }
 
-export async function createSignedPageToken(
-  snapshotId: string,
-  workspaceId: string,
-  lastEntityId: string,
-  cutoffSequence: number,
-  expiresAt?: string,
-  secret = SYNC_SECRET,
-): Promise<string> {
-  const exp = expiresAt ??
-    new Date(Date.now() + 24 * 3600 * 1000).toISOString();
-  const canonical = JSON.stringify({
-    cutoff: cutoffSequence,
-    exp,
-    id: snapshotId,
-    last: lastEntityId,
-    v: 1,
-    w: workspaceId,
-  });
-  const key = await getHmacKey(secret);
-  const sigBuffer = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(canonical),
-  );
-  const sig = base64urlEncode(new Uint8Array(sigBuffer));
-  const full = JSON.stringify({
-    v: 1,
-    id: snapshotId,
-    w: workspaceId,
-    last: lastEntityId,
-    cutoff: cutoffSequence,
-    exp,
-    sig,
-  });
-  return base64urlEncode(new TextEncoder().encode(full));
+export function createSignedPageToken(
+  id: string,
+  binding: Binding,
+  last: string,
+  cutoff: number,
+  keys = configuredKeys(),
+) {
+  return sign(binding, { kind: "snapshot", id, last, cutoff }, keys);
 }
 
 export async function verifySignedPageToken(
   token: string,
-  secret = SYNC_SECRET,
-): Promise<PageTokenPayload> {
-  if (!token || typeof token !== "string") invalid();
-  let parsed: Record<string, unknown>;
-  try {
-    const raw = new TextDecoder().decode(base64urlDecode(token));
-    parsed = JSON.parse(raw);
-  } catch {
-    invalid();
-  }
-  if (
-    parsed.v !== 1 ||
-    typeof parsed.id !== "string" ||
-    typeof parsed.w !== "string" ||
-    typeof parsed.last !== "string" ||
-    typeof parsed.cutoff !== "number" ||
-    !Number.isSafeInteger(parsed.cutoff) ||
-    typeof parsed.exp !== "string" ||
-    typeof parsed.sig !== "string"
-  ) {
-    invalid();
-  }
-  const canonical = JSON.stringify({
-    cutoff: parsed.cutoff,
-    exp: parsed.exp,
-    id: parsed.id,
-    last: parsed.last,
-    v: 1,
-    w: parsed.w,
-  });
-  const key = await getHmacKey(secret);
-  let validSig = false;
-  try {
-    validSig = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      new Uint8Array(base64urlDecode(parsed.sig as string)),
-      new TextEncoder().encode(canonical),
-    );
-  } catch {
-    validSig = false;
-  }
-  if (!validSig) invalid();
-  return {
-    v: 1,
-    id: parsed.id as string,
-    w: parsed.w as string,
-    last: parsed.last as string,
-    cutoff: parsed.cutoff as number,
-    exp: parsed.exp as string,
-  };
+  binding: Binding,
+  keys = configuredKeys(),
+) {
+  const payload = await verify(token, "snapshot", binding, keys);
+  if (payload.kind !== "snapshot") invalid();
+  return payload;
 }

@@ -100,6 +100,8 @@ class McpAdapterTestCase(unittest.TestCase):
         """Execute the comprehensive Deno test suite covering all MCP adapter test steps."""
         functions_dir = ROOT / "supabase/functions"
         env = os.environ.copy()
+        env["NEXT_SYNC_CURSOR_SECRET"] = os.urandom(32).hex()
+        env.pop("NEXT_SYNC_CURSOR_PREVIOUS_SECRET", None)
         env["NEXT_AUTH_DATABASE_URL"] = self.db_url
         env["NO_COLOR"] = "1"
 
@@ -116,7 +118,7 @@ class McpAdapterTestCase(unittest.TestCase):
         # 2. Test Execution
         test_out = run([
             deno, "test", "--frozen",
-            "--allow-env=NEXT_AUTH_DATABASE_URL",
+            "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
             "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
             "--allow-net=127.0.0.1",
             "--allow-read=tests/fixtures",
@@ -126,7 +128,8 @@ class McpAdapterTestCase(unittest.TestCase):
         test_text = test_out.decode()
         self.assertIn("tools/call delete_task by owner soft-deletes task directly ... ok", test_text)
         self.assertIn("tools/call delete_task by connector creates EffectPlan/Proposal instead of hard deleting ... ok", test_text)
-        self.assertIn("ok | 1 passed (18 steps)", test_text)
+        self.assertIn("mixed MCP creation, REST date edits and reviewed MCP deletion share canonical events ... ok", test_text)
+        self.assertIn("protected Inbox title uses common review, replay and canonical publication ... ok", test_text)
 
         # 3. Zero-token leak detection
         token_pattern = re.compile(r"Bearer\s+ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")

@@ -269,26 +269,8 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           enum: ["succeeded", "partial", "failed"],
           description: "Execution outcome",
         },
-        observed: {
-          type: "integer",
-          minimum: 0,
-          description: "Total external items observed",
-        },
-        applied: {
-          type: "integer",
-          minimum: 0,
-          description: "Number of mutations applied directly",
-        },
-        proposed: {
-          type: "integer",
-          minimum: 0,
-          description: "Number of mutations submitted as proposals",
-        },
-        rejected: {
-          type: "integer",
-          minimum: 0,
-          description: "Number of mutations rejected",
-        },
+        receiptIds: { type: "array", items: { type: "string" }, description: "Committed effect receipts for this run" },
+        effectPlanId: { type: "string", description: "Reviewed effect plan for this run" },
         errorCode: {
           type: "string",
           description: "Optional error code if run failed or partial",
@@ -350,7 +332,7 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
       const projId = typeof args.projectId === "string" && args.projectId.trim()
         ? args.projectId.trim()
         : null;
-      return { action: "routine_write", newTaskProjectId: projId };
+      return { action: "routine_write", mutation: true, newTaskProjectId: projId };
     }
 
     if (toolName === "update_task") {
@@ -381,6 +363,7 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
         : "nonexistent";
       return {
         action: "routine_write",
+        mutation: true,
         resourceIds: [taskId],
       };
     }
@@ -391,12 +374,13 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
         : "nonexistent";
       return {
         action: "routine_write",
+        mutation: true,
         resourceIds: [taskId],
       };
     }
 
     if (toolName === "record_sync_result") {
-      return { action: "list" };
+      return { action: "list", mutation: true };
     }
   }
 

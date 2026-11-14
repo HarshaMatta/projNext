@@ -757,6 +757,16 @@ export class TaskMutationEngine {
     return receipts;
   }
 
+  async canonicalTaskResult(result: { status: number; body: ObjectValue }) {
+    if (result.status !== 200 || result.body.entityType !== "task") return result;
+    const [event] = await this.sql`SELECT kind, record FROM next_private.change_events
+      WHERE workspace_id=${this.workspace} AND change_id=${String(result.body.changeId)}`;
+    if (!event) throw new DomainError(410, {
+      code: "change_expired", message: "Committed task change is no longer retained", retryable: false,
+    });
+    return { status: 200, body: { ...result.body, kind: String(event.kind), confirmedRecord: event.record as ObjectValue } };
+  }
+
   async mutate(
     command: ObjectValue,
     planId: string | null,
@@ -1088,7 +1098,12 @@ export class TaskMutationEngine {
   }
   async prepare(request: ObjectValue, runId: string | null = null) {
     if (request.workspaceId !== this.workspace) denied();
-    const hash = await payloadHash(request);
+    if (runId !== null) {
+      const [run] = await this.sql`SELECT connection_id FROM next_private.sync_runs
+        WHERE workspace_id=${this.workspace} AND id=${runId} FOR UPDATE`;
+      if (!run || (this.access.actorKind === "connector" && run.connection_id !== this.access.connectionId)) denied();
+    }
+    const hash = await payloadHash(runId === null ? request : { runId, ...request });
     const replay = await this.replay(String(request.mutationId), hash);
     if (replay) {
       return replay.action === "submit_proposal"
@@ -1225,15 +1240,19 @@ export class TaskMutationEngine {
     );
     return { status: 200, body: await this.batch(id, receipt) };
   }
+  private async decisionResult(record: ObjectValue, receipt: Receipt) {
+    // Purged proposals retain minimal replay metadata only.
+    const effects = record.status === "accepted"
+      ? (await this.batch(String(record.planId), receipt)).receipts : [];
+    return { status: 200, body: { record, receipt, effects } };
+  }
+
   async decide(id: string, request: ObjectValue) {
     if (this.access.actorKind !== "owner") denied();
     const hash = await payloadHash({ proposalId: id, ...request });
     const replay = await this.replay(String(request.mutationId), hash);
     if (replay) {
-      return {
-        status: 200,
-        body: { record: await this.proposalRecord(id, true), receipt: replay },
-      };
+      return await this.decisionResult(await this.proposalRecord(id, true), replay);
     }
     await this.envelopeAvailable(String(request.mutationId));
     const proposal = await this.proposalRecord(id);
@@ -1300,7 +1319,7 @@ export class TaskMutationEngine {
       record,
       scopes,
     );
-    return { status: 200, body: { record, receipt } };
+    return await this.decisionResult(record, receipt);
   }
 
   async submitProposal(request: ObjectValue): Promise<{ status: number; body: ObjectValue }> {

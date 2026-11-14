@@ -299,6 +299,9 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
               taskId: "task-created-001",
               title: "Review quarterly targets",
               projectId: "project-a",
+              priority: "P2",
+              notes: "Detailed quarterly targets for team review",
+              links: ["https://example.com/target-sheet"],
             },
           },
         }),
@@ -674,8 +677,8 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         SELECT * FROM next_private.sync_runs WHERE id = 'run-001'
       `;
       equal(dbRun.occurrence_key, "occ-20261106-01");
-      equal(Number(dbRun.observed), 12);
-      equal(Number(dbRun.applied), 2);
+      equal(Number(dbRun.observed), 0);
+      equal(Number(dbRun.applied), 0);
       equal(dbRun.source_health, "healthy");
     });
 
@@ -785,6 +788,73 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
 
       const res = await router(req);
       equal(res.status, 401);
+    });
+    await t.step("mixed MCP creation, REST date edits and reviewed MCP deletion share canonical events", async () => {
+      await resetDb();
+      await admin`UPDATE next_private.connections SET include_inbox=true WHERE id='connection-a'`;
+      const owner = await token(), connector = await connectorToken();
+      const workspaceId = "workspace-a", entityId = "mixed-inbox";
+      async function call(path: string, bearer: string, body?: unknown) {
+        return await router(new Request("https://local.example.invalid" + path, {
+          method: body ? "POST" : "GET",
+          headers: { authorization: "Bearer " + bearer, "content-type": "application/json" },
+          body: body ? JSON.stringify(body) : undefined,
+        }));
+      }
+      async function tool(name: string, args: Record<string, unknown>) {
+        const res = await call("/v2/mcp", connector, { jsonrpc: "2.0", id: 7, method: "tools/call",
+          params: { name, arguments: args } });
+        equal(res.status, 200);
+        const rpc = await res.json();
+        return JSON.parse(rpc.result.content[0].text);
+      }
+      const snapshot = await (await call("/v2/snapshot?workspaceId=workspace-a", owner)).json();
+      const args = { taskId: entityId, mutationId: "mixed-create", title: "Inbox", scheduledDate: "2026-11-19" };
+      const created = await tool("create_task", args);
+      equal(created.confirmedRecord.due, { date: "2026-11-19", kind: "date" });
+      equal((await tool("create_task", args)).receiptId, created.receiptId);
+      equal((await tool("create_task", { ...args, title: "Different" })).error, "idempotency_payload_mismatch");
+      for (const [index, due] of [{ kind: "instant", at: "2026-11-19T07:00:00-05:00" }, null].entries()) {
+        const res = await call("/v2/mutations", owner, { workspaceId, entityId, action: "update_task",
+          expectedRevision: index + 1, mutationId: "mixed-edit-" + index, data: { due } });
+        const result = await res.json();
+        equal(res.status, 200);
+        equal(result.confirmedRecord.revision, index + 2);
+        if (!due) equal(result.confirmedRecord.due, null);
+      }
+      const deletion = { taskId: entityId, expectedRevision: 3, mutationId: "mixed-delete" };
+      const proposal = await tool("delete_task", deletion);
+      equal(proposal.status, "proposed_for_review");
+      const command = { entityId, expectedRevision: 3, mutationId: deletion.mutationId, action: "delete_task", workspaceId };
+      const decision = { planId: proposal.planId, mutationId: "approve-mixed-delete",
+        expectedRevision: proposal.creationReceipt.afterRevision, payloadSha256: await payloadHash([command]), decision: "accept" };
+      const path = "/v2/proposals/" + proposal.proposalId + "/decision";
+      const approved = await call(path, owner, decision);
+      equal(approved.status, 200);
+      const decisionBody = await approved.json();
+      equal(decisionBody.effects.length, 1);
+      equal(decisionBody.effects[0].entityId, entityId);
+      equal(decisionBody.effects[0].action, "delete_task");
+      equal(decisionBody.effects[0].afterRevision, 4);
+      const replayedDecision = await (await call(path, owner, decision)).json();
+      equal(replayedDecision.receipt.receiptId, decisionBody.receipt.receiptId);
+      equal(replayedDecision.effects, decisionBody.effects);
+      const feed = await call("/v2/changes?workspaceId=workspace-a&cursor=" + snapshot.resumeCursor, owner);
+      equal(feed.status, 200);
+      const bytes = await feed.text();
+      const changes = JSON.parse(bytes).changes;
+      equal(changes.map((c: { revision: number }) => c.revision), [1, 2, 3, 4]);
+      equal(changes[3].kind, "tombstone");
+      equal(changes[3].record.projectId, null);
+      console.log("NX061_MIXED_FEED " + bytes);
+      await admin`UPDATE next_private.connections SET include_inbox=false,grant_version=grant_version+1 WHERE id='connection-a'`;
+      const switchedScope = await tool("create_task", { ...args, projectId: "project-a" });
+      equal(switchedScope.error, "idempotency_payload_mismatch");
+      assert(!JSON.stringify(switchedScope).includes(created.receiptId));
+      const denied = await call("/v2/mcp", connector, { jsonrpc: "2.0", id: 8, method: "tools/call",
+        params: { name: "create_task", arguments: args } });
+      equal(denied.status, 403);
+      assert(!(await denied.text()).includes(created.receiptId));
     });
     await t.step("protected Inbox title uses common review, replay and canonical publication", async () => {
       async function post(path: string, body: unknown, bearer: string) {

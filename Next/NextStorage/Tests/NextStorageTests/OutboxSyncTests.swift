@@ -359,6 +359,20 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
     ])
     let serverRecord = DomainRecord.task(TaskRecord(metadata: serverMeta, content: serverContent))
 
+    func metadata(_ id: String) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: 1,
+                       createdAt: makeInstant(), updatedAt: makeInstant())
+    }
+    let project = DomainRecord.project(ProjectRecord(metadata: metadata("saved-project"), content: ProjectContent(title: "Project")))
+    let session = DomainRecord.session(WorkSessionRecord(metadata: metadata("saved-session"), content: SessionContent(
+        taskId: serverMeta.id, timing: .resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC"))))
+    let revoked = DomainRecord.task(TaskRecord(metadata: metadata("revoked-task"), content: serverContent))
+    try await repo.cacheConfirmed([serverRecord, project, session, revoked])
+    let lostEdit = try MutationRequest(mutationId: makeId("revoked-edit"), workspaceId: binding.workspaceId,
+                                      entityId: revoked.metadata.id, action: "update_task",
+                                      expectedRevision: 1, data: ["title": .string("Retained request")])
+    let lostItem = try await repo.stage(lostEdit, entryId: makeId("revoked-entry"), createdAt: makeInstant())
+
     transport.snapshotResponses[nil] = .success(SnapshotPage(
         records: [serverRecord],
         nextPageToken: nil,
@@ -372,6 +386,15 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
         workspaceId: binding.workspaceId
     )
 
+    transport.changesResponses["expired-cursor-90d"] = .success(ChangesPage(
+        changes: [ChangeEvent(sequence: 1, entityId: revoked.metadata.id, kind: .upsert, record: serverRecord)],
+        nextCursor: "rejected-position", hasMore: false))
+    let beforeRejectedPage = try await repo.snapshot()
+    await #expect(throws: SyncError.self) { try await engine.pullChanges() }
+    #expect(try await repo.fetchSyncState().cursor == "expired-cursor-90d")
+    #expect(try await repo.snapshot() == beforeRejectedPage)
+    transport.changesResponses["expired-cursor-90d"] = .failure(.cursorExpired)
+
     // Pull changes: encounters 410 and automatically recovers via snapshot
     let (pulled, snapshotRecovered) = try await engine.pullChanges()
     #expect(snapshotRecovered == true)
@@ -379,6 +402,9 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
 
     // Verify snapshot state
     let snapshot = try await repo.snapshot()
+    #expect(snapshot.entity(project.metadata.id)?.confirmed == project)
+    #expect(snapshot.entity(session.metadata.id)?.confirmed == session)
+    #expect(snapshot.entity(revoked.metadata.id) == nil)
     // 1. Fresh server task is present in confirmed records
     let confirmedTask = try #require(snapshot.entity(makeId("task-server-1")))
     #expect(confirmedTask.confirmedRevision == 10)
@@ -386,8 +412,10 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
     // 2. Local uncommitted draft was NOT discarded! It is still preserved in outbox & draft
     let draftTask = try #require(snapshot.entity(makeId("task-local-draft")))
     #expect(draftTask.draft != nil)
-    #expect(snapshot.outbox.count == 1)
-    #expect(snapshot.outbox[0].request.mutationId == makeId("m-local-draft"))
+    #expect(snapshot.outbox.count == 2)
+    #expect(snapshot.outbox.contains { $0.request.mutationId == makeId("m-local-draft") && $0.state == .pending })
+    let withheld = try #require(snapshot.outbox.first { $0.request.mutationId == lostEdit.mutationId })
+    #expect(withheld.state == .permissionRequired && withheld.requestBytes == lostItem.requestBytes)
 
     // 3. Sync cursor is updated to the snapshot resume cursor
     let syncState = try await repo.fetchSyncState()

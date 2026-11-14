@@ -56,7 +56,10 @@ jobs:
           path: ${{ runner.temp }}/mutation-evidence
       - name: Decode fresh PostgreSQL-backed snapshot through native transport
         env:
+          NEXT_MIXED_FEED: ${{ runner.temp }}/mutation-evidence/mixed-inbox-feed.json
           NEXT_TITLE_SNAPSHOT: ${{ runner.temp }}/mutation-evidence/approved-inbox-snapshot.json
         run: |
           test -s "$NEXT_TITLE_SNAPSHOT"
           swift test --package-path Next/NextStorage --filter approvedInboxTitleFromServerSnapshot
+          test -s "$NEXT_MIXED_FEED"
+          swift test --package-path Next/NextStorage --filter mixedInboxFeedFromPostgres

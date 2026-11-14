@@ -80,6 +80,8 @@ def main():
         if not port.startswith("127.0.0.1:") or not port.split(":")[-1].isdigit():
             raise RuntimeError("Expected loopback-only ephemeral database binding")
         env = os.environ.copy()
+        env["NEXT_SYNC_CURSOR_SECRET"] = os.urandom(32).hex()
+        env.pop("NEXT_SYNC_CURSOR_PREVIOUS_SECRET", None)
         env["NEXT_AUTH_DATABASE_URL"] = "postgres://postgres@" + port + "/postgres"
         deno = str(Path(args.deno).resolve()) if "/" in args.deno else args.deno
         functions = ROOT / "supabase/functions"
@@ -97,28 +99,28 @@ def main():
             "unit": [deno, "test", "--frozen", "tests/auth_test.ts"],
             "postgres": [
                 deno, "test", "--frozen",
-                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
                 "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
                 "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
                 "tests/postgres_auth_test.ts",
             ],
             "schedule": [
                 deno, "test", "--frozen",
-                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
                 "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
                 "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
                 "tests/schedule_test.ts",
             ],
             "apple_oauth": [
                 deno, "test", "--frozen",
-                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
                 "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
                 "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
                 "tests/apple_oauth_test.ts",
             ],
             "mcp": [
                 deno, "test", "--frozen",
-                "--allow-env=NEXT_AUTH_DATABASE_URL",
+                "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
                 "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
                 "--allow-net=127.0.0.1", "--allow-read=tests/fixtures",
                 "tests/mcp_test.ts",
@@ -140,6 +142,11 @@ def main():
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
             if name == "mcp" and args.mutations:
+                feeds = [line.removeprefix(b"NX061_MIXED_FEED ") for line in log.splitlines()
+                         if line.startswith(b"NX061_MIXED_FEED ")]
+                if len(feeds) != 1:
+                    raise RuntimeError("Expected one fresh mixed-adapter Inbox feed")
+                (output / "mixed-inbox-feed.json").write_bytes(feeds[0])
                 snapshots = [line.removeprefix(b"NX072_SNAPSHOT ") for line in log.splitlines()
                              if line.startswith(b"NX072_SNAPSHOT ")]
                 if len(snapshots) != 1:

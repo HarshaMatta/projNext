@@ -176,6 +176,12 @@ public final class URLSessionSyncTransport: SyncTransport {
                       let rawRecords = json["records"] as? [[String: Any]] else {
                     return .failure(.invalidPayload("Malformed snapshot response payload"))
                 }
+                // Earlier task-only snapshot responses omitted the coverage declaration.
+                if let coverage = json["coverage"] {
+                    guard let object = coverage as? [String: Any], object["entityTypes"] as? [String] == ["task"] else {
+                        return .failure(.invalidPayload("Unsupported snapshot coverage"))
+                    }
+                }
                 let nextPageToken = json["nextPageToken"] as? String
                 let resumeCursor = json["resumeCursor"] as? String
 

@@ -235,13 +235,22 @@ package struct RepositoryState: Sendable {
 
     package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
         for record in records {
+            guard record.kind == .task else { throw RepositoryError.invalidValue("unexpected non-task in task snapshot") }
             guard record.metadata.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
         }
         let recordIds = Set(records.map { $0.metadata.id.rawValue })
         let pendingAffected = Set(outbox.values.flatMap(\.affectedIds))
-        for (id, _) in entities {
-            if !recordIds.contains(id) && !pendingAffected.contains(id) {
-                entities.removeValue(forKey: id)
+        for (id, entity) in entities where entity.kind == .task && !recordIds.contains(id) {
+            // A local capture has no server version to revoke. An omitted confirmed task
+            // must disappear even when an uncertain edit still needs reconciliation.
+            if entity.confirmed == nil && pendingAffected.contains(id) { continue }
+            entities.removeValue(forKey: id)
+            if pendingAffected.contains(id) {
+                for key in outbox.keys where outbox[key]!.affectedIds.contains(id) {
+                    outbox[key]!.item.state = .permissionRequired
+                    outbox[key]!.item.lastError = .object(["code": .string("task_outside_snapshot")])
+                }
+            } else {
                 identities.removeValue(forKey: id)
             }
         }

@@ -101,7 +101,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MutationReceipt"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CanonicalTaskMutation"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MutationReceipt"
+                    }
+                  ]
                 }
               }
             }
@@ -353,6 +360,17 @@
               "minLength": 1
             },
             "description": "Opaque token carries snapshot identity and next page position."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            }
           }
         ],
         "x-allowed-principals": [
@@ -6329,6 +6347,21 @@
                 "type": "null"
               }
             ]
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "entityTypes": {
+                "const": [
+                  "task"
+                ]
+              }
+            },
+            "required": [
+              "entityTypes"
+            ],
+            "additionalProperties": false,
+            "description": "Only tasks are replaced. Earlier task-only snapshots omit coverage."
           }
         },
         "required": [
@@ -8882,6 +8915,13 @@
           },
           "receipt": {
             "$ref": "#/components/schemas/MutationReceipt"
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MutationReceipt"
+            },
+            "description": "Ordered per-target receipts for an accepted decision. Rejection and purged decisions return an empty list."
           }
         },
         "required": [
@@ -9423,6 +9463,132 @@
         ],
         "additionalProperties": false,
         "description": "Persisted immutable preparation, not a domain-task write. Minimal prepare_import receipt uses import_session entity type. No original source file is mutated."
+      },
+      "CanonicalTaskMutation": {
+        "type": "object",
+        "properties": {
+          "receiptId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "actorId": {
+            "$ref": "#/components/schemas/ActorId"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create_task",
+              "update_task",
+              "complete_task",
+              "reopen_task",
+              "delete_task",
+              "create_session",
+              "delete_session",
+              "create_project",
+              "update_project",
+              "delete_project",
+              "restore_project",
+              "restore_task",
+              "restore_session",
+              "update_session",
+              "set_field_protection",
+              "create_recurrence",
+              "update_recurrence",
+              "create_connection",
+              "update_connection_grant",
+              "revoke_connection",
+              "add_source_reference",
+              "prepare_effect_plan",
+              "apply_effect_plan",
+              "submit_proposal",
+              "decide_proposal",
+              "configure_schedule",
+              "start_run",
+              "report_run_outcome",
+              "prepare_import",
+              "commit_import",
+              "legacy_import"
+            ]
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "task",
+              "project",
+              "work_session",
+              "recurrence_rule",
+              "connection",
+              "source_reference",
+              "effect_plan",
+              "proposal",
+              "run",
+              "import_session"
+            ]
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "beforeRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "afterRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "changeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "committedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "outcome": {
+            "const": "applied"
+          },
+          "payloadSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "kind": {
+            "enum": [
+              "upsert",
+              "tombstone"
+            ]
+          },
+          "confirmedRecord": {
+            "$ref": "#/components/schemas/Task"
+          }
+        },
+        "required": [
+          "receiptId",
+          "mutationId",
+          "workspaceId",
+          "actorId",
+          "action",
+          "entityType",
+          "entityId",
+          "beforeRevision",
+          "afterRevision",
+          "changeId",
+          "sequence",
+          "committedAt",
+          "outcome",
+          "payloadSha256",
+          "kind",
+          "confirmedRecord"
+        ],
+        "additionalProperties": false,
+        "description": "Committed task receipt with the immutable authorized task change at the same revision. A tombstone carries the task identity, deletion timestamp and project scope."
       }
     },
     "securitySchemes": {

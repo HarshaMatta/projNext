@@ -1,6 +1,7 @@
+import { handleStartRun, handleReportRunOutcome } from "./runs_endpoints.ts";
 import type { AuthorizedAccess } from "./auth.ts";
 import { DomainError } from "./domain_error.ts";
-import { validateMutation } from "./mutation_json.ts";
+import { type Json, type ObjectValue, validateMutation } from "./mutation_json.ts";
 import { TaskMutationEngine } from "./task_mutations.ts";
 import { PostgresAuthTransaction, type TransactionQuery } from "./postgres_auth.ts";
 
@@ -431,6 +432,8 @@ export async function executeCreateTask(
 
   const workspaceId = access.workspaceId;
 
+  if (args.projectId == null) return await inboxMutation(args, "create_task", 0, access, tx);
+
   // Idempotency check: see if receipt already exists
   const existingReceipts = await tx.sql`
     SELECT * FROM next_private.mutation_receipts
@@ -440,6 +443,9 @@ export async function executeCreateTask(
   `;
   if (existingReceipts.length === 1) {
     const existing = existingReceipts[0];
+    if (existing.payload_sha256 !== await sha256Hex(JSON.stringify(args))) {
+      return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
+    }
     return toolSuccess({
       status: "idempotent_replayed",
       receiptId: existing.receipt_id,
@@ -611,20 +617,30 @@ export async function executeCreateTask(
   });
 }
 
-// A connector prepares the same single effect that a REST caller seals before mutation.
-async function editTitle(
-  title: string,
-  mutationId: string,
-  taskId: string,
-  expectedRevision: number,
-  access: AuthorizedAccess,
-  tx: PostgresAuthTransaction,
+// Both adapters submit the same normalized command to the transactional service.
+async function inboxMutation(
+  args: Record<string, unknown>, action: string, expectedRevision: number,
+  access: AuthorizedAccess, tx: PostgresAuthTransaction,
 ): Promise<ToolResult> {
-  const workspaceId = access.workspaceId;
+  const workspaceId = access.workspaceId, taskId = String(args.taskId).trim(), mutationId = String(args.mutationId).trim();
   try {
+    const data: ObjectValue = {};
+    for (const [field, value] of Object.entries(args)) {
+      if (["mutationId", "taskId", "expectedRevision"].includes(field)) continue;
+      if (field === "reason" && action === "delete_task") continue;
+      if (field === "status" && action === "update_task") {
+        if (value !== "completed" && value !== "open") return toolError("invalid_request", "Unsupported status");
+        action = value === "completed" ? "complete_task" : "reopen_task";
+      } else if (field === "scheduledDate") {
+        data.due = value === null ? null : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? { kind: "date", date: value } : { kind: "instant", at: value as Json };
+      } else {
+        data[field === "notes" ? "descriptionMarkdown" : field] = value as Json;
+      }
+    }
     const command = validateMutation({
-      workspaceId, mutationId, entityId: taskId, expectedRevision, action: "update_task",
-      data: { title },
+      workspaceId, mutationId, entityId: taskId, expectedRevision, action,
+      ...(Object.keys(data).length ? { data } : {}),
     });
     const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, mutationId]));
     const planId = "mcp-title-plan:" + key;
@@ -640,7 +656,10 @@ async function editTitle(
         }
       }
       const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null);
-      return toolSuccess({ ...result.body, status: "updated", taskId, title });
+      const committed = await engine.canonicalTaskResult(result);
+      return toolSuccess({ ...committed.body, status: action === "create_task" ? "created" :
+        action === "delete_task" ? "deleted" : "updated", taskId, revision: result.body.afterRevision });
+
     });
   } catch (error) {
     // The savepoint rolls back before a domain rejection becomes an MCP tool result.
@@ -669,6 +688,12 @@ export async function executeUpdateTask(
 
   const workspaceId = access.workspaceId;
 
+  const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
+    WHERE workspace_id=${workspaceId} AND id=${taskId}`;
+  if (target?.project_id === null || (Object.hasOwn(args, "projectId") && args.projectId === null)) {
+    return await inboxMutation(args, "update_task", expectedRevision, access, tx);
+  }
+
   // Preserve exact retries of receipts issued by the original MCP adapter.
   const existingReceipts = await tx.sql`
     SELECT * FROM next_private.mutation_receipts
@@ -687,24 +712,6 @@ export async function executeUpdateTask(
       afterRevision: Number(existing.after_revision),
       taskId: existing.entity_id,
     });
-  }
-
-  if (Object.hasOwn(args, "title")) {
-    if (typeof args.title !== "string" || !args.title.trim()) {
-      return toolError("invalid_request", "A title must contain text");
-    }
-    const [task] = await tx.sql`SELECT project_id FROM next_private.tasks
-      WHERE workspace_id=${workspaceId} AND id=${taskId}`;
-    const movingToInbox = Object.hasOwn(args, "projectId") &&
-      !(typeof args.projectId === "string" && args.projectId.trim());
-    if (task?.project_id === null || movingToInbox) {
-      if (!Object.keys(args).every((key) =>
-        ["mutationId", "taskId", "expectedRevision", "title"].includes(key)
-      )) {
-        return toolError("invalid_request", "Submit the Inbox title as a separate edit");
-      }
-      return await editTitle(args.title.trim(), mutationId, taskId, expectedRevision, access, tx);
-    }
   }
 
   // A legacy field update must not consume a mutation ID already reserved for a reviewed edit.
@@ -886,6 +893,10 @@ export async function executeDeleteTask(
 
   const workspaceId = access.workspaceId;
 
+  const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
+    WHERE workspace_id=${workspaceId} AND id=${taskId}`;
+  if (target?.project_id === null) return await inboxMutation(args, "delete_task", expectedRevision, access, tx);
+
   // Idempotency check
   const existingReceipts = await tx.sql`
     SELECT * FROM next_private.mutation_receipts
@@ -895,6 +906,9 @@ export async function executeDeleteTask(
   `;
   if (existingReceipts.length === 1) {
     const existing = existingReceipts[0];
+    if (existing.payload_sha256 !== await sha256Hex(JSON.stringify(args))) {
+      return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
+    }
     return toolSuccess({
       status: "idempotent_replayed",
       receiptId: existing.receipt_id,
@@ -1145,63 +1159,24 @@ export async function executeRecordSyncResult(
     return toolError("invalid_request", "runId, occurrenceKey, and status (succeeded|partial|failed) are required");
   }
 
-  const workspaceId = access.workspaceId;
   const connectionId = access.connectionId;
-
-  if (!connectionId) {
-    return toolError("forbidden", "Active connection is required to record sync run result");
+  if (!connectionId) return toolError("forbidden", "Active connection required");
+  const key = await sha256Hex(JSON.stringify([access.workspaceId, connectionId, occurrenceKey, runId]));
+  try {
+    return await tx.sql.savepoint(async (sql) => {
+      const transaction = new PostgresAuthTransaction(sql as TransactionQuery);
+      await handleStartRun({ runId, connectionId, occurrenceKey, expectedRevision: 0,
+        mutationId: "mcp-run-start:" + key, scheduledFor: null }, access, transaction);
+      const outcome = await handleReportRunOutcome(runId, { expectedRevision: 1, status,
+        mutationId: "mcp-run-outcome:" + key, effectPlanId: args.effectPlanId as Json ?? null,
+        receiptIds: args.receiptIds as Json ?? [], errorCode: args.errorCode as Json ?? null,
+        sourceHealth: args.sourceHealth as Json ?? "unknown" }, access, transaction);
+      const record = outcome.body.record as ObjectValue;
+      return toolSuccess({ status: "recorded", runId, occurrenceKey, syncStatus: record.status,
+        ...record.counts as ObjectValue, receipt: outcome.body.receipt });
+    });
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    return toolError(String(error.body.code), error.message);
   }
-
-  const observed = typeof args.observed === "number" && args.observed >= 0 ? args.observed : 0;
-  const applied = typeof args.applied === "number" && args.applied >= 0 ? args.applied : 0;
-  const proposed = typeof args.proposed === "number" && args.proposed >= 0 ? args.proposed : 0;
-  const rejected = typeof args.rejected === "number" && args.rejected >= 0 ? args.rejected : 0;
-  const errorCode = typeof args.errorCode === "string" ? args.errorCode : null;
-  const sourceHealth = typeof args.sourceHealth === "string" && ["healthy", "degraded", "unavailable"].includes(args.sourceHealth)
-    ? args.sourceHealth
-    : "healthy";
-
-  // Check if run entity already exists
-  const existingEntities = await tx.sql`
-    SELECT id FROM next_private.entities
-    WHERE workspace_id = ${workspaceId} AND id = ${runId}
-  `;
-
-  if (existingEntities.length === 0) {
-    await tx.sql`
-      INSERT INTO next_private.entities (workspace_id, id, entity_type, revision)
-      VALUES (${workspaceId}, ${runId}, 'run', 1)
-    `;
-  }
-
-  await tx.sql`
-    INSERT INTO next_private.sync_runs (
-      workspace_id, id, connection_id, occurrence_key, started_at, finished_at,
-      status, observed, applied, proposed, rejected, error_code, source_health
-    ) VALUES (
-      ${workspaceId}, ${runId}, ${connectionId}, ${occurrenceKey}, clock_timestamp(), clock_timestamp(),
-      ${status}, ${observed}, ${applied}, ${proposed}, ${rejected}, ${errorCode}, ${sourceHealth}
-    )
-    ON CONFLICT (workspace_id, connection_id, occurrence_key)
-    DO UPDATE SET
-      finished_at = clock_timestamp(),
-      status = EXCLUDED.status,
-      observed = EXCLUDED.observed,
-      applied = EXCLUDED.applied,
-      proposed = EXCLUDED.proposed,
-      rejected = EXCLUDED.rejected,
-      error_code = EXCLUDED.error_code,
-      source_health = EXCLUDED.source_health
-  `;
-
-  return toolSuccess({
-    status: "recorded",
-    runId,
-    occurrenceKey,
-    syncStatus: status,
-    observed,
-    applied,
-    proposed,
-    rejected,
-  });
 }
