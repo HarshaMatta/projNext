@@ -128,7 +128,8 @@ class McpAdapterTestCase(unittest.TestCase):
         test_text = test_out.decode()
         self.assertIn("tools/call delete_task by owner soft-deletes task directly ... ok", test_text)
         self.assertIn("tools/call delete_task by connector creates EffectPlan/Proposal instead of hard deleting ... ok", test_text)
-        self.assertIn("ok | 1 passed (18 steps)", test_text)
+        self.assertIn("mixed MCP creation, REST date edits and reviewed MCP deletion share canonical events ... ok", test_text)
+        self.assertIn("protected Inbox title uses common review, replay and canonical publication ... ok", test_text)
 
         # 3. Zero-token leak detection
         token_pattern = re.compile(r"Bearer\s+ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}")
