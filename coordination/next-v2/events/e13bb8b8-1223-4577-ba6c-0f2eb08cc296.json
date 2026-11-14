@@ -1,0 +1,15 @@
+{
+  "id": "e13bb8b8-1223-4577-ba6c-0f2eb08cc296",
+  "task": "NX-061",
+  "action": "note",
+  "actor": "HarshaMatta:codex-inbox-061",
+  "branch": null,
+  "next_action": "Bind signed continuations and rotation, finish adapter parity and verify native scope recovery.",
+  "note": "Clean 1d4798e passed disposable PostgreSQL 16.15 including four authorized pages and snapshot churn. Draft PR #81 is in progress.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/81"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-14T18:19:50.007757Z",
+  "revision": 258
+}
