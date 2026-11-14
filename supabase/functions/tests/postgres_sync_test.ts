@@ -470,6 +470,52 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
       },
     );
 
+    await t.step("connector pages consume only visible rows across interleaved Inbox changes", async () => {
+      await resetDatabase();
+      const start = await getSync("/v2/snapshot?workspaceId=workspace-a", "connector");
+      equal(start.status, 200);
+      let cursor = start.body.resumeCursor;
+      for (let i = 0; i < 4; i++) {
+        equal((await postMutation(create("hidden-" + i, "hidden-op-" + i, { projectId: null }))).status, 200);
+        equal((await postMutation(create("visible-" + i))).status, 200);
+      }
+      for (let i = 0; i < 4; i++) {
+        const page = await getSync("/v2/changes?workspaceId=workspace-a&limit=1&cursor=" +
+          encodeURIComponent(cursor), "connector");
+        equal(page.status, 200);
+        equal(page.body.changes.map((r: ObjectValue) => r.entityId), ["visible-" + i]);
+        equal(page.body.hasMore, i < 3);
+        cursor = page.body.nextCursor;
+      }
+    });
+
+    await t.step("snapshot pages preserve cutoff records across edits, deletes and inserts", async () => {
+      await resetDatabase();
+      for (const id of ["z-edit", "z-delete", "z-stable"]) {
+        equal((await postMutation(create(id, "m-" + id, { title: id }))).status, 200);
+      }
+      const path = "/v2/snapshot?workspaceId=workspace-a&limit=1";
+      let page = await getSync(path);
+      equal(page.status, 200);
+      const records = [...page.body.records];
+      assert(page.body.nextPageToken);
+      equal((await postMutation(update("z-edit", "later-edit", 1, { title: "later" }))).status, 200);
+      equal((await postMutation(del("z-delete", "later-delete", 1))).status, 200);
+      equal((await postMutation(create("z-new", "later-create"))).status, 200);
+      while (page.body.nextPageToken) {
+        page = await getSync(path + "&pageToken=" + encodeURIComponent(page.body.nextPageToken));
+        equal(page.status, 200);
+        equal(page.body.records.length, 1);
+        records.push(...page.body.records);
+      }
+      const captured = records.filter((r) => r.id.startsWith("z-"));
+      equal(captured.map((r) => [r.id, r.title, r.revision]),
+        [["z-delete", "z-delete", 1], ["z-edit", "z-edit", 1], ["z-stable", "z-stable", 1]]);
+      const feed = await getSync("/v2/changes?workspaceId=workspace-a&cursor=" + encodeURIComponent(page.body.resumeCursor));
+      equal(feed.status, 200);
+      equal(feed.body.changes.map((r: ObjectValue) => r.entityId), ["z-edit", "z-delete", "z-new"]);
+    });
+
     await t.step(
       "snapshot leases: 24h lease creation, pagination, and expiration",
       async () => {

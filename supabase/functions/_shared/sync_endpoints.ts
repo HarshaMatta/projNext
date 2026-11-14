@@ -107,34 +107,19 @@ export function createSyncRouter(
 
             const rows = await tx.sql`
               SELECT change_id, workspace_id, sequence, entity_id, revision, kind, record, committed_at
-              FROM next_private.change_events
-              WHERE workspace_id = ${access.workspaceId} AND sequence > ${cursor.s}
+              FROM next_private.change_events c
+              WHERE c.workspace_id = ${access.workspaceId} AND c.sequence > ${cursor.s}
+                AND EXISTS (SELECT 1 FROM next_private.entities e
+                  WHERE e.workspace_id=c.workspace_id AND e.id=c.entity_id AND e.entity_type='task')
+                AND (${access.projectScope.allOwned}
+                  OR (record ? 'projectId' AND record->>'projectId' IS NULL AND ${access.projectScope.includeInbox})
+                  OR record->>'projectId' = ANY(${tx.sql.array([...access.projectScope.projectIds])}::text[]))
               ORDER BY sequence ASC
               LIMIT ${limit + 1}
             `;
-
-            let filtered = [...rows];
-            if (
-              access.actorKind === "connector" &&
-              !access.projectScope.allOwned
-            ) {
-              filtered = rows.filter((r) => {
-                const rec = r.record as Record<string, unknown>;
-                const proj = rec?.projectId as string | null | undefined;
-                if (proj === null || proj === undefined) {
-                  return access.projectScope.includeInbox;
-                }
-                return access.projectScope.projectIds.includes(proj);
-              });
-            }
-
             const hasMore = rows.length > limit;
-            const pageItems = filtered.slice(0, limit);
-            const pageRawItems = rows.slice(0, limit);
-            const nextSeq =
-              pageRawItems.length > 0
-                ? Number(pageRawItems[pageRawItems.length - 1].sequence)
-                : cursor.s;
+            const pageItems = rows.slice(0, limit);
+            const nextSeq = pageItems.length ? Number(pageItems[pageItems.length - 1].sequence) : cursor.s;
             const nextCursor = await createSignedCursor(
               access.workspaceId,
               nextSeq,
@@ -166,6 +151,8 @@ export function createSyncRouter(
       }
 
       if (path === "/v2/snapshot") {
+        const pageSize = Number(url.searchParams.get("limit") ?? "50");
+        if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 500) invalid();
         const pageTokenParam = url.searchParams.get("pageToken");
 
         const result = await authenticator.withAuthorization(
@@ -185,21 +172,40 @@ export function createSyncRouter(
 
             if (!pageTokenParam) {
               snapshotId = crypto.randomUUID();
-              const [ws] = await tx.sql`
-                SELECT last_sequence, owner_user_id
-                FROM next_private.workspaces
-                WHERE id = ${access.workspaceId}
+              // The cutoff and all captured records share a single PostgreSQL statement snapshot.
+              const [created] = await tx.sql`
+                WITH lease AS (
+                  INSERT INTO next_private.snapshot_leases
+                    (workspace_id,id,user_id,connection_id,grant_version,cutoff_sequence,expires_at,tasks_materialized)
+                  SELECT id,${snapshotId},owner_user_id,${access.connectionId},${access.grantVersion},
+                         last_sequence,now() + interval '23 hours 59 minutes',true
+                  FROM next_private.workspaces WHERE id=${access.workspaceId}
+                  RETURNING id,cutoff_sequence
+                ), capture AS (
+                  INSERT INTO next_private.snapshot_task_records(record,workspace_id,snapshot_id,entity_id)
+              SELECT jsonb_build_object(
+                'id',e.id, 'workspaceId',e.workspace_id, 'revision',e.revision, 'createdAt',e.created_at,
+                'updatedAt',e.updated_at, 'deletedAt',e.deleted_at, 'projectId',t.project_id, 'parentId',t.parent_id,
+                'sortKey',t.sort_key, 'title',t.title, 'descriptionMarkdown',t.description_markdown,
+                'status',t.status, 'completedAt',t.completed_at,
+                'due',CASE t.due_kind WHEN 'date' THEN jsonb_build_object('kind','date','date',t.due_date) WHEN 'instant' THEN jsonb_build_object('kind','instant','at',t.due_at) ELSE NULL END,
+                'priority',t.priority, 'estimateSeconds',t.estimate_seconds, 'spentSeconds',t.spent_seconds,
+                'tags',t.tags, 'links',t.links,
+                'recurrence',CASE t.recurrence_kind WHEN 'linked' THEN jsonb_build_object('kind','linked','ruleId',t.rule_id,'occurrenceKey',t.occurrence_key,'occurrenceIndex',t.occurrence_index) WHEN 'legacy_unlinked' THEN jsonb_build_object('kind','legacy_unlinked','frequency',t.legacy_frequency,'anchor',t.legacy_anchor,'timeZoneId',t.legacy_time_zone_id) ELSE NULL END,
+                'fieldStates',coalesce((SELECT jsonb_agg(jsonb_build_object('field',f.field,'lastWriterKind',f.last_writer_kind,'lastMutationId',f.last_mutation_id,'protected',f.protected,'protectedAt',f.protected_at) ORDER BY f.field) FROM next_private.field_states f WHERE f.workspace_id=t.workspace_id AND f.task_id=t.id),'[]'::jsonb),
+                'purgeAfter',e.purge_after
+              ), e.workspace_id, lease.id, e.id
+              FROM next_private.tasks t
+              JOIN next_private.entities e USING(workspace_id,id)
+              CROSS JOIN lease
+              WHERE e.workspace_id=${access.workspaceId} AND e.deleted_at IS NULL AND e.purged_at IS NULL
+                AND (${access.projectScope.allOwned}
+                  OR (t.project_id IS NULL AND ${access.projectScope.includeInbox})
+                  OR t.project_id = ANY(${tx.sql.array([...access.projectScope.projectIds])}::text[]))
+                )
+                SELECT cutoff_sequence FROM lease
               `;
-              cutoffSequence = Number(ws?.last_sequence ?? 0);
-
-              await tx.sql`
-                INSERT INTO next_private.snapshot_leases
-                  (workspace_id, id, user_id, connection_id, grant_version, cutoff_sequence, expires_at)
-                VALUES (${access.workspaceId}, ${snapshotId}, ${ws.owner_user_id},
-                        ${access.actorKind === "connector" ? access.connectionId : null},
-                        ${access.actorKind === "connector" ? access.grantVersion : null},
-                        ${cutoffSequence}, now() + interval '23 hours 59 minutes')
-              `;
+              cutoffSequence = Number(created.cutoff_sequence);
             } else {
               const token = await verifySignedPageToken(pageTokenParam);
               if (token.w !== access.workspaceId) {
@@ -211,7 +217,8 @@ export function createSyncRouter(
                 FROM next_private.snapshot_leases
                 WHERE workspace_id = ${access.workspaceId}
                   AND id = ${token.id}
-                  AND expires_at > clock_timestamp()
+                  AND tasks_materialized AND expires_at > clock_timestamp()
+                  AND connection_id IS NOT DISTINCT FROM ${access.connectionId}
               `;
 
               if (!lease) {
@@ -224,7 +231,7 @@ export function createSyncRouter(
 
               if (
                 access.actorKind === "connector" &&
-                lease.grant_version !== access.grantVersion
+                Number(lease.grant_version) !== access.grantVersion
               ) {
                 throw new DomainError(410, {
                   code: "cursor_expired",
@@ -239,57 +246,19 @@ export function createSyncRouter(
             }
 
             const rows = await tx.sql`
-              SELECT jsonb_build_object(
-                'id',e.id, 'workspaceId',e.workspace_id, 'revision',e.revision, 'createdAt',e.created_at,
-                'updatedAt',e.updated_at, 'deletedAt',e.deleted_at, 'projectId',t.project_id, 'parentId',t.parent_id,
-                'sortKey',t.sort_key, 'title',t.title, 'descriptionMarkdown',t.description_markdown,
-                'status',t.status, 'completedAt',t.completed_at,
-                'due',CASE t.due_kind WHEN 'date' THEN jsonb_build_object('kind','date','date',t.due_date) WHEN 'instant' THEN jsonb_build_object('kind','instant','at',t.due_at) ELSE NULL END,
-                'priority',t.priority, 'estimateSeconds',t.estimate_seconds, 'spentSeconds',t.spent_seconds,
-                'tags',t.tags, 'links',t.links,
-                'recurrence',CASE t.recurrence_kind WHEN 'linked' THEN jsonb_build_object('kind','linked','ruleId',t.rule_id,'occurrenceKey',t.occurrence_key,'occurrenceIndex',t.occurrence_index) WHEN 'legacy_unlinked' THEN jsonb_build_object('kind','legacy_unlinked','frequency',t.legacy_frequency,'anchor',t.legacy_anchor,'timeZoneId',t.legacy_time_zone_id) ELSE NULL END,
-                'fieldStates',coalesce((SELECT jsonb_agg(jsonb_build_object('field',f.field,'lastWriterKind',f.last_writer_kind,'lastMutationId',f.last_mutation_id,'protected',f.protected,'protectedAt',f.protected_at) ORDER BY f.field) FROM next_private.field_states f WHERE f.workspace_id=t.workspace_id AND f.task_id=t.id),'[]'::jsonb),
-                'purgeAfter',e.purge_after
-              ) AS record, e.id, t.project_id
-              FROM next_private.tasks t
-              JOIN next_private.entities e USING(workspace_id, id)
-              WHERE e.workspace_id = ${access.workspaceId}
-                AND e.deleted_at IS NULL
-                AND e.purged_at IS NULL
-                AND NOT EXISTS (
-                  SELECT 1 FROM next_private.change_events c
-                  WHERE c.workspace_id = e.workspace_id AND c.entity_id = e.id AND c.revision = 1 AND c.sequence > ${cutoffSequence}
-                )
-                ${lastEntityId ? tx.sql`AND e.id > ${lastEntityId}` : tx.sql``}
-              ORDER BY e.id ASC
-              LIMIT 51
+              SELECT entity_id AS id, record FROM next_private.snapshot_task_records
+              WHERE workspace_id=${access.workspaceId} AND snapshot_id=${snapshotId}
+                ${lastEntityId ? tx.sql`AND entity_id > ${lastEntityId}` : tx.sql``}
+              ORDER BY entity_id LIMIT ${pageSize + 1}
             `;
-
-            let filtered = [...rows];
-            if (
-              access.actorKind === "connector" &&
-              !access.projectScope.allOwned
-            ) {
-              filtered = rows.filter((r) => {
-                const proj = r.project_id as string | null | undefined;
-                if (proj === null || proj === undefined) {
-                  return access.projectScope.includeInbox;
-                }
-                return access.projectScope.projectIds.includes(proj);
-              });
-            }
-
-            const pageSize = 50;
             const hasMore = rows.length > pageSize;
-            const pageRows = filtered.slice(0, pageSize);
-            const pageRawRows = rows.slice(0, pageSize);
-
+            const pageRows = rows.slice(0, pageSize);
             let nextPageToken: string | null = null;
             let resumeCursor: string | null = null;
 
             if (hasMore) {
               const nextLastId = String(
-                pageRawRows[pageRawRows.length - 1].id,
+                pageRows[pageRows.length - 1].id,
               );
               nextPageToken = await createSignedPageToken(
                 snapshotId,
@@ -310,6 +279,7 @@ export function createSyncRouter(
               status: 200,
               body: {
                 snapshotId,
+                coverage: { entityTypes: ["task"] },
                 records: pageRows.map((r) => r.record as ObjectValue),
                 nextPageToken,
                 resumeCursor,
