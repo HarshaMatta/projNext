@@ -62,6 +62,7 @@ export async function handleStartRun(
   access: AuthorizedAccess,
   tx: PostgresAuthTransaction,
 ): Promise<{ status: number; body: ObjectValue }> {
+  if (!access.capabilities.includes("routine_write")) throw new AuthorizationError("forbidden", 403);
   validateSchema(body, "StartRunData");
   if (body.expectedRevision !== 0) invalid();
 
@@ -214,6 +215,7 @@ export async function handleReportRunOutcome(
   access: AuthorizedAccess,
   tx: PostgresAuthTransaction,
 ): Promise<{ status: number; body: ObjectValue }> {
+  if (!access.capabilities.includes("routine_write")) throw new AuthorizationError("forbidden", 403);
   validateSchema(body, "RunOutcomeData");
 
   const hash = await payloadHash({ runId, ...body });

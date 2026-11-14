@@ -380,7 +380,7 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
     }
 
     if (toolName === "record_sync_result") {
-      return { action: "routine_write", mutation: true };
+      return { action: "list", mutation: true };
     }
   }
 
