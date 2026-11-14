@@ -4,9 +4,12 @@ import { createAuthenticator } from "../_shared/auth.ts";
 import { createGatewayRouter } from "../_shared/endpoints.ts";
 import { MemoryConsentStore } from "../_shared/consent.ts";
 import { PostgresAuthStore } from "../_shared/postgres_auth.ts";
-import { createSignedCursor } from "../_shared/cursor.ts";
+import { cursorScope, createSignedCursor } from "../_shared/cursor.ts";
 
 const USER_A = "11111111-1111-4111-8111-111111111111";
+const ownerScope = cursorScope({ subjectUserId: USER_A, workspaceId: "workspace-a", connectionId: null,
+  grantVersion: null, projectScope: { allOwned: true, includeInbox: true, projectIds: [] } });
+
 const USER_B = "22222222-2222-4222-8222-222222222222";
 const SESSION_A = "10000000-0000-4000-8000-000000000001";
 const SESSION_B = "10000000-0000-4000-8000-000000000002";
@@ -128,7 +131,7 @@ Deno.test("NX-050: Data Integrity and Security Integration Matrix", async (t) =>
     equal(createRes.status, 200);
 
     // User B attempts to read User A's changes feed -> 403 Forbidden
-    const cursorA = await createSignedCursor("workspace-a", 0);
+    const cursorA = await createSignedCursor(ownerScope, 0);
     const feedRes = await app(
       new Request(
         `https://synthetic.example.invalid/v2/changes?workspaceId=workspace-a&cursor=${cursorA}&limit=50`,
@@ -435,7 +438,7 @@ Deno.test("NX-050: Data Integrity and Security Integration Matrix", async (t) =>
 
     // C. Stale cursor (> 90 days expired) -> 410 Gone
     const staleCursor = await createSignedCursor(
-      "workspace-a",
+      ownerScope,
       0,
       new Date(Date.now() - 95 * 86400 * 1000).toISOString(),
     );

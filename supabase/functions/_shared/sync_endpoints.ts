@@ -1,6 +1,7 @@
 import { AuthorizationError, type createAuthenticator } from "./auth.ts";
 import {
   createSignedCursor,
+  cursorScope,
   createSignedPageToken,
   verifySignedCursor,
   verifySignedPageToken,
@@ -73,7 +74,7 @@ export function createSyncRouter(
               throw new AuthorizationError("authorization_unavailable", 503);
             }
 
-            const cursor = await verifySignedCursor(cursorParam);
+            const cursor = await verifySignedCursor(cursorParam, cursorScope(access));
             if (cursor.w !== access.workspaceId) {
               throw new AuthorizationError("forbidden", 403);
             }
@@ -121,7 +122,7 @@ export function createSyncRouter(
             const pageItems = rows.slice(0, limit);
             const nextSeq = pageItems.length ? Number(pageItems[pageItems.length - 1].sequence) : cursor.s;
             const nextCursor = await createSignedCursor(
-              access.workspaceId,
+              cursorScope(access),
               nextSeq,
             );
 
@@ -207,7 +208,7 @@ export function createSyncRouter(
               `;
               cutoffSequence = Number(created.cutoff_sequence);
             } else {
-              const token = await verifySignedPageToken(pageTokenParam);
+              const token = await verifySignedPageToken(pageTokenParam, cursorScope(access));
               if (token.w !== access.workspaceId) {
                 throw new AuthorizationError("forbidden", 403);
               }
@@ -262,7 +263,7 @@ export function createSyncRouter(
               );
               nextPageToken = await createSignedPageToken(
                 snapshotId,
-                access.workspaceId,
+                cursorScope(access),
                 nextLastId,
                 cutoffSequence,
               );
@@ -270,7 +271,7 @@ export function createSyncRouter(
             } else {
               nextPageToken = null;
               resumeCursor = await createSignedCursor(
-                access.workspaceId,
+                cursorScope(access),
                 cutoffSequence,
               );
             }

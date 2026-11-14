@@ -100,6 +100,8 @@ class McpAdapterTestCase(unittest.TestCase):
         """Execute the comprehensive Deno test suite covering all MCP adapter test steps."""
         functions_dir = ROOT / "supabase/functions"
         env = os.environ.copy()
+        env["NEXT_SYNC_CURSOR_SECRET"] = os.urandom(32).hex()
+        env.pop("NEXT_SYNC_CURSOR_PREVIOUS_SECRET", None)
         env["NEXT_AUTH_DATABASE_URL"] = self.db_url
         env["NO_COLOR"] = "1"
 
@@ -116,7 +118,7 @@ class McpAdapterTestCase(unittest.TestCase):
         # 2. Test Execution
         test_out = run([
             deno, "test", "--frozen",
-            "--allow-env=NEXT_AUTH_DATABASE_URL",
+            "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
             "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
             "--allow-net=127.0.0.1",
             "--allow-read=tests/fixtures",

@@ -1,13 +1,17 @@
+import { DomainError } from "../_shared/domain_error.ts";
 import postgres from "postgres";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { createAuthenticator } from "../_shared/auth.ts";
 import { createMutationRouter } from "../_shared/mutation_endpoints.ts";
 import { createSyncRouter } from "../_shared/sync_endpoints.ts";
-import { createSignedCursor, createSignedPageToken } from "../_shared/cursor.ts";
+import { cursorScope, createSignedCursor, createSignedPageToken, verifySignedCursor } from "../_shared/cursor.ts";
 import { type Json, type ObjectValue } from "../_shared/mutation_json.ts";
 import { PostgresAuthStore } from "../_shared/postgres_auth.ts";
 
 const USER = "11111111-1111-4111-8111-111111111111";
+const ownerScope = cursorScope({ subjectUserId: USER, workspaceId: "workspace-a", connectionId: null,
+  grantVersion: null, projectScope: { allOwned: true, includeInbox: true, projectIds: [] } });
+
 const OTHER = "22222222-2222-4222-8222-222222222222";
 const SESSION = "10000000-0000-4000-8000-000000000001";
 const CONNECTOR = "20000000-0000-4000-8000-000000000001";
@@ -208,7 +212,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
         equal(r2.status, 200);
 
         // Initial cursor from 0
-        const initialCursor = await createSignedCursor("workspace-a", 0);
+        const initialCursor = await createSignedCursor(ownerScope, 0);
 
         // Fetch page with limit = 1
         const p1 = await getSync(
@@ -299,7 +303,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
         equal(mismatched.body.code, "idempotency_payload_mismatch");
 
         // Verify task identity in change feed
-        const cur = await createSignedCursor("workspace-a", 0);
+        const cur = await createSignedCursor(ownerScope, 0);
         const feed = await getSync(
           `/v2/changes?workspaceId=workspace-a&cursor=${encodeURIComponent(
             cur,
@@ -330,7 +334,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
         equal(deleteRes.body.afterRevision, 2);
 
         // Verify tombstone in change feed
-        const cur = await createSignedCursor("workspace-a", 0);
+        const cur = await createSignedCursor(ownerScope, 0);
         const feed = await getSync(
           `/v2/changes?workspaceId=workspace-a&cursor=${encodeURIComponent(
             cur,
@@ -427,7 +431,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
 
         // 1. Cursor older than 90 days
         const expired90d = await createSignedCursor(
-          "workspace-a",
+          ownerScope,
           1,
           new Date(Date.now() - 91 * 86400 * 1000).toISOString(),
         );
@@ -442,7 +446,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
 
         // 2. Cursor valid within 90 days (< 90d)
         const validTime = await createSignedCursor(
-          "workspace-a",
+          ownerScope,
           0,
           new Date(Date.now() - 10 * 86400 * 1000).toISOString(),
         );
@@ -551,7 +555,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
         // Attempting to read with pageToken on expired lease returns 410
         const validPageToken = await createSignedPageToken(
           snap1.body.snapshotId,
-          "workspace-a",
+          ownerScope,
           "task-snap-1",
           3,
         );
@@ -566,6 +570,34 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
       },
     );
 
+    await t.step("continuations reject other callers and reset after grant changes", async () => {
+      await resetDatabase();
+      equal((await postMutation(create("page-extra"))).status, 200);
+      const initial = await getSync("/v2/snapshot?workspaceId=workspace-a", "connector");
+      const first = await getSync("/v2/snapshot?workspaceId=workspace-a&limit=1", "connector");
+      equal(initial.status, 200);
+      equal(first.status, 200);
+      assert(first.body.nextPageToken && initial.body.resumeCursor);
+      const changes = "/v2/changes?workspaceId=workspace-a&cursor=" + initial.body.resumeCursor;
+      const page = "/v2/snapshot?workspaceId=workspace-a&pageToken=" + first.body.nextPageToken;
+      for (const path of [changes, page]) equal((await getSync(path, "owner")).status, 403);
+      await admin`UPDATE next_private.connections SET grant_version = grant_version + 1 WHERE id='connection-a'`;
+      for (const path of [changes, page]) equal((await getSync(path, "connector")).status, 410);
+    });
+
+    await t.step("rotated signing key accepts the previous key only until retirement", async () => {
+      const oldKey = crypto.randomUUID(), newKey = crypto.randomUUID();
+      const token = await createSignedCursor(ownerScope, 17, undefined, { current: oldKey });
+      equal((await verifySignedCursor(token, ownerScope, { current: newKey, previous: oldKey })).s, 17);
+      let rejected = false;
+      try {
+        await verifySignedCursor(token, ownerScope, { current: newKey });
+      } catch (error) {
+        rejected = error instanceof DomainError && error.status === 400;
+      }
+      assert(rejected, "A retired key must not authorize a cursor");
+    });
+
     await t.step(
       "security: HMAC signature forgery and cross-workspace access rejected",
       async () => {
@@ -576,10 +608,10 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
         const resForged = await getSync(
           `/v2/changes?workspaceId=workspace-a&cursor=${badToken}`,
         );
-        equal(resForged.status, 400);
+        equal(resForged.status, 410); // v1 positions can only request a new snapshot.
 
         // 2. Cross-workspace cursor: token signed for workspace-b passed to workspace-a
-        const bCursor = await createSignedCursor("workspace-b", 0);
+        const bCursor = await createSignedCursor({ ...ownerScope, w: "workspace-b" }, 0);
         const resCross = await getSync(
           `/v2/changes?workspaceId=workspace-a&cursor=${encodeURIComponent(
             bCursor,

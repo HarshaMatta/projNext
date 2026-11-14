@@ -101,13 +101,15 @@ class TestIncrementalSync(unittest.TestCase):
         deno_bin = shutil.which("deno") or "/opt/homebrew/bin/deno"
         cmd = [
             deno_bin, "test", "--frozen",
-            "--allow-env=NEXT_AUTH_DATABASE_URL",
+            "--allow-env=NEXT_AUTH_DATABASE_URL,NEXT_SYNC_CURSOR_SECRET,NEXT_SYNC_CURSOR_PREVIOUS_SECRET",
             "--ignore-env=PGPASSWORD,PGMAX,PGSSL,PGSSLNEGOTIATION,PGIDLE_TIMEOUT,PGCONNECT_TIMEOUT,PGMAX_LIFETIME,PGMAX_PIPELINE,PGBACKOFF,PGKEEP_ALIVE,PGPREPARE,PGDEBUG,PGFETCH_TYPES,PGPUBLICATIONS,PGTARGET_SESSION_ATTRS,PGAPPNAME,PGTARGETSESSIONATTRS",
             "--allow-net=127.0.0.1",
             "--allow-read=tests/fixtures",
             "tests/postgres_sync_test.ts",
         ]
         env = os.environ.copy()
+        env["NEXT_SYNC_CURSOR_SECRET"] = os.urandom(32).hex()
+        env.pop("NEXT_SYNC_CURSOR_PREVIOUS_SECRET", None)
         env["NEXT_AUTH_DATABASE_URL"] = cls.db_url
         env["NO_COLOR"] = "1"
         functions_dir = REPO_ROOT / "supabase/functions"
