@@ -299,6 +299,9 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
               taskId: "task-created-001",
               title: "Review quarterly targets",
               projectId: "project-a",
+              priority: "P2",
+              notes: "Detailed quarterly targets for team review",
+              links: ["https://example.com/target-sheet"],
             },
           },
         }),
@@ -845,6 +848,9 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       equal(changes[3].record.projectId, null);
       console.log("NX061_MIXED_FEED " + bytes);
       await admin`UPDATE next_private.connections SET include_inbox=false,grant_version=grant_version+1 WHERE id='connection-a'`;
+      const switchedScope = await tool("create_task", { ...args, projectId: "project-a" });
+      equal(switchedScope.error, "idempotency_payload_mismatch");
+      assert(!JSON.stringify(switchedScope).includes(created.receiptId));
       const denied = await call("/v2/mcp", connector, { jsonrpc: "2.0", id: 8, method: "tools/call",
         params: { name: "create_task", arguments: args } });
       equal(denied.status, 403);

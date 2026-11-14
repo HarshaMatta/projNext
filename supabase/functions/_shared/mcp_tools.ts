@@ -443,6 +443,9 @@ export async function executeCreateTask(
   `;
   if (existingReceipts.length === 1) {
     const existing = existingReceipts[0];
+    if (existing.payload_sha256 !== await sha256Hex(JSON.stringify(args))) {
+      return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
+    }
     return toolSuccess({
       status: "idempotent_replayed",
       receiptId: existing.receipt_id,
@@ -903,6 +906,9 @@ export async function executeDeleteTask(
   `;
   if (existingReceipts.length === 1) {
     const existing = existingReceipts[0];
+    if (existing.payload_sha256 !== await sha256Hex(JSON.stringify(args))) {
+      return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
+    }
     return toolSuccess({
       status: "idempotent_replayed",
       receiptId: existing.receipt_id,
