@@ -674,8 +674,8 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         SELECT * FROM next_private.sync_runs WHERE id = 'run-001'
       `;
       equal(dbRun.occurrence_key, "occ-20261106-01");
-      equal(Number(dbRun.observed), 12);
-      equal(Number(dbRun.applied), 2);
+      equal(Number(dbRun.observed), 0);
+      equal(Number(dbRun.applied), 0);
       equal(dbRun.source_health, "healthy");
     });
 

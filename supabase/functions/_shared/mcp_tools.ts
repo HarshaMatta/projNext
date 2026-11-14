@@ -1,3 +1,4 @@
+import { handleStartRun, handleReportRunOutcome } from "./runs_endpoints.ts";
 import type { AuthorizedAccess } from "./auth.ts";
 import { DomainError } from "./domain_error.ts";
 import { type Json, type ObjectValue, validateMutation } from "./mutation_json.ts";
@@ -1152,63 +1153,24 @@ export async function executeRecordSyncResult(
     return toolError("invalid_request", "runId, occurrenceKey, and status (succeeded|partial|failed) are required");
   }
 
-  const workspaceId = access.workspaceId;
   const connectionId = access.connectionId;
-
-  if (!connectionId) {
-    return toolError("forbidden", "Active connection is required to record sync run result");
+  if (!connectionId) return toolError("forbidden", "Active connection required");
+  const key = await sha256Hex(JSON.stringify([access.workspaceId, connectionId, occurrenceKey, runId]));
+  try {
+    return await tx.sql.savepoint(async (sql) => {
+      const transaction = new PostgresAuthTransaction(sql as TransactionQuery);
+      await handleStartRun({ runId, connectionId, occurrenceKey, expectedRevision: 0,
+        mutationId: "mcp-run-start:" + key, scheduledFor: null }, access, transaction);
+      const outcome = await handleReportRunOutcome(runId, { expectedRevision: 1, status,
+        mutationId: "mcp-run-outcome:" + key, effectPlanId: args.effectPlanId as Json ?? null,
+        receiptIds: args.receiptIds as Json ?? [], errorCode: args.errorCode as Json ?? null,
+        sourceHealth: args.sourceHealth as Json ?? "unknown" }, access, transaction);
+      const record = outcome.body.record as ObjectValue;
+      return toolSuccess({ status: "recorded", runId, occurrenceKey, syncStatus: record.status,
+        ...record.counts as ObjectValue, receipt: outcome.body.receipt });
+    });
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    return toolError(String(error.body.code), error.message);
   }
-
-  const observed = typeof args.observed === "number" && args.observed >= 0 ? args.observed : 0;
-  const applied = typeof args.applied === "number" && args.applied >= 0 ? args.applied : 0;
-  const proposed = typeof args.proposed === "number" && args.proposed >= 0 ? args.proposed : 0;
-  const rejected = typeof args.rejected === "number" && args.rejected >= 0 ? args.rejected : 0;
-  const errorCode = typeof args.errorCode === "string" ? args.errorCode : null;
-  const sourceHealth = typeof args.sourceHealth === "string" && ["healthy", "degraded", "unavailable"].includes(args.sourceHealth)
-    ? args.sourceHealth
-    : "healthy";
-
-  // Check if run entity already exists
-  const existingEntities = await tx.sql`
-    SELECT id FROM next_private.entities
-    WHERE workspace_id = ${workspaceId} AND id = ${runId}
-  `;
-
-  if (existingEntities.length === 0) {
-    await tx.sql`
-      INSERT INTO next_private.entities (workspace_id, id, entity_type, revision)
-      VALUES (${workspaceId}, ${runId}, 'run', 1)
-    `;
-  }
-
-  await tx.sql`
-    INSERT INTO next_private.sync_runs (
-      workspace_id, id, connection_id, occurrence_key, started_at, finished_at,
-      status, observed, applied, proposed, rejected, error_code, source_health
-    ) VALUES (
-      ${workspaceId}, ${runId}, ${connectionId}, ${occurrenceKey}, clock_timestamp(), clock_timestamp(),
-      ${status}, ${observed}, ${applied}, ${proposed}, ${rejected}, ${errorCode}, ${sourceHealth}
-    )
-    ON CONFLICT (workspace_id, connection_id, occurrence_key)
-    DO UPDATE SET
-      finished_at = clock_timestamp(),
-      status = EXCLUDED.status,
-      observed = EXCLUDED.observed,
-      applied = EXCLUDED.applied,
-      proposed = EXCLUDED.proposed,
-      rejected = EXCLUDED.rejected,
-      error_code = EXCLUDED.error_code,
-      source_health = EXCLUDED.source_health
-  `;
-
-  return toolSuccess({
-    status: "recorded",
-    runId,
-    occurrenceKey,
-    syncStatus: status,
-    observed,
-    applied,
-    proposed,
-    rejected,
-  });
 }

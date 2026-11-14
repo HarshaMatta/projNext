@@ -108,13 +108,10 @@ export async function handleStartRun(
       });
     }
     const receipt = await engine.readReceipt(String(body.mutationId), access.actorId);
-    return {
-      status: 200,
-      body: {
-        record: formatRun(existing),
-        receipt: receipt ?? await engine.readReceipt(String(existing.id), access.actorId),
-      },
-    };
+    if (!receipt || receipt.action !== "start_run" || receipt.entityId !== runId || receipt.payloadSha256 !== hash) {
+      throw new DomainError(409, { code: "idempotency_payload_mismatch", mutationId: body.mutationId });
+    }
+    return { status: 200, body: { record: formatRun(existing), receipt } };
   }
 
   // Verify runId entity not already used
@@ -222,18 +219,6 @@ export async function handleReportRunOutcome(
   const hash = await payloadHash({ runId, ...body });
   const engine = new TaskMutationEngine(tx, access);
   const replay = await engine.readReceipt(String(body.mutationId), access.actorId);
-  if (replay) {
-    const existingRun = await tx.sql`
-      SELECT r.*, e.revision, e.created_at, e.updated_at, e.deleted_at
-      FROM next_private.sync_runs r
-      JOIN next_private.entities e USING(workspace_id, id)
-      WHERE r.workspace_id = ${access.workspaceId} AND r.id = ${runId}
-    `;
-    if (existingRun.length) {
-      return { status: 200, body: { record: formatRun(existingRun[0]), receipt: replay } };
-    }
-  }
-
   // Load run
   const runRows = await tx.sql`
     SELECT r.*, e.revision, e.created_at, e.updated_at, e.deleted_at
@@ -258,6 +243,13 @@ export async function handleReportRunOutcome(
     throw new AuthorizationError("forbidden", 403);
   }
 
+  if (replay) {
+    if (replay.action !== "report_run_outcome" || replay.entityId !== runId || replay.payloadSha256 !== hash) {
+      throw new DomainError(409, { code: "idempotency_payload_mismatch", mutationId: body.mutationId });
+    }
+    return { status: 200, body: { record: formatRun(run), receipt: replay } };
+  }
+
   // Concurrency check
   if (Number(body.expectedRevision) !== Number(run.revision)) {
     throw new DomainError(409, {
@@ -273,27 +265,21 @@ export async function handleReportRunOutcome(
 
   // Derive counts
   const receiptIds = (body.receiptIds as string[]) ?? [];
-  let applied = 0;
-  if (receiptIds.length > 0) {
-    const receiptRows = await tx.sql`
-      SELECT count(*)::bigint AS cnt FROM next_private.mutation_receipts
-      WHERE workspace_id = ${access.workspaceId} AND mutation_id = ANY(${tx.sql.array(receiptIds)}::text[]) AND outcome = 'applied'
-    `;
-    applied = Number(receiptRows[0]?.cnt ?? 0);
-  }
-
-  let proposed = 0;
-  if (body.effectPlanId) {
-    const propRows = await tx.sql`
-      SELECT count(*)::bigint AS cnt FROM next_private.proposals
-      WHERE workspace_id = ${access.workspaceId} AND plan_id = ${String(body.effectPlanId)}
-    `;
-    proposed = Number(propRows[0]?.cnt ?? 0);
-  }
-
+  const plans = await tx.sql`SELECT id FROM next_private.effect_plans
+    WHERE workspace_id=${access.workspaceId} AND connection_id=${String(run.connection_id)} AND run_id=${runId}`;
+  if (body.effectPlanId && !plans.some((plan) => plan.id === body.effectPlanId)) invalid("invalid_effect_plan");
+  const effects = await tx.sql`SELECT r.receipt_id FROM next_private.effect_plans plan
+    JOIN next_private.plan_effect_receipts link ON link.workspace_id=plan.workspace_id AND link.plan_id=plan.id
+    JOIN next_private.mutation_receipts r ON r.workspace_id=link.workspace_id AND r.principal_id=link.principal_id AND r.mutation_id=link.mutation_id
+    WHERE plan.workspace_id=${access.workspaceId} AND plan.connection_id=${String(run.connection_id)} AND plan.run_id=${runId}`;
+  if (receiptIds.some((id) => !effects.some((r) => r.receipt_id === id))) invalid("invalid_run_receipt");
+  const decisions = await tx.sql`SELECT p.status FROM next_private.proposals p
+    JOIN next_private.effect_plans plan ON plan.workspace_id=p.workspace_id AND plan.id=p.plan_id
+    WHERE plan.workspace_id=${access.workspaceId} AND plan.connection_id=${String(run.connection_id)} AND plan.run_id=${runId}`;
+  const applied = effects.length, proposed = decisions.length;
+  const rejected = decisions.filter((row) => row.status === "rejected").length;
   const status = String(body.status);
-  const observed = Math.max(applied + proposed, receiptIds.length);
-  const rejected = status === "failed" ? 1 : 0;
+  const observed = applied + proposed;
   const nowIso = new Date().toISOString();
   const nextRevision = Number(run.revision) + 1;
 
