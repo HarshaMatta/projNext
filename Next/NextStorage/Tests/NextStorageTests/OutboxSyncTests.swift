@@ -382,6 +382,15 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
         workspaceId: binding.workspaceId
     )
 
+    transport.changesResponses["expired-cursor-90d"] = .success(ChangesPage(
+        changes: [ChangeEvent(sequence: 1, entityId: revoked.metadata.id, kind: .upsert, record: serverRecord)],
+        nextCursor: "rejected-position", hasMore: false))
+    let beforeRejectedPage = try await repo.snapshot()
+    await #expect(throws: SyncError.self) { try await engine.pullChanges() }
+    #expect(try await repo.fetchSyncState().cursor == "expired-cursor-90d")
+    #expect(try await repo.snapshot() == beforeRejectedPage)
+    transport.changesResponses["expired-cursor-90d"] = .failure(.cursorExpired)
+
     // Pull changes: encounters 410 and automatically recovers via snapshot
     let (pulled, snapshotRecovered) = try await engine.pullChanges()
     #expect(snapshotRecovered == true)
