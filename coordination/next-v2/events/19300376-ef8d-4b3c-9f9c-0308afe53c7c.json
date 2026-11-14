@@ -1,0 +1,13 @@
+{
+  "id": "19300376-ef8d-4b3c-9f9c-0308afe53c7c",
+  "task": "NX-061",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-inbox-061",
+  "branch": "codex/nx061-inbox",
+  "next_action": "Repair scoped feed pagination and exercise real PostgreSQL boundaries before completing adapter parity.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-14T18:16:18.946952Z",
+  "revision": 256
+}
