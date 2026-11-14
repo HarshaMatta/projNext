@@ -368,6 +368,10 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
         taskId: serverMeta.id, timing: .resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC"))))
     let revoked = DomainRecord.task(TaskRecord(metadata: metadata("revoked-task"), content: serverContent))
     try await repo.cacheConfirmed([serverRecord, project, session, revoked])
+    let lostEdit = try MutationRequest(mutationId: makeId("revoked-edit"), workspaceId: binding.workspaceId,
+                                      entityId: revoked.metadata.id, action: "update_task",
+                                      expectedRevision: 1, data: ["title": .string("Retained request")])
+    let lostItem = try await repo.stage(lostEdit, entryId: makeId("revoked-entry"), createdAt: makeInstant())
 
     transport.snapshotResponses[nil] = .success(SnapshotPage(
         records: [serverRecord],
@@ -408,8 +412,10 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
     // 2. Local uncommitted draft was NOT discarded! It is still preserved in outbox & draft
     let draftTask = try #require(snapshot.entity(makeId("task-local-draft")))
     #expect(draftTask.draft != nil)
-    #expect(snapshot.outbox.count == 1)
-    #expect(snapshot.outbox[0].request.mutationId == makeId("m-local-draft"))
+    #expect(snapshot.outbox.count == 2)
+    #expect(snapshot.outbox.contains { $0.request.mutationId == makeId("m-local-draft") && $0.state == .pending })
+    let withheld = try #require(snapshot.outbox.first { $0.request.mutationId == lostEdit.mutationId })
+    #expect(withheld.state == .permissionRequired && withheld.requestBytes == lostItem.requestBytes)
 
     // 3. Sync cursor is updated to the snapshot resume cursor
     let syncState = try await repo.fetchSyncState()
