@@ -235,11 +235,12 @@ package struct RepositoryState: Sendable {
 
     package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
         for record in records {
+            guard record.kind == .task else { throw RepositoryError.invalidValue("unexpected non-task in task snapshot") }
             guard record.metadata.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
         }
         let recordIds = Set(records.map { $0.metadata.id.rawValue })
         let pendingAffected = Set(outbox.values.flatMap(\.affectedIds))
-        for (id, _) in entities {
+        for (id, entity) in entities where entity.kind == .task {
             if !recordIds.contains(id) && !pendingAffected.contains(id) {
                 entities.removeValue(forKey: id)
                 identities.removeValue(forKey: id)

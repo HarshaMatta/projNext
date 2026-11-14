@@ -359,6 +359,16 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
     ])
     let serverRecord = DomainRecord.task(TaskRecord(metadata: serverMeta, content: serverContent))
 
+    func metadata(_ id: String) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: 1,
+                       createdAt: makeInstant(), updatedAt: makeInstant())
+    }
+    let project = DomainRecord.project(ProjectRecord(metadata: metadata("saved-project"), content: ProjectContent(title: "Project")))
+    let session = DomainRecord.session(WorkSessionRecord(metadata: metadata("saved-session"), content: SessionContent(
+        taskId: serverMeta.id, timing: .resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC"))))
+    let revoked = DomainRecord.task(TaskRecord(metadata: metadata("revoked-task"), content: serverContent))
+    try await repo.cacheConfirmed([serverRecord, project, session, revoked])
+
     transport.snapshotResponses[nil] = .success(SnapshotPage(
         records: [serverRecord],
         nextPageToken: nil,
@@ -379,6 +389,9 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
 
     // Verify snapshot state
     let snapshot = try await repo.snapshot()
+    #expect(snapshot.entity(project.metadata.id)?.confirmed == project)
+    #expect(snapshot.entity(session.metadata.id)?.confirmed == session)
+    #expect(snapshot.entity(revoked.metadata.id) == nil)
     // 1. Fresh server task is present in confirmed records
     let confirmedTask = try #require(snapshot.entity(makeId("task-server-1")))
     #expect(confirmedTask.confirmedRevision == 10)
