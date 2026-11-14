@@ -465,6 +465,13 @@ Deno.test("Milestone 4 NX-040: Run Scheduling and Connector Health UX", async (t
       );
       equal(succRes.status, 200, succRes.body);
 
+      const changedOutcome = await request("PATCH", "/v2/runs/run-dual-2", {
+        mutationId: "mut-run-succ-2", expectedRevision: 1, status: "failed",
+        effectPlanId: null, errorCode: "other", sourceHealth: "unavailable", receiptIds: [],
+      }, "connector");
+      equal(changedOutcome.status, 409);
+      equal(changedOutcome.body.code, "idempotency_payload_mismatch");
+
       // Check health: both timestamps now set, status healthy
       const health2 = await request(
         "GET",

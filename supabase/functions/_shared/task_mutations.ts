@@ -1098,7 +1098,12 @@ export class TaskMutationEngine {
   }
   async prepare(request: ObjectValue, runId: string | null = null) {
     if (request.workspaceId !== this.workspace) denied();
-    const hash = await payloadHash(request);
+    if (runId !== null) {
+      const [run] = await this.sql`SELECT connection_id FROM next_private.sync_runs
+        WHERE workspace_id=${this.workspace} AND id=${runId} FOR UPDATE`;
+      if (!run || (this.access.actorKind === "connector" && run.connection_id !== this.access.connectionId)) denied();
+    }
+    const hash = await payloadHash(runId === null ? request : { runId, ...request });
     const replay = await this.replay(String(request.mutationId), hash);
     if (replay) {
       return replay.action === "submit_proposal"
