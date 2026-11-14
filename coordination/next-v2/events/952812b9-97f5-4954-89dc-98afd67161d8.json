@@ -1,0 +1,15 @@
+{
+  "id": "952812b9-97f5-4954-89dc-98afd67161d8",
+  "task": "NX-061",
+  "action": "review",
+  "actor": "HarshaMatta:codex-inbox-061",
+  "branch": null,
+  "next_action": "Independent reviewer: verify integrated PostgreSQL and Swift evidence at e51b920, review PR #81 and accept after integration.",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/81"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-14T18:35:24.756181Z",
+  "revision": 260
+}
