@@ -1,6 +1,6 @@
 import type { AuthorizedAccess } from "./auth.ts";
 import { DomainError } from "./domain_error.ts";
-import { validateMutation } from "./mutation_json.ts";
+import { type Json, type ObjectValue, validateMutation } from "./mutation_json.ts";
 import { TaskMutationEngine } from "./task_mutations.ts";
 import { PostgresAuthTransaction, type TransactionQuery } from "./postgres_auth.ts";
 
@@ -431,6 +431,8 @@ export async function executeCreateTask(
 
   const workspaceId = access.workspaceId;
 
+  if (args.projectId == null) return await inboxMutation(args, "create_task", 0, access, tx);
+
   // Idempotency check: see if receipt already exists
   const existingReceipts = await tx.sql`
     SELECT * FROM next_private.mutation_receipts
@@ -611,20 +613,30 @@ export async function executeCreateTask(
   });
 }
 
-// A connector prepares the same single effect that a REST caller seals before mutation.
-async function editTitle(
-  title: string,
-  mutationId: string,
-  taskId: string,
-  expectedRevision: number,
-  access: AuthorizedAccess,
-  tx: PostgresAuthTransaction,
+// Both adapters submit the same normalized command to the transactional service.
+async function inboxMutation(
+  args: Record<string, unknown>, action: string, expectedRevision: number,
+  access: AuthorizedAccess, tx: PostgresAuthTransaction,
 ): Promise<ToolResult> {
-  const workspaceId = access.workspaceId;
+  const workspaceId = access.workspaceId, taskId = String(args.taskId).trim(), mutationId = String(args.mutationId).trim();
   try {
+    const data: ObjectValue = {};
+    for (const [field, value] of Object.entries(args)) {
+      if (["mutationId", "taskId", "expectedRevision"].includes(field)) continue;
+      if (field === "reason" && action === "delete_task") continue;
+      if (field === "status" && action === "update_task") {
+        if (value !== "completed" && value !== "open") return toolError("invalid_request", "Unsupported status");
+        action = value === "completed" ? "complete_task" : "reopen_task";
+      } else if (field === "scheduledDate") {
+        data.due = value === null ? null : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? { kind: "date", date: value } : { kind: "instant", at: value as Json };
+      } else {
+        data[field === "notes" ? "descriptionMarkdown" : field] = value as Json;
+      }
+    }
     const command = validateMutation({
-      workspaceId, mutationId, entityId: taskId, expectedRevision, action: "update_task",
-      data: { title },
+      workspaceId, mutationId, entityId: taskId, expectedRevision, action,
+      ...(Object.keys(data).length ? { data } : {}),
     });
     const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, mutationId]));
     const planId = "mcp-title-plan:" + key;
@@ -640,7 +652,10 @@ async function editTitle(
         }
       }
       const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null);
-      return toolSuccess({ ...result.body, status: "updated", taskId, title });
+      const committed = await engine.canonicalTaskResult(result);
+      return toolSuccess({ ...committed.body, status: action === "create_task" ? "created" :
+        action === "delete_task" ? "deleted" : "updated", taskId, revision: result.body.afterRevision });
+
     });
   } catch (error) {
     // The savepoint rolls back before a domain rejection becomes an MCP tool result.
@@ -669,6 +684,12 @@ export async function executeUpdateTask(
 
   const workspaceId = access.workspaceId;
 
+  const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
+    WHERE workspace_id=${workspaceId} AND id=${taskId}`;
+  if (target?.project_id === null || (Object.hasOwn(args, "projectId") && args.projectId === null)) {
+    return await inboxMutation(args, "update_task", expectedRevision, access, tx);
+  }
+
   // Preserve exact retries of receipts issued by the original MCP adapter.
   const existingReceipts = await tx.sql`
     SELECT * FROM next_private.mutation_receipts
@@ -687,24 +708,6 @@ export async function executeUpdateTask(
       afterRevision: Number(existing.after_revision),
       taskId: existing.entity_id,
     });
-  }
-
-  if (Object.hasOwn(args, "title")) {
-    if (typeof args.title !== "string" || !args.title.trim()) {
-      return toolError("invalid_request", "A title must contain text");
-    }
-    const [task] = await tx.sql`SELECT project_id FROM next_private.tasks
-      WHERE workspace_id=${workspaceId} AND id=${taskId}`;
-    const movingToInbox = Object.hasOwn(args, "projectId") &&
-      !(typeof args.projectId === "string" && args.projectId.trim());
-    if (task?.project_id === null || movingToInbox) {
-      if (!Object.keys(args).every((key) =>
-        ["mutationId", "taskId", "expectedRevision", "title"].includes(key)
-      )) {
-        return toolError("invalid_request", "Submit the Inbox title as a separate edit");
-      }
-      return await editTitle(args.title.trim(), mutationId, taskId, expectedRevision, access, tx);
-    }
   }
 
   // A legacy field update must not consume a mutation ID already reserved for a reviewed edit.
@@ -885,6 +888,10 @@ export async function executeDeleteTask(
   }
 
   const workspaceId = access.workspaceId;
+
+  const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
+    WHERE workspace_id=${workspaceId} AND id=${taskId}`;
+  if (target?.project_id === null) return await inboxMutation(args, "delete_task", expectedRevision, access, tx);
 
   // Idempotency check
   const existingReceipts = await tx.sql`

@@ -142,6 +142,11 @@ def main():
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
             if name == "mcp" and args.mutations:
+                feeds = [line.removeprefix(b"NX061_MIXED_FEED ") for line in log.splitlines()
+                         if line.startswith(b"NX061_MIXED_FEED ")]
+                if len(feeds) != 1:
+                    raise RuntimeError("Expected one fresh mixed-adapter Inbox feed")
+                (output / "mixed-inbox-feed.json").write_bytes(feeds[0])
                 snapshots = [line.removeprefix(b"NX072_SNAPSHOT ") for line in log.splitlines()
                              if line.startswith(b"NX072_SNAPSHOT ")]
                 if len(snapshots) != 1:

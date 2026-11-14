@@ -350,7 +350,7 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
       const projId = typeof args.projectId === "string" && args.projectId.trim()
         ? args.projectId.trim()
         : null;
-      return { action: "routine_write", newTaskProjectId: projId };
+      return { action: "routine_write", mutation: true, newTaskProjectId: projId };
     }
 
     if (toolName === "update_task") {
@@ -381,6 +381,7 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
         : "nonexistent";
       return {
         action: "routine_write",
+        mutation: true,
         resourceIds: [taskId],
       };
     }
@@ -391,6 +392,7 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
         : "nonexistent";
       return {
         action: "routine_write",
+        mutation: true,
         resourceIds: [taskId],
       };
     }
