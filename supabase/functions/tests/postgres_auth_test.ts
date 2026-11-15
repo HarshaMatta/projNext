@@ -58,7 +58,7 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
     connection: { application_name: "auth-admin" },
   });
   const pools: ReturnType<typeof postgres>[] = [];
-  function gateway(name: string, timeout = 5000) {
+  function gateway(name: string, timeout = 5000, issuer = ISSUER) {
     const pool = postgres(url!, {
       username: "next_auth_test_login",
       max: 1,
@@ -71,7 +71,7 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
       pool,
       store,
       auth: createAuthenticator({
-        issuer: ISSUER,
+        issuer,
         audiences: ["authenticated"],
         keyResolver: resolver,
       }, store),
@@ -196,6 +196,20 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
         );
       },
     );
+    await step("first-party bootstrap survives replay and rejects issuer collisions", async () => {
+      await admin`TRUNCATE next_private.accounts CASCADE`;
+      const concurrent = gateway("auth-bootstrap-concurrent");
+      const owners = await Promise.all([app, concurrent].map(async (target) =>
+        target.auth.withAuthorization(await identity("owner", target), { action: "owner" }, (access) => access.workspaceId)
+      ));
+      equal(owners, ["workspace-" + A, "workspace-" + A]);
+      const alternateIssuer = "https://other.example.invalid/auth/v1";
+      const alternate = gateway("auth-bootstrap-other-issuer", 5000, alternateIssuer);
+      const otherIdentity = await identity("owner", alternate, { iss: alternateIssuer });
+      await denies(() => alternate.auth.withAuthorization(otherIdentity, { action: "owner" }, () => true), 403);
+      equal(await admin`SELECT issuer, user_id::text FROM next_private.account_identities`,
+        [{ issuer: ISSUER, user_id: A }]);
+    });
     await step(
       "two users derive isolated workspace and transaction-local least-privilege role",
       async () => {

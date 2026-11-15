@@ -123,15 +123,40 @@ export class PostgresAuthTransaction implements AuthTransaction {
   }
   async getWorkspaceOwnedBy(
     subjectUserId: string,
+    verifiedIssuer: string,
   ): Promise<WorkspaceRecord | null> {
     this.assertLive();
     if (!this.#session || this.#session.subjectUserId !== subjectUserId) {
       throw new Error("Verified session required before tenant bootstrap");
     }
     await this.sql`SELECT set_config('next.subject', ${subjectUserId}, true)`;
-    const rows = await this
-      .sql`SELECT id, owner_user_id::text FROM next_private.workspaces
+    // A backend JWT subject is the UUID of its auth.users row. Preserve the
+    // issuer too, so a reused subject from another issuer cannot open this store.
+    const binding = () => this.sql`SELECT issuer FROM next_private.account_identities
+      WHERE user_id = ${subjectUserId}::uuid`;
+    let identity = await binding();
+    if (!identity.length) {
+      if (this.#session.clientId === null) {
+        await this.sql`INSERT INTO next_private.accounts(user_id) VALUES (${subjectUserId}::uuid)
+          ON CONFLICT (user_id) DO NOTHING`;
+      }
+      await this.sql`INSERT INTO next_private.account_identities(user_id, issuer)
+        SELECT user_id, ${verifiedIssuer} FROM next_private.accounts WHERE user_id = ${subjectUserId}::uuid
+        ON CONFLICT (user_id) DO NOTHING`;
+      identity = await binding();
+    }
+    if (identity[0]?.issuer !== verifiedIssuer) return null;
+
+    const workspace = () => this.sql`SELECT id, owner_user_id::text FROM next_private.workspaces
       WHERE owner_user_id = ${subjectUserId}::uuid`;
+    let rows = await workspace();
+    if (!rows.length && this.#session.clientId === null) {
+      const id = "workspace-" + subjectUserId;
+      await this.sql`SELECT set_config('next.workspace', ${id}, true)`;
+      await this.sql`INSERT INTO next_private.workspaces(id, owner_user_id)
+        VALUES (${id}, ${subjectUserId}::uuid) ON CONFLICT (owner_user_id) DO NOTHING`;
+      rows = await workspace();
+    }
     return rows.length === 1
       ? { id: rows[0].id, ownerUserId: rows[0].owner_user_id }
       : null;

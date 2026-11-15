@@ -13,9 +13,16 @@ import NextDomain
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
-    @Published private(set) var proposals: [ProposalRecord] = []
-    @Published private(set) var deadlineConflicts: [DeadlineConflict] = []
-    @Published private(set) var connectionSummaries: [ConnectionSummary] = []
+    var proposals: [ProposalRecord] { snapshot?.proposals ?? [] }
+    var connectionSummaries: [ConnectionSummary] { snapshot?.connectionSummaries ?? [] }
+    var deadlineConflicts: [DeadlineConflict] {
+        guard let snapshot else { return [] }
+        let tasks = snapshot.visibleEntities.compactMap { entity -> TaskRecord? in
+            guard case let .task(task) = entity.confirmed else { return nil }
+            return task
+        }
+        return ReconciliationEngine.detectDeadlineConflicts(tasks: tasks, proposals: snapshot.proposals)
+    }
     private var editorGuards: [UUID: TaskUIWriteGuard] = [:]
     private var editorOrigins: [UUID: TaskEditorValues] = [:]
     private var projectOrigins: [UUID: ProjectEditorDraft] = [:]
@@ -62,13 +69,6 @@ import NextDomain
                 importJournal = try await importer.inspectImport(nil).first
                 checkImportSource()
             }
-            proposals = (try? await repository.fetchProposals(status: nil)) ?? snapshot?.proposals ?? []
-            let taskRecords = (snapshot?.visibleEntities ?? []).compactMap { entity -> TaskRecord? in
-                if case let .task(tr) = entity.confirmed { return tr }
-                return nil
-            }
-            deadlineConflicts = ReconciliationEngine.detectDeadlineConflicts(tasks: taskRecords, proposals: proposals)
-            connectionSummaries = (try? await repository.fetchConnectionSummaries()) ?? snapshot?.connectionSummaries ?? []
             errorMessage = nil; requiresReload = false
         }
         catch { errorMessage = Self.userMessage(error) }
