@@ -81,4 +81,47 @@ func interruptedTitleWithPostgres() async throws {
         _ = try await client.stage(edit("C", 2, "next-\(index)"), entryId: DomainID("next"), createdAt: now)
         try await client.close()
     }
+
+    // Start two empty caches, capture with the network unused, then alternate writers.
+    let capturedID = try DomainID("from-offline-inbox")
+    var phone = try open("capture.sqlite")
+    let mac = try open("edit.sqlite")
+    func stage(on client: SQLiteRepository, action: String, revision: Int64, fields: JSONObject? = nil) async throws {
+        let id = try DomainID("lifecycle-" + String(revision))
+        let command = try MutationRequest(mutationId: id, workspaceId: workspace, entityId: capturedID,
+                                          action: action, expectedRevision: revision, data: fields)
+        _ = try await client.stage(command, entryId: id, createdAt: now)
+    }
+    func record(on client: SQLiteRepository) async throws -> TaskRecord {
+        guard case let .task(value)? = try await client.snapshot().entity(capturedID)?.confirmed else {
+            throw SyncError.invalidPayload("Missing canonical capture")
+        }
+        return value
+    }
+    try await stage(on: phone, action: "create_task", revision: 0,
+                    fields: ["title": .string("Offline capture"), "descriptionMarkdown": .string(""), "projectId": .null])
+    let bytes = try #require(try await phone.snapshot().outbox.first?.requestBytes)
+    try await phone.close()
+    phone = try open("capture.sqlite")
+    #expect(try await phone.snapshot().outbox.first?.requestBytes == bytes)
+    for revision: Int64 in 1...4 {
+        let writer = revision.isMultiple(of: 2) ? mac : phone
+        let reader = revision.isMultiple(of: 2) ? phone : mac
+        switch revision {
+        case 2: try await stage(on: writer, action: "update_task", revision: 1, fields: ["title": .string("Mac edit")])
+        case 3: try await stage(on: writer, action: "complete_task", revision: 2)
+        case 4: try await stage(on: writer, action: "reopen_task", revision: 3)
+        default: break
+        }
+        _ = try await engine(writer).syncCycle()
+        _ = try await engine(reader).syncCycle()
+        let confirmed = try await record(on: writer)
+        #expect(confirmed == (try await record(on: reader)))
+        #expect(confirmed.metadata.revision == revision)
+        #expect(confirmed.content.title == (revision == 1 ? "Offline capture" : "Mac edit"))
+        #expect(confirmed.content.status == (revision == 3 ? .completed : .open))
+        #expect(try await writer.snapshot().outbox.isEmpty)
+    }
+    try await phone.close()
+    try await mac.close()
 }

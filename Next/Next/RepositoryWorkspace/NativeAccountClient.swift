@@ -74,6 +74,14 @@ struct NativeAccountClient {
     let publishableKey: String
     private static let transport = URLSession(configuration: .ephemeral, delegate: AccountRedirectPolicy(), delegateQueue: nil)
 
+    private let data: (URLRequest) async throws -> Data
+
+    init(project: URL, publishableKey: String, data: ((URLRequest) async throws -> Data)? = nil) {
+        self.project = project
+        self.publishableKey = publishableKey
+        self.data = data ?? Self.loadData
+    }
+
     static func configured() throws -> Self {
         guard let origin = Bundle.main.object(forInfoDictionaryKey: "NextSupabaseURL") as? String,
               let url = URL(string: origin), url.scheme == "https", url.host != nil,
@@ -106,7 +114,7 @@ struct NativeAccountClient {
         let workspace: Workspace
     }
 
-    private func data(_ request: URLRequest) async throws -> Data {
+    private static func loadData(_ request: URLRequest) async throws -> Data {
         let (bytes, response) = try await Self.transport.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw NativeAccountError.response

@@ -954,7 +954,9 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         const requests: string[] = [];
         const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
           if (new URL(request.url).pathname !== "/v2/sync/push") return await router(request);
-          requests.push(await request.clone().text());
+          const bytes = await request.clone().text();
+          if (JSON.parse(bytes).mutationId !== "edit-a-to-b") return await router(request);
+          requests.push(bytes);
           const response = await router(request);
           if (response.status === 200) {
             replies.push(await response.clone().text());
@@ -982,6 +984,12 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
           equal(rows[0].record.title, "B");
           const [task] = await admin`SELECT count(*)::int AS count FROM next_private.tasks WHERE id='task-inbox'`;
           equal(task.count, 1);
+          const lifecycle = await admin`SELECT revision, record->>'title' AS title, record->>'status' AS status
+            FROM next_private.change_events WHERE workspace_id='workspace-a' AND entity_id='from-offline-inbox'
+            ORDER BY revision`;
+          equal(lifecycle.map((row) => [Number(row.revision), row.title, row.status]), [
+            [1, "Offline capture", "open"], [2, "Mac edit", "open"], [3, "Mac edit", "completed"], [4, "Mac edit", "open"],
+          ]);
         } finally {
           await server.shutdown();
         }

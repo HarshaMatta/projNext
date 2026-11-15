@@ -429,3 +429,55 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
 
     try await repo.close()
 }
+
+private actor SuspendedWriteTransport: SyncTransport {
+    private var resumeSend: CheckedContinuation<Void, Never>?
+    private var waitingForSend: CheckedContinuation<Void, Never>?
+
+    func waitForSend() async {
+        if resumeSend != nil { return }
+        await withCheckedContinuation { waitingForSend = $0 }
+    }
+
+    func finishSend() { resumeSend?.resume(); resumeSend = nil }
+
+    func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
+        await withCheckedContinuation {
+            resumeSend = $0
+            waitingForSend?.resume()
+            waitingForSend = nil
+        }
+        throw URLError(.networkConnectionLost)
+    }
+
+    func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError> {
+        throw URLError(.unsupportedURL)
+    }
+
+    func fetchSnapshot(workspaceId: DomainID, pageToken: String?, limit: Int?, bearerToken: String) async throws -> Result<SnapshotPage, SyncError> {
+        throw URLError(.unsupportedURL)
+    }
+}
+
+@Test func interruptedAccountSendRetainsOriginalBytesAndRetiredEngineCannotSendAgain() async throws {
+    let directory = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let binding = syncBinding()
+    let repository = try SQLiteRepository(databaseURL: directory.appendingPathComponent("a.sqlite"), binding: binding)
+    let command = try MutationRequest(mutationId: makeId("first"), workspaceId: binding.workspaceId, entityId: makeId("entry"),
+                                      action: "create_task", expectedRevision: 0, data: ["title": .string("draft")])
+    let staged = try await repository.stage(command, entryId: makeId("local"), createdAt: makeInstant())
+    let transport = SuspendedWriteTransport()
+    let engine = SyncEngine(repository: repository, transport: transport, tokenProvider: { "account-a" }, workspaceId: binding.workspaceId)
+    let send = Task { try await engine.syncCycle() }
+    await transport.waitForSend()
+    let retirement = Task { await engine.invalidate() }
+    await transport.finishSend()
+    _ = await send.result
+    await retirement.value
+    let retained = try #require(try await repository.snapshot().outbox.first)
+    #expect(retained.requestBytes == staged.requestBytes)
+    #expect(retained.state == .pending)
+    await #expect(throws: CancellationError.self) { try await engine.syncCycle() }
+    try await repository.close()
+}
