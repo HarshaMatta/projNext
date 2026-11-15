@@ -122,6 +122,26 @@ func interruptedTitleWithPostgres() async throws {
         #expect(confirmed.content.status == (revision == 3 ? .completed : .open))
         #expect(try await writer.snapshot().outbox.isEmpty)
     }
+    let offline = try MutationRequest(mutationId: DomainID("offline-conflict"), workspaceId: workspace,
+        entityId: capturedID, action: "update_task", expectedRevision: 4, data: ["title": .string("Phone draft")])
+    let localEntry = try DomainID("local-conflict")
+    _ = try await phone.stage(offline, entryId: localEntry, createdAt: now)
+    try await stage(on: mac, action: "update_task", revision: 4, fields: ["title": .string("Second Mac edit")])
+    _ = try await engine(mac).syncCycle()
+    _ = try await engine(phone).syncCycle()
+    let review = try await phone.snapshot()
+    #expect(review.outbox.first?.state == .conflict)
+    #expect(review.entity(capturedID)?.confirmedRevision == 5)
+    guard case let .task(draft)? = review.entity(capturedID)?.draft else { throw RepositoryError.missingReference }
+    #expect(draft.title == "Phone draft")
+    #expect(try await record(on: phone).content.title == "Second Mac edit")
+    try await phone.resolveConflict(entryId: localEntry, reviewedRevision: 5,
+        decision: .reapply(mutationId: DomainID("reviewed-reapply"), entryId: DomainID("reviewed-entry"), createdAt: now))
+    _ = try await engine(phone).syncCycle()
+    _ = try await engine(mac).syncCycle()
+    let resolved = try await record(on: phone)
+    #expect(resolved == (try await record(on: mac)))
+    #expect(resolved.metadata.revision == 6 && resolved.content.title == "Phone draft")
     try await phone.close()
     try await mac.close()
 }

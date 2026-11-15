@@ -180,12 +180,15 @@ struct RepositoryWorkspaceView: View {
                     }
                 }
             }
-            Section("Local outbox · no dispatcher") {
+            Section("Local outbox") {
                 Text("States: pending, in_flight, conflict, permission_required")
                     .accessibilityIdentifier("outbox-states")
                 ForEach(model.snapshot?.outbox ?? [], id: \.clientEntryId) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
+                        if item.state == .conflict, case let .task(record) = model.snapshot?.entity(item.request.entityId)?.confirmed {
+                            conflictReview(item, record: record)
+                        }
                         Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
                         Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
                         Text(String(decoding: item.requestBytes, as: UTF8.self))
@@ -206,6 +209,29 @@ struct RepositoryWorkspaceView: View {
             }
             #endif
         }.listStyle(.plain)
+    }
+
+    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: TaskRecord) -> some View {
+        let revision = record.metadata.revision
+        let deleted = record.metadata.deletedAt != nil
+        Text(deleted ? "Deleted on server at revision \(revision)" : "Server revision \(revision)")
+        if let fields = item.request.data {
+            let canonical = (try? JSONEncoder().encode(record)).flatMap { try? JSONDecoder().decode(JSONObject.self, from: $0) } ?? [:]
+            ForEach(fields.keys.sorted(), id: \.self) { field in
+                Text("\(field) · Your draft: \(errorText(fields[field] ?? .null))")
+                if !deleted { Text("Current server value: \(errorText(canonical[field] ?? .null))") }
+            }
+        } else {
+            Text("Your draft: \(item.request.action.rawValue)")
+            if !deleted { Text("Current server status: \(record.content.status.rawValue)") }
+        }
+        Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
+        if !deleted, revision > item.request.expectedRevision,
+           [.updateTask, .completeTask, .reopenTask].contains(item.request.action) {
+            Button("Reapply against revision \(revision)") {
+                Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: true) }
+            }
+        }
     }
 
     private func errorText(_ value: JSONValue) -> String {

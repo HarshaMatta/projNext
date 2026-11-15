@@ -165,6 +165,18 @@ import NextDomain
         }
         return await mutate(id, action: task.content.status == .open ? "complete_task" : "reopen_task", data: nil)
     }
+    func resolveConflict(_ item: OutboxItem, reviewedRevision: Int64, reapply: Bool) async {
+        await perform {
+            guard let repository = self.repository as? any TaskConflictResolving else {
+                throw RepositoryError.unsupportedOperation("Conflict resolution is unavailable.")
+            }
+            let decision: TaskConflictDecision = reapply
+                ? .reapply(mutationId: try self.freshID("mutation"), entryId: try self.freshID("entry"), createdAt: try self.localInstant())
+                : .discard
+            try await repository.resolveConflict(entryId: item.clientEntryId, reviewedRevision: reviewedRevision, decision: decision)
+        }
+    }
+
     func acceptProposal(_ id: DomainID) async -> Bool {
         await perform {
             let mutId = try self.freshID("decision")
@@ -627,7 +639,7 @@ extension RepositoryWorkspaceModel {
         switch state {
         case .pending: "Saved locally; synchronization pending. Open the editor to view your preserved draft."
         case .inFlight: "Sending changes. Editing is paused; your draft remains viewable in the editor."
-        case .conflict: "Changes conflict with newer data. Open the editor to view your preserved draft."
+        case .conflict: "Open Outbox to compare your draft with the server and resolve the conflict."
         case .permissionRequired: "Editing needs permission. Your preserved draft remains viewable in the editor."
         }
     }

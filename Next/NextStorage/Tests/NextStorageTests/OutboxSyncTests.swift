@@ -481,3 +481,55 @@ private actor SuspendedWriteTransport: SyncTransport {
     await #expect(throws: CancellationError.self) { try await engine.syncCycle() }
     try await repository.close()
 }
+
+@Test(arguments: [false, true])
+func conflictReviewUsesDisplayedRevisionAndSurvivesReopen(deleted: Bool) async throws {
+    let directory = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appendingPathComponent("conflict.sqlite")
+    let binding = syncBinding()
+    let id = makeId("task")
+    let entry = makeId("original-entry")
+    func canonical(_ revision: Int64, title: String, deleted: Bool = false) -> DomainRecord {
+        let metadata = RecordMetadata(id: id, workspaceId: binding.workspaceId, revision: revision,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+        return .task(TaskRecord(metadata: metadata, content: TaskContent(title: title, descriptionMarkdown: "Server notes at revision " + String(revision))))
+    }
+    var repository = try SQLiteRepository(databaseURL: url, binding: binding)
+    try await repository.cacheConfirmed([canonical(1, title: "Original")])
+    let request = try MutationRequest(mutationId: makeId("original"), workspaceId: binding.workspaceId, entityId: id,
+                                      action: "update_task", expectedRevision: 1, data: ["title": .string("Local")])
+    let original = try await repository.stage(request, entryId: entry, createdAt: makeInstant())
+    try await repository.cacheConfirmed([canonical(2, title: "Remote")])
+    let decision = TaskConflictDecision.reapply(mutationId: makeId("fresh"), entryId: makeId("fresh-entry"), createdAt: makeInstant())
+    try await repository.cacheConfirmed([canonical(3, title: "Newer remote", deleted: deleted)])
+    await #expect(throws: RepositoryError.revisionConflict) {
+        try await repository.resolveConflict(entryId: entry, reviewedRevision: 2, decision: decision)
+    }
+    try await repository.close()
+    repository = try SQLiteRepository(databaseURL: url, binding: binding)
+    #expect(try await repository.snapshot().outbox.first?.requestBytes == original.requestBytes)
+    if deleted {
+        await #expect(throws: RepositoryError.entityDeleted) {
+            try await repository.resolveConflict(entryId: entry, reviewedRevision: 3, decision: decision)
+        }
+        try await repository.resolveConflict(entryId: entry, reviewedRevision: 3, decision: .discard)
+        let discarded = try await repository.snapshot()
+        #expect(discarded.outbox.isEmpty)
+        #expect(discarded.entity(id)?.isDeleted == true && discarded.entity(id)?.draft == nil)
+    } else {
+        try await repository.resolveConflict(entryId: entry, reviewedRevision: 3, decision: decision)
+        let rebased = try await repository.snapshot()
+        let replacement = try #require(rebased.outbox.first)
+        #expect(rebased.outbox.count == 1 && replacement.state == .pending)
+        #expect(replacement.request.expectedRevision == 3 && replacement.request.mutationId == makeId("fresh"))
+        #expect(replacement.request.data == request.data && replacement.requestBytes != original.requestBytes)
+        guard case let .task(draft)? = rebased.entity(id)?.draft else { throw RepositoryError.missingReference }
+        #expect(draft.title == "Local" && draft.descriptionMarkdown == "Server notes at revision 3")
+        try await repository.cacheConfirmed([canonical(4, title: "Final server title")])
+        try await repository.resolveConflict(entryId: replacement.clientEntryId, reviewedRevision: 4, decision: .discard)
+        #expect(try await repository.snapshot().entity(id)?.confirmed == canonical(4, title: "Final server title"))
+        #expect(try await repository.snapshot().outbox.isEmpty)
+    }
+    try await repository.close()
+}

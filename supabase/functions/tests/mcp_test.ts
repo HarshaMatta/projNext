@@ -989,6 +989,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
             ORDER BY revision`;
           equal(lifecycle.map((row) => [Number(row.revision), row.title, row.status]), [
             [1, "Offline capture", "open"], [2, "Mac edit", "open"], [3, "Mac edit", "completed"], [4, "Mac edit", "open"],
+            [5, "Second Mac edit", "open"], [6, "Phone draft", "open"],
           ]);
         } finally {
           await server.shutdown();

@@ -60,6 +60,15 @@ public struct OutboxItem: Equatable, Codable, Sendable {
     public package(set) var lastError: JSONValue?
 }
 
+public enum TaskConflictDecision: Sendable {
+    case discard
+    case reapply(mutationId: DomainID, entryId: DomainID, createdAt: Instant)
+}
+
+public protocol TaskConflictResolving: Sendable {
+    func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) async throws
+}
+
 public struct CachedEntity: Equatable, Codable, Sendable {
     public let id: DomainID, workspaceId: DomainID
     public let kind: EntityKind

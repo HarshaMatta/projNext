@@ -3,7 +3,7 @@ import GRDB
 import NextDomain
 
 /// A caller-selected, single-account/workspace cache. No default app/vault path or network client.
-public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIActionRepository {
+public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
     private let database: DatabaseQueue
     private let binding: WorkspaceBinding
 
@@ -214,6 +214,15 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
             let item = try state.stage(request, entryId: entryId, createdAt: createdAt)
             try Self.save(state, db: db) // Entity, identity registry and exact outbox payload commit together.
             return item
+        }
+    }
+
+    public func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
+        let binding = binding
+        try database.write { db in
+            var candidate = try Self.load(db, binding: binding)
+            try candidate.resolveConflict(entryId: entryId, reviewedRevision: reviewedRevision, decision: decision)
+            try Self.save(candidate, db: db)
         }
     }
 
