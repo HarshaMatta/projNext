@@ -322,7 +322,7 @@ export async function handleCreateConnection(
 
 export function createGatewayRouter(
   authenticator: ReturnType<typeof createAuthenticator>,
-  consentStore: ConsentStore,
+  consentStore?: ConsentStore,
 ) {
   const mutationRouter = createMutationRouter(authenticator);
   const syncRouter = createSyncRouter(authenticator);
@@ -352,6 +352,7 @@ export function createGatewayRouter(
 
       const consentMatch = /^\/v2\/consent\/([^/]+)$/.exec(pathname);
       if (method === "GET" && consentMatch) {
+        if (!consentStore) return errorResponse("temporarily_unavailable", "Consent service unavailable", 503, true);
         const authReqId = decodeURIComponent(consentMatch[1]);
         const handler = authenticator.protect(
           () => ({ action: "owner" }),
@@ -361,6 +362,7 @@ export function createGatewayRouter(
       }
 
       if (method === "POST" && pathname === "/v2/connections") {
+        if (!consentStore) return errorResponse("temporarily_unavailable", "Consent service unavailable", 503, true);
         const handler = authenticator.protect(
           () => ({ action: "owner" }),
           (req, access, tx) => handleCreateConnection(req, access, tx, consentStore),

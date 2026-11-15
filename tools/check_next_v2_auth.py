@@ -89,7 +89,7 @@ def main():
         commands = {
             "check": [
                 deno, "check", "--frozen",
-                "_shared/auth.ts", "_shared/postgres_auth.ts",
+                "v2/index.ts", "_shared/auth.ts", "_shared/postgres_auth.ts",
                 "_shared/apple_auth.ts", "_shared/consent.ts", "_shared/endpoints.ts",
                 "_shared/mcp.ts", "_shared/mcp_tools.ts", "_shared/schedule_policy.ts",
                 "tests/auth_test.ts", "tests/postgres_auth_test.ts", "tests/apple_oauth_test.ts",
