@@ -37,10 +37,7 @@ struct RepositoryTodoWorkspace: View {
             }
         }
         #if os(macOS)
-        .focusedSceneValue(\.repositoryCommands, RepositoryCommandActions(
-            capture: { editor = model.beginTaskEditor() },
-            edit: selected == nil ? nil : editSelection,
-            toggle: selected == nil ? nil : completeSelection))
+        .focusedSceneValue(\.repositoryCommands, commandActions)
         #endif
         .background(Color.canvas)
         .toolbar {
@@ -67,6 +64,13 @@ struct RepositoryTodoWorkspace: View {
         .onAppear { syncGroups(); listFocused = true }
         .onChange(of: model.taskGroups.map(\.id)) { _, _ in syncGroups() }
     }
+    #if os(macOS)
+    private var commandActions: RepositoryCommandActions {
+        let edit: (() -> Void)? = selected == nil ? nil : { editSelection() }
+        let toggle: (() -> Void)? = selected == nil ? nil : { completeSelection() }
+        return RepositoryCommandActions(capture: { editor = model.beginTaskEditor() }, edit: edit, toggle: toggle)
+    }
+    #endif
     private func syncGroups() {
         let current = Set(model.taskGroups.map(\.id)); expandedGroups.formUnion(current.subtracting(knownGroups)); knownGroups = current
     }
