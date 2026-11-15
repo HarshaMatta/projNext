@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 261,
+  "revision": 262,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -263,7 +263,8 @@
     "e13bb8b8-1223-4577-ba6c-0f2eb08cc296",
     "b68dd1a1-fee9-44ae-91be-1e4e7f8a22ae",
     "952812b9-97f5-4954-89dc-98afd67161d8",
-    "138d66d1-26cf-4970-9d97-f40f479b8e18"
+    "138d66d1-26cf-4970-9d97-f40f479b8e18",
+    "eca3b983-7bfe-41cf-a095-c1582da10813"
   ],
   "tasks": {
     "NX-000": {
@@ -776,17 +777,18 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-062": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:codex-nx062-storage-1112",
       "lease_until": null,
       "branch": "codex/nx-062-v5-upgrade",
       "next_action": "Independent reviewer: verify both fixtures, migration rollback and reopened values; check the documented baseline health assertion before integration.",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/75"
+        "https://github.com/HarshaMatta/projNext/pull/75",
+        "https://github.com/HarshaMatta/projNext/commit/f7b52383b280f17c44c4554e141e07e437e75fce"
       ],
-      "updated_at": "2026-11-12T15:38:01.623886Z",
-      "reviewer": null
+      "updated_at": "2026-11-15T06:10:20.526939Z",
+      "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
       "status": "planned",
