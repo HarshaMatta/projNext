@@ -142,6 +142,47 @@ func interruptedTitleWithPostgres() async throws {
     let resolved = try await record(on: phone)
     #expect(resolved == (try await record(on: mac)))
     #expect(resolved.metadata.revision == 6 && resolved.content.title == "Phone draft")
+    func ownerEngine(_ client: SQLiteRepository) -> SyncEngine {
+        SyncEngine(repository: client, transport: transport, tokenProvider: { token }, workspaceId: workspace, syncOwnerReviews: true)
+    }
+    _ = try await ownerEngine(phone).syncCycle()
+    let reviews = try await phone.snapshot().proposals
+    let firstReview = try #require(reviews.first { $0.planId.rawValue == "native-plan-first" })
+    let otherReview = try #require(reviews.first { $0.planId.rawValue == "native-plan-second" })
+    #expect(firstReview.targetEntityIds == otherReview.targetEntityIds && firstReview.id != otherReview.id)
+    let target = try DomainID("task-a")
+    let originalTitle = try await phone.snapshot().entity(target)?.confirmed
+    try await phone.queueProposalDecision(reviewed: firstReview, decision: .accept, mutationId: DomainID("approve-first"))
+    try await phone.close()
+    phone = try open("capture.sqlite")
+    #expect(try await phone.snapshot().pendingProposalDecisions[firstReview.id] == .accept)
+    #expect(try await phone.snapshot().entity(target)?.confirmed == originalTitle)
+    await #expect(throws: SyncError.self) { try await ownerEngine(phone).syncCycle() }
+    try await phone.close()
+    phone = try open("capture.sqlite")
+    #expect(try await phone.snapshot().proposals.first { $0.id == firstReview.id }?.status == .pending)
+    _ = try await ownerEngine(phone).syncCycle()
+    let accepted = try await phone.snapshot()
+    #expect(accepted.pendingProposalDecisions.isEmpty)
+    #expect(accepted.proposals.first { $0.id == firstReview.id }?.status == .accepted)
+    #expect(accepted.proposals.first { $0.id == otherReview.id }?.status == .pending)
+    try await phone.queueProposalDecision(reviewed: otherReview, decision: .reject, mutationId: DomainID("reject-second"))
+    _ = try await ownerEngine(phone).syncCycle()
+    _ = try await ownerEngine(mac).syncCycle()
+    for client in [phone, mac] {
+        let snapshot = try await client.snapshot()
+        #expect(snapshot.proposals.first { $0.id == otherReview.id }?.status == .rejected)
+        guard case let .task(record)? = snapshot.entity(target)?.confirmed else { throw RepositoryError.missingReference }
+        #expect(record.content.title == "Reviewed first" && record.metadata.revision == 3)
+    }
+    try await stage(on: phone, action: "delete_task", revision: 6)
+    _ = try await ownerEngine(phone).syncCycle()
+    _ = try await ownerEngine(mac).syncCycle()
+    for client in [phone, mac] {
+        let deleted = try await record(on: client)
+        #expect(deleted.metadata.revision == 7 && deleted.metadata.deletedAt != nil)
+        #expect(try await client.snapshot().outbox.isEmpty)
+    }
     try await phone.close()
     try await mac.close()
 }

@@ -35,6 +35,9 @@ export async function handleListProposals(
     throw new AuthorizationError("forbidden", 403);
   }
 
+  const ownerReview = url.searchParams.get("view") === "owner_review";
+  if (ownerReview && access.actorKind !== "owner") throw new AuthorizationError("forbidden", 403);
+
   // Filter params
   const statusParam = url.searchParams.get("status");
   const connectionIdParam = url.searchParams.get("connectionId");
@@ -79,7 +82,9 @@ export async function handleListProposals(
       'reviewReasons', t.review_reasons,
       'decisionAt', t.decision_at,
       'approvedByUserId', t.approved_by_user_id
-    ) AS item, e.id AS cursor_id
+    ) || CASE WHEN ${ownerReview}::boolean THEN jsonb_build_object(
+      'reviewedEffects', ep.effects, 'sourceConnectionId', ep.connection_id
+    ) ELSE '{}'::jsonb END AS item, e.id AS cursor_id
     FROM next_private.proposals t
     JOIN next_private.entities e USING(workspace_id, id)
     JOIN next_private.effect_plans ep ON ep.workspace_id = t.workspace_id AND ep.id = t.plan_id

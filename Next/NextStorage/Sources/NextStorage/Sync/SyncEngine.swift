@@ -14,6 +14,7 @@ public actor SyncEngine {
     public let transport: any SyncTransport
     public let tokenProvider: @Sendable () async throws -> String
     public let workspaceId: DomainID
+    private let syncOwnerReviews: Bool
     private var invalidated = false
     private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
@@ -23,12 +24,14 @@ public actor SyncEngine {
         transport: any SyncTransport,
         tokenProvider: @escaping @Sendable () async throws -> String,
         workspaceId: DomainID,
+        syncOwnerReviews: Bool = false,
         onSyncDidApplyChanges: (@Sendable () async -> Void)? = nil
     ) {
         self.repository = repository
         self.transport = transport
         self.tokenProvider = tokenProvider
         self.workspaceId = workspaceId
+        self.syncOwnerReviews = syncOwnerReviews
         self.onSyncDidApplyChanges = onSyncDidApplyChanges
     }
 
@@ -215,7 +218,32 @@ public actor SyncEngine {
         if let blocked, case .offline = blocked { return blocked }
 
         do {
+            let ownerRepository = syncOwnerReviews ? repository as? SQLiteRepository : nil
+            let ownerTransport = transport as? URLSessionSyncTransport
+            var replies: [(PendingProposalDecision, ProposalDecisionReply)] = []
+            if let ownerRepository, let ownerTransport {
+                for queued in try await ownerRepository.queuedDecisions() {
+                    try Task.checkCancellation()
+                    do {
+                        let reply = try await ownerTransport.proposalDecisions(queued, bearerToken: try await tokenProvider())
+                        replies.append((queued, reply))
+                    } catch SyncError.conflict {
+                        try await ownerRepository.refuseDecision(queued, reason: "The server rejected the reviewed revision.")
+                    } catch SyncError.permissionRequired {
+                        try await ownerRepository.refuseDecision(queued, reason: "Permission to apply this decision has changed.")
+                    }
+                }
+            }
             let (pulled, snapshotRecovered) = try await pullChanges()
+            if let ownerRepository, let ownerTransport {
+                for (queued, reply) in replies {
+                    try Task.checkCancellation()
+                    try await ownerRepository.confirmDecision(queued, reply: reply)
+                }
+                let reviews = try await ownerTransport.ownerReviews(workspaceId: workspaceId, bearerToken: try await tokenProvider())
+                try Task.checkCancellation()
+                try await ownerRepository.cacheOwnerReviews(reviews)
+            }
             try await repository.recordSyncAttempt(at: attemptTime, success: true)
             if blocked != nil || pushed > 0 || pulled > 0 || snapshotRecovered {
                 await onSyncDidApplyChanges?()

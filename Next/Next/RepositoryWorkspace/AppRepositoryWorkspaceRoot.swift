@@ -155,7 +155,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             }
             let repository = try await open()
             guard generation == attempt else { return }
-            let ready = RepositoryWorkspaceModel(repository: repository)
+            let ready = RepositoryWorkspaceModel(repository: repository, accountWorkspace: usesAccount)
             await ready.refresh()
             guard generation == attempt else { return }
             if let error = ready.errorMessage {
@@ -164,7 +164,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                 if let credentials {
                     engine = SyncEngine(repository: repository,
                         transport: try NativeAccountClient.configured().syncTransport(),
-                        tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId)
+                        tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId, syncOwnerReviews: true)
                     ready.didCommit = { [weak self] in
                         Task { await self?.synchronize() }
                     }

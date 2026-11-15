@@ -8,8 +8,8 @@ public protocol SyncTransport: Sendable {
 }
 
 public final class URLSessionSyncTransport: SyncTransport {
-    private let baseURL: URL
-    private let session: URLSession
+    let baseURL: URL
+    let session: URLSession
 
     public init(baseURL: URL, session: URLSession = .shared) {
         self.baseURL = baseURL

@@ -949,10 +949,36 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         await admin`UPDATE next_private.tasks SET project_id=NULL WHERE workspace_id='workspace-a'`;
         await admin`UPDATE next_private.tasks SET title='A' WHERE id='task-inbox'`;
         const bearer = await token();
+        await admin`UPDATE next_private.connections SET include_inbox=true WHERE id='connection-a'`;
+        const connector = await connectorToken();
+        const workspaceId = "workspace-a", entityId = "task-a";
+        const prepare = async (path: string, method: string, body: unknown, auth: string) => await router(new Request(
+          "https://local.example.invalid" + path, { method, headers: { authorization: "Bearer " + auth,
+            "content-type": "application/json" }, body: JSON.stringify(body) }));
+        equal((await prepare("/v2/tasks/task-a/protection", "PUT", { workspaceId, entityId, mutationId: "native-protect",
+          expectedRevision: 1, action: "set_field_protection", data: { fields: ["title"], enabled: true } }, bearer)).status, 200);
+        for (const label of ["first", "second"]) {
+          equal((await prepare("/v2/effect-plans", "POST", { workspaceId, planId: "native-plan-" + label,
+            mutationId: "prepare-" + label, expectedRevision: 0, effects: [{ workspaceId, entityId, action: "update_task",
+              expectedRevision: 2, mutationId: "title-" + label, data: { title: "Reviewed " + label } }] }, connector)).status, 202);
+        }
+        const deniedReview = await router(new Request("https://local.example.invalid/v2/proposals?workspaceId=workspace-a&view=owner_review",
+          { headers: { authorization: "Bearer " + connector } }));
+        equal(deniedReview.status, 403);
+        const approvalBytes: string[] = [];
         let loseReply = true;
         const replies: string[] = [];
         const requests: string[] = [];
         const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
+          if (new URL(request.url).pathname.endsWith("/decision")) {
+            const bytes = await request.clone().text();
+            const reply = await router(request);
+            if (JSON.parse(bytes).decision === "accept" && reply.status === 200) {
+              approvalBytes.push(bytes);
+              if (approvalBytes.length === 1) return new Response("reply lost", { status: 503 });
+            }
+            return reply;
+          }
           if (new URL(request.url).pathname !== "/v2/sync/push") return await router(request);
           const bytes = await request.clone().text();
           if (JSON.parse(bytes).mutationId !== "edit-a-to-b") return await router(request);
@@ -975,6 +1001,11 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
           }).output();
           const output = new TextDecoder().decode(result.stdout) + new TextDecoder().decode(result.stderr);
           assert(result.success && output.includes("interruptedTitleWithPostgres() passed"), output);
+          equal(approvalBytes.length, 2);
+          equal(approvalBytes[0], approvalBytes[1]);
+          const reviewed = await admin`SELECT revision, record->>'title' AS title FROM next_private.change_events
+            WHERE workspace_id='workspace-a' AND entity_id='task-a' AND revision>=3 ORDER BY revision`;
+          equal(reviewed.map((r) => [Number(r.revision), r.title]), [[3, "Reviewed first"]]);
           equal(requests.length, 2);
           equal(requests[0], requests[1]);
           equal(replies.length, 2);
@@ -989,7 +1020,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
             ORDER BY revision`;
           equal(lifecycle.map((row) => [Number(row.revision), row.title, row.status]), [
             [1, "Offline capture", "open"], [2, "Mac edit", "open"], [3, "Mac edit", "completed"], [4, "Mac edit", "open"],
-            [5, "Second Mac edit", "open"], [6, "Phone draft", "open"],
+            [5, "Second Mac edit", "open"], [6, "Phone draft", "open"], [7, "Phone draft", "open"],
           ]);
         } finally {
           await server.shutdown();

@@ -15,6 +15,8 @@ package struct RepositoryState: Sendable {
     package var imports: [String: LegacyImportJournal] = [:]
     package var uiActions: [String: TaskUIActionJournal] = [:]
     package var syncState: SyncCursorState = SyncCursorState()
+    package var refusedProposalDecisions: [DomainID: String] = [:]
+    package var pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:]
     package var proposals: [String: ProposalRecord] = [:]
     package var connections: [String: ConnectionSummary] = [:]
     package var connectionPreferences: [String: Bool] = [:]
@@ -25,7 +27,7 @@ package struct RepositoryState: Sendable {
                            outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item),
                            actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId },
                            proposals: proposals.values.sorted { $0.createdAt < $1.createdAt },
-                           connectionSummaries: fetchConnectionSummaries())
+                           refusedProposalDecisions: refusedProposalDecisions, pendingProposalDecisions: pendingProposalDecisions, connectionSummaries: fetchConnectionSummaries())
     }
 
     package mutating func cache(_ records: [DomainRecord]) throws {

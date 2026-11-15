@@ -156,21 +156,38 @@ struct ReconciliationInboxView: View {
                 }
             }
 
+            if let effects = proposal.reviewedEffects {
+                ForEach(Array(effects.enumerated()), id: \.offset) { _, effect in
+                    Text(jsonText(effect["action"]) + " · " + jsonText(effect["entityId"]))
+                    if case let .object(fields) = effect["data"] {
+                        ForEach(fields.keys.sorted(), id: \.self) { field in
+                            Text(field + ": " + jsonText(fields[field]))
+                        }
+                    }
+                }
+            }
+            if let refusal = model.snapshot?.refusedProposalDecisions[proposal.id] {
+                Text(refusal)
+                Button("Dismiss decision and reload review") { Task { await model.discardRefusedDecision(proposal.id) } }
+            } else if let queued = model.snapshot?.pendingProposalDecisions[proposal.id] {
+                Text(queued == .accept ? "Approval pending confirmation" : "Rejection pending confirmation")
+            }
             HStack(spacing: 12) {
                 Button("Accept") {
-                    Task { await model.acceptProposal(proposal.id) }
+                    Task { await model.decide(proposal, decision: .accept) }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isBusy)
                 .accessibilityIdentifier("accept-proposal-\(proposal.id.rawValue)")
 
                 Button("Reject") {
-                    Task { await model.rejectProposal(proposal.id) }
+                    Task { await model.decide(proposal, decision: .reject) }
                 }
                 .buttonStyle(.bordered)
                 .disabled(model.isBusy)
                 .accessibilityIdentifier("reject-proposal-\(proposal.id.rawValue)")
             }
+            .disabled(model.snapshot?.pendingProposalDecisions[proposal.id] != nil)
             .padding(.top, 2)
         }
         .padding(.vertical, 4)

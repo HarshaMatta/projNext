@@ -86,6 +86,8 @@ public struct RepositorySnapshot: Equatable, Sendable {
     public let entities: [CachedEntity]
     public let outbox: [OutboxItem]
     public let actionGroups: [TaskUIActionJournal]
+    public let refusedProposalDecisions: [DomainID: String]
+    public let pendingProposalDecisions: [DomainID: ProposalDecisionType]
     public let proposals: [ProposalRecord]
     public let connectionSummaries: [ConnectionSummary]
 
@@ -95,12 +97,16 @@ public struct RepositorySnapshot: Equatable, Sendable {
         outbox: [OutboxItem],
         actionGroups: [TaskUIActionJournal],
         proposals: [ProposalRecord] = [],
+        refusedProposalDecisions: [DomainID: String] = [:],
+        pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:],
         connectionSummaries: [ConnectionSummary] = []
     ) {
         self.binding = binding
         self.entities = entities
         self.outbox = outbox
         self.actionGroups = actionGroups
+        self.refusedProposalDecisions = refusedProposalDecisions
+        self.pendingProposalDecisions = pendingProposalDecisions
         self.proposals = proposals
         self.connectionSummaries = connectionSummaries
     }

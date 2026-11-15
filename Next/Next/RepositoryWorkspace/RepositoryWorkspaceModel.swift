@@ -1,11 +1,13 @@
 import Foundation
 import Combine
 import NextDomain
+import NextStorage
 
 /// All visible state comes from the repository after durable writes. One command at a time;
 /// refresh shares that gate, so an older suspended read cannot overwrite a newer command.
 @MainActor final class RepositoryWorkspaceModel: ObservableObject {
     var didCommit: (() -> Void)?
+    let accountWorkspace: Bool
     let repository: any TaskRepository
     @Published private(set) var snapshot: RepositorySnapshot?
     @Published private(set) var isBusy = false
@@ -15,7 +17,7 @@ import NextDomain
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
     var proposals: [ProposalRecord] { snapshot?.proposals ?? [] }
-    var connectionSummaries: [ConnectionSummary] { snapshot?.connectionSummaries ?? [] }
+    var connectionSummaries: [ConnectionSummary] { accountWorkspace ? [] : snapshot?.connectionSummaries ?? [] }
     var deadlineConflicts: [DeadlineConflict] {
         guard let snapshot else { return [] }
         let tasks = snapshot.visibleEntities.compactMap { entity -> TaskRecord? in
@@ -31,7 +33,8 @@ import NextDomain
     private var actionIDs: [UUID: LocalTaskOperationID] = [:]
     private var actionEditors: [UUID: UUID] = [:]
     private let importSourceRoot: ((LegacyImportJournal) throws -> URL)?
-    init(repository: any TaskRepository, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+    init(repository: any TaskRepository, accountWorkspace: Bool = false, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+        self.accountWorkspace = accountWorkspace
         self.repository = repository; self.importSourceRoot = importSourceRoot
     }
 
@@ -177,20 +180,30 @@ import NextDomain
         }
     }
 
-    func acceptProposal(_ id: DomainID) async -> Bool {
+    func decide(_ reviewed: ProposalRecord, decision: ProposalDecisionType) async -> Bool {
         await perform {
-            let mutId = try self.freshID("decision")
-            _ = try await self.repository.decideProposal(id: id, decision: .accept, mutationId: mutId)
+            let mutationId = try self.freshID("decision")
+            if self.accountWorkspace {
+                guard let store = self.repository as? SQLiteRepository else { throw RepositoryError.unrecognizedDatabase }
+                try await store.queueProposalDecision(reviewed: reviewed, decision: decision, mutationId: mutationId)
+            } else {
+                _ = try await self.repository.decideProposal(id: reviewed.id, decision: decision, mutationId: mutationId)
+            }
         }
     }
-    func rejectProposal(_ id: DomainID) async -> Bool {
+
+    func discardRefusedDecision(_ id: DomainID) async {
         await perform {
-            let mutId = try self.freshID("decision")
-            _ = try await self.repository.decideProposal(id: id, decision: .reject, mutationId: mutId)
+            guard let store = self.repository as? SQLiteRepository else { throw RepositoryError.unrecognizedDatabase }
+            try await store.discardRefusedDecision(id)
         }
     }
     func resolveDeadlineConflict(_ conflict: DeadlineConflict, useProposed: Bool) async -> Bool {
-        await perform {
+        if accountWorkspace {
+            guard let reviewed = proposals.first(where: { $0.id == conflict.proposalId }) else { return false }
+            return await decide(reviewed, decision: useProposed ? .accept : .reject)
+        }
+        return await perform {
             guard let task = self.snapshot?.entity(conflict.taskId),
                   let revision = task.confirmedRevision else {
                 throw RepositoryError.missingReference
@@ -503,7 +516,7 @@ extension RepositoryWorkspaceModel {
             errorMessage = nil
             let title: String
             switch action { case .moveSubtree: title = "Move task subtree"; case .reorderSiblings: title = "Reorder sibling subtrees"
-            case .deleteTask: title = "Delete tasks locally"; case .deleteProject: title = "Delete project locally" }
+            case .deleteTask: title = accountWorkspace ? "Delete Inbox task" : "Delete tasks locally"; case .deleteProject: title = "Delete project locally" }
             let effects = preview.effects.map { effect -> String in
                 let entity = snapshot?.entity(effect.entityId)
                 let name: String
@@ -512,7 +525,7 @@ extension RepositoryWorkspaceModel {
                     if case let .task(task) = snapshot?.entity(session.taskId)?.visibleContent { owner = task.title } else { owner = "Task" }
                     name = owner + " · " + Self.sessionText(session.timing); case nil: name = effect.entityId.rawValue }
                 let detail: String
-                if effect.pendingLocalDeletion { detail = "hide locally; content retained" }
+                if effect.pendingLocalDeletion { detail = accountWorkspace ? "delete after server confirmation" : "hide locally; content retained" }
                 else if let fields = effect.patch?.fields {
                     detail = fields.keys.sorted().map { key -> String in
                         switch key {
@@ -542,7 +555,19 @@ extension RepositoryWorkspaceModel {
         guard let preview = actionPreviews[token], let operationID = actionIDs[token] else { return false }
         let success = await perform {
             guard let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
-            _ = try await repo.commit(preview, operationId: operationID)
+            if self.accountWorkspace {
+                guard case let .deleteTask(taskId, _) = preview.action,
+                      preview.effects.count == 1, preview.sessionCount == 0,
+                      let guardValue = preview.guards.first(where: { $0.entityId == taskId }),
+                      try await repo.preview(preview.action) == preview else {
+                    throw RepositoryError.unsupportedOperation("This pilot supports reviewed deletion of one Inbox task.")
+                }
+                let request = try MutationRequest(mutationId: operationID.value, workspaceId: preview.binding.workspaceId,
+                    entityId: taskId, action: "delete_task", expectedRevision: guardValue.confirmedRevision)
+                try await repo.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant(), guarding: guardValue)
+            } else {
+                _ = try await repo.commit(preview, operationId: operationID)
+            }
         }
         if success { if let editor = actionEditors[token] { discardEditor(editor) }; discardAction(token) }; return success
     }
