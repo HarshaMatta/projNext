@@ -1,0 +1,13 @@
+{
+  "id": "c93e6fa7-06b7-4a05-afe0-e76d8d8bd635",
+  "task": "NX-063",
+  "action": "note",
+  "actor": "HarshaMatta:codex-account-1115",
+  "branch": null,
+  "next_action": "Implement durable exact-proposal decisions and conflicting-draft recovery, then verify ordinary Release clients.",
+  "note": "53fb444 pushed to draft PR 82. Two fresh SQLite stores, production Swift engine and loopback PostgreSQL converged through offline create/restart, second-client edit, complete and reopen. Four SQL event revisions checked. 75 storage and four iOS hosted tests passed. Both Release targets built at 83b9917.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-15T06:38:00.164493Z",
+  "revision": 268
+}

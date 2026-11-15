@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 267,
+  "revision": 268,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -269,7 +269,8 @@
     "71b22bd4-ce8e-475c-ba58-9596b8e5a7b9",
     "7056656d-1205-4954-939c-f804431f599c",
     "b1c9a9ed-905d-43a3-8506-bed8977a6799",
-    "050fa0ab-bc62-43bc-8f57-d557ae464de7"
+    "050fa0ab-bc62-43bc-8f57-d557ae464de7",
+    "c93e6fa7-06b7-4a05-afe0-e76d8d8bd635"
   ],
   "tasks": {
     "NX-000": {
@@ -798,14 +799,14 @@
     "NX-063": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-account-1115",
-      "lease_until": "2026-11-15T10:22:29.601781Z",
+      "lease_until": "2026-11-15T10:38:00.164493Z",
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Wire native Apple sign-in, durable credentials and account-scoped dispatch, then run ordinary cross-client lifecycle.",
+      "next_action": "Implement durable exact-proposal decisions and conflicting-draft recovery, then verify ordinary Release clients.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82"
       ],
-      "updated_at": "2026-11-15T06:22:29.601781Z",
+      "updated_at": "2026-11-15T06:38:00.164493Z",
       "reviewer": null
     },
     "NX-064": {
