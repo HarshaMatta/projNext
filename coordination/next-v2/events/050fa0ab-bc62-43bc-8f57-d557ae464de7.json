@@ -1,0 +1,13 @@
+{
+  "id": "050fa0ab-bc62-43bc-8f57-d557ae464de7",
+  "task": "NX-063",
+  "action": "note",
+  "actor": "HarshaMatta:codex-account-1115",
+  "branch": null,
+  "next_action": "Wire native Apple sign-in, durable credentials and account-scoped dispatch, then run ordinary cross-client lifecycle.",
+  "note": "Draft PR 82 now at f2fd166. Clean PostgreSQL 16.15 authentication suite passed, including concurrent owner bootstrap and issuer collision rejection (19 PostgreSQL steps). Two native iOS startup tests passed at 089c5a8 and Mac Release built at fa9db5c.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-15T06:22:29.601781Z",
+  "revision": 267
+}
