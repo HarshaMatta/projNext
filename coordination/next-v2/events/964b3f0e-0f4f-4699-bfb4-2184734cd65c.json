@@ -1,0 +1,13 @@
+{
+  "id": "964b3f0e-0f4f-4699-bfb4-2184734cd65c",
+  "task": "NX-063",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-account-1115",
+  "branch": "codex/nx063-account-runtime",
+  "next_action": "Verify durable owner proposal decisions and ordinary native account isolation.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-15T19:56:28.813267Z",
+  "revision": 269
+}
