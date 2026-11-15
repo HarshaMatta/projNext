@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 264,
+  "revision": 265,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -266,7 +266,8 @@
     "138d66d1-26cf-4970-9d97-f40f479b8e18",
     "eca3b983-7bfe-41cf-a095-c1582da10813",
     "624e41b8-443d-461c-999b-c0bc2fa0d03c",
-    "71b22bd4-ce8e-475c-ba58-9596b8e5a7b9"
+    "71b22bd4-ce8e-475c-ba58-9596b8e5a7b9",
+    "7056656d-1205-4954-939c-f804431f599c"
   ],
   "tasks": {
     "NX-000": {
@@ -793,14 +794,14 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-account-1115",
-      "lease_until": "2026-11-15T10:10:37.792633Z",
+      "lease_until": "2026-11-15T10:12:31.075003Z",
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Wire authenticated account bootstrap, shared storage and canonical task dispatch; demonstrate convergence on ordinary native clients.",
+      "next_action": "Verify the ordinary startup retry and demo-store isolation, then wire sign-in and account-bound sync.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-15T06:10:37.792633Z",
+      "updated_at": "2026-11-15T06:12:31.075003Z",
       "reviewer": null
     },
     "NX-064": {

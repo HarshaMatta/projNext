@@ -1,0 +1,13 @@
+{
+  "id": "7056656d-1205-4954-939c-f804431f599c",
+  "task": "NX-063",
+  "action": "start",
+  "actor": "HarshaMatta:codex-account-1115",
+  "branch": null,
+  "next_action": "Verify the ordinary startup retry and demo-store isolation, then wire sign-in and account-bound sync.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-15T06:12:31.075003Z",
+  "revision": 265
+}
