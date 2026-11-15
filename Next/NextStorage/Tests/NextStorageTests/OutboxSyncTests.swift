@@ -246,9 +246,11 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
         workspaceId: binding.workspaceId
     )
 
-    let result = try await engine.drainOutbox()
-    #expect(result.pushedCount == 0)
-    #expect(result.blockedReason == .conflictEncountered(entryId: makeId("e-conflict"), code: "revision_conflict", message: "Server revision is ahead"))
+    try await repo.saveSyncCursor("before-conflict", acquiredAt: makeInstant())
+    transport.changesResponses["before-conflict"] = .success(ChangesPage(changes: [], nextCursor: "after-conflict", hasMore: false))
+    let result = try await engine.syncCycle()
+    #expect(try await repo.fetchSyncState().cursor == "after-conflict")
+    #expect(result == .conflictEncountered(entryId: makeId("e-conflict"), code: "revision_conflict", message: "Server revision is ahead"))
 
     // The outbox item MUST NOT be deleted; it stays marked as .conflict with error payload
     let snapshot = try await repo.snapshot()

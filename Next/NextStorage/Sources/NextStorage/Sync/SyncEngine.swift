@@ -14,6 +14,7 @@ public actor SyncEngine {
     public let transport: any SyncTransport
     public let tokenProvider: @Sendable () async throws -> String
     public let workspaceId: DomainID
+    private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
 
     public init(
@@ -31,11 +32,12 @@ public actor SyncEngine {
     }
 
     /// Pushes pending outbox items sequentially.
-    /// Halts if a 409 conflict, 403 permission required, or network error occurs.
+    /// A rejected entry stays available for resolution while independent entries proceed.
     public func drainOutbox() async throws -> (pushedCount: Int, blockedReason: SyncCycleStatus?) {
         let snapshot = try await repository.snapshot()
         let pendingItems = snapshot.outbox.filter { $0.state == .pending }
         var pushed = 0
+        var firstBlocked: SyncCycleStatus?
 
         guard !pendingItems.isEmpty else { return (0, nil) }
         let token = try await tokenProvider()
@@ -70,7 +72,7 @@ public actor SyncEngine {
                         "message": .string(message)
                     ])
                     try await repository.transition(item.clientEntryId, to: .conflict, error: errorJson)
-                    return (pushed, .conflictEncountered(entryId: item.clientEntryId, code: code, message: message))
+                    firstBlocked = firstBlocked ?? .conflictEncountered(entryId: item.clientEntryId, code: code, message: message)
 
                 case let .permissionRequired(code, message):
                     let errorJson: JSONValue = .object([
@@ -78,7 +80,7 @@ public actor SyncEngine {
                         "message": .string(message)
                     ])
                     try await repository.transition(item.clientEntryId, to: .permissionRequired, error: errorJson)
-                    return (pushed, .permissionRequired(entryId: item.clientEntryId, code: code, message: message))
+                    firstBlocked = firstBlocked ?? .permissionRequired(entryId: item.clientEntryId, code: code, message: message)
 
                 case let .networkUnavailable(reason):
                     // Recover back to pending for retry
@@ -91,7 +93,7 @@ public actor SyncEngine {
                 }
             }
         }
-        return (pushed, nil)
+        return (pushed, firstBlocked)
     }
 
     /// Pulls incremental changes starting from the stored cursor.
@@ -178,20 +180,27 @@ public actor SyncEngine {
 
     /// Executes a complete synchronization pass: drain outbox, then pull changes (or snapshot).
     public func syncCycle() async throws -> SyncCycleStatus {
+        if let activeCycle { return try await activeCycle.value }
+        let cycle = Task { try await performCycle() }
+        activeCycle = cycle
+        defer { activeCycle = nil }
+        return try await cycle.value
+    }
+
+    private func performCycle() async throws -> SyncCycleStatus {
         let attemptTime = try Instant(ISO8601DateFormatter().string(from: Date()))
         try await repository.recordSyncAttempt(at: attemptTime, success: false)
 
         let (pushed, blocked) = try await drainOutbox()
-        if let blocked {
-            return blocked
-        }
+        if let blocked, case .offline = blocked { return blocked }
 
         do {
             let (pulled, snapshotRecovered) = try await pullChanges()
             try await repository.recordSyncAttempt(at: attemptTime, success: true)
-            if pushed > 0 || pulled > 0 || snapshotRecovered {
+            if blocked != nil || pushed > 0 || pulled > 0 || snapshotRecovered {
                 await onSyncDidApplyChanges?()
             }
+            if let blocked { return blocked }
             if snapshotRecovered {
                 return .cursorExpiredRecovered(pushedCount: pushed, snapshotCount: pulled)
             }
