@@ -272,7 +272,8 @@ import NextStorage
     }
 }
 
-private actor ImportRefreshFailureRepository: TaskRepository, LegacyImportRepository {
+private actor ImportRefreshFailureRepository: TaskRepository, LegacyImportRepository, RepositoryTestForwarding {
+    var underlying: any TaskRepository { base }
     let base: InMemoryRepository
     var failNextSnapshot = false
     init(base: InMemoryRepository) { self.base = base }

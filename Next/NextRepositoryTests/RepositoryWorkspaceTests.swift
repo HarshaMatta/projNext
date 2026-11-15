@@ -213,7 +213,8 @@ import NextStorage
     }
 }
 
-private actor FailingStageRepository: TaskRepository {
+private actor FailingStageRepository: TaskRepository, RepositoryTestForwarding {
+    var underlying: any TaskRepository { base }
     let base: InMemoryRepository
     init(base: InMemoryRepository) { self.base = base }
     func snapshot() async throws -> RepositorySnapshot { await base.snapshot() }
@@ -221,7 +222,8 @@ private actor FailingStageRepository: TaskRepository {
     func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem { throw CocoaError(.fileWriteOutOfSpace) }
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
 }
-private actor GatedStageRepository: TaskRepository {
+private actor GatedStageRepository: TaskRepository, RepositoryTestForwarding {
+    var underlying: any TaskRepository { base }
     let base: InMemoryRepository
     var hasStarted = false
     var continuation: CheckedContinuation<Void, Never>?
@@ -236,7 +238,8 @@ private actor GatedStageRepository: TaskRepository {
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
 }
 
-private actor FailingPostCommitReadRepository: TaskRepository {
+private actor FailingPostCommitReadRepository: TaskRepository, RepositoryTestForwarding {
+    var underlying: any TaskRepository { base }
     let base: InMemoryRepository
     var failNextRead = false
     init(base: InMemoryRepository) { self.base = base }
@@ -250,4 +253,66 @@ private actor FailingPostCommitReadRepository: TaskRepository {
         failNextRead = true; return item
     }
     func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws { try await base.transition(entryId, to: state, error: error) }
+}
+
+protocol RepositoryTestForwarding: Actor, TaskRepository {
+    var underlying: any TaskRepository { get }
+}
+
+extension RepositoryTestForwarding {
+    func fetchSyncState() async throws -> SyncCursorState { try await underlying.fetchSyncState() }
+    func saveSyncCursor(_ cursor: String, acquiredAt: Instant) async throws { try await underlying.saveSyncCursor(cursor, acquiredAt: acquiredAt) }
+    func recordSyncAttempt(at: Instant, success: Bool) async throws { try await underlying.recordSyncAttempt(at: at, success: success) }
+    func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) async throws {
+        try await underlying.acknowledgeOutboxReceipt(entryId: entryId, receipt: receipt, confirmedRecord: confirmedRecord)
+    }
+    func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) async throws {
+        try await underlying.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
+    }
+    func createSession(taskId: DomainID, timing: SessionTiming, sessionId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        return try await underlying.createSession(taskId: taskId, timing: timing, sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+    }
+    func updateSession(sessionId: DomainID, timing: SessionTiming, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        return try await underlying.updateSession(sessionId: sessionId, timing: timing, entryId: entryId, createdAt: createdAt)
+    }
+    func deleteSession(sessionId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        return try await underlying.deleteSession(sessionId: sessionId, entryId: entryId, createdAt: createdAt)
+    }
+    func completeRecurringTask(
+        taskId: DomainID,
+        completedAt: Instant,
+        nextTaskId: DomainID,
+        ruleParameters: RecurrenceRuleParameters?,
+        completeEntryId: DomainID,
+        createEntryId: DomainID,
+        createdAt: Instant
+    ) async throws -> RecurrenceNextResult {
+        return try await underlying.completeRecurringTask(
+            taskId: taskId,
+            completedAt: completedAt,
+            nextTaskId: nextTaskId,
+            ruleParameters: ruleParameters,
+            completeEntryId: completeEntryId,
+            createEntryId: createEntryId,
+            createdAt: createdAt
+        )
+    }
+    func fetchProposals(status: ProposalStatus?) async throws -> [ProposalRecord] {
+        try await underlying.fetchProposals(status: status)
+    }
+    func recordProposal(_ proposal: ProposalRecord) async throws {
+        try await underlying.recordProposal(proposal)
+    }
+    func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) async throws -> MutationReceipt {
+        return try await underlying.decideProposal(id: id, decision: decision, mutationId: mutationId)
+    }
+    func fetchConnectionSummaries() async throws -> [ConnectionSummary] {
+        try await underlying.fetchConnectionSummaries()
+    }
+    func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) async throws {
+        try await underlying.updateConnectionAutoAddPreference(connectionId: connectionId, autoAdd: autoAdd)
+    }
+    func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        return try await underlying.resolveDeadlineConflict(taskId: taskId, chosenDeadline: chosenDeadline, expectedRevision: expectedRevision, mutationId: mutationId, entryId: entryId, createdAt: createdAt)
+    }
 }
