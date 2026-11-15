@@ -104,8 +104,8 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             needsSignIn = false
             opening = false
             ActiveBindingStore.shared.clearBinding()
-            await oldEngine?.invalidate()
             try WidgetSnapshotStore().write(.empty)
+            await oldEngine?.invalidate()
             WidgetCenter.shared.reloadAllTimelines()
             needsSignIn = true
             failure = AccountBindingError.signInRequired.localizedDescription
@@ -165,8 +165,15 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                     engine = SyncEngine(repository: repository,
                         transport: try NativeAccountClient.configured().syncTransport(),
                         tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId, syncOwnerReviews: true)
-                    ready.didCommit = { [weak self] in
-                        Task { await self?.synchronize() }
+                    ready.didCommit = { [weak self, weak ready] in
+                        Task {
+                            guard let self, self.generation == attempt else { return }
+                            if let snapshot = try? await repository.snapshot(), self.generation == attempt {
+                                AppWidgetSnapshotCoordinator.shared.refresh(from: snapshot)
+                            }
+                            guard ready != nil else { return }
+                            await self.synchronize()
+                        }
                     }
                 }
                 model = ready

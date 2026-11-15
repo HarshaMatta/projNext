@@ -165,7 +165,11 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
         from repository: any TaskRepository,
         store: WidgetSnapshotStore = WidgetSnapshotStore()
     ) async {
-        guard let snapshot = try? await repository.snapshot() else { return }
+        let accountStore = ActiveBindingStore.shared
+        let generation = accountStore.generation
+        guard let snapshot = try? await repository.snapshot(),
+              generation == accountStore.generation,
+              (try? accountStore.activeBinding()) == snapshot.binding else { return }
         let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
         try? store.write(next)
         guard !AppRuntimeEnvironment.isHostedUnitTest else { return }

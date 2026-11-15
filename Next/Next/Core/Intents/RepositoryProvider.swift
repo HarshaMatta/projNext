@@ -23,6 +23,8 @@ public struct ActiveBindingStore: Sendable {
         self.defaults = defaults ?? (UserDefaults(suiteName: AccountStorageManager.defaultAppGroupIdentifier) ?? .standard)
     }
 
+    public var generation: String? { defaults.string(forKey: "Next.activeAccountGeneration") }
+
     private static let accountKey = "Next.authenticatedWorkspaceBinding.v1"
 
     public func activeBinding() throws -> WorkspaceBinding {
@@ -34,10 +36,12 @@ public struct ActiveBindingStore: Sendable {
 
     public func saveBinding(_ binding: WorkspaceBinding) throws {
         guard binding != Self.fallbackBinding else { throw AccountBindingError.signInRequired }
+        defaults.set(UUID().uuidString, forKey: "Next.activeAccountGeneration")
         defaults.set(try JSONEncoder().encode(binding), forKey: Self.accountKey)
     }
 
     public func clearBinding() {
+        defaults.set(UUID().uuidString, forKey: "Next.activeAccountGeneration")
         defaults.removeObject(forKey: Self.accountKey)
         defaults.removeObject(forKey: Self.subjectKey)
         defaults.removeObject(forKey: Self.workspaceIdKey)
