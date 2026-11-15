@@ -1,0 +1,13 @@
+{
+  "id": "71b22bd4-ce8e-475c-ba58-9596b8e5a7b9",
+  "task": "NX-063",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-account-1115",
+  "branch": "codex/nx063-account-runtime",
+  "next_action": "Wire authenticated account bootstrap, shared storage and canonical task dispatch; demonstrate convergence on ordinary native clients.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-15T06:10:37.792633Z",
+  "revision": 264
+}
