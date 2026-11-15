@@ -3,13 +3,15 @@ import NextDomain
 
 struct RepositoryWorkspaceView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
+    let isSynthetic: Bool
     let runID: String
     @State private var tab = 0
     @State private var approvedImportHash: String?
 
-    init(model: RepositoryWorkspaceModel, runID: String = "production") {
+    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false) {
         self.model = model
         self.runID = runID
+        self.isSynthetic = isSynthetic
     }
 
     var body: some View {
@@ -78,7 +80,7 @@ struct RepositoryWorkspaceView: View {
     private var importSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.importJournal == nil {
-                Text("Select an existing legacy vault or bundled fixtures to preview import:").font(.caption)
+
                 #if os(macOS)
                 Button("Choose Legacy Vault Folder...") {
                     let panel = NSOpenPanel()
@@ -92,10 +94,15 @@ struct RepositoryWorkspaceView: View {
                 }
                 .accessibilityIdentifier("import-choose-folder")
                 #endif
-                Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
-                    .accessibilityIdentifier("import-preview-baseline")
-                Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
-                    .accessibilityIdentifier("import-preview-resume")
+                if isSynthetic {
+                    Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
+                        .accessibilityIdentifier("import-preview-baseline")
+                    Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
+                        .accessibilityIdentifier("import-preview-resume")
+                }
+                #if os(iOS)
+                if !isSynthetic { Text("Folder import is available on Mac.") }
+                #endif
                 Spacer()
             }
             if let journal = model.importJournal {
@@ -189,11 +196,13 @@ struct RepositoryWorkspaceView: View {
                 }
             }
             #if DEBUG
-            Section("Synthetic cache ingestion") {
-                Text("Stage an edit on Synthetic plan, then ingest a higher synthetic confirmed revision. This preserves the draft and produces a real repository conflict. No server receipt is simulated.")
-                Button("Ingest synthetic higher revision") { Task { await model.ingestSyntheticConflict() } }
-                    .accessibilityIdentifier("ingest-synthetic-conflict")
-                    .disabled(model.isBusy || model.snapshot?.pendingState(for: SyntheticWorkspaceSeed.conflictTaskID) != .pending)
+            if isSynthetic {
+                Section("Synthetic cache ingestion") {
+                    Text("Stage an edit on Synthetic plan, then ingest a higher synthetic confirmed revision. This preserves the draft and produces a real repository conflict. No server receipt is simulated.")
+                    Button("Ingest synthetic higher revision") { Task { await model.ingestSyntheticConflict() } }
+                        .accessibilityIdentifier("ingest-synthetic-conflict")
+                        .disabled(model.isBusy || model.snapshot?.pendingState(for: SyntheticWorkspaceSeed.conflictTaskID) != .pending)
+                }
             }
             #endif
         }.listStyle(.plain)

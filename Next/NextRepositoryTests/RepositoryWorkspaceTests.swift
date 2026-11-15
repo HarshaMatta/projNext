@@ -1,9 +1,26 @@
 import XCTest
+import CryptoKit
+import AuthenticationServices
 import NextDomain
 import NextStorage
 @testable import Next
 
 @MainActor final class RepositoryWorkspaceTests: XCTestCase {
+    func testInterruptedAppleSignInRequiresFreshMatchingCallback() throws {
+        let provider = ASAuthorizationAppleIDProvider()
+        var challenge = AppleSignInChallenge()
+        let interrupted = provider.createRequest()
+        challenge.prepare(interrupted)
+        var relaunched = AppleSignInChallenge()
+        XCTAssertNil(relaunched.consume(state: interrupted.state))
+        let current = provider.createRequest()
+        relaunched.prepare(current)
+        XCTAssertNil(relaunched.consume(state: interrupted.state))
+        let nonce = try XCTUnwrap(relaunched.consume(state: current.state))
+        XCTAssertEqual(current.nonce, SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined())
+        XCTAssertNil(relaunched.consume(state: current.state))
+    }
+
     func testOrdinaryStartupRetriesSharedStorageFailure() async throws {
         let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
         var attempts = 0

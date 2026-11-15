@@ -15,7 +15,11 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
         if let response = pushResponses[request.mutationId] {
             return response
         }
-        // Default success receipt
+        let metadata = RecordMetadata(id: request.entityId, workspaceId: request.workspaceId,
+                                      revision: request.expectedRevision + 1, createdAt: makeInstant(), updatedAt: makeInstant())
+        guard case let .string(title)? = request.data?["title"] else { throw SyncError.invalidPayload("Expected a title") }
+        let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title))
+        let wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
         let receipt = MutationReceipt(
             receiptId: try! DomainID("receipt-\(request.mutationId.rawValue)"),
             mutationId: request.mutationId,
@@ -23,7 +27,7 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
             action: request.action,
             beforeRevision: request.expectedRevision,
             afterRevision: request.expectedRevision + 1,
-            sequence: 1
+            sequence: 1, confirmedRecord: wire
         )
         return .success(receipt)
     }

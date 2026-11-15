@@ -14,6 +14,7 @@ public actor SyncEngine {
     public let transport: any SyncTransport
     public let tokenProvider: @Sendable () async throws -> String
     public let workspaceId: DomainID
+    private var invalidated = false
     private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
 
@@ -46,16 +47,25 @@ public actor SyncEngine {
             // Transition to inFlight before transmission
             try await repository.transition(item.clientEntryId, to: .inFlight, error: nil)
 
-            let result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
+            let result: Result<MutationReceipt, SyncError>
+            do {
+                try Task.checkCancellation()
+                result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
+                try Task.checkCancellation()
+            } catch {
+                try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                throw error
+            }
             switch result {
             case let .success(receipt):
                 do {
                     let record = try receipt.confirmedRecord.map { try DomainRecord(json: $0) }
-                    if item.request.action == .updateTask {
+                    if item.request.action.entityKind == .task {
                         guard case .task = record,
+                              (record?.metadata.deletedAt != nil) == (item.request.action == .deleteTask),
                               receipt.beforeRevision == item.request.expectedRevision,
-                              receipt.afterRevision == receipt.beforeRevision + 1 else {
-                            throw SyncError.invalidPayload("Task edit requires its committed record and revision")
+                              receipt.beforeRevision < Int64.max, receipt.afterRevision == receipt.beforeRevision + 1 else {
+                            throw SyncError.invalidPayload("Task write requires its committed record and revision")
                         }
                     }
                     try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: record)
@@ -116,6 +126,7 @@ public actor SyncEngine {
 
         while hasMore {
             let result = try await transport.fetchChanges(workspaceId: workspaceId, cursor: currentCursor, limit: 100, bearerToken: token)
+            try Task.checkCancellation()
             switch result {
             case let .success(page):
                 guard !page.nextCursor.isEmpty,
@@ -157,6 +168,7 @@ public actor SyncEngine {
 
         repeat {
             let result = try await transport.fetchSnapshot(workspaceId: workspaceId, pageToken: pageToken, limit: 100, bearerToken: token)
+            try Task.checkCancellation()
             switch result {
             case let .success(page):
                 accumulatedRecords.append(contentsOf: page.records)
@@ -180,11 +192,19 @@ public actor SyncEngine {
 
     /// Executes a complete synchronization pass: drain outbox, then pull changes (or snapshot).
     public func syncCycle() async throws -> SyncCycleStatus {
+        guard !invalidated else { throw CancellationError() }
         if let activeCycle { return try await activeCycle.value }
         let cycle = Task { try await performCycle() }
         activeCycle = cycle
         defer { activeCycle = nil }
         return try await cycle.value
+    }
+
+    /// Fence this engine before making another account visible, including A → B → A.
+    public func invalidate() async {
+        invalidated = true
+        activeCycle?.cancel()
+        _ = await activeCycle?.result
     }
 
     private func performCycle() async throws -> SyncCycleStatus {

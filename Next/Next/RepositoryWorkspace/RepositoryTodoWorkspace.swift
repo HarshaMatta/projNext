@@ -36,6 +36,12 @@ struct RepositoryTodoWorkspace: View {
                 Button("Local actions", action: showLocalActions).font(.caption).accessibilityIdentifier("show-local-actions")
             }
         }
+        #if os(macOS)
+        .focusedSceneValue(\.repositoryCommands, RepositoryCommandActions(
+            capture: { editor = model.beginTaskEditor() },
+            edit: selected == nil ? nil : editSelection,
+            toggle: selected == nil ? nil : completeSelection))
+        #endif
         .background(Color.canvas)
         .toolbar {
             Button { editor = model.beginTaskEditor() } label: { Label("Capture task", systemImage: "plus") }

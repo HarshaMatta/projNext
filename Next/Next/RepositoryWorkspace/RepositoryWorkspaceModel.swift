@@ -5,6 +5,7 @@ import NextDomain
 /// All visible state comes from the repository after durable writes. One command at a time;
 /// refresh shares that gate, so an older suspended read cannot overwrite a newer command.
 @MainActor final class RepositoryWorkspaceModel: ObservableObject {
+    var didCommit: (() -> Void)?
     let repository: any TaskRepository
     @Published private(set) var snapshot: RepositorySnapshot?
     @Published private(set) var isBusy = false
@@ -245,6 +246,7 @@ import NextDomain
             if let fresh = try? await repository.snapshot() { snapshot = fresh }
             errorMessage = failure; return false
         }
+        didCommit?()
         // The mutation committed. Never report this as a failed Save or permit a new identity retry.
         do { snapshot = try await repository.snapshot(); errorMessage = nil }
         catch {

@@ -25,7 +25,7 @@ struct SyntheticWorkspaceRoot: View {
     @ObservedObject var session: SyntheticWorkspaceSession
     var body: some View {
         Group {
-            if let model = session.model { RepositoryWorkspaceView(model: model, runID: configuration.runID) }
+            if let model = session.model { RepositoryWorkspaceView(model: model, runID: configuration.runID, isSynthetic: true) }
             else if let failure = session.failure { Text("Synthetic workspace unavailable: \(failure)").accessibilityIdentifier("synthetic-open-error") }
             else { ProgressView("Opening synthetic repository") }
         }

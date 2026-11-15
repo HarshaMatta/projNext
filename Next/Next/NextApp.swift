@@ -24,7 +24,7 @@ struct NextApp: App {
         WindowGroup { rootContent }
         .commands {
             if route == .normal {
-                NextMacCommands(store: workspaceStore, appearanceController: appearanceController, selectedTab: $selectedTab)
+                RepositoryMacCommands()
             }
         }
         Settings {
@@ -39,7 +39,7 @@ struct NextApp: App {
         }
         MenuBarExtra("Next", systemImage: "checkmark.circle", isInserted: .constant(route == .normal)) {
             if route == .normal {
-                MenuBarExtraContentView(workspaceStore: workspaceStore).locationThemed()
+                RepositoryMenuBar()
             }
         }.menuBarExtraStyle(.window)
         #else
