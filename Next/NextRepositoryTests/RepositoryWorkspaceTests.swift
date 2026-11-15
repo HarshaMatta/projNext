@@ -4,6 +4,39 @@ import NextStorage
 @testable import Next
 
 @MainActor final class RepositoryWorkspaceTests: XCTestCase {
+    func testOrdinaryStartupRetriesSharedStorageFailure() async throws {
+        let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        var attempts = 0
+        let session = AppRepositoryWorkspaceSession {
+            attempts += 1
+            guard attempts > 1 else { throw SharedStorageError.unavailable }
+            return repo
+        }
+        await session.start()
+        XCTAssertNil(session.model)
+        XCTAssertNotNil(session.failure)
+        await session.start()
+        XCTAssertNotNil(session.model)
+        XCTAssertNil(session.failure)
+        await session.start()
+        XCTAssertEqual(attempts, 2)
+    }
+
+    func testLegacyDemoBindingCannotAutomaticallyOpenAnAccount() throws {
+        let suite = "Next.Test.Binding." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = ActiveBindingStore(defaults: defaults)
+        defaults.set(ActiveBindingStore.fallbackBinding.subject.uuidString, forKey: "Next.activeWorkspaceBinding.subject")
+        defaults.set("workspace-demo", forKey: "Next.activeWorkspaceBinding.workspaceId")
+        XCTAssertThrowsError(try store.activeBinding())
+        XCTAssertThrowsError(try store.saveBinding(ActiveBindingStore.fallbackBinding))
+        try store.saveBinding(SyntheticWorkspaceSeed.binding)
+        XCTAssertEqual(try store.activeBinding(), SyntheticWorkspaceSeed.binding)
+        store.clearBinding()
+        XCTAssertThrowsError(try store.activeBinding())
+    }
+
     func testMemoryAndSQLiteSupportedActionsAndProjections() async throws {
         for sqlite in [false, true] {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

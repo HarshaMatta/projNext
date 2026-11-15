@@ -4,7 +4,7 @@ import NextStorage
 
 public protocol RepositoryProviding: Sendable {
     func repository() async throws -> any TaskRepository
-    func activeBinding() -> WorkspaceBinding
+    func activeBinding() throws -> WorkspaceBinding
 }
 
 public struct ActiveBindingStore: Sendable {
@@ -23,32 +23,36 @@ public struct ActiveBindingStore: Sendable {
         self.defaults = defaults ?? (UserDefaults(suiteName: AccountStorageManager.defaultAppGroupIdentifier) ?? .standard)
     }
 
-    public func activeBinding() -> WorkspaceBinding {
-        guard let subjectString = defaults.string(forKey: Self.subjectKey),
-              let subject = UUID(uuidString: subjectString),
-              let wsString = defaults.string(forKey: Self.workspaceIdKey),
-              let workspaceId = try? DomainID(wsString)
-        else {
-            return Self.fallbackBinding
-        }
-        return WorkspaceBinding(subject: subject, workspaceId: workspaceId)
+    private static let accountKey = "Next.authenticatedWorkspaceBinding.v1"
+
+    public func activeBinding() throws -> WorkspaceBinding {
+        guard let data = defaults.data(forKey: Self.accountKey),
+              let binding = try? JSONDecoder().decode(WorkspaceBinding.self, from: data),
+              binding != Self.fallbackBinding else { throw AccountBindingError.signInRequired }
+        return binding
     }
 
-    public func saveBinding(_ binding: WorkspaceBinding) {
-        defaults.set(binding.subject.uuidString, forKey: Self.subjectKey)
-        defaults.set(binding.workspaceId.rawValue, forKey: Self.workspaceIdKey)
+    public func saveBinding(_ binding: WorkspaceBinding) throws {
+        guard binding != Self.fallbackBinding else { throw AccountBindingError.signInRequired }
+        defaults.set(try JSONEncoder().encode(binding), forKey: Self.accountKey)
     }
 
     public func clearBinding() {
+        defaults.removeObject(forKey: Self.accountKey)
         defaults.removeObject(forKey: Self.subjectKey)
         defaults.removeObject(forKey: Self.workspaceIdKey)
     }
 }
 
-public final class AppGroupRepositoryProvider: RepositoryProviding, @unchecked Sendable {
+public enum AccountBindingError: LocalizedError {
+    case signInRequired
+    public var errorDescription: String? { "Sign in to open your workspace." }
+}
+
+public actor AppGroupRepositoryProvider: RepositoryProviding {
     public static let shared = AppGroupRepositoryProvider()
 
-    private let storageManager: AccountStorageManager
+    private var storageManager: AccountStorageManager?
     private let bindingStore: ActiveBindingStore
 
     public init(
@@ -56,21 +60,17 @@ public final class AppGroupRepositoryProvider: RepositoryProviding, @unchecked S
         bindingStore: ActiveBindingStore = .shared
     ) {
         self.bindingStore = bindingStore
-        if let storageManager {
-            self.storageManager = storageManager
-        } else {
-            let root = (try? AccountStorageManager.defaultRootDirectory())
-                ?? FileManager.default.temporaryDirectory.appendingPathComponent("NextStorageFallback")
-            self.storageManager = AccountStorageManager(rootDirectory: root)
-        }
+        self.storageManager = storageManager
     }
 
-    public func activeBinding() -> WorkspaceBinding {
-        bindingStore.activeBinding()
+    public nonisolated func activeBinding() throws -> WorkspaceBinding {
+        try bindingStore.activeBinding()
     }
 
     public func repository() async throws -> any TaskRepository {
-        let binding = activeBinding()
+        let binding = try activeBinding()
+        let storageManager = try self.storageManager ?? AccountStorageManager(rootDirectory: AccountStorageManager.defaultRootDirectory())
+        self.storageManager = storageManager
         return try await storageManager.repository(for: binding)
     }
 }

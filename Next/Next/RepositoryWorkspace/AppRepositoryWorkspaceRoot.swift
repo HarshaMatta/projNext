@@ -8,20 +8,30 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     @Published private(set) var model: RepositoryWorkspaceModel?
     @Published private(set) var failure: String?
     @Published private(set) var isLoading = true
-    private var started = false
+    private var opening = false
+    private let open: () async throws -> any TaskRepository
+
+    init(open: @escaping () async throws -> any TaskRepository = { try await AppGroupRepositoryProvider.shared.repository() }) {
+        self.open = open
+    }
 
     func start() async {
-        guard !started else { return }
-        started = true
+        guard !opening, model == nil else { return }
+        opening = true
+        failure = nil
+        isLoading = true
+        defer { opening = false; isLoading = false }
         do {
-            let repository = try await AppGroupRepositoryProvider.shared.repository()
+            let repository = try await open()
             let ready = RepositoryWorkspaceModel(repository: repository)
             await ready.refresh()
-            self.model = ready
-            self.isLoading = false
+            if let error = ready.errorMessage {
+                failure = error
+            } else {
+                model = ready
+            }
         } catch {
-            self.failure = String(describing: error)
-            self.isLoading = false
+            failure = error.localizedDescription
         }
     }
 }

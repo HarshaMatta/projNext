@@ -1,6 +1,14 @@
 import Foundation
 import NextDomain
 
+public enum SharedStorageError: LocalizedError {
+    case unavailable
+
+    public var errorDescription: String? {
+        "The shared workspace storage is unavailable. Try opening the workspace again."
+    }
+}
+
 public actor AccountStorageManager {
     public let rootDirectory: URL
     private var openRepositories: [WorkspaceBinding: SQLiteRepository] = [:]
@@ -15,13 +23,7 @@ public actor AccountStorageManager {
         if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) {
             return container.appendingPathComponent("storage", isDirectory: true)
         }
-        let appSupport = try FileManager.default.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        return appSupport.appendingPathComponent("Next/storage", isDirectory: true)
+        throw SharedStorageError.unavailable
     }
 
     public nonisolated func databaseURL(for binding: WorkspaceBinding) -> URL {
