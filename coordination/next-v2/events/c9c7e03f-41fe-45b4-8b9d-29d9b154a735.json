@@ -1,0 +1,15 @@
+{
+  "id": "c9c7e03f-41fe-45b4-8b9d-29d9b154a735",
+  "task": "NX-063",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx063-hosted-1115",
+  "branch": null,
+  "next_action": "Await user approval of exact hosted bundle; then refresh read-only preflight/recovery freshness, provision private runtime credentials, deploy and observe hosted/native smoke. No macOS UI automation.",
+  "note": "Revised hosted bundle source 3be6964874d81044222097b4169b5a7933f8b396, evidence head 15c43ac75ed933fe8d027b41d993f8a7812b71c6 pushed in draft PR 82. All seven CI checks pass at evidence head. Exact CLI 3.1.0/PG17.11 local rollout, revoked-session 401 and foreign-user 403, Swift replay, legacy PG16 regression, actual-schema local install, and scoped backup/restore evidence retained. Private raw recovery archive outside Git; temporary DB password removed. No hosted changes or acceptance.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/15c43ac75ed933fe8d027b41d993f8a7812b71c6"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T04:38:02.262061Z",
+  "revision": 282
+}

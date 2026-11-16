@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 281,
+  "revision": 282,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -283,7 +283,8 @@
     "0332918f-a6a8-4ca5-a2ef-39f993383a63",
     "44db3c2b-c5ae-4297-a15b-c4cab7349173",
     "3d3dfdbd-3a35-4df2-a54f-0b05ec70a06d",
-    "18a7bcc8-147d-405c-b079-a69608451403"
+    "18a7bcc8-147d-405c-b079-a69608451403",
+    "c9c7e03f-41fe-45b4-8b9d-29d9b154a735"
   ],
   "tasks": {
     "NX-000": {
@@ -812,14 +813,15 @@
     "NX-063": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx063-hosted-1115",
-      "lease_until": "2026-11-16T08:30:08.827472Z",
+      "lease_until": "2026-11-16T08:38:02.262061Z",
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Publish revised bundle and sanitized recovery evidence in PR 82; await user deployment approval and independent integration review.",
+      "next_action": "Await user approval of exact hosted bundle; then refresh read-only preflight/recovery freshness, provision private runtime credentials, deploy and observe hosted/native smoke. No macOS UI automation.",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/82"
+        "https://github.com/HarshaMatta/projNext/pull/82",
+        "https://github.com/HarshaMatta/projNext/commit/15c43ac75ed933fe8d027b41d993f8a7812b71c6"
       ],
-      "updated_at": "2026-11-16T04:30:08.827472Z",
+      "updated_at": "2026-11-16T04:38:02.262061Z",
       "reviewer": null
     },
     "NX-064": {
