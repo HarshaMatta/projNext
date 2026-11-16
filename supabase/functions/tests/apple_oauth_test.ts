@@ -77,7 +77,7 @@ Deno.test("Apple Sign-In OAuth flow, consent lifecycle, and tenant isolation", a
   const policyScript = `
     DO $$
     BEGIN
-      IF NOT EXISTS (
+      IF EXISTS (SELECT FROM pg_roles WHERE rolname='next_auth_reader') AND NOT EXISTS (
         SELECT 1 FROM pg_policies
         WHERE schemaname = 'auth' AND tablename = 'sessions' AND policyname = 'next_auth_session_reader'
       ) THEN
@@ -86,7 +86,7 @@ Deno.test("Apple Sign-In OAuth flow, consent lifecycle, and tenant isolation", a
           USING (true);
       END IF;
 
-      IF NOT EXISTS (
+      IF EXISTS (SELECT FROM pg_roles WHERE rolname='next_auth_reader') AND NOT EXISTS (
         SELECT 1 FROM pg_policies
         WHERE schemaname = 'auth' AND tablename = 'sessions' AND policyname = 'next_auth_session_locker'
       ) THEN

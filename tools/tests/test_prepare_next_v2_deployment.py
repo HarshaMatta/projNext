@@ -30,11 +30,15 @@ class DeploymentTargetTests(unittest.TestCase):
             paths = ["supabase/migrations/20261115010000_example.sql", "supabase/functions/_shared/auth.ts",
                      "supabase/functions/_shared/mutation_contract.json",
                      "supabase/functions/v2/index.ts", "supabase/functions/deno.json",
-                     "supabase/functions/deno.lock", "supabase/provider_auth_policy.sql"]
+                     "supabase/functions/deno.lock", "supabase/provider_auth_policy.sql",
+                     "tools/rehearse_next_v2_backup.py",
+                     "supabase/migrations/20261105011000_auth_store_boundary.sql",
+                     "supabase/hosted/migrations/20261105011000_auth_store_boundary.sql"]
             for name in paths:
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("committed fixture\n")
+            (root / paths[-1]).write_text("reviewed hosted variant\n")
             subprocess.run(["git", "init", "-q", str(root)], check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
             subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
@@ -48,6 +52,14 @@ class DeploymentTargetTests(unittest.TestCase):
             self.assertEqual((output / paths[0]).read_bytes(), (root / paths[0]).read_bytes())
             self.assertEqual((output / paths[2]).read_bytes(), (root / paths[2]).read_bytes())
             self.assertIn("verify_jwt = false", (output / "supabase/config.toml").read_text())
+            self.assertEqual((output / paths[-2]).read_text(), "reviewed hosted variant\n")
+            self.assertEqual(manifest["migration_sources"][Path(paths[-1]).name]["source"], paths[-1])
+            self.assertEqual(manifest["profile"], "hosted-fresh-install")
+            self.assertFalse((output / "supabase/provider_auth_policy.sql").exists())
+            commands = (output / "deployment-commands.txt").read_text()
+            self.assertIn("--remote=abcdefghijklmnopqrst --skip-vault", commands)
+            self.assertNotIn("--linked", commands)
+            self.assertNotIn("--project-ref", commands)
             (root / paths[0]).write_text("uncommitted mutation")
             with self.assertRaisesRegex(ValueError, "clean source commit"):
                 deployment.prepare("https://abcdefghijklmnopqrst.supabase.co", Path(directory) / "dirty", root)

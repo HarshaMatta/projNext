@@ -158,8 +158,46 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
   }
   try {
     await step(
-      "provider default-deny fails closed until explicit test-only policy setup",
+      "live-session helper enforces its provider privilege boundary",
       async () => {
+        const [helper] =
+          await admin`SELECT pg_get_userbyid(p.proowner) owner, p.prosecdef,
+          p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+          WHERE n.nspname='next_private' AND p.proname='lock_auth_session'`;
+        if (helper.owner === "postgres") {
+          equal(helper.prosecdef, true);
+          equal(helper.proconfig, ["search_path=pg_catalog"]);
+          const [boundary] = await admin`SELECT
+            has_schema_privilege('postgres','auth','USAGE WITH GRANT OPTION') usage_grant,
+            has_column_privilege('postgres','auth.sessions','id','UPDATE WITH GRANT OPTION') update_grant,
+            pg_has_role('next_gateway','postgres','MEMBER') assumes_owner,
+            EXISTS(SELECT FROM pg_roles WHERE rolname='next_auth_reader') reader_exists,
+            (SELECT count(*)::int FROM pg_policies WHERE schemaname='auth' AND tablename='sessions') policies`;
+          equal(boundary, {
+            usage_grant: false,
+            update_grant: false,
+            assumes_owner: false,
+            reader_exists: false,
+            policies: 0,
+          });
+          equal(
+            (await allowed("owner", { action: "owner" })).workspaceId,
+            "workspace-a",
+          );
+          try {
+            await app.pool.begin(async (raw) => {
+              const sql = raw as TransactionQuery;
+              await sql`SET LOCAL ROLE next_gateway`;
+              await sql`SELECT id FROM auth.sessions`;
+            });
+            throw new Error("Gateway read managed Auth directly");
+          } catch (error) {
+            assert(
+              error instanceof postgres.PostgresError && error.code === "42501",
+            );
+          }
+          return;
+        }
         let called = false;
         await denies(
           async () =>
@@ -196,20 +234,43 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
         );
       },
     );
-    await step("first-party bootstrap survives replay and rejects issuer collisions", async () => {
-      await admin`TRUNCATE next_private.accounts CASCADE`;
-      const concurrent = gateway("auth-bootstrap-concurrent");
-      const owners = await Promise.all([app, concurrent].map(async (target) =>
-        target.auth.withAuthorization(await identity("owner", target), { action: "owner" }, (access) => access.workspaceId)
-      ));
-      equal(owners, ["workspace-" + A, "workspace-" + A]);
-      const alternateIssuer = "https://other.example.invalid/auth/v1";
-      const alternate = gateway("auth-bootstrap-other-issuer", 5000, alternateIssuer);
-      const otherIdentity = await identity("owner", alternate, { iss: alternateIssuer });
-      await denies(() => alternate.auth.withAuthorization(otherIdentity, { action: "owner" }, () => true), 403);
-      equal(await admin`SELECT issuer, user_id::text FROM next_private.account_identities`,
-        [{ issuer: ISSUER, user_id: A }]);
-    });
+    await step(
+      "first-party bootstrap survives replay and rejects issuer collisions",
+      async () => {
+        await admin`TRUNCATE next_private.accounts CASCADE`;
+        const concurrent = gateway("auth-bootstrap-concurrent");
+        const owners = await Promise.all(
+          [app, concurrent].map(async (target) =>
+            target.auth.withAuthorization(await identity("owner", target), {
+              action: "owner",
+            }, (access) => access.workspaceId)
+          ),
+        );
+        equal(owners, ["workspace-" + A, "workspace-" + A]);
+        const alternateIssuer = "https://other.example.invalid/auth/v1";
+        const alternate = gateway(
+          "auth-bootstrap-other-issuer",
+          5000,
+          alternateIssuer,
+        );
+        const otherIdentity = await identity("owner", alternate, {
+          iss: alternateIssuer,
+        });
+        await denies(
+          () =>
+            alternate.auth.withAuthorization(
+              otherIdentity,
+              { action: "owner" },
+              () => true,
+            ),
+          403,
+        );
+        equal(
+          await admin`SELECT issuer, user_id::text FROM next_private.account_identities`,
+          [{ issuer: ISSUER, user_id: A }],
+        );
+      },
+    );
     await step(
       "two users derive isolated workspace and transaction-local least-privilege role",
       async () => {
@@ -269,6 +330,38 @@ Deno.test("real PostgreSQL adapter with signed JWTs", async (t) => {
           );
         }
         await cleanPool();
+      },
+    );
+    await step(
+      "HTTP denies a revoked session and another user's task before the handler",
+      async () => {
+        let calls = 0;
+        const own = app.auth.protect(
+          () => ({ action: "read", resourceIds: ["task-a"] }),
+          () => {
+            calls++;
+            return Response.json({ permitted: true });
+          },
+        );
+        const foreign = app.auth.protect(
+          () => ({ action: "read", resourceIds: ["task-b"] }),
+          () => {
+            calls++;
+            return Response.json({ permitted: true });
+          },
+        );
+        const bearer = await token();
+        const request = () =>
+          new Request("https://local.example.invalid/v2/tasks/task-a", {
+            headers: { authorization: "Bearer " + bearer },
+          });
+        equal((await own(request())).status, 200);
+        equal(calls, 1);
+        equal((await foreign(request())).status, 403);
+        equal(calls, 1);
+        await admin`DELETE FROM auth.sessions WHERE id=${OWNER}`;
+        equal((await own(request())).status, 401);
+        equal(calls, 1);
       },
     );
     await step(
