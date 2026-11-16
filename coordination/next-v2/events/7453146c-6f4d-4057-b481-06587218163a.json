@@ -1,0 +1,15 @@
+{
+  "id": "7453146c-6f4d-4057-b481-06587218163a",
+  "task": "NX-063",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx063-deploy-1116",
+  "branch": null,
+  "next_action": "User tests Sign in with Apple, refresh/sign-out and ordinary native cross-client lifecycle. Keep PR 82 draft and NX-063 open; independent integration review still required.",
+  "note": "User-approved bundle 3be6964 deployed; persistent AES-256-GCM backup/login-Keychain key hash/decryption verified before writes, two unchanged-state preflights, eight migrations, restricted runtime and four secrets, ACTIVE v2. First smoke omitted workspaceId, triggering documented rollback; corrected only test request, verified rollback/no external change, redeployed same bundle. All 23 real-session checks pass: anonymous/revoked JWT 401, foreign reads/writes 403; both accounts/data cleaned. Password/plaintext env/backup scratch removed; encrypted recovery retained. Ready for user Apple sign-in.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/85522ca"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T17:54:46.133683Z",
+  "revision": 288
+}
