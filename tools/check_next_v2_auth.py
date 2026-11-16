@@ -108,7 +108,7 @@ def main():
         if args.supabase_cli:
             if not bundle:
                 raise RuntimeError("CLI rollout verification requires an exact hosted bundle")
-            version = run([args.supabase_cli, '--version']).decode().strip()
+            version = run([args.supabase_cli, '--version'], cwd=output).decode().strip()
             if version != '3.1.0':
                 raise RuntimeError('Expected installed CLI 3.1.0, got ' + version)
             report['supabase_cli_version'] = version
@@ -118,10 +118,10 @@ def main():
             # An explicit loopback database URL avoids Management API/JIT roles.
             command = [args.supabase_cli, 'db', 'push', '--remote=postgresql://postgres@' + port + '/postgres?sslmode=disable',
                        '--skip-vault', '--workdir', str(cli_root), '--yes']
-            dry_run = run([*command, '--dry-run'], log_path=output / 'cli-db-push-dry-run.log')
+            dry_run = run([*command, '--dry-run'], cwd=output, log_path=output / 'cli-db-push-dry-run.log')
             if any(m['name'].encode() not in dry_run for m in report['migrations']):
                 raise RuntimeError('CLI dry-run did not list the exact expected migration set')
-            run(command, log_path=output / 'cli-db-push.log')
+            run(command, cwd=output, log_path=output / 'cli-db-push.log')
             report['cli_rollout_target'] = 'disposable loopback URL only; no hosted db push/dry-run'
         sql(b"CREATE ROLE next_auth_test_login LOGIN NOSUPERUSER NOINHERIT NOBYPASSRLS; GRANT next_gateway TO next_auth_test_login;")
         if bundle:
