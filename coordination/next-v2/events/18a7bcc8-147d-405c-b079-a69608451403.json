@@ -1,0 +1,13 @@
+{
+  "id": "18a7bcc8-147d-405c-b079-a69608451403",
+  "task": "NX-063",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx063-hosted-1115",
+  "branch": null,
+  "next_action": "Publish revised bundle and sanitized recovery evidence in PR 82; await user deployment approval and independent integration review.",
+  "note": "Hosted fresh-install bundle at 3be6964 passes PostgreSQL 17.11 and installed CLI 3.1.0 local dry-run/apply plus auth, mutation, sync and Swift replay. Revoked JWT denied 401 and cross-user task denied 403. Read-only Auth/application backup restored locally: 27 tables, 82 rows and sequence plus schema/ACL/role capability hashes match; local provider-bootstrap adaptations documented. No hosted changes.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T04:30:08.827472Z",
+  "revision": 281
+}

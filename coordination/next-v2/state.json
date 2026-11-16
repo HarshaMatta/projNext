@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 280,
+  "revision": 281,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -282,7 +282,8 @@
     "efa5878f-0928-4235-b03f-8e4937f27134",
     "0332918f-a6a8-4ca5-a2ef-39f993383a63",
     "44db3c2b-c5ae-4297-a15b-c4cab7349173",
-    "3d3dfdbd-3a35-4df2-a54f-0b05ec70a06d"
+    "3d3dfdbd-3a35-4df2-a54f-0b05ec70a06d",
+    "18a7bcc8-147d-405c-b079-a69608451403"
   ],
   "tasks": {
     "NX-000": {
@@ -811,14 +812,14 @@
     "NX-063": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx063-hosted-1115",
-      "lease_until": "2026-11-16T08:16:40.409213Z",
+      "lease_until": "2026-11-16T08:30:08.827472Z",
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Replace managed-Auth custom-role grants with supported live-session helper; validate CLI 3.1 and PostgreSQL 17.11, and rehearse a read-only project backup restore.",
+      "next_action": "Publish revised bundle and sanitized recovery evidence in PR 82; await user deployment approval and independent integration review.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82"
       ],
-      "updated_at": "2026-11-16T04:16:40.409213Z",
+      "updated_at": "2026-11-16T04:30:08.827472Z",
       "reviewer": null
     },
     "NX-064": {
