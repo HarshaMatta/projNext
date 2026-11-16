@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 288,
+  "revision": 289,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -290,7 +290,8 @@
     "bdbc4a17-9ef7-4a76-9f21-d789b31c932f",
     "98c3d9b3-bbf6-47d0-928a-2112aba2445e",
     "2351d77c-ddda-4862-b188-c32e402d8fa1",
-    "7453146c-6f4d-4057-b481-06587218163a"
+    "7453146c-6f4d-4057-b481-06587218163a",
+    "aaad35f6-160b-4fae-aeae-780f161cf4c4"
   ],
   "tasks": {
     "NX-000": {
@@ -817,18 +818,18 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:codex-nx063-deploy-1116",
-      "lease_until": "2026-11-16T21:54:46.133683Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx063-account-runtime",
-      "next_action": "User tests Sign in with Apple, refresh/sign-out and ordinary native cross-client lifecycle. Keep PR 82 draft and NX-063 open; independent integration review still required.",
+      "next_action": "Hosted approved bundle 3be6964 ACTIVE; 23 real-session denial/isolation checks pass; durable encrypted backup retained. Evidence 85522ca in draft PR 82. Ready for user Apple sign-in; await native lifecycle observations and independent review. Do not accept NX-063 yet; no macOS UI automation.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82",
         "https://github.com/HarshaMatta/projNext/commit/15c43ac75ed933fe8d027b41d993f8a7812b71c6",
         "https://github.com/HarshaMatta/projNext/commit/85522ca"
       ],
-      "updated_at": "2026-11-16T17:54:46.133683Z",
+      "updated_at": "2026-11-16T17:54:50.011629Z",
       "reviewer": null
     },
     "NX-064": {

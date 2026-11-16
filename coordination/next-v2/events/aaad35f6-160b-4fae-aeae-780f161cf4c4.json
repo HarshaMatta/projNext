@@ -1,0 +1,13 @@
+{
+  "id": "aaad35f6-160b-4fae-aeae-780f161cf4c4",
+  "task": "NX-063",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx063-deploy-1116",
+  "branch": null,
+  "next_action": "Hosted approved bundle 3be6964 ACTIVE; 23 real-session denial/isolation checks pass; durable encrypted backup retained. Evidence 85522ca in draft PR 82. Ready for user Apple sign-in; await native lifecycle observations and independent review. Do not accept NX-063 yet; no macOS UI automation.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T17:54:50.011629Z",
+  "revision": 289
+}
