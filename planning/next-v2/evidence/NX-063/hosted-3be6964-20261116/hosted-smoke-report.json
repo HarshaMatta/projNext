@@ -1,0 +1,163 @@
+{
+  "project_ref": "qccanuremdtywpaelcwm",
+  "bundle_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "started_at": "2026-11-16T17:46:14.216311+00:00",
+  "passed": true,
+  "hosted_changes_executed": true,
+  "checks": {
+    "create_test_user_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "provider_signin_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "create_test_user_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "provider_signin_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "anonymous_without_apikey": {
+      "status": 401,
+      "expected": 401,
+      "passed": true,
+      "error_code": "unauthenticated"
+    },
+    "anonymous_with_publishable_key": {
+      "status": 401,
+      "expected": 401,
+      "passed": true,
+      "error_code": "unauthenticated"
+    },
+    "authenticated_me_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "authenticated_me_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "create_owned_task_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "create_owned_task_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "own_task_read_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "foreign_task_read_a": {
+      "status": 403,
+      "expected": 403,
+      "passed": true,
+      "error_code": "forbidden"
+    },
+    "foreign_workspace_snapshot_a": {
+      "status": 403,
+      "expected": 403,
+      "passed": true,
+      "error_code": "forbidden"
+    },
+    "own_snapshot_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "own_task_read_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "foreign_task_read_b": {
+      "status": 403,
+      "expected": 403,
+      "passed": true,
+      "error_code": "forbidden"
+    },
+    "foreign_workspace_snapshot_b": {
+      "status": 403,
+      "expected": 403,
+      "passed": true,
+      "error_code": "forbidden"
+    },
+    "own_snapshot_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "foreign_workspace_mutation": {
+      "status": 403,
+      "expected": 403,
+      "passed": true,
+      "error_code": "forbidden"
+    },
+    "provider_session_logout": {
+      "status": 204,
+      "expected": 204,
+      "passed": true
+    },
+    "revoked_session_me": {
+      "status": 401,
+      "expected": 401,
+      "passed": true,
+      "error_code": "unauthenticated"
+    },
+    "revoked_session_own_task": {
+      "status": 401,
+      "expected": 401,
+      "passed": true,
+      "error_code": "unauthenticated"
+    },
+    "other_account_survives_revocation": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    }
+  },
+  "test_users_created": 2,
+  "test_users_deleted": 2,
+  "messages_sent": 0,
+  "tokens_or_service_key_logged": false,
+  "retry_of": "first run rolled back after missing workspaceId in the smoke request",
+  "bundle_source_unchanged": true,
+  "issued_access_token_lifetimes_seconds": [
+    3600,
+    3600
+  ],
+  "existing_secret_digests_verified_and_reused": true,
+  "gateway_secret_names": [
+    "NEXT_AUTH_ISSUER",
+    "NEXT_AUTH_AUDIENCE",
+    "NEXT_GATEWAY_DATABASE_URL",
+    "NEXT_SYNC_CURSOR_SECRET"
+  ],
+  "secrets_published": true,
+  "function_deployed": true,
+  "distinct_account_bound_workspaces": true,
+  "revocation_proof": {
+    "revoked_session_absent": true,
+    "other_session_present": true,
+    "same_access_token_retained": true,
+    "token_was_unexpired": true,
+    "access_token_sha256": "f12dc82dbc2f7eb8638149511ab6290715900b89663daadcb6684cc0054e54d9"
+  },
+  "test_application_data_removed": true,
+  "test_user_cleanup_complete": true,
+  "finished_at": "2026-11-16T17:46:33.173642+00:00"
+}

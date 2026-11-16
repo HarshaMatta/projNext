@@ -1,0 +1,22 @@
+{
+  "provisioned": true,
+  "password_storage": "SCRAM-SHA-256 generated client-side, equivalent to psql password encryption",
+  "restricted_connection_verified": {
+    "role": "next_gateway",
+    "session_role": "next_gateway_runtime",
+    "helper_callable": true,
+    "direct_auth_usage": false,
+    "can_assume_postgres": false
+  },
+  "runtime_url_port": 6543,
+  "runtime_url_sslmode": "require",
+  "credential_recovery": {
+    "file": "gateway-runtime.env.aesgcm",
+    "algorithm": "AES-256-GCM",
+    "aad": "NX063:gateway-runtime:qccanuremdtywpaelcwm:3be6964",
+    "sha256": "a656100dbd6b8de961dbcf238083bbf80097af1b1a11c1e784af0859b650842b",
+    "keychain_service": "com.matta.Next.recovery.qccanuremdtywpaelcwm",
+    "keychain_account": "nx063-20261116T042910Z",
+    "verified": true
+  }
+}

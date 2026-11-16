@@ -1,0 +1,405 @@
+{
+  "checked_at": "2026-11-16T04:48:55.283231+00:00",
+  "project_ref": "qccanuremdtywpaelcwm",
+  "bundle_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "durable_retention_verified": true,
+  "passed": true,
+  "hosted_changes_executed": false,
+  "database_context": {
+    "role": "postgres",
+    "read_only": "on",
+    "server_version": "17.11"
+  },
+  "backup_data_and_sequence_unchanged": true,
+  "backup_schema_unchanged": true,
+  "backup_roles_owners_acl_rls_unchanged": true,
+  "ledger_current_sha256": "c26c04cbfcdd855b4ceda2d8f5cc439d818e8c4359e697b30e897d1685d5fec5",
+  "ledger_backup_sha256": "c26c04cbfcdd855b4ceda2d8f5cc439d818e8c4359e697b30e897d1685d5fec5",
+  "metadata_current_sha256": "5f5f8da6d89cee358b74192c607dea569e8ad213e4a72113f544b3f7d34025d8",
+  "metadata_backup_sha256": "5f5f8da6d89cee358b74192c607dea569e8ad213e4a72113f544b3f7d34025d8",
+  "schema_current_sha256": "dd24e7058308896f8103d5f43b73269ea0de2e01e9f470941fd5f846e0d1141f",
+  "schema_backup_sha256": "dd24e7058308896f8103d5f43b73269ea0de2e01e9f470941fd5f846e0d1141f",
+  "catalog.sql_matches_review": true,
+  "inventory": {
+    "roles": [
+      {
+        "name": "anon",
+        "login": false,
+        "inherit": true,
+        "create_db": false,
+        "superuser": false,
+        "bypass_rls": false,
+        "create_role": false
+      },
+      {
+        "name": "authenticated",
+        "login": false,
+        "inherit": true,
+        "create_db": false,
+        "superuser": false,
+        "bypass_rls": false,
+        "create_role": false
+      },
+      {
+        "name": "postgres",
+        "login": true,
+        "inherit": true,
+        "create_db": true,
+        "superuser": false,
+        "bypass_rls": true,
+        "create_role": true
+      },
+      {
+        "name": "supabase_admin",
+        "login": true,
+        "inherit": true,
+        "create_db": true,
+        "superuser": true,
+        "bypass_rls": true,
+        "create_role": true
+      },
+      {
+        "name": "supabase_auth_admin",
+        "login": true,
+        "inherit": false,
+        "create_db": false,
+        "superuser": false,
+        "bypass_rls": false,
+        "create_role": true
+      }
+    ],
+    "namespaces": [
+      "auth",
+      "public"
+    ],
+    "auth_tables": [
+      {
+        "rls": true,
+        "owner": "supabase_auth_admin",
+        "table": "sessions",
+        "force_rls": false
+      },
+      {
+        "rls": true,
+        "owner": "supabase_auth_admin",
+        "table": "users",
+        "force_rls": false
+      }
+    ],
+    "memberships": null,
+    "auth_columns": [
+      {
+        "type": "uuid",
+        "table": "sessions",
+        "column": "id",
+        "not_null": true
+      },
+      {
+        "type": "uuid",
+        "table": "sessions",
+        "column": "user_id",
+        "not_null": true
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "sessions",
+        "column": "created_at",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "sessions",
+        "column": "updated_at",
+        "not_null": false
+      },
+      {
+        "type": "uuid",
+        "table": "sessions",
+        "column": "factor_id",
+        "not_null": false
+      },
+      {
+        "type": "auth.aal_level",
+        "table": "sessions",
+        "column": "aal",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "sessions",
+        "column": "not_after",
+        "not_null": false
+      },
+      {
+        "type": "timestamp without time zone",
+        "table": "sessions",
+        "column": "refreshed_at",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "table": "sessions",
+        "column": "user_agent",
+        "not_null": false
+      },
+      {
+        "type": "inet",
+        "table": "sessions",
+        "column": "ip",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "table": "sessions",
+        "column": "tag",
+        "not_null": false
+      },
+      {
+        "type": "uuid",
+        "table": "sessions",
+        "column": "oauth_client_id",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "table": "sessions",
+        "column": "refresh_token_hmac_key",
+        "not_null": false
+      },
+      {
+        "type": "bigint",
+        "table": "sessions",
+        "column": "refresh_token_counter",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "table": "sessions",
+        "column": "scopes",
+        "not_null": false
+      },
+      {
+        "type": "uuid",
+        "table": "users",
+        "column": "instance_id",
+        "not_null": false
+      },
+      {
+        "type": "uuid",
+        "table": "users",
+        "column": "id",
+        "not_null": true
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "aud",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "role",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "email",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "encrypted_password",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "email_confirmed_at",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "invited_at",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "confirmation_token",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "confirmation_sent_at",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "recovery_token",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "recovery_sent_at",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "email_change_token_new",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "email_change",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "email_change_sent_at",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "last_sign_in_at",
+        "not_null": false
+      },
+      {
+        "type": "jsonb",
+        "table": "users",
+        "column": "raw_app_meta_data",
+        "not_null": false
+      },
+      {
+        "type": "jsonb",
+        "table": "users",
+        "column": "raw_user_meta_data",
+        "not_null": false
+      },
+      {
+        "type": "boolean",
+        "table": "users",
+        "column": "is_super_admin",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "created_at",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "updated_at",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "table": "users",
+        "column": "phone",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "phone_confirmed_at",
+        "not_null": false
+      },
+      {
+        "type": "text",
+        "table": "users",
+        "column": "phone_change",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "phone_change_token",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "phone_change_sent_at",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "confirmed_at",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "email_change_token_current",
+        "not_null": false
+      },
+      {
+        "type": "smallint",
+        "table": "users",
+        "column": "email_change_confirm_status",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "banned_until",
+        "not_null": false
+      },
+      {
+        "type": "character varying(255)",
+        "table": "users",
+        "column": "reauthentication_token",
+        "not_null": false
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "reauthentication_sent_at",
+        "not_null": false
+      },
+      {
+        "type": "boolean",
+        "table": "users",
+        "column": "is_sso_user",
+        "not_null": true
+      },
+      {
+        "type": "timestamp with time zone",
+        "table": "users",
+        "column": "deleted_at",
+        "not_null": false
+      },
+      {
+        "type": "boolean",
+        "table": "users",
+        "column": "is_anonymous",
+        "not_null": true
+      }
+    ],
+    "public_table_count": 0,
+    "auth_session_policies": null,
+    "migration_history_tables": null
+  },
+  "privileges.sql_matches_review": true,
+  "schema-privileges.sql_matches_review": true,
+  "cli_version": "3.1.0",
+  "functions_unchanged": true,
+  "secret_names": [],
+  "secrets_unchanged": true,
+  "provider_backup_count": 0,
+  "pitr_enabled": false,
+  "state_unchanged": true
+}

@@ -1,0 +1,37 @@
+{
+  "matches_expected_rollback": true,
+  "database": {
+    "versions": [
+      "20261104200500",
+      "20261105011000",
+      "20261105070000",
+      "20261105080000",
+      "20261106210000",
+      "20261107034000",
+      "20261114010000",
+      "20261115010000"
+    ],
+    "runtime_login": false,
+    "gateway_member": false,
+    "application_user_count": 0,
+    "workspace_count": 0,
+    "auth_user_count": 0,
+    "auth_session_count": 0,
+    "helper_owner": "postgres"
+  },
+  "v2_absent": true,
+  "four_secret_digests_match_reviewed_values": true,
+  "provider_injected_secret_names": [
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_DB_URL",
+    "SUPABASE_JWKS",
+    "SUPABASE_PUBLISHABLE_KEYS",
+    "SUPABASE_SECRET_KEYS",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_URL"
+  ],
+  "provider_secret_timestamp_matches_first_deployment": true,
+  "original_metadata_role_acl_scope_unchanged": true,
+  "bundle_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "test_harness_correction": "required workspaceId added to task-source read query; no deployed source changes"
+}

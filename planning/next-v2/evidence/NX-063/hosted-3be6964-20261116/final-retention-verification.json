@@ -1,0 +1,10 @@
+{
+  "backup_decryption_and_sha256_reverified": true,
+  "encrypted_runtime_env_decryption_reverified": true,
+  "durable_folder": "/Users/harsha/Library/Application Support/Next/Recovery/Supabase/qccanuremdtywpaelcwm/20261116T042910Z",
+  "recovery_instructions": "RECOVERY.txt",
+  "recovery_utility": "recover.py",
+  "encryption_key_location": "login Keychain",
+  "plaintext_archive_sha256": "a9d2a42b6607f93d9fbd8a21f31d18a7fd424a96260862a07a09970ef424c6d9",
+  "encrypted_archive_sha256": "7b87e94282ad5171dd3829d4a88d30ad769b1afba29ed59edc251fb8a6687138"
+}

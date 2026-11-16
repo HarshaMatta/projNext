@@ -1,0 +1,6 @@
+{
+  "external_apple_enabled": true,
+  "external_email_enabled": true,
+  "disable_signup": false,
+  "mailer_autoconfirm": false
+}
