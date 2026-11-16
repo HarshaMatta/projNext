@@ -1,0 +1,13 @@
+{
+  "id": "cb2203de-31fb-436d-a922-8c39b4236633",
+  "task": "NX-063",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx063-hosted-1115",
+  "branch": null,
+  "next_action": "Handoff: draft PR 82 and NX-063-deployment.md retain bundle source 3be6964/evidence head 15c43ac with seven passing CI checks. Await explicit user approval before hosted changes. Keep NX-063 unaccepted pending hosted/native observations and separate integration review; macOS UI automation excluded.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T04:38:04.778784Z",
+  "revision": 283
+}

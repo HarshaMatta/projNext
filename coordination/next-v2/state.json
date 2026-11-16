@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 282,
+  "revision": 283,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -284,7 +284,8 @@
     "44db3c2b-c5ae-4297-a15b-c4cab7349173",
     "3d3dfdbd-3a35-4df2-a54f-0b05ec70a06d",
     "18a7bcc8-147d-405c-b079-a69608451403",
-    "c9c7e03f-41fe-45b4-8b9d-29d9b154a735"
+    "c9c7e03f-41fe-45b4-8b9d-29d9b154a735",
+    "cb2203de-31fb-436d-a922-8c39b4236633"
   ],
   "tasks": {
     "NX-000": {
@@ -811,17 +812,17 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:codex-nx063-hosted-1115",
-      "lease_until": "2026-11-16T08:38:02.262061Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Await user approval of exact hosted bundle; then refresh read-only preflight/recovery freshness, provision private runtime credentials, deploy and observe hosted/native smoke. No macOS UI automation.",
+      "next_action": "Handoff: draft PR 82 and NX-063-deployment.md retain bundle source 3be6964/evidence head 15c43ac with seven passing CI checks. Await explicit user approval before hosted changes. Keep NX-063 unaccepted pending hosted/native observations and separate integration review; macOS UI automation excluded.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82",
         "https://github.com/HarshaMatta/projNext/commit/15c43ac75ed933fe8d027b41d993f8a7812b71c6"
       ],
-      "updated_at": "2026-11-16T04:38:02.262061Z",
+      "updated_at": "2026-11-16T04:38:04.778784Z",
       "reviewer": null
     },
     "NX-064": {
