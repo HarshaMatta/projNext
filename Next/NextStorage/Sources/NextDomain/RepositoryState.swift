@@ -14,6 +14,7 @@ package struct RepositoryState: Sendable {
     package var nextOrder: Int64 = 0
     package var imports: [String: LegacyImportJournal] = [:]
     package var uiActions: [String: TaskUIActionJournal] = [:]
+    package var syncCoverage: Set<EntityKind> = [.task]
     package var syncState: SyncCursorState = SyncCursorState()
     package var refusedProposalDecisions: [DomainID: String] = [:]
     package var pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:]
@@ -26,7 +27,7 @@ package struct RepositoryState: Sendable {
         RepositorySnapshot(binding: binding, entities: entities.values.sorted { $0.id < $1.id },
                            outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item),
                            actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId },
-                           proposals: proposals.values.sorted { $0.createdAt < $1.createdAt },
+                           proposals: proposals.values.sorted { $0.createdAt < $1.createdAt }, syncCoverage: syncCoverage,
                            refusedProposalDecisions: refusedProposalDecisions, pendingProposalDecisions: pendingProposalDecisions, connectionSummaries: fetchConnectionSummaries())
     }
 
@@ -267,14 +268,29 @@ package struct RepositoryState: Sendable {
         invalidateUIActions()
     }
 
-    package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
+    package mutating func acknowledgeCanonical(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) throws {
+        guard let item = outbox[entryId.rawValue]?.item,
+              item.request.mutationId == receipt.mutationId, item.request.entityId == receipt.entityId,
+              item.request.action == receipt.action, item.request.expectedRevision == receipt.beforeRevision,
+              receipt.afterRevision == receipt.beforeRevision + 1,
+              let target = records.first(where: { $0.metadata.id == receipt.entityId }),
+              target.kind == item.request.action.entityKind, target.metadata.revision == receipt.afterRevision,
+              Set(records.map { $0.metadata.id }).count == records.count else { throw RepositoryError.payloadMismatch }
+        outbox.removeValue(forKey: entryId.rawValue)
+        if var entity = entities[receipt.entityId.rawValue] { entity.draft = nil; entities[receipt.entityId.rawValue] = entity }
+        try cache(records)
+    }
+
+    package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant, coverage: Set<EntityKind> = [.task]) throws {
+        guard !coverage.isEmpty, Set(records.map { $0.metadata.id }).count == records.count else { throw RepositoryError.invalidValue("snapshot coverage or duplicate identity") }
         for record in records {
-            guard record.kind == .task else { throw RepositoryError.invalidValue("unexpected non-task in task snapshot") }
+            guard coverage.contains(record.kind) else { throw RepositoryError.invalidValue("record outside snapshot coverage") }
             guard record.metadata.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
         }
+        syncCoverage = coverage
         let recordIds = Set(records.map { $0.metadata.id.rawValue })
         let pendingAffected = Set(outbox.values.flatMap(\.affectedIds))
-        for (id, entity) in entities where entity.kind == .task && !recordIds.contains(id) {
+        for (id, entity) in entities where coverage.contains(entity.kind) && !recordIds.contains(id) {
             // A local capture has no server version to revoke. An omitted confirmed task
             // must disappear even when an uncertain edit still needs reconciliation.
             if entity.confirmed == nil && pendingAffected.contains(id) { continue }
@@ -285,7 +301,7 @@ package struct RepositoryState: Sendable {
                     outbox[key]!.item.lastError = .object(["code": .string("task_outside_snapshot")])
                 }
             } else {
-                identities.removeValue(forKey: id)
+                // Keep minimal lifetime identity/type knowledge after cache removal.
             }
         }
         for record in records {
@@ -701,7 +717,7 @@ package struct RepositoryState: Sendable {
 }
 
 /// Uses the same domain reducer as SQLite; it is an actual repository, not a replacement parser/model.
-public actor InMemoryRepository: TaskConflictResolving, TaskRepository, LegacyImportRepository {
+public actor InMemoryRepository: TaskConflictResolving, CanonicalSyncRepository, LegacyImportRepository {
     package var state: RepositoryState
     public init(binding: WorkspaceBinding) { state = RepositoryState(binding: binding) }
     public func snapshot() -> RepositorySnapshot { state.snapshot }
@@ -718,6 +734,15 @@ public actor InMemoryRepository: TaskConflictResolving, TaskRepository, LegacyIm
     }
     public func transition(_ entryId: DomainID, to next: OutboxState, error: JSONValue?) throws {
         var candidate = state; try candidate.transition(entryId, to: next, error: error); state = candidate
+    }
+    public func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) throws {
+        var candidate = state; try candidate.acknowledgeCanonical(entryId: entryId, receipt: receipt, records: records); state = candidate
+    }
+    public func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) throws {
+        var candidate = state; try candidate.cache(records); candidate.updateSyncCursor(cursor, acquiredAt: acquiredAt); state = candidate
+    }
+    public func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) throws {
+        var candidate = state; try candidate.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt, coverage: coverage); state = candidate
     }
     public func fetchSyncState() -> SyncCursorState { state.syncState }
     public func saveSyncCursor(_ cursor: String, acquiredAt: Instant) {

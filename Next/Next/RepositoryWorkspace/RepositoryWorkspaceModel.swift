@@ -268,8 +268,41 @@ import NextStorage
                 entityId: id, action: action, expectedRevision: revision, data: data))
         }
     }
+    func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot, let task = snapshot.taskProjections.first(where: { $0.id == taskId }),
+                  self.blockReason(task) == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
+            guard end > start, TimeZone(identifier: timeZoneId) != nil else { throw RepositoryError.invalidValue("session time") }
+            let formatter = ISO8601DateFormatter()
+            let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(formatter.string(from: start)),
+                "endAt": .string(formatter.string(from: end)), "timeZoneId": .string(timeZoneId)]
+            let data: JSONObject
+            if let id {
+                guard let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
+                      self.recordBlockReason(id) == nil, case let .session(session) = entity.visibleContent,
+                      session.taskId == taskId else { throw RepositoryError.revisionConflict }
+                data = ["timing": .object(timing)]
+            } else { data = ["taskId": .string(taskId.rawValue), "timing": .object(timing)] }
+            try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
+                expectedRevision: reviewedRevision ?? 0, data: data))
+        }
+    }
+    func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot, let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
+                  self.recordBlockReason(id) == nil, case let .session(session) = entity.visibleContent,
+                  let task = snapshot.taskProjections.first(where: { $0.id == session.taskId }), self.blockReason(task) == nil
+            else { throw RepositoryError.revisionConflict }
+            try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                entityId: id, action: "delete_session", expectedRevision: reviewedRevision))
+        }
+    }
     private func stage(_ request: MutationRequest) async throws {
         guard !isRetired else { throw AccountBindingError.signInRequired }
+        if accountWorkspace, request.action.entityKind != .task, snapshot?.syncCoverage.contains(request.action.entityKind) != true {
+            throw RepositoryError.unsupportedOperation("Synchronization for this record type is unavailable")
+        }
         let now = ISO8601DateFormatter().string(from: Date())
         try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
     }

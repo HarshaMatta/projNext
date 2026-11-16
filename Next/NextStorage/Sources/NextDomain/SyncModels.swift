@@ -21,6 +21,7 @@ public struct SyncCursorState: Equatable, Codable, Sendable {
 
 public struct MutationReceipt: Equatable, Codable, Sendable {
     public let confirmedRecord: JSONObject?
+    public let canonicalChanges: [JSONObject]?
     public let receiptId: DomainID
     public let mutationId: DomainID
     public let entityId: DomainID
@@ -37,8 +38,10 @@ public struct MutationReceipt: Equatable, Codable, Sendable {
         beforeRevision: Int64,
         afterRevision: Int64,
         sequence: Int64,
-        confirmedRecord: JSONObject? = nil
+        confirmedRecord: JSONObject? = nil,
+        canonicalChanges: [JSONObject]? = nil
     ) {
+        self.canonicalChanges = canonicalChanges
         self.confirmedRecord = confirmedRecord
         self.receiptId = receiptId
         self.mutationId = mutationId
@@ -83,10 +86,13 @@ public struct ChangesPage: Equatable, Sendable {
 
 public struct SnapshotPage: Equatable, Sendable {
     public let records: [DomainRecord]
+    public let coverage: Set<EntityKind>
+    public let snapshotId: String?
     public let nextPageToken: String?
     public let resumeCursor: String?
 
-    public init(records: [DomainRecord], nextPageToken: String?, resumeCursor: String?) {
+    public init(records: [DomainRecord], nextPageToken: String?, resumeCursor: String?, coverage: Set<EntityKind> = [.task], snapshotId: String? = nil) {
+        self.coverage = coverage; self.snapshotId = snapshotId
         self.records = records
         self.nextPageToken = nextPageToken
         self.resumeCursor = resumeCursor
@@ -120,5 +126,22 @@ public extension DomainRecord {
         } else {
             throw RepositoryError.invalidValue("unrecognized domain record kind")
         }
+    }
+}
+
+public extension ChangeEvent {
+    init(json: JSONObject) throws {
+        let raw = try json.required("record").object
+        let record = try DomainRecord(json: raw)
+        guard try json.number("sequence") > 0,
+              try json.id("entityId") == record.metadata.id,
+              try json.id("workspaceId") == record.metadata.workspaceId,
+              try json.number("revision") == record.metadata.revision,
+              try json.text("entityType") == record.kind.rawValue,
+              let kind = ChangeEventKind(rawValue: try json.text("kind")),
+              (kind == .tombstone) == (record.metadata.deletedAt != nil) else {
+            throw SyncError.invalidPayload("Change envelope differs from canonical record")
+        }
+        self.init(sequence: try json.number("sequence"), entityId: record.metadata.id, kind: kind, record: record)
     }
 }

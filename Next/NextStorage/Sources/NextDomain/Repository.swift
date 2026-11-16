@@ -83,6 +83,7 @@ public struct CachedEntity: Equatable, Codable, Sendable {
 
 public struct RepositorySnapshot: Equatable, Sendable {
     public let binding: WorkspaceBinding
+    public let syncCoverage: Set<EntityKind>
     public let entities: [CachedEntity]
     public let outbox: [OutboxItem]
     public let actionGroups: [TaskUIActionJournal]
@@ -97,10 +98,12 @@ public struct RepositorySnapshot: Equatable, Sendable {
         outbox: [OutboxItem],
         actionGroups: [TaskUIActionJournal],
         proposals: [ProposalRecord] = [],
+        syncCoverage: Set<EntityKind> = [.task],
         refusedProposalDecisions: [DomainID: String] = [:],
         pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:],
         connectionSummaries: [ConnectionSummary] = []
     ) {
+        self.syncCoverage = syncCoverage
         self.binding = binding
         self.entities = entities
         self.outbox = outbox
@@ -116,7 +119,7 @@ public struct RepositorySnapshot: Equatable, Sendable {
         outbox.first { item in
             if item.request.entityId == id { return true }
             if item.request.action == .createSession, item.request.data?["taskId"] == .string(id.rawValue) { return true }
-            if item.request.action == .updateSession, let session = entity(item.request.entityId), case let .session(content) = session.visibleContent { return content.taskId == id }
+            if [.updateSession, .deleteSession].contains(item.request.action), let session = entity(item.request.entityId), case let .session(content) = session.visibleContent { return content.taskId == id }
             return false
         }?.state
     }
@@ -163,4 +166,11 @@ public protocol TaskRepository: Sendable {
     func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) async throws
     @discardableResult
     func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
+}
+
+/// Atomic canonical application; production sync never substitutes local drafts for server records.
+public protocol CanonicalSyncRepository: TaskRepository {
+    func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) async throws
+    func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) async throws
+    func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) async throws
 }

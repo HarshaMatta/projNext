@@ -5,6 +5,7 @@ import {
   AuthorizationError,
   createAuthenticator,
 } from "./auth.ts";
+import { createDomainRouter, isDomainRoute } from "./domain_endpoints.ts";
 import { type ConsentStore } from "./consent.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { createMcpHttpHandler, mcpResourceMetadata, type McpHttpConfig } from "./mcp_http.ts";
@@ -327,9 +328,11 @@ export function createGatewayRouter(
   options: { mcp?: McpHttpConfig; mcpAuth?: ReturnType<typeof createAuthenticator>; oauthConsent?: OAuthConsentGateway } = {},
 ) {
   const mutationRouter = createMutationRouter(authenticator);
+  const domainRouter = createDomainRouter(authenticator);
   const syncRouter = createSyncRouter(authenticator);
   const mcpHandler = createMcpHttpHandler(options.mcpAuth ?? authenticator, options.mcp);
   return async (request: Request): Promise<Response> => {
+    if (isDomainRoute(request)) return await domainRouter(request);
     if (isMutationRoute(request)) return await mutationRouter(request);
     if (isSyncRoute(request)) return await syncRouter(request);
     const url = new URL(request.url);

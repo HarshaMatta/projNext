@@ -4,7 +4,7 @@ public enum TaskStatus: String, Codable, Sendable { case open, completed }
 public enum Priority: String, Codable, Sendable { case p1 = "P1", p2 = "P2", p3 = "P3", p4 = "P4" }
 public enum RecurrenceFrequency: String, Codable, Sendable { case daily, weekly, monthly, yearly }
 public enum RecurrenceAnchor: String, Codable, Sendable { case scheduled, completion }
-public enum EntityKind: String, Codable, Sendable { case task, project, workSession = "work_session" }
+public enum EntityKind: String, Codable, Hashable, Sendable { case task, project, workSession = "work_session" }
 
 public enum DueValue: Equatable, Sendable, Codable {
     case date(DateOnly), instant(Instant)

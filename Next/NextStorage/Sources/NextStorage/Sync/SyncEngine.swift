@@ -62,16 +62,28 @@ public actor SyncEngine {
             switch result {
             case let .success(receipt):
                 do {
+                    if let changes = receipt.canonicalChanges {
+                        guard !changes.isEmpty, let atomic = repository as? any CanonicalSyncRepository else {
+                            throw SyncError.invalidPayload("Canonical records require atomic repository support")
+                        }
+                        let events = try changes.map { try ChangeEvent(json: $0) }
+                        guard events.allSatisfy({ $0.record.metadata.workspaceId == workspaceId }),
+                              zip(events, events.dropFirst()).allSatisfy({ $0.sequence < $1.sequence }) else {
+                            throw SyncError.invalidPayload("Rejected canonical acknowledgment")
+                        }
+                        try await atomic.acknowledgeCanonicalReceipt(entryId: item.clientEntryId, receipt: receipt, records: events.map(\.record))
+                    } else {
                     let record = try receipt.confirmedRecord.map { try DomainRecord(json: $0) }
-                    if item.request.action.entityKind == .task {
-                        guard case .task = record,
-                              (record?.metadata.deletedAt != nil) == (item.request.action == .deleteTask),
+                    do {
+                        guard let record, record.kind == item.request.action.entityKind,
+                              (record.metadata.deletedAt != nil) == item.request.action.rawValue.hasPrefix("delete_"),
                               receipt.beforeRevision == item.request.expectedRevision,
                               receipt.beforeRevision < Int64.max, receipt.afterRevision == receipt.beforeRevision + 1 else {
                             throw SyncError.invalidPayload("Task write requires its committed record and revision")
                         }
                     }
                     try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: record)
+                    }
                 } catch {
                     try await repository.transition(item.clientEntryId, to: .pending, error: nil)
                     throw error
@@ -139,13 +151,15 @@ public actor SyncEngine {
                           ($0.kind == .tombstone) == ($0.record.metadata.deletedAt != nil) }),
                       zip(page.changes, page.changes.dropFirst()).allSatisfy({ $0.sequence < $1.sequence })
                 else { throw SyncError.invalidPayload("Rejected inconsistent task change page") }
-                if !page.changes.isEmpty {
-                    try await repository.cacheConfirmed(page.changes.map(\.record))
-                    try afterApplyingPage()
-                    totalPulled += page.changes.count
-                }
                 let now = try Instant(ISO8601DateFormatter().string(from: Date()))
-                try await repository.saveSyncCursor(page.nextCursor, acquiredAt: now)
+                try afterApplyingPage()
+                if let atomic = repository as? any CanonicalSyncRepository {
+                    try await atomic.applyChangesPage(records: page.changes.map(\.record), cursor: page.nextCursor, acquiredAt: now)
+                } else {
+                    try await repository.cacheConfirmed(page.changes.map(\.record))
+                    try await repository.saveSyncCursor(page.nextCursor, acquiredAt: now)
+                }
+                totalPulled += page.changes.count
                 currentCursor = page.nextCursor
                 hasMore = page.hasMore
 
@@ -168,13 +182,25 @@ public actor SyncEngine {
         var pageToken: String? = nil
         var accumulatedRecords: [DomainRecord] = []
         var finalResumeCursor: String? = nil
+        var coverage: Set<EntityKind>?
+        var snapshotIdentity: String?
+        var seenTokens: Set<String> = []
 
         repeat {
             let result = try await transport.fetchSnapshot(workspaceId: workspaceId, pageToken: pageToken, limit: 100, bearerToken: token)
             try Task.checkCancellation()
             switch result {
             case let .success(page):
+                guard coverage == nil || coverage == page.coverage,
+                      snapshotIdentity == nil || snapshotIdentity == page.snapshotId,
+                      page.records.allSatisfy({ page.coverage.contains($0.kind) && $0.metadata.workspaceId == workspaceId }),
+                      (page.nextPageToken == nil) == (page.resumeCursor != nil) else {
+                    throw SyncError.invalidPayload("Inconsistent snapshot pages")
+                }
+                coverage = page.coverage; snapshotIdentity = page.snapshotId
+                if let next = page.nextPageToken, !seenTokens.insert(next).inserted { throw SyncError.invalidPayload("Repeated snapshot page") }
                 accumulatedRecords.append(contentsOf: page.records)
+                guard Set(accumulatedRecords.map { $0.metadata.id }).count == accumulatedRecords.count else { throw SyncError.invalidPayload("Duplicate snapshot identity") }
                 pageToken = page.nextPageToken
                 if let resume = page.resumeCursor {
                     finalResumeCursor = resume
@@ -189,7 +215,12 @@ public actor SyncEngine {
         }
 
         let now = try Instant(ISO8601DateFormatter().string(from: Date()))
-        try await repository.resetToSnapshot(records: accumulatedRecords, resumeCursor: resumeCursor, acquiredAt: now)
+        if let atomic = repository as? any CanonicalSyncRepository {
+            try await atomic.resetCoveredSnapshot(records: accumulatedRecords, coverage: coverage ?? [.task], resumeCursor: resumeCursor, acquiredAt: now)
+        } else {
+            guard coverage == [.task] else { throw SyncError.invalidPayload("Repository supports task snapshots only") }
+            try await repository.resetToSnapshot(records: accumulatedRecords, resumeCursor: resumeCursor, acquiredAt: now)
+        }
         return accumulatedRecords.count
     }
 

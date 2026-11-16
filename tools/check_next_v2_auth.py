@@ -35,6 +35,7 @@ def main():
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--mutations", action="store_true", help="Also run NX-012 mutation and transaction scenarios")
     parser.add_argument("--forward-upgrade", action="store_true", help="Seed the pre-NX065 schema and verify additive migration preservation")
+    parser.add_argument("--domain-sync", action="store_true", help="Also run project/session canonical synchronization scenarios")
     parser.add_argument("--native-title-replay", action="store_true", help="Exercise the Swift engine against the local PostgreSQL-backed router (macOS)")
     parser.add_argument("--image", default=IMAGE, help="Pinned local PostgreSQL image; never pulled by this harness")
     parser.add_argument("--hosted-profile", action="store_true", help="Model hosted roles and use the explicit fresh-install Auth variant")
@@ -192,6 +193,8 @@ def main():
         }
         commands["oauth_connection"] = [*commands["postgres"][:-1], "tests/oauth_connection_test.ts"]
         commands["browser_consent"] = [deno, "test", "--frozen", "tests/browser_consent_test.ts"]
+        if args.domain_sync:
+            commands["domain_sync"] = [*commands["postgres"][:-1], "tests/postgres_domain_sync_test.ts"]
         if args.native_title_replay:
             env["NEXT_NATIVE_TITLE_REPLAY"] = "1"
             commands["mcp"].insert(-1, "--allow-run=swift")
