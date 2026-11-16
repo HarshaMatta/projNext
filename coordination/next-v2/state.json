@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 274,
+  "revision": 275,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -276,7 +276,8 @@
     "ea39a76a-1450-41f6-919a-d52fdc578d81",
     "d63e1a61-8f57-419f-93c6-4f7575b770aa",
     "4f34e65b-4c09-4ae1-9bfa-f3f121514f1f",
-    "8be4be7b-76c7-4862-a67f-2a26ae2365d0"
+    "8be4be7b-76c7-4862-a67f-2a26ae2365d0",
+    "948c7a0b-3813-4057-9b71-d4b099120c4a"
   ],
   "tasks": {
     "NX-000": {
@@ -805,14 +806,14 @@
     "NX-063": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx063-resume-1115",
-      "lease_until": "2026-11-16T06:52:37.650337Z",
+      "lease_until": "2026-11-16T07:06:46.760444Z",
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Retain final validation evidence, update draft PR 82 and present gateway deployment package for approval.",
+      "next_action": "User reviews deployment package; after approval and authenticated admin setup, deploy gateway and verify real Apple/account native acceptance.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82"
       ],
-      "updated_at": "2026-11-16T02:52:37.650337Z",
+      "updated_at": "2026-11-16T03:06:46.760444Z",
       "reviewer": null
     },
     "NX-064": {
