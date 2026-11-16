@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 271,
+  "revision": 272,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -273,7 +273,8 @@
     "c93e6fa7-06b7-4a05-afe0-e76d8d8bd635",
     "964b3f0e-0f4f-4699-bfb4-2184734cd65c",
     "374a487c-f5e3-449e-a137-fbecb997b745",
-    "ea39a76a-1450-41f6-919a-d52fdc578d81"
+    "ea39a76a-1450-41f6-919a-d52fdc578d81",
+    "d63e1a61-8f57-419f-93c6-4f7575b770aa"
   ],
   "tasks": {
     "NX-000": {
@@ -802,14 +803,14 @@
     "NX-063": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx063-resume-1115",
-      "lease_until": "2026-11-16T06:12:23.321023Z",
+      "lease_until": "2026-11-16T06:30:29.803192Z",
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Preserve existing branch and evidence; finish native pilot guards, validate Release configuration and prepare hosted deployment for review.",
+      "next_action": "Finish clean-commit native/storage/PostgreSQL validation and prepare exact hosted deployment bundle for user approval.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82"
       ],
-      "updated_at": "2026-11-16T02:12:23.321023Z",
+      "updated_at": "2026-11-16T02:30:29.803192Z",
       "reviewer": null
     },
     "NX-064": {

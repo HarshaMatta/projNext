@@ -1,0 +1,13 @@
+{
+  "id": "d63e1a61-8f57-419f-93c6-4f7575b770aa",
+  "task": "NX-063",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx063-resume-1115",
+  "branch": null,
+  "next_action": "Finish clean-commit native/storage/PostgreSQL validation and prepare exact hosted deployment bundle for user approval.",
+  "note": "Preserved f2ccdd3 and all six verified evidence artifacts. Fixed empty proposal-page contract, account-bound Intent pilot guards and generation fencing; removed legacy workspace startup from ordinary route. First 23 iOS Simulator account/startup tests passed; expanded isolation/UI tests running. Supplied project has Apple enabled and ES256 JWKS; V2 gateway absent. No hosted changes made.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T02:30:29.803192Z",
+  "revision": 272
+}
