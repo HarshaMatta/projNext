@@ -1,0 +1,13 @@
+{
+  "id": "7b404ccf-88b4-4477-bbdd-ee045f334014",
+  "task": "NX-063",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx063-deploy-1115",
+  "branch": "codex/nx063-account-runtime",
+  "next_action": "User approved exact bundle 3be6964: retain and verify durable encrypted backup, rerun preflight, deploy only if unchanged, then hosted denial/isolation checks; keep draft/open.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T04:41:20.448890Z",
+  "revision": 284
+}
