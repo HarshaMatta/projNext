@@ -211,6 +211,7 @@ struct AppRepositoryWorkspaceRoot: View {
                         .foregroundStyle(.red)
                     Text("Workspace unavailable")
                         .font(.headline)
+                        .accessibilityIdentifier("repository-workspace-error")
                     Text(failure)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -227,7 +228,6 @@ struct AppRepositoryWorkspaceRoot: View {
                     }
                 }
                 .padding()
-                .accessibilityIdentifier("repository-workspace-error")
             } else {
                 ProgressView("Opening workspace...")
                     .accessibilityIdentifier("repository-workspace-loading")
