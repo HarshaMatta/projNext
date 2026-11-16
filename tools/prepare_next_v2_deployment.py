@@ -32,7 +32,8 @@ def prepare(project_url, output, root=ROOT):
     if dirty:
         raise ValueError("Deployment review requires a clean source commit")
     paths = sorted((root / "supabase/migrations").glob("*.sql"))
-    paths += sorted((root / "supabase/functions/_shared").glob("*.ts"))
+    paths += sorted(path for path in (root / "supabase/functions/_shared").rglob("*")
+                    if path.is_file() and path.suffix in {".ts", ".json"})
     paths += [root / name for name in (
         "supabase/functions/v2/index.ts", "supabase/functions/deno.json", "supabase/functions/deno.lock",
         "supabase/provider_auth_policy.sql")]

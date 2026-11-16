@@ -28,6 +28,7 @@ class DeploymentTargetTests(unittest.TestCase):
             root = Path(directory) / "source"
             root.mkdir()
             paths = ["supabase/migrations/20261115010000_example.sql", "supabase/functions/_shared/auth.ts",
+                     "supabase/functions/_shared/mutation_contract.json",
                      "supabase/functions/v2/index.ts", "supabase/functions/deno.json",
                      "supabase/functions/deno.lock", "supabase/provider_auth_policy.sql"]
             for name in paths:
@@ -45,6 +46,7 @@ class DeploymentTargetTests(unittest.TestCase):
             for name, digest in manifest["sha256"].items():
                 self.assertEqual(hashlib.sha256((output / name).read_bytes()).hexdigest(), digest)
             self.assertEqual((output / paths[0]).read_bytes(), (root / paths[0]).read_bytes())
+            self.assertEqual((output / paths[2]).read_bytes(), (root / paths[2]).read_bytes())
             self.assertIn("verify_jwt = false", (output / "supabase/config.toml").read_text())
             (root / paths[0]).write_text("uncommitted mutation")
             with self.assertRaisesRegex(ValueError, "clean source commit"):

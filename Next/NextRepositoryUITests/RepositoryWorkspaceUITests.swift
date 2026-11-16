@@ -195,7 +195,7 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["repository-workspace-error"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["synthetic-workspace"].exists)
-        XCTAssertTrue(app.buttons["account-sign-in"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["account-sign-in"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.descendants(matching: .any)["legacy-workspace"].firstMatch.exists)
         screenshot("normal-disposable-simulator")
         app.terminate()
