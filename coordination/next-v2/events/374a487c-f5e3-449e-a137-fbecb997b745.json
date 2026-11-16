@@ -1,0 +1,13 @@
+{
+  "id": "374a487c-f5e3-449e-a137-fbecb997b745",
+  "task": "NX-063",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx063-resume-1115",
+  "branch": "codex/nx063-account-runtime",
+  "next_action": "Preserve existing branch and evidence; finish native pilot guards, validate Release configuration and prepare hosted deployment for review.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T02:12:16.681496Z",
+  "revision": 270
+}
