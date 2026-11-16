@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 276,
+  "revision": 277,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -278,7 +278,8 @@
     "4f34e65b-4c09-4ae1-9bfa-f3f121514f1f",
     "8be4be7b-76c7-4862-a67f-2a26ae2365d0",
     "948c7a0b-3813-4057-9b71-d4b099120c4a",
-    "f571d875-549c-4556-bcee-6dd4a4e62b3e"
+    "f571d875-549c-4556-bcee-6dd4a4e62b3e",
+    "efa5878f-0928-4235-b03f-8e4937f27134"
   ],
   "tasks": {
     "NX-000": {
@@ -805,16 +806,16 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
-      "status": "blocked",
-      "owner": "HarshaMatta:codex-nx063-resume-1115",
-      "lease_until": "2026-11-16T07:06:51.702206Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx063-account-runtime",
-      "next_action": "Review committed deployment package in PR 82, authorize hosted step and configure credentials through a private local channel.",
-      "blocker": "Awaiting user approval of the exact hosted deployment package plus an authenticated Supabase CLI/administrator database connection. No hosted deployment or independent acceptance performed.",
+      "next_action": "Resume /private/tmp/next-nx063-account at 6ba45a2 after deployment package approval and private administrator setup. Keep PR 82 draft until real Apple and ordinary native acceptance plus independent review.",
+      "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82"
       ],
-      "updated_at": "2026-11-16T03:06:51.702206Z",
+      "updated_at": "2026-11-16T03:06:57.772530Z",
       "reviewer": null
     },
     "NX-064": {

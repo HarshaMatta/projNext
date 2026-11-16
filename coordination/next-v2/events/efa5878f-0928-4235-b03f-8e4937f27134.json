@@ -1,0 +1,13 @@
+{
+  "id": "efa5878f-0928-4235-b03f-8e4937f27134",
+  "task": "NX-063",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx063-resume-1115",
+  "branch": null,
+  "next_action": "Resume /private/tmp/next-nx063-account at 6ba45a2 after deployment package approval and private administrator setup. Keep PR 82 draft until real Apple and ordinary native acceptance plus independent review.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T03:06:57.772530Z",
+  "revision": 277
+}
