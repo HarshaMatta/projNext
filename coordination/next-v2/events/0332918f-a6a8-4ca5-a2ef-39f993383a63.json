@@ -1,0 +1,13 @@
+{
+  "id": "0332918f-a6a8-4ca5-a2ef-39f993383a63",
+  "task": "NX-063",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx063-hosted-1115",
+  "branch": "codex/nx063-account-runtime",
+  "next_action": "Replace managed-Auth custom-role grants with supported live-session helper; validate CLI 3.1 and PostgreSQL 17.11, and rehearse a read-only project backup restore.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T03:59:21.829995Z",
+  "revision": 278
+}
