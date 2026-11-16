@@ -113,6 +113,9 @@ struct BatchUpdateTasksIntent: AppIntent, Sendable {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<BatchUpdateResultEntity> {
+        guard !repositoryProvider.isAccountBound else {
+            throw TaskIntentError.validationFailed("Open Next to review changes. Batch writes are unavailable in the Inbox pilot.")
+        }
         guard let repo = try? await repositoryProvider.repository(),
               let initialSnapshot = try? await repo.snapshot()
         else {

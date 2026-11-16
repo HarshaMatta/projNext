@@ -189,12 +189,14 @@ import XCTest
         XCTAssertEqual(app.staticTexts["task-title-synthetic:task:b"].label, "Synthetic Inbox task")
         app.terminate()
     }
-    func testNormalLaunchUsesLegacyWorkspaceOnDisposableSimulator() {
+    func testNormalLaunchRequiresAccountOnDisposableSimulator() {
         let app = XCUIApplication()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["legacy-workspace"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["repository-workspace-error"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["synthetic-workspace"].exists)
+        XCTAssertTrue(app.buttons["account-sign-in"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["legacy-workspace"].firstMatch.exists)
         screenshot("normal-disposable-simulator")
         app.terminate()
     }

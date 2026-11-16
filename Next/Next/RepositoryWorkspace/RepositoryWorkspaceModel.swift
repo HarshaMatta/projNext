@@ -13,6 +13,7 @@ import NextStorage
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var requiresReload = false
+    private(set) var isRetired = false
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
@@ -36,6 +37,14 @@ import NextStorage
     init(repository: any TaskRepository, accountWorkspace: Bool = false, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
         self.accountWorkspace = accountWorkspace
         self.repository = repository; self.importSourceRoot = importSourceRoot
+    }
+
+    func retire() {
+        isRetired = true
+        didCommit = nil
+        snapshot = nil
+        importJournal = nil
+        errorMessage = AccountBindingError.signInRequired.localizedDescription
     }
 
     var tasks: [TaskProjection] { snapshot?.taskProjections ?? [] }
@@ -65,17 +74,21 @@ import NextStorage
         return nil
     }
     func refresh() async {
-        guard !isBusy else { return }
+        guard !isBusy, !isRetired else { return }
         isBusy = true; defer { isBusy = false }
         do {
-            snapshot = try await repository.snapshot()
+            let fresh = try await repository.snapshot()
+            guard !isRetired else { return }
             if let importer = repository as? any LegacyImportRepository {
-                importJournal = try await importer.inspectImport(nil).first
+                let journal = try await importer.inspectImport(nil).first
+                guard !isRetired else { return }
+                importJournal = journal
                 checkImportSource()
             }
+            snapshot = fresh
             errorMessage = nil; requiresReload = false
         }
-        catch { errorMessage = Self.userMessage(error) }
+        catch { if !isRetired { errorMessage = Self.userMessage(error) } }
     }
     private var customSourceRoot: URL?
 
@@ -256,25 +269,34 @@ import NextStorage
         }
     }
     private func stage(_ request: MutationRequest) async throws {
+        guard !isRetired else { throw AccountBindingError.signInRequired }
         let now = ISO8601DateFormatter().string(from: Date())
         try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
     }
     private func freshID(_ prefix: String) throws -> DomainID { try DomainID("local:\(prefix):\(UUID().uuidString)") }
     @discardableResult private func perform(_ operation: () async throws -> Void) async -> Bool {
-        guard !isBusy, !requiresReload else { return false }
+        guard !isBusy, !requiresReload, !isRetired else { return false }
         isBusy = true; defer { isBusy = false }
         do { try await operation() }
         catch {
+            guard !isRetired else { return false }
             let failure = Self.userMessage(error)
             // A failed operation never restores an old workspace snapshot. Preserve drafts in
             // each window, and read any unrelated concurrent repository updates instead.
-            if let fresh = try? await repository.snapshot() { snapshot = fresh }
+            if let fresh = try? await repository.snapshot(), !isRetired { snapshot = fresh }
+            guard !isRetired else { return false }
             errorMessage = failure; return false
         }
+        guard !isRetired else { return false }
         didCommit?()
         // The mutation committed. Never report this as a failed Save or permit a new identity retry.
-        do { snapshot = try await repository.snapshot(); errorMessage = nil }
+        do {
+            let fresh = try await repository.snapshot()
+            guard !isRetired else { return false }
+            snapshot = fresh; errorMessage = nil
+        }
         catch {
+            guard !isRetired else { return false }
             requiresReload = true
             errorMessage = "Saved durably. Reload is required before further edits: \(error)"
         }
@@ -499,7 +521,7 @@ extension RepositoryWorkspaceModel {
     }
     private func localInstant() throws -> Instant { try Instant(ISO8601DateFormatter().string(from: Date())) }
     func prepareAction(_ action: TaskUIAction, opening: TaskUIWriteGuard? = nil, editor: UUID? = nil) async -> TaskActionConfirmation? {
-        guard !isBusy, !requiresReload else { return nil }
+        guard !isBusy, !requiresReload, !isRetired else { return nil }
         isBusy = true; defer { isBusy = false }
         do {
             guard let repo = repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
@@ -510,6 +532,7 @@ extension RepositoryWorkspaceModel {
             // no later model write can be replaced by this suspended preparation.
             let fresh = try await repo.snapshot()
             let verified = try await repo.preview(action)
+            guard !isRetired else { return nil }
             guard verified == preview else { throw RepositoryError.revisionConflict }
             snapshot = fresh
             let token = UUID(); actionPreviews[token] = preview; actionIDs[token] = LocalTaskOperationID(try freshID("action")); actionEditors[token] = editor
@@ -546,8 +569,10 @@ extension RepositoryWorkspaceModel {
             }
             return TaskActionConfirmation(id: token, title: title, taskCount: preview.taskCount, projectCount: preview.projectCount, sessionCount: preview.sessionCount, effects: effects)
         } catch {
+            guard !isRetired else { return nil }
             let failure = Self.userMessage(error)
-            if let fresh = try? await repository.snapshot() { snapshot = fresh }
+            if let fresh = try? await repository.snapshot(), !isRetired { snapshot = fresh }
+            guard !isRetired else { return nil }
             errorMessage = failure; return nil
         }
     }

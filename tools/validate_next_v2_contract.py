@@ -195,6 +195,12 @@ def main():
         Draft202012Validator.check_schema(schema)
     checker = FormatChecker()
 
+    # Empty lists match both page item schemas; a oneOf would reject valid no-work responses.
+    proposal_response = spec['paths']['/v2/proposals']['get']['responses']['200']['content']['application/json']['schema']
+    Draft202012Validator(
+        {**proposal_response, 'components': spec['components']}, format_checker=checker
+    ).validate({'items': [], 'nextPageToken': None})
+
     def validator(name):
         require(name in schemas, 'Unknown example schema: ' + name)
         return Draft202012Validator(

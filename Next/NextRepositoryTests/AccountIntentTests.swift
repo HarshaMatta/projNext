@@ -1,0 +1,238 @@
+import AppIntents
+import XCTest
+import NextCore
+import NextDomain
+import NextStorage
+@testable import Next
+
+@MainActor final class AccountIntentTests: XCTestCase {
+    private var root: URL!
+    private var defaults: UserDefaults!
+    private var suite: String!
+    private var bindings: ActiveBindingStore!
+    private var manager: AccountStorageManager!
+    private var provider: AppGroupRepositoryProvider!
+    private var binding: WorkspaceBinding!
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        suite = "Next.Test.AccountIntents." + UUID().uuidString
+        defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        bindings = ActiveBindingStore(defaults: defaults)
+        binding = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("intent-account-a"))
+        try bindings.saveBinding(binding)
+        manager = AccountStorageManager(rootDirectory: root)
+        provider = AppGroupRepositoryProvider(storageManager: manager, bindingStore: bindings)
+    }
+
+    override func tearDown() async throws {
+        try await manager.closeAll()
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func task(_ id: String, project: DomainID? = nil, recurrence: RecurrenceMembership? = nil,
+                      status: TaskStatus = .open) throws -> DomainRecord {
+        let now = try Instant("2026-11-15T12:00:00Z")
+        return .task(TaskRecord(metadata: RecordMetadata(id: try DomainID(id), workspaceId: binding.workspaceId,
+            revision: 1, createdAt: now, updatedAt: now),
+            content: TaskContent(title: id, sortKey: "a", projectId: project, status: status,
+                                 completedAt: status == .completed ? now : nil, recurrence: recurrence)))
+    }
+
+    func testCaptureReportsPendingAndRejectsUnsupportedInputsBeforeStaging() async throws {
+        let repo = try await provider.repository()
+        for unsupported in ["project", "date", "time"] {
+            let intent = CreateTaskIntent(repositoryProvider: provider)
+            intent.title = "Must not stage"
+            if unsupported == "project" { intent.projectTitle = "Work" }
+            if unsupported == "date" { intent.scheduledDate = "2026-11-15" }
+            if unsupported == "time" { intent.scheduledTimeWindow = "10:00-11:00" }
+            do { _ = try await intent.perform(); XCTFail("Unsupported input staged") }
+            catch let error as TaskIntentError {
+                guard case .validationFailed = error else { return XCTFail("Unexpected error: \(error)") }
+            }
+        }
+        let before = try await repo.snapshot()
+        XCTAssertTrue(before.outbox.isEmpty)
+        let capture = CreateTaskIntent(repositoryProvider: provider)
+        capture.title = "Offline capture"
+        let result = try await capture.perform()
+        let entity = try XCTUnwrap(result.value)
+        XCTAssertEqual(entity.synchronizationStatus, "pending")
+        XCTAssertTrue(entity.displayRepresentation.subtitle != nil)
+        let after = try await repo.snapshot()
+        XCTAssertEqual(after.outbox.count, 1)
+        XCTAssertEqual(after.outbox.first?.request.data?["due"], .null)
+        XCTAssertEqual(after.taskProjections.first?.pendingState, .pending)
+    }
+
+    func testCompletionAndReopenStayPendingUntilCanonicalAcknowledgment() async throws {
+        let repo = try await provider.repository()
+        try await repo.cacheConfirmed([task("open"), task("completed", status: .completed)])
+        for (id, completed) in [("open", true), ("completed", false)] {
+            let intent = SetTaskCompletionIntent(repositoryProvider: provider)
+            intent.task = TaskEntity(id: id, title: id, project: "Inbox", status: "open", isCompleted: !completed)
+            intent.isCompleted = completed
+            let result = try await intent.perform()
+            XCTAssertEqual(result.value?.synchronizationStatus, "pending")
+            XCTAssertEqual(result.value?.isCompleted, completed)
+            let retry = try await intent.perform()
+            XCTAssertEqual(retry.value?.synchronizationStatus, "pending")
+        }
+        let snapshot = try await repo.snapshot()
+        XCTAssertEqual(snapshot.outbox.count, 2, "Repeated requests must not enqueue duplicate writes")
+    }
+
+    func testBatchAndRecurringCompletionCannotBypassPilotBoundary() async throws {
+        let repo = try await provider.repository()
+        try await repo.cacheConfirmed([task("recurring", recurrence: .legacyUnlinked(
+            frequency: .daily, anchor: .scheduled, timeZoneId: "UTC"))])
+        let batch = BatchUpdateTasksIntent(repositoryProvider: provider)
+        batch.updatesJSON = "[{\"action\":\"create\",\"title\":\"Forbidden\"}]"
+        do { _ = try await batch.perform(); XCTFail("Batch write allowed") }
+        catch is TaskIntentError {}
+        let complete = SetTaskCompletionIntent(repositoryProvider: provider)
+        complete.isCompleted = true
+        do { _ = try await complete.perform(); XCTFail("Recurring completion allowed") }
+        catch is TaskIntentError {}
+        let after = try await repo.snapshot()
+        XCTAssertTrue(after.outbox.isEmpty)
+    }
+
+    func testABAInvalidatesOldInvocationAndReopenedProviderUsesCurrentPartition() async throws {
+        let old = try await IntentRepositorySession.open(provider)
+        let aGeneration = bindings.generation
+        let b = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("intent-account-b"))
+        try bindings.saveBinding(b)
+        let bRepo = try await provider.repository()
+        try bindings.saveBinding(binding)
+        XCTAssertNotEqual(aGeneration, bindings.generation)
+        XCTAssertThrowsError(try old.validate())
+        let restarted = AppGroupRepositoryProvider(storageManager: manager, bindingStore: bindings)
+        let current = try await IntentRepositorySession.open(restarted)
+        XCTAssertEqual(current.snapshot.binding, binding)
+        try current.validate()
+        let snapshotB = try await bRepo.snapshot()
+        XCTAssertEqual(snapshotB.binding, b)
+        XCTAssertTrue(snapshotB.outbox.isEmpty)
+        bindings.clearBinding()
+        XCTAssertThrowsError(try current.validate())
+    }
+
+    func testDelayedSnapshotFromPriorAccountCannotOpenOrReturnAResult() async throws {
+        let base = try await provider.repository()
+        let gate = AccountSnapshotGate(base: base)
+        let delayed = BoundTestProvider(base: gate, bindings: bindings)
+        let invocation = Task { try await IntentRepositorySession.open(delayed) }
+        while !(await gate.started) { await Task.yield() }
+        bindings.clearBinding()
+        try bindings.saveBinding(WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("intent-account-b")))
+        await gate.resume()
+        do { _ = try await invocation.value; XCTFail("Old snapshot escaped its generation") }
+        catch is AccountBindingError {}
+        let snapshot = try await base.snapshot()
+        XCTAssertTrue(snapshot.outbox.isEmpty)
+    }
+
+    func testDelayedWriteRemainsInOldPartitionAndCannotReportSuccessInNewAccount() async throws {
+        let base = try await provider.repository()
+        let gate = AccountStageGate(base: base)
+        let delayed = BoundTestProvider(base: gate, bindings: bindings)
+        let capture = CreateTaskIntent(repositoryProvider: delayed)
+        capture.title = "Account A draft"
+        let invocation = Task { try await capture.perform() }
+        while !(await gate.started) { await Task.yield() }
+        bindings.clearBinding()
+        let b = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("intent-account-b"))
+        try bindings.saveBinding(b)
+        await gate.resume()
+        do { _ = try await invocation.value; XCTFail("Retired account reported success") }
+        catch is AccountBindingError {}
+        let old = try await base.snapshot()
+        XCTAssertEqual(old.outbox.count, 1, "Retain uncertain old-account work for reconciliation")
+        let current = try await provider.repository().snapshot()
+        XCTAssertEqual(current.binding, b)
+        XCTAssertTrue(current.entities.isEmpty)
+        XCTAssertTrue(current.outbox.isEmpty)
+    }
+
+    func testDelayedWidgetRefreshCannotReplaceSignedOutProjection() async throws {
+        let base = try await provider.repository()
+        try await base.cacheConfirmed([task("private-account-a-title")])
+        let gate = AccountSnapshotGate(base: base)
+        let store = WidgetSnapshotStore(fileURL: root.appendingPathComponent("projection.json"))
+        let empty = WidgetSnapshot.empty
+        try store.write(empty)
+        let refresh = Task { await AppWidgetSnapshotCoordinator.refreshWidgets(from: gate, store: store, accountStore: bindings) }
+        while !(await gate.started) { await Task.yield() }
+        bindings.clearBinding()
+        await gate.resume()
+        await refresh.value
+        XCTAssertEqual(try store.read(), empty)
+    }
+
+    func testRetiredWindowCannotPublishSuspendedRefreshOrStageAnotherWrite() async throws {
+        let base = try await provider.repository()
+        try await base.cacheConfirmed([task("old-window-task")])
+        let gate = AccountSnapshotGate(base: base)
+        let window = RepositoryWorkspaceModel(repository: gate, accountWorkspace: true)
+        let read = Task { await window.refresh() }
+        while !(await gate.started) { await Task.yield() }
+        window.retire()
+        await gate.resume()
+        await read.value
+        XCTAssertNil(window.snapshot)
+        let saved = await window.add(title: "Old focused command", description: "", projectID: nil)
+        XCTAssertFalse(saved)
+        let after = try await base.snapshot()
+        XCTAssertTrue(after.outbox.isEmpty)
+    }
+}
+
+private struct BoundTestProvider: RepositoryProviding {
+    let base: any TaskRepository
+    let bindings: ActiveBindingStore
+    var accountGeneration: String? { bindings.generation }
+    func activeBinding() throws -> WorkspaceBinding { try bindings.activeBinding() }
+    func repository() async throws -> any TaskRepository { base }
+}
+
+private actor AccountSnapshotGate: TaskRepository, RepositoryTestForwarding {
+    let base: any TaskRepository
+    var underlying: any TaskRepository { base }
+    private(set) var started = false
+    private var continuation: CheckedContinuation<Void, Never>?
+    init(base: any TaskRepository) { self.base = base }
+    func snapshot() async throws -> RepositorySnapshot {
+        let snapshot = try await base.snapshot()
+        await withCheckedContinuation { continuation = $0; started = true }
+        return snapshot
+    }
+    func resume() { continuation?.resume(); continuation = nil }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        try await base.stage(request, entryId: entryId, createdAt: createdAt)
+    }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws {
+        try await base.transition(entryId, to: state, error: error)
+    }
+}
+
+private actor AccountStageGate: TaskRepository, RepositoryTestForwarding {
+    let base: any TaskRepository
+    var underlying: any TaskRepository { base }
+    private(set) var started = false
+    private var continuation: CheckedContinuation<Void, Never>?
+    init(base: any TaskRepository) { self.base = base }
+    func snapshot() async throws -> RepositorySnapshot { try await base.snapshot() }
+    func resume() { continuation?.resume(); continuation = nil }
+    func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
+        await withCheckedContinuation { continuation = $0; started = true }
+        return try await base.stage(request, entryId: entryId, createdAt: createdAt)
+    }
+    func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) async throws {
+        try await base.transition(entryId, to: state, error: error)
+    }
+}

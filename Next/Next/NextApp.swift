@@ -4,19 +4,16 @@ import Combine
 @main
 struct NextApp: App {
     private let route: RepositoryLaunchRoute
-    @StateObject private var launchServices: RouteServices<LegacyAppServices>
+    @StateObject private var launchServices: RouteServices<AccountAppServices>
     #if DEBUG
     @StateObject private var syntheticSession = SyntheticWorkspaceSession()
-    #endif
-    #if os(macOS)
-    @State private var selectedTab: WorkspaceTab = .todo
     #endif
 
     init() {
         let route = RepositoryLaunchRoute.select(arguments: ProcessInfo.processInfo.arguments,
                                                   environment: ProcessInfo.processInfo.environment)
         self.route = route
-        _launchServices = StateObject(wrappedValue: RouteServices(route: route, makeLegacy: LegacyAppServices.init))
+        _launchServices = StateObject(wrappedValue: RouteServices(route: route, makeLegacy: AccountAppServices.init))
     }
 
     var body: some Scene {
@@ -62,68 +59,10 @@ struct NextApp: App {
         }
     }
 
-    // Evaluated only inside normal View/Commands branches; the installed App owns all services.
+    // Appearance settings never construct the legacy vault workspace.
     private var appearanceController: AppearanceController { launchServices.legacy!.appearanceController }
-    private var workspaceStore: WorkspaceStore { launchServices.legacy!.workspaceStore }
     private var walkthroughController: WalkthroughController { launchServices.legacy!.walkthroughController }
-    private var handoffController: HandoffController { launchServices.legacy!.handoffController }
 
-    private var legacyContent: some View {
-        #if os(macOS)
-            ContentView(workspaceStore: workspaceStore, selectedTab: $selectedTab)
-                .frame(minWidth: 840, minHeight: 560)
-                .accessibilityIdentifier("legacy-workspace")
-                .id(appearanceController.themeRefreshID)
-                .locationThemed()
-                .environmentObject(appearanceController)
-                .environmentObject(walkthroughController)
-                .preferredColorScheme(appearanceController.preferredColorScheme)
-                .sheet(isPresented: Binding(get: { appearanceController.isSettingsPresented }, set: { appearanceController.isSettingsPresented = $0 })) {
-                    SettingsSheet()
-                        .locationThemed()
-                        .environmentObject(appearanceController)
-                        .environmentObject(walkthroughController)
-                        .preferredColorScheme(appearanceController.preferredColorScheme)
-                        .frame(minWidth: 520, minHeight: 680)
-                }
-                .environmentObject(handoffController)
-                .userActivity(HandoffController.viewTaskActivityType) { _ in }
-                .userActivity(HandoffController.viewScheduleActivityType) { _ in }
-                .onContinueUserActivity(HandoffController.viewTaskActivityType) { activity in
-                    handoffController.continueActivity(activity)
-                }
-                .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
-                    handoffController.continueActivity(activity)
-                }
-        #else
-            ContentView(workspaceStore: workspaceStore)
-                .accessibilityIdentifier("legacy-workspace")
-                .id(appearanceController.themeRefreshID)
-                .locationThemed()
-                .environmentObject(appearanceController)
-                .environmentObject(walkthroughController)
-                .preferredColorScheme(appearanceController.preferredColorScheme)
-                .sheet(isPresented: Binding(get: { appearanceController.isSettingsPresented }, set: { appearanceController.isSettingsPresented = $0 })) {
-                    SettingsSheet()
-                        .locationThemed()
-                        .environmentObject(appearanceController)
-                        .environmentObject(walkthroughController)
-                        .preferredColorScheme(appearanceController.preferredColorScheme)
-                        .presentationDetents([.medium, .large])
-                        .presentationDragIndicator(.visible)
-                        .presentationBackground(Color.canvas)
-                }
-                .environmentObject(handoffController)
-                .userActivity(HandoffController.viewTaskActivityType) { _ in }
-                .userActivity(HandoffController.viewScheduleActivityType) { _ in }
-                .onContinueUserActivity(HandoffController.viewTaskActivityType) { activity in
-                    handoffController.continueActivity(activity)
-                }
-                .onContinueUserActivity(HandoffController.viewScheduleActivityType) { activity in
-                    handoffController.continueActivity(activity)
-                }
-        #endif
-    }
 }
 
 /// The actual @main App installs one StateObject holder. Non-normal routes never invoke the factory.
@@ -136,23 +75,15 @@ struct NextApp: App {
     }
 }
 
-@MainActor final class LegacyAppServices: ObservableObject {
+@MainActor final class AccountAppServices: ObservableObject {
     let appearanceController: AppearanceController
-    let workspaceStore: WorkspaceStore
     let walkthroughController: WalkthroughController
-    let handoffController: HandoffController
     private var observations: [AnyCancellable] = []
     init() {
-        AppGroupBookmarkMigration.migrateIfNeeded()
-        KeychainCredentialMigration.migrateIfNeeded()
         appearanceController = AppearanceController()
-        workspaceStore = WorkspaceStore()
         walkthroughController = WalkthroughController()
-        handoffController = HandoffController()
         observations = [appearanceController.objectWillChange.eraseToAnyPublisher(),
-                        workspaceStore.objectWillChange.eraseToAnyPublisher(),
-                        walkthroughController.objectWillChange.eraseToAnyPublisher(),
-                        handoffController.objectWillChange.eraseToAnyPublisher()].map { publisher in
+                        walkthroughController.objectWillChange.eraseToAnyPublisher()].map { publisher in
             publisher.sink { [weak self] _ in self?.objectWillChange.send() }
         }
     }

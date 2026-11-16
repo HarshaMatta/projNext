@@ -2451,7 +2451,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProposalPage"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ProposalPage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/OwnerProposalPage"
+                    }
+                  ]
                 }
               }
             }
@@ -2530,6 +2537,18 @@
               "maximum": 500,
               "default": 100
             }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "owner_review"
+              ]
+            },
+            "description": "Owner-only review representation including the exact sealed per-target effects. Connector requests for this view are forbidden."
           }
         ],
         "description": " Workspace and project selection are checked against current server-derived identity and grant on every page."
@@ -9589,6 +9608,167 @@
         ],
         "additionalProperties": false,
         "description": "Committed task receipt with the immutable authorized task change at the same revision. A tombstone carries the task identity, deletion timestamp and project scope."
+      },
+      "OwnerProposalReview": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "updatedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "planId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "payloadSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "targetEntityIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "sourceReferenceIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            },
+            "uniqueItems": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected",
+              "stale",
+              "purged"
+            ]
+          },
+          "reviewReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "deletion",
+                "multi_task",
+                "protected_field",
+                "project_change",
+                "series_change",
+                "proposal_only_grant"
+              ]
+            }
+          },
+          "decisionAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvedByUserId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserSubject"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewedEffects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MutationRequest"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "sourceConnectionId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workspaceId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "deletedAt",
+          "planId",
+          "payloadSha256",
+          "targetEntityIds",
+          "sourceReferenceIds",
+          "status",
+          "reviewReasons",
+          "decisionAt",
+          "approvedByUserId",
+          "reviewedEffects",
+          "sourceConnectionId"
+        ],
+        "additionalProperties": false,
+        "description": "Owner-only proposal review including the sealed ordered effects. The decision binds the displayed proposal revision, plan ID and payload hash."
+      },
+      "OwnerProposalPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnerProposalReview"
+            }
+          },
+          "nextPageToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {

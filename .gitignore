@@ -28,3 +28,4 @@ build/
 *.swo
 .env
 .env.*
+Next/Account.local.xcconfig

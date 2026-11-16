@@ -26,17 +26,10 @@ struct AddTaskIntent: AppIntent, Sendable {
         self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let trimmedTitle = taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedTitle.isEmpty else {
-            throw TaskIntentError.invalidTaskTitle
-        }
-
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            throw TaskIntentError.repositoryUnavailable
-        }
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let trimmedTitle = try TaskInputValidator.validateTitle(taskTitle)
+        let session = try await IntentRepositorySession.open(repositoryProvider)
+        let repo = session.repository, snapshot = session.snapshot
 
         let newTaskId = try DomainID("local:task:\(UUID().uuidString)")
         let mutationId = try DomainID("local:mutation:\(UUID().uuidString)")
@@ -59,9 +52,9 @@ struct AddTaskIntent: AppIntent, Sendable {
             data: taskData
         )
 
-        try await repo.stage(request, entryId: entryId, createdAt: nowInstant)
+        try await session.stage(request, entryId: entryId, createdAt: nowInstant)
         await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
-
-        return .result(value: newTaskId.rawValue)
+        try session.validate()
+        return .result(value: newTaskId.rawValue, dialog: "Saved locally; synchronization pending. Open Next to sync.")
     }
 }

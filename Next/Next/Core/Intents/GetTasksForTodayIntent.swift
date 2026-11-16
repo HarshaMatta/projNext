@@ -34,11 +34,8 @@ struct GetTasksForTodayIntent: AppIntent, Sendable {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<[TaskEntity]> {
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            throw TaskIntentError.repositoryUnavailable
-        }
+        let session = try await IntentRepositorySession.open(repositoryProvider)
+        let snapshot = session.snapshot
 
         let effectiveDate: String
         if let trimmed = targetDate?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
@@ -89,6 +86,7 @@ struct GetTasksForTodayIntent: AppIntent, Sendable {
             return nil
         }
 
+        try session.validate()
         return .result(value: matchingEntities)
     }
 }

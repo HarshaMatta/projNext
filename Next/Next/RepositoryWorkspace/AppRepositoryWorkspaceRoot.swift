@@ -99,6 +99,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             credentials = nil
             let oldEngine = engine
             engine = nil
+            model?.retire()
             model = nil
             syncIssue = nil
             needsSignIn = false
@@ -218,6 +219,7 @@ struct AppRepositoryWorkspaceRoot: View {
                         SignInWithAppleButton(.signIn, onRequest: session.prepare) { result in
                             Task { await session.finish(result) }
                         }
+                        .accessibilityIdentifier("account-sign-in")
                         .frame(width: 200, height: 44)
                     }
                     Button("Retry") {

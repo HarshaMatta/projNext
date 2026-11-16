@@ -1,0 +1,36 @@
+{
+  "tested_sha": "f2ccdd3eb300d100bd7a75846fc03363e04184b4",
+  "toolchain": {
+    "xcode": "27.1 (27A9275)",
+    "swift": "6.4",
+    "deno": "deno 2.9.8 (stable, release, aarch64-apple-darwin)\nv8 15.0.245.2-rusty\ntypescript 6.0.3",
+    "postgres": "16.15 (Debian 16.15-1.pgdg13+2)"
+  },
+  "mode": "local signed-JWT gateway and production Swift package on macOS; disposable PostgreSQL, no hosted auth",
+  "artifacts": {
+    "report.json.gz": {
+      "sha256": "9cfb3ff870864b36185c8097331b3b7775a80ac4464690f67ecc0138f32782d5",
+      "uncompressed_bytes": 3151
+    },
+    "postgres.log.gz": {
+      "sha256": "9a04e58d4c2b33d78e204ff0705f61b549f012ebc010da17f14b5000045ee6d0",
+      "uncompressed_bytes": 1775
+    },
+    "mcp.log.gz": {
+      "sha256": "9612f8eb2e2cb71bef99497fe56b6f6a0f25dff5cfdcc7724d78ed333845e3ed",
+      "uncompressed_bytes": 13767
+    },
+    "mutation_postgres.log.gz": {
+      "sha256": "eea310cceaf071b3ac2412799a24e4136088f6cd21dc7178f1fdb2790f9ce6fb",
+      "uncompressed_bytes": 2662
+    },
+    "sync_postgres.log.gz": {
+      "sha256": "75d6bd6173ff69be18710f5638ac76a74cdb6637ae46cc2e0bfa70a9b4a5976b",
+      "uncompressed_bytes": 1147
+    },
+    "storage.log.gz": {
+      "sha256": "219e8b263da9974cc8a91b6491843abb8f6931f1a3ee4be0da77b5a4c2a1061b",
+      "uncompressed_bytes": 26537
+    }
+  }
+}
