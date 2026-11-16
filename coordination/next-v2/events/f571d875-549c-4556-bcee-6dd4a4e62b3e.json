@@ -1,0 +1,13 @@
+{
+  "id": "f571d875-549c-4556-bcee-6dd4a4e62b3e",
+  "task": "NX-063",
+  "action": "block",
+  "actor": "HarshaMatta:codex-nx063-resume-1115",
+  "branch": null,
+  "next_action": "Review committed deployment package in PR 82, authorize hosted step and configure credentials through a private local channel.",
+  "note": "Awaiting user approval of the exact hosted deployment package plus an authenticated Supabase CLI/administrator database connection. No hosted deployment or independent acceptance performed.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-16T03:06:51.702206Z",
+  "revision": 276
+}
