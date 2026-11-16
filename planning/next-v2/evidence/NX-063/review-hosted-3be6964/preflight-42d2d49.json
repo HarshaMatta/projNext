@@ -1,0 +1,110 @@
+{
+  "checked_at": "2026-11-15T22:55:27.139927-05:00",
+  "project_ref": "qccanuremdtywpaelcwm",
+  "project_access": "verified via signed-in Supabase CLI",
+  "cli_version": "3.1.0",
+  "hosted_postgres_version": "17.11",
+  "comparison_source_sha": "42d2d497cd5da2eaf0845b3de96c1687d62b6689",
+  "query_mode": {
+    "role": "supabase_read_only_user",
+    "transaction_read_only": "on",
+    "user_rows_read": false,
+    "database_password_needed": false
+  },
+  "migrations": {
+    "hosted_history_table_present": false,
+    "next_private_schema_present": false,
+    "expected_migration_count": 8,
+    "all_expected_migrations_missing": true,
+    "would_apply": [
+      "20261104200500_next_v2_foundation.sql",
+      "20261105011000_auth_store_boundary.sql",
+      "20261105070000_preview_and_grant_lock_safety.sql",
+      "20261105080000_import_preview_replacement_boundary.sql",
+      "20261106210000_transactional_task_mutations.sql",
+      "20261107034000_mutation_plan_replay.sql",
+      "20261114010000_materialize_task_snapshots.sql",
+      "20261115010000_account_identity.sql"
+    ]
+  },
+  "auth_schema": {
+    "required_column_types_match": true,
+    "users_and_sessions_rls_enabled": true,
+    "sessions_policies_present": [],
+    "postgres_auth_usage_with_grant": false,
+    "postgres_update_id_with_grant": false,
+    "postgres_can_assume_auth_table_owner": false,
+    "postgres_can_assume_auth_schema_owner": false
+  },
+  "required_custom_roles_present": [],
+  "backup": {
+    "available_backups": 0,
+    "pitr_enabled": false,
+    "walg_enabled": true,
+    "confirmed_restorable_point": false
+  },
+  "would_change": {
+    "new_private_schema": "next_private",
+    "new_tables": [
+      "next_private.accounts",
+      "next_private.workspaces",
+      "next_private.entities",
+      "next_private.projects",
+      "next_private.recurrence_rules",
+      "next_private.tasks",
+      "next_private.work_sessions",
+      "next_private.source_refs",
+      "next_private.connections",
+      "next_private.effect_plans",
+      "next_private.proposals",
+      "next_private.sync_runs",
+      "next_private.import_sessions",
+      "next_private.field_states",
+      "next_private.connection_projects",
+      "next_private.entity_project_scopes",
+      "next_private.plan_targets",
+      "next_private.proposal_sources",
+      "next_private.import_mappings",
+      "next_private.import_evidence",
+      "next_private.change_events",
+      "next_private.mutation_receipts",
+      "next_private.task_history",
+      "next_private.snapshot_leases",
+      "next_private.plan_effect_receipts",
+      "next_private.mutation_receipt_scopes",
+      "next_private.mutation_plan_seals",
+      "next_private.plan_operation_bindings",
+      "next_private.snapshot_task_records",
+      "next_private.account_identities"
+    ],
+    "roles": [
+      "next_gateway",
+      "next_auth_reader",
+      "next_gateway_runtime"
+    ],
+    "auth_policies": [
+      "next_auth_session_reader",
+      "next_auth_session_locker"
+    ],
+    "gateway_function": "v2",
+    "required_secret_names": [
+      "NEXT_AUTH_ISSUER",
+      "NEXT_AUTH_AUDIENCE",
+      "NEXT_GATEWAY_DATABASE_URL",
+      "NEXT_SYNC_CURSOR_SECRET"
+    ]
+  },
+  "blockers": [
+    "Auth helper in 42d2d49 requires delegating auth schema USAGE and sessions UPDATE(id), unavailable to ordinary postgres; policy file also requires managed-table ownership.",
+    "No available backup or PITR recovery point is listed."
+  ],
+  "additional_gaps": [
+    "Hosted PostgreSQL 17.11 differs from retained local component evidence on PostgreSQL 16.15.",
+    "Rollout commands must be verified/adapted for CLI 3.1.0 remote targeting; current help documents --remote=<ref>.",
+    "Runtime restricted-login credential and gateway secrets have not been provisioned."
+  ],
+  "hosted_changes_executed": false,
+  "deployment_approval": "pending",
+  "do_not_deploy_bundle_as_is": true,
+  "reference": "https://supabase.com/kb/troubleshooting/permission-errors-when-granting-custom-roles-access-to-the-auth-schema-9e32e7"
+}

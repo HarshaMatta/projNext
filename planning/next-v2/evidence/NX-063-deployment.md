@@ -1,17 +1,57 @@
 # NX-063 — Hosted gateway deployment review
 
-**Prepared only. No hosted changes executed.** Target: `https://qccanuremdtywpaelcwm.supabase.co`. Source: `42d2d497cd5da2eaf0845b3de96c1687d62b6689`.
+**Revised and tested; no hosted changes executed.** Project `qccanuremdtywpaelcwm`, source commit `3be6964874d81044222097b4169b5a7933f8b396`. The project is the primary environment and carries a production tag in Supabase metadata. User deployment approval remains pending. macOS UI tests are excluded at the user's request.
 
-Review [the exact commands](NX-063/review-42d2d49/deployment-commands.txt), [file and migration hashes](NX-063/review-42d2d49/gateway-manifest.json), and [the complete source bundle](NX-063/review-42d2d49/gateway-review-42d2d49.tar.gz). The copied gateway passes frozen Deno type-checking. Bundle SHA-256: `9e5cda7fbf7714ba94ca1fb826ec82597342316740896176b9e6e12eb66d4cb5`.
+Review the [complete revised bundle](NX-063/review-hosted-3be6964/gateway-hosted-3be6964.tar.gz), [commands](NX-063/review-hosted-3be6964/deployment-commands.txt), [manifest](NX-063/review-hosted-3be6964/gateway-manifest.json), and [artifact hashes](NX-063/review-hosted-3be6964/hashes.json). Bundle archive SHA-256: `0f9cfa944dbe7adca8c89f2d0ff875f0c7c5e86153ec331822e9e25d261a6311`. It contains 36 files, including the manifest. The earlier `42d2d49` bundle is superseded for this hosted target and must not be deployed as-is.
 
-Approval covers applying the reviewed missing migration set, the Auth session reader/locker policies, a restricted `next_gateway_runtime` database login, gateway secrets and the `v2` function. First inspect the actual migration history, Auth schema and existing roles and take a restorable backup; reconcile differences before applying. The current session has the publishable configuration, but no authenticated Supabase CLI or administrator database connection. Keep administrator credentials and generated secrets outside chat and the repository.
+## Hosted Auth boundary
 
-The function verifies issuer/JWKS, audience, live session and authorization itself. Its deployment disables the platform legacy JWT check; anonymous calls must still return gateway `401 invalid_token`. The database pool uses the restricted runtime login, TLS, and transaction-local `next_gateway` role. Required secrets and smoke checks are listed in the bundle.
+The fresh-install bundle explicitly selects `supabase/hosted/migrations/20261105011000_auth_store_boundary.sql` in place of the historical canonical file at the same migration version. The manifest records both source paths and hashes. Historical migrations in the repository remain unchanged. This profile is permitted only while both `next_private` and `supabase_migrations.schema_migrations` are absent, as observed in the read-only preflight. An existing installation requires a separately reviewed forward upgrade; never repair its history to accept this variant.
 
-On a failed authentication/isolation/integrity check, disable the runtime login and revoke its gateway membership, then remove the newly deployed function or restore the previously recorded function/configuration. Preserve the database and outboxes. Database rollback or restoration requires a separate recovery decision.
+The session lookup is a fixed, parameterized `postgres`-owned `SECURITY DEFINER` function in `next_private`, with `search_path=pg_catalog`. Only `next_gateway` receives execution. It checks the exact verified session ID, subject, OAuth client and expiry, and locks the matching provider session until the authorized transaction ends. A deleted session therefore rejects a still-signed JWT, and concurrent revocation retains the existing lock ordering. The gateway cannot assume the helper owner or query Auth directly. This follows [Supabase's supported private-helper pattern](https://supabase.com/kb/troubleshooting/permission-errors-when-granting-custom-roles-access-to-the-auth-schema-9e32e7).
 
-After approved deployment, run real Apple sign-in/refresh and the ordinary Release lifecycle using disposable accounts. Keep NX-063 unaccepted until independent review. macOS UI tests are excluded from the current work at the user's request.
+The bundle creates no `next_auth_reader`, changes no managed Auth grants/policies/ownership, and no longer includes `provider_auth_policy.sql`. The actual backed-up Auth schema remained byte-identical, excluding generated dump restriction keys, after all eight migrations and runtime-role DDL were applied in a network-isolated local restore.
 
-The local prepared bundle is `/private/tmp/nx063-gateway-review-42d2d49/`. It can be regenerated from the recorded clean commit using `python3 tools/prepare_next_v2_deployment.py --project-url https://qccanuremdtywpaelcwm.supabase.co --output-dir /private/tmp/NEW-REVIEW-BUNDLE`.
+## What approval would change
 
-Deployment flags were checked against [Supabase function configuration](https://supabase.com/docs/guides/functions/function-configuration), [API key migration guidance](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys), and [the CLI reference](https://supabase.com/docs/reference/cli/introduction).
+- Apply the eight explicitly listed migrations: create `next_private`, its 30 application tables, associated types/functions/indexes/triggers/RLS, and migration history metadata.
+- Create `next_gateway` (no login) and the restricted `next_gateway_runtime` login with `NOINHERIT`, `NOSUPERUSER`, `NOBYPASSRLS`, no role/database creation privileges, and gateway membership. Its password is provisioned privately after approval.
+- Set `NEXT_AUTH_ISSUER`, `NEXT_AUTH_AUDIENCE`, `NEXT_GATEWAY_DATABASE_URL`, and `NEXT_SYNC_CURSOR_SECRET`, then deploy the `v2` Edge Function. Platform legacy JWT verification is disabled; the gateway enforces issuer/JWKS, audience, live session and tenant authorization itself.
+
+No hosted push or push dry-run, role/grant/policy change, secret update, deployment, password reset, account creation or restore has run. Read-only catalog queries and exports used existing credentials. No paid account action is needed for the verified logical-backup route.
+
+## Validation at the exact bundle source
+
+| Check | Result |
+|---|---|
+| Installed CLI 3.1.0 | Relevant remote/skip-vault/dry-run/deploy/secret flags verified against installed help; exact eight-file dry-run and push passed against a disposable loopback database URL |
+| PostgreSQL 17.11 hosted privilege model | All eight bundled migrations and bundled runtime-role DDL passed as non-superuser `postgres`; type-check and lint passed |
+| Signed-JWT authorization | 32 unit tests and 20 real-PostgreSQL steps passed; own task returned 200, another user's task returned 403, and the same JWT returned 401 after session deletion; neither denied request reached the handler |
+| Broader backend/native components | Schedule 6 tests/8 steps, Apple OAuth adapter 18 steps, MCP 20 steps including production Swift/SQLite interruption replay, mutation JSON 6 tests, PostgreSQL mutations 25 steps, sync 11 steps passed |
+| Historical profile regression | PostgreSQL 16.15 canonical migrations and backend authorization/mutation/sync suite passed |
+| Deployment preparation | Three unit tests passed, including explicit variant provenance, file hashes, CLI flags and dirty-source rejection |
+| Actual hosted schema/roles, restored locally | All eight bundle migrations and runtime-role DDL passed; Auth schema unchanged, helper owned by `postgres`, gateway direct Auth access denied, zero Auth-session policies |
+
+Retained reports: [PostgreSQL 17.11](NX-063/review-hosted-3be6964/postgres17-report.json), [16.15 regression](NX-063/review-hosted-3be6964/postgres16-report.json), [actual-schema installation](NX-063/review-hosted-3be6964/restored-install-report.json), and [CLI](NX-063/review-hosted-3be6964/cli-3.1.0-report.json). Compressed synthetic test logs and help output are beside them. Token/private-key log checks passed. No new native UI or hosted sign-in execution is claimed.
+
+The test image is pinned PostgreSQL 17.11, Debian `17.11-1.pgdg13+2`, digest `sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f`. Hosted PostgreSQL reports 17.11, service build `17.11.0.019`. The engine version matches; the local image does not reproduce Supabase's vendor patches or running Auth/Edge services. The HTTP tests use production authorization code and synthetic signed JWTs with a provider-schema/privilege fixture. A second installation test uses the actual exported provider schema/roles. Real hosted Apple sign-in, refresh and gateway smoke checks await approved deployment.
+
+## Verified recovery evidence
+
+The project lists zero downloadable backups and PITR is disabled. `walg_enabled=true` alone does not establish a recovery point. The available route used the existing database password to export Auth/application state through the session pooler with hostname-verified TLS and the Supabase Root 2021 CA. No CLI JIT role was created. A held `REPEATABLE READ READ ONLY` snapshot supplied the data/hash queries and both `pg_dump` exports; roles were exported without password hashes. The temporary password file was deleted after verification.
+
+The final export finished at `2026-11-16T04:29:24Z`. A disposable PostgreSQL 17.11 database restored the archive with `--single-transaction --exit-on-error`. It had no network and no host mounts, used tmpfs storage, and was removed afterward. All **27 tables, 82 rows and one sequence** matched. Schema definitions and effective ownership/ACLs/RLS, role attributes and membership capabilities matched independently. See the [sanitized recovery report](NX-063/review-hosted-3be6964/recovery-report.json).
+
+Two local portability steps are explicit: membership grantors become the disposable bootstrap administrator because vanilla PostgreSQL cannot reproduce Supabase's implicit grantor authority; the original role SQL is retained unchanged. `public-baseline.sql` preserves the source PUBLIC schema privileges omitted by Supabase's initial-ACL dump baseline. ACL arrays are compared without locale-dependent ordering. The schema comparison excludes ACL command ordering, and the catalog comparison independently verifies the effective ACLs. These are local restore adaptations, with no source-project changes.
+
+The private archive remains at `/private/tmp/nx063-private-recovery-z0gws8xs/nx063-recovery-20261116T042910Z.tar.gz` (0600; containing directory 0700), SHA-256 `a9d2a42b6607f93d9fbd8a21f31d18a7fd424a96260862a07a09970ef424c6d9`. Raw dump, schema and per-table ledgers remain outside Git. The committed report contains totals and hashes only. This is temporary local storage: retain the archive in approved secure storage and refresh the pre-change export if the project changes or temporary files are purged before rollout.
+
+Scope is `auth`, `public`, and `next_private` when present, plus roles without password hashes. Other managed schemas, Storage object bytes, deployed Edge code/configuration/secrets and original login passwords are excluded. It is a verified scoped logical restore, with the vendor-bootstrap adaptations above; it does not establish a full managed-project/PITR restoration or the future NX-074 native replay recovery gate. Supabase documents [logical backup/restore](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore) and [database-backup scope](https://supabase.com/docs/guides/platform/backups).
+
+## Rollout and remaining gates
+
+The bundle uses CLI 3.1.0 `--remote=<ref>`, `--skip-vault`, `--env-file` and `--no-verify-jwt`. It documents local hidden password entry through `SUPABASE_DB_PASSWORD` for the existing `postgres` login, avoiding JIT-role provisioning. Docker `psql` replaces the unavailable local `psql` binary; runtime password entry is interactive. The CLI's platform-reference targeting was checked through read-only queries and installed help; migration push/dry-run was exercised only against the local database URL.
+
+Before rollout, obtain user approval of this exact bundle, rerun the read-only fresh-install/role/Auth preflight, and confirm the retained backup still covers the pre-change state. Provision the runtime credential and four secrets privately during the approved rollout. On failure, disable the runtime login, revoke its gateway membership and remove the newly deployed function; preserve the database/outboxes and make a separately reviewed restoration decision. No automatic reverse migration or hosted restore is authorized.
+
+After deployment, verify anonymous rejection, retained-JWT revocation and two-account isolation on the hosted route, then run the approved native account lifecycle. Those hosted/native observations and independent integration review remain outstanding; NX-063 is unaccepted and PR #82 stays draft. No macOS UI test is required for this handoff.

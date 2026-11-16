@@ -1,0 +1,49 @@
+{
+  "version": "3.1.0",
+  "db-push-help": {
+    "exit": 0,
+    "sha256": "9f6031b672499b0b56483cdd7333d62432ece58fd9c5bb86c23f744d0dbad5af"
+  },
+  "db-query-help": {
+    "exit": 0,
+    "sha256": "9af0f53396d1b0c3db1e64c104ac4409a6f7781d6bbf0fb892ef6ba3fff77bfb"
+  },
+  "functions-deploy-help": {
+    "exit": 0,
+    "sha256": "00b5b95079b7498e6872b7cd291dacd9d02db43eb99951db03e5748e7b873aa1"
+  },
+  "functions-delete-help": {
+    "exit": 0,
+    "sha256": "e28957eb8ab7051dff0ca654336cc767b5273d5e9d1f4c00ccec112e9b0af44d"
+  },
+  "secrets-set-help": {
+    "exit": 0,
+    "sha256": "1cefe2810fc849b41a2e9de82719bfc76384355870b261892daa1d72dcb223e9"
+  },
+  "db-dump-help": {
+    "exit": 0,
+    "sha256": "1a6535d1b100c26bd0333ebedd21d6244dcbe0a1db1f0e356e6a8b19d1b9fc58"
+  },
+  "documented_flags": {
+    "db-push-help": {
+      "--remote": true,
+      "--skip-vault": true,
+      "--dry-run": true
+    },
+    "db-query-help": {
+      "--read-only": true,
+      "--remote": true
+    },
+    "functions-deploy-help": {
+      "--remote": true,
+      "--no-verify-jwt": true
+    },
+    "functions-delete-help": {
+      "--remote": true
+    },
+    "secrets-set-help": {
+      "--remote": true,
+      "--env-file": true
+    }
+  }
+}

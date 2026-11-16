@@ -1,0 +1,28 @@
+{
+  "source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "image": "postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f",
+  "passed": true,
+  "hosted_changes_executed": false,
+  "target": "network-isolated local restore of project Auth/application backup",
+  "raw_backup_sha256": "75bc3c13de9a2d38b646ab889106de523511074252828a502ea7a8024da64b9b",
+  "migrations": [
+    "20261104200500_next_v2_foundation.sql",
+    "20261105011000_auth_store_boundary.sql",
+    "20261105070000_preview_and_grant_lock_safety.sql",
+    "20261105080000_import_preview_replacement_boundary.sql",
+    "20261106210000_transactional_task_mutations.sql",
+    "20261107034000_mutation_plan_replay.sql",
+    "20261114010000_materialize_task_snapshots.sql",
+    "20261115010000_account_identity.sql"
+  ],
+  "auth_schema_dump_unchanged": true,
+  "boundary": {
+    "owner": "postgres",
+    "security_definer": true,
+    "gateway_direct_auth_usage": false,
+    "postgres_can_delegate_auth_usage": false,
+    "auth_session_policies": 0
+  },
+  "runtime_role_ddl_applied": true,
+  "container_removed": true
+}
