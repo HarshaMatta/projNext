@@ -30,12 +30,14 @@ struct SetTaskCompletionIntent: AppIntent, Sendable {
         self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            throw TaskIntentError.repositoryUnavailable
-        }
+    func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> & ProvidesDialog {
+        let session = try await IntentRepositorySession.open(repositoryProvider)
+        return try await perform(in: session)
+    }
+
+    func perform(in session: IntentRepositorySession) async throws -> some IntentResult & ReturnsValue<TaskEntity> & ProvidesDialog {
+        try session.validate()
+        let repo = session.repository, snapshot = session.snapshot
 
         let targetProjection: TaskProjection?
         if let targetID = task?.id {
@@ -48,6 +50,7 @@ struct SetTaskCompletionIntent: AppIntent, Sendable {
         guard let currentTask = targetProjection else {
             throw TaskIntentError.taskNotFound
         }
+        try session.requireInboxTask(currentTask)
 
         let currentCompleted = currentTask.content.status == .completed
         if currentCompleted == isCompleted {
@@ -58,7 +61,9 @@ struct SetTaskCompletionIntent: AppIntent, Sendable {
                 }
             }
             let projectName = currentTask.content.projectId.flatMap { projectTitles[$0] } ?? "General"
-            return .result(value: TaskEntity(from: currentTask, projectTitle: projectName))
+            try session.validate()
+            return .result(value: TaskEntity(from: currentTask, projectTitle: projectName),
+                           dialog: currentTask.pendingState == nil ? "Already in that state." : "Saved locally; synchronization pending. Open Next to sync.")
         }
 
         let nowInstant = try Instant(ISO8601DateFormatter().string(from: Date()))
@@ -97,7 +102,7 @@ struct SetTaskCompletionIntent: AppIntent, Sendable {
                     expectedRevision: currentTask.confirmedRevision ?? 1,
                     data: nil
                 )
-                try await repo.stage(req, entryId: entryId, createdAt: nowInstant)
+                try await session.stage(req, entryId: entryId, createdAt: nowInstant)
             }
         } else {
             let mutationId = try DomainID("local:mutation:\(UUID().uuidString)")
@@ -110,7 +115,7 @@ struct SetTaskCompletionIntent: AppIntent, Sendable {
                 expectedRevision: currentTask.confirmedRevision ?? 1,
                 data: nil
             )
-            try await repo.stage(req, entryId: entryId, createdAt: nowInstant)
+            try await session.stage(req, entryId: entryId, createdAt: nowInstant)
         }
 
         var projectTitles: [DomainID: String] = [:]
@@ -128,17 +133,13 @@ struct SetTaskCompletionIntent: AppIntent, Sendable {
             status: isCompleted ? "completed" : "open",
             isCompleted: isCompleted,
             scheduledDate: task?.scheduledDate,
-            scheduledTimeWindow: task?.scheduledTimeWindow
+            scheduledTimeWindow: task?.scheduledTimeWindow,
+            synchronizationStatus: "pending"
         )
 
-        #if canImport(CoreSpotlight)
-        Task {
-            try? await CSSearchableIndex.default().indexAppEntities([updatedEntity])
-        }
-        #endif
-
+        try session.validate()
         await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
-
-        return .result(value: updatedEntity)
+        try session.validate()
+        return .result(value: updatedEntity, dialog: "Saved locally; synchronization pending. Open Next to sync.")
     }
 }

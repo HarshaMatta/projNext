@@ -48,15 +48,6 @@ struct NextAppShortcuts: AppShortcutsProvider {
             systemImageName: "arrow.triangle.2.circlepath"
         )
         AppShortcut(
-            intent: BatchUpdateTasksIntent(),
-            phrases: [
-                "Batch update tasks in \(.applicationName)",
-                "Sync task batch in \(.applicationName)"
-            ],
-            shortTitle: "Batch Update",
-            systemImageName: "square.stack.3d.up"
-        )
-        AppShortcut(
             intent: BatchScheduleTasksIntent(),
             phrases: [
                 "Plan my week in \(.applicationName)",

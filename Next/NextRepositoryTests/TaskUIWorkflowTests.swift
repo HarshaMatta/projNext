@@ -337,7 +337,8 @@ import NextStorage
 }
 
 
-private actor UIFaultRepository: TaskUIActionRepository {
+private actor UIFaultRepository: TaskUIActionRepository, RepositoryTestForwarding {
+    var underlying: any TaskRepository { base }
     let base: any TaskUIActionRepository
     let mode: String
     let failureRecord: DomainRecord?

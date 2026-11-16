@@ -32,12 +32,9 @@ struct ToggleTaskIntent: SetValueIntent, Sendable {
         self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            throw TaskIntentError.repositoryUnavailable
-        }
+    func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> & ProvidesDialog {
+        let session = try await IntentRepositorySession.open(repositoryProvider)
+        let snapshot = session.snapshot
 
         let targetProjection: TaskProjection?
         if let targetID = task?.id {
@@ -50,17 +47,21 @@ struct ToggleTaskIntent: SetValueIntent, Sendable {
         guard let currentTask = targetProjection else {
             throw TaskIntentError.taskNotFound
         }
+        try session.requireInboxTask(currentTask)
 
         let isCurrentCompleted = currentTask.content.status == .completed
         let shouldComplete = explicitValue ?? !isCurrentCompleted
 
         let setter = SetTaskCompletionIntent(repositoryProvider: repositoryProvider)
-        setter.task = task
+        setter.task = TaskEntity(from: currentTask)
         setter.isCompleted = shouldComplete
-        let result = try await setter.perform()
+        try session.validate()
+        let result = try await setter.perform(in: session)
+        try session.validate()
         guard let updatedEntity = result.value else {
             throw TaskIntentError.taskNotFound
         }
-        return .result(value: updatedEntity)
+        return .result(value: updatedEntity, dialog: updatedEntity.synchronizationStatus == "confirmed"
+                       ? "Already in that state." : "Saved locally; synchronization pending. Open Next to sync.")
     }
 }

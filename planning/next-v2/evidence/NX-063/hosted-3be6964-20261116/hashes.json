@@ -1,0 +1,19 @@
+{
+  "auth-settings-report.json": "de29659ed08fe48e220be85c7580b4b21fcca0ed9406c65ec3a06c9f452e254c",
+  "credential-cleanup-report.json": "4193ffe9a4ce16a405be51a8b4401960b6bb88e538ef779b0bf331267fd8b3ac",
+  "final-retention-verification.json": "9a940de39787f9f034693d0ceae9212ba11d0194bea1efc5a003e2c1c870c76d",
+  "first-attempt-hosted-smoke-report.json": "dedf9a82d706ad141c99a1592d6ffd3bd73fd0280f58086ca31e41721376b8f9",
+  "first-attempt-rollback-report.json": "0e0b18f61eafd7922bd4f230385d8a1bf0146ef9980b0059e6c0b0e1127523e1",
+  "function-deployment.json": "88aa76dfce71e289b692ee3a2b521d1cecfdd6738249e15adc5d58bd67aa328f",
+  "hosted-check-request-correction.txt": "0552b7973decac069f6ef3ddcb0406f795139e0ace3b5c370c0d0596bf1b4408",
+  "hosted-db-push-dry-run.json": "e248315f4264eb2af20707b1e576107146111d2d18239f8f8ec4b6e9967f6efb",
+  "hosted-db-push.json": "64025db0ca731b841db2f6b0fbb452504c10e912e684ff8bd09b373ae17e7020",
+  "hosted-smoke-report.json": "46a74aa8e92cc0292596f94431cb1e4f31f1fca399b80a4205f7c2c4ee2b8d84",
+  "jwks-report.json": "e623c3ed44ab3c668abffb2e1baec5fac560bf1da2d50d4404d419d4234e44cf",
+  "postdeployment-report.json": "ce8bbd82e6bc85355e4be11cb3b8c587c610d3f2cbe36aeb37a832f562885ebe",
+  "preflight-report.json": "f35a40b78dc34c55138b7bd8d7be5eed01905e6e8d17a65debd75dfbc4c624a0",
+  "retention-report.json": "0bfa414b476ebd5462ed57750655e842c68570f14008c31cf0026b8ab0a02a94",
+  "retry-state-report.json": "a14ed1145786274e79e892ef28f52317acb5bce22491625fbc67a66c3b4fd539",
+  "runtime-credential-retention.json": "1c407b037800df1594f652aa2f81c3922b493f9f7d1dda6e55cf8035c8b25792",
+  "runtime-role-report.json": "4e1b51a366fe3918268a1a813eaebb95eb9ed30ec72befe4218be573ab894c4f"
+}

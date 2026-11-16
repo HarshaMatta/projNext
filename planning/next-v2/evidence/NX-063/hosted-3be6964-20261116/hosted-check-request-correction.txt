@@ -1,0 +1,5 @@
+First attempt: GET /functions/v1/v2/tasks/{ownedTask}/sources omitted workspaceId; returned 400 invalid_request.
+Rollback: runtime NOLOGIN, gateway membership revoked, v2 removed; database and secrets preserved; both disposable accounts and app data removed.
+Correction: GET /functions/v1/v2/tasks/{taskId}/sources?workspaceId={verifiedOwnerWorkspace}.
+Same approved bundle redeployed; no product source or migration changes.
+Both own reads returned 200, foreign task reads returned 403, and revoked-session reads returned 401.

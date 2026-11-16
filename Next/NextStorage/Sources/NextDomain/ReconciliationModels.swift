@@ -40,6 +40,7 @@ public struct ProposalRecord: Equatable, Codable, Sendable, Identifiable {
     public let revision: Int64
     public let planId: DomainID
     public let payloadSha256: String
+    public let reviewedEffects: [JSONObject]?
     public let targetEntityIds: [DomainID]
     public let sourceReferenceIds: [DomainID]
     public let sourceConnectionId: DomainID?
@@ -58,6 +59,7 @@ public struct ProposalRecord: Equatable, Codable, Sendable, Identifiable {
         planId: DomainID,
         payloadSha256: String,
         targetEntityIds: [DomainID],
+        reviewedEffects: [JSONObject]? = nil,
         sourceReferenceIds: [DomainID] = [],
         sourceConnectionId: DomainID? = nil,
         sourceTitle: String = "Assistant",
@@ -73,6 +75,7 @@ public struct ProposalRecord: Equatable, Codable, Sendable, Identifiable {
         self.revision = revision
         self.planId = planId
         self.payloadSha256 = payloadSha256
+        self.reviewedEffects = reviewedEffects
         self.targetEntityIds = targetEntityIds
         self.sourceReferenceIds = sourceReferenceIds
         self.sourceConnectionId = sourceConnectionId

@@ -1,0 +1,6 @@
+{
+  "signing_algorithms": [
+    "ES256"
+  ],
+  "public_key_count": 1
+}

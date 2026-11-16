@@ -71,7 +71,7 @@ export interface AuthTransaction {
     verifiedClientId: string | null,
   ): Promise<SessionRecord | null>;
   /** SET LOCAL next.subject from this verified argument before owner-only workspace SELECT; never use a caller account ID. */
-  getWorkspaceOwnedBy(subjectUserId: string): Promise<WorkspaceRecord | null>;
+  getWorkspaceOwnedBy(subjectUserId: string, verifiedIssuer: string): Promise<WorkspaceRecord | null>;
   lockConnection(
     subjectUserId: string,
     clientId: string,
@@ -136,7 +136,8 @@ export interface AuthOptions {
 
 /** JWT verification and live application grants only. Domain review/protection policy remains a separate gateway stage. */
 export function createAuthenticator(options: AuthOptions, store: AuthStore) {
-  const issuer = new URL(options.issuer);
+  const verifiedIssuer = options.issuer;
+  const issuer = new URL(verifiedIssuer);
   if (
     issuer.protocol !== "https:" || issuer.search || issuer.hash ||
     issuer.username || issuer.password ||
@@ -171,7 +172,7 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
       ) deny("invalid_token", 401);
       const time = now();
       const { payload } = await jwtVerify(token, keys, {
-        issuer: options.issuer,
+        issuer: verifiedIssuer,
         audience: [...options.audiences],
         algorithms: ["RS256", "ES256"],
         requiredClaims: [
@@ -305,7 +306,7 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
           (session.expiresAt !== null &&
             (!safeInteger(session.expiresAt) || session.expiresAt <= time))
         ) deny("session_revoked", 401);
-        const workspace = await tx.getWorkspaceOwnedBy(identity.subjectUserId);
+        const workspace = await tx.getWorkspaceOwnedBy(identity.subjectUserId, verifiedIssuer);
         if (
           !workspace || workspace.ownerUserId !== identity.subjectUserId ||
           !DOMAIN_ID.test(workspace.id) ||

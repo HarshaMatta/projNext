@@ -67,11 +67,8 @@ struct GetTaskChangesIntent: AppIntent, Sendable {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<[TaskEntity]> {
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            throw TaskIntentError.repositoryUnavailable
-        }
+        let session = try await IntentRepositorySession.open(repositoryProvider)
+        let snapshot = session.snapshot
 
         var thresholdDate: Date? = sinceDate
         if thresholdDate == nil, let cursor = cursor?.trimmingCharacters(in: .whitespacesAndNewlines), !cursor.isEmpty {
@@ -116,6 +113,7 @@ struct GetTaskChangesIntent: AppIntent, Sendable {
             }
         }
 
+        try session.validate()
         return .result(value: results)
     }
 }

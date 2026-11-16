@@ -163,13 +163,19 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
 
     nonisolated static func refreshWidgets(
         from repository: any TaskRepository,
-        store: WidgetSnapshotStore = WidgetSnapshotStore()
+        store: WidgetSnapshotStore = WidgetSnapshotStore(),
+        accountStore: ActiveBindingStore = .shared
     ) async {
+        let generation = accountStore.generation
         guard let snapshot = try? await repository.snapshot() else { return }
-        let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
-        try? store.write(next)
-        guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
-        WidgetCenter.shared.reloadAllTimelines()
+        await MainActor.run {
+            guard generation == accountStore.generation,
+                  (try? accountStore.activeBinding()) == snapshot.binding else { return }
+            let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
+            try? store.write(next)
+            guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     private func categorySources(state: any WorkspaceStateApplying) -> [SnapshotCategorySource] {

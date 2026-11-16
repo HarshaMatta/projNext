@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "database": {
+    "migration_versions": [
+      "20261104200500",
+      "20261105011000",
+      "20261105070000",
+      "20261105080000",
+      "20261106210000",
+      "20261107034000",
+      "20261114010000",
+      "20261115010000"
+    ],
+    "runtime": {
+      "login": true,
+      "superuser": false,
+      "bypass_rls": false,
+      "inherit": false,
+      "create_role": false,
+      "create_db": false
+    },
+    "gateway_membership": true,
+    "runtime_can_assume_postgres": false,
+    "gateway_direct_auth_usage": false,
+    "helper": {
+      "owner": "postgres",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog"
+      ],
+      "body_sha256": "19d3b7777e4014451853ffa2af59eb0ce6c1f408d721ef8069ef42fe1547fbbe",
+      "matches_reviewed_body": true
+    },
+    "anon_helper_execute": false,
+    "authenticated_helper_execute": false,
+    "service_role_helper_execute": false,
+    "auth_session_policy_count": 0,
+    "test_users_remaining": 0,
+    "test_workspaces_remaining": 0
+  },
+  "function": {
+    "id": "26dfb961-7f36-4db5-a253-c2cb7b0e4c52",
+    "slug": "v2",
+    "name": "v2",
+    "status": "ACTIVE",
+    "version": 1,
+    "created_at": 1794851183053,
+    "updated_at": 1794851183053,
+    "verify_jwt": false,
+    "entrypoint_path": "file:///private/tmp/nx063-gateway-hosted-3be6964/supabase/functions/v2/index.ts",
+    "ezbr_sha256": "3023d998f3ecc094b08b3b1118712e922072e051f2d8313c687a85faaa019cb0"
+  },
+  "bundle_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "pr_stays_draft": true,
+  "nx063_stays_open": true
+}

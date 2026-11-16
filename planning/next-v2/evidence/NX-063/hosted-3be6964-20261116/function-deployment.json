@@ -1,0 +1,14 @@
+{
+  "project_ref": "qccanuremdtywpaelcwm",
+  "functions": [
+    "v2"
+  ],
+  "dashboard_url": "https://supabase.com/dashboard/project/qccanuremdtywpaelcwm/functions",
+  "message": "Deployed Functions.",
+  "target": {
+    "kind": "linked",
+    "project_ref": "qccanuremdtywpaelcwm",
+    "project_name": "HarshaMatta's Project",
+    "environment": "production"
+  }
+}

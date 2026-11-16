@@ -1,21 +1,32 @@
 import Foundation
 import Combine
 import NextDomain
+import NextStorage
 
 /// All visible state comes from the repository after durable writes. One command at a time;
 /// refresh shares that gate, so an older suspended read cannot overwrite a newer command.
 @MainActor final class RepositoryWorkspaceModel: ObservableObject {
+    var didCommit: (() -> Void)?
+    let accountWorkspace: Bool
     let repository: any TaskRepository
     @Published private(set) var snapshot: RepositorySnapshot?
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var requiresReload = false
+    private(set) var isRetired = false
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
-    @Published private(set) var proposals: [ProposalRecord] = []
-    @Published private(set) var deadlineConflicts: [DeadlineConflict] = []
-    @Published private(set) var connectionSummaries: [ConnectionSummary] = []
+    var proposals: [ProposalRecord] { snapshot?.proposals ?? [] }
+    var connectionSummaries: [ConnectionSummary] { accountWorkspace ? [] : snapshot?.connectionSummaries ?? [] }
+    var deadlineConflicts: [DeadlineConflict] {
+        guard let snapshot else { return [] }
+        let tasks = snapshot.visibleEntities.compactMap { entity -> TaskRecord? in
+            guard case let .task(task) = entity.confirmed else { return nil }
+            return task
+        }
+        return ReconciliationEngine.detectDeadlineConflicts(tasks: tasks, proposals: snapshot.proposals)
+    }
     private var editorGuards: [UUID: TaskUIWriteGuard] = [:]
     private var editorOrigins: [UUID: TaskEditorValues] = [:]
     private var projectOrigins: [UUID: ProjectEditorDraft] = [:]
@@ -23,8 +34,17 @@ import NextDomain
     private var actionIDs: [UUID: LocalTaskOperationID] = [:]
     private var actionEditors: [UUID: UUID] = [:]
     private let importSourceRoot: ((LegacyImportJournal) throws -> URL)?
-    init(repository: any TaskRepository, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+    init(repository: any TaskRepository, accountWorkspace: Bool = false, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+        self.accountWorkspace = accountWorkspace
         self.repository = repository; self.importSourceRoot = importSourceRoot
+    }
+
+    func retire() {
+        isRetired = true
+        didCommit = nil
+        snapshot = nil
+        importJournal = nil
+        errorMessage = AccountBindingError.signInRequired.localizedDescription
     }
 
     var tasks: [TaskProjection] { snapshot?.taskProjections ?? [] }
@@ -54,24 +74,21 @@ import NextDomain
         return nil
     }
     func refresh() async {
-        guard !isBusy else { return }
+        guard !isBusy, !isRetired else { return }
         isBusy = true; defer { isBusy = false }
         do {
-            snapshot = try await repository.snapshot()
+            let fresh = try await repository.snapshot()
+            guard !isRetired else { return }
             if let importer = repository as? any LegacyImportRepository {
-                importJournal = try await importer.inspectImport(nil).first
+                let journal = try await importer.inspectImport(nil).first
+                guard !isRetired else { return }
+                importJournal = journal
                 checkImportSource()
             }
-            proposals = (try? await repository.fetchProposals(status: nil)) ?? snapshot?.proposals ?? []
-            let taskRecords = (snapshot?.visibleEntities ?? []).compactMap { entity -> TaskRecord? in
-                if case let .task(tr) = entity.confirmed { return tr }
-                return nil
-            }
-            deadlineConflicts = ReconciliationEngine.detectDeadlineConflicts(tasks: taskRecords, proposals: proposals)
-            connectionSummaries = (try? await repository.fetchConnectionSummaries()) ?? snapshot?.connectionSummaries ?? []
+            snapshot = fresh
             errorMessage = nil; requiresReload = false
         }
-        catch { errorMessage = Self.userMessage(error) }
+        catch { if !isRetired { errorMessage = Self.userMessage(error) } }
     }
     private var customSourceRoot: URL?
 
@@ -164,20 +181,42 @@ import NextDomain
         }
         return await mutate(id, action: task.content.status == .open ? "complete_task" : "reopen_task", data: nil)
     }
-    func acceptProposal(_ id: DomainID) async -> Bool {
+    func resolveConflict(_ item: OutboxItem, reviewedRevision: Int64, reapply: Bool) async {
         await perform {
-            let mutId = try self.freshID("decision")
-            _ = try await self.repository.decideProposal(id: id, decision: .accept, mutationId: mutId)
+            guard let repository = self.repository as? any TaskConflictResolving else {
+                throw RepositoryError.unsupportedOperation("Conflict resolution is unavailable.")
+            }
+            let decision: TaskConflictDecision = reapply
+                ? .reapply(mutationId: try self.freshID("mutation"), entryId: try self.freshID("entry"), createdAt: try self.localInstant())
+                : .discard
+            try await repository.resolveConflict(entryId: item.clientEntryId, reviewedRevision: reviewedRevision, decision: decision)
         }
     }
-    func rejectProposal(_ id: DomainID) async -> Bool {
+
+    func decide(_ reviewed: ProposalRecord, decision: ProposalDecisionType) async -> Bool {
         await perform {
-            let mutId = try self.freshID("decision")
-            _ = try await self.repository.decideProposal(id: id, decision: .reject, mutationId: mutId)
+            let mutationId = try self.freshID("decision")
+            if self.accountWorkspace {
+                guard let store = self.repository as? SQLiteRepository else { throw RepositoryError.unrecognizedDatabase }
+                try await store.queueProposalDecision(reviewed: reviewed, decision: decision, mutationId: mutationId)
+            } else {
+                _ = try await self.repository.decideProposal(id: reviewed.id, decision: decision, mutationId: mutationId)
+            }
+        }
+    }
+
+    func discardRefusedDecision(_ id: DomainID) async {
+        await perform {
+            guard let store = self.repository as? SQLiteRepository else { throw RepositoryError.unrecognizedDatabase }
+            try await store.discardRefusedDecision(id)
         }
     }
     func resolveDeadlineConflict(_ conflict: DeadlineConflict, useProposed: Bool) async -> Bool {
-        await perform {
+        if accountWorkspace {
+            guard let reviewed = proposals.first(where: { $0.id == conflict.proposalId }) else { return false }
+            return await decide(reviewed, decision: useProposed ? .accept : .reject)
+        }
+        return await perform {
             guard let task = self.snapshot?.entity(conflict.taskId),
                   let revision = task.confirmedRevision else {
                 throw RepositoryError.missingReference
@@ -230,24 +269,34 @@ import NextDomain
         }
     }
     private func stage(_ request: MutationRequest) async throws {
+        guard !isRetired else { throw AccountBindingError.signInRequired }
         let now = ISO8601DateFormatter().string(from: Date())
         try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
     }
     private func freshID(_ prefix: String) throws -> DomainID { try DomainID("local:\(prefix):\(UUID().uuidString)") }
     @discardableResult private func perform(_ operation: () async throws -> Void) async -> Bool {
-        guard !isBusy, !requiresReload else { return false }
+        guard !isBusy, !requiresReload, !isRetired else { return false }
         isBusy = true; defer { isBusy = false }
         do { try await operation() }
         catch {
+            guard !isRetired else { return false }
             let failure = Self.userMessage(error)
             // A failed operation never restores an old workspace snapshot. Preserve drafts in
             // each window, and read any unrelated concurrent repository updates instead.
-            if let fresh = try? await repository.snapshot() { snapshot = fresh }
+            if let fresh = try? await repository.snapshot(), !isRetired { snapshot = fresh }
+            guard !isRetired else { return false }
             errorMessage = failure; return false
         }
+        guard !isRetired else { return false }
+        didCommit?()
         // The mutation committed. Never report this as a failed Save or permit a new identity retry.
-        do { snapshot = try await repository.snapshot(); errorMessage = nil }
+        do {
+            let fresh = try await repository.snapshot()
+            guard !isRetired else { return false }
+            snapshot = fresh; errorMessage = nil
+        }
         catch {
+            guard !isRetired else { return false }
             requiresReload = true
             errorMessage = "Saved durably. Reload is required before further edits: \(error)"
         }
@@ -472,7 +521,7 @@ extension RepositoryWorkspaceModel {
     }
     private func localInstant() throws -> Instant { try Instant(ISO8601DateFormatter().string(from: Date())) }
     func prepareAction(_ action: TaskUIAction, opening: TaskUIWriteGuard? = nil, editor: UUID? = nil) async -> TaskActionConfirmation? {
-        guard !isBusy, !requiresReload else { return nil }
+        guard !isBusy, !requiresReload, !isRetired else { return nil }
         isBusy = true; defer { isBusy = false }
         do {
             guard let repo = repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
@@ -483,13 +532,14 @@ extension RepositoryWorkspaceModel {
             // no later model write can be replaced by this suspended preparation.
             let fresh = try await repo.snapshot()
             let verified = try await repo.preview(action)
+            guard !isRetired else { return nil }
             guard verified == preview else { throw RepositoryError.revisionConflict }
             snapshot = fresh
             let token = UUID(); actionPreviews[token] = preview; actionIDs[token] = LocalTaskOperationID(try freshID("action")); actionEditors[token] = editor
             errorMessage = nil
             let title: String
             switch action { case .moveSubtree: title = "Move task subtree"; case .reorderSiblings: title = "Reorder sibling subtrees"
-            case .deleteTask: title = "Delete tasks locally"; case .deleteProject: title = "Delete project locally" }
+            case .deleteTask: title = accountWorkspace ? "Delete Inbox task" : "Delete tasks locally"; case .deleteProject: title = "Delete project locally" }
             let effects = preview.effects.map { effect -> String in
                 let entity = snapshot?.entity(effect.entityId)
                 let name: String
@@ -498,7 +548,7 @@ extension RepositoryWorkspaceModel {
                     if case let .task(task) = snapshot?.entity(session.taskId)?.visibleContent { owner = task.title } else { owner = "Task" }
                     name = owner + " · " + Self.sessionText(session.timing); case nil: name = effect.entityId.rawValue }
                 let detail: String
-                if effect.pendingLocalDeletion { detail = "hide locally; content retained" }
+                if effect.pendingLocalDeletion { detail = accountWorkspace ? "delete after server confirmation" : "hide locally; content retained" }
                 else if let fields = effect.patch?.fields {
                     detail = fields.keys.sorted().map { key -> String in
                         switch key {
@@ -519,8 +569,10 @@ extension RepositoryWorkspaceModel {
             }
             return TaskActionConfirmation(id: token, title: title, taskCount: preview.taskCount, projectCount: preview.projectCount, sessionCount: preview.sessionCount, effects: effects)
         } catch {
+            guard !isRetired else { return nil }
             let failure = Self.userMessage(error)
-            if let fresh = try? await repository.snapshot() { snapshot = fresh }
+            if let fresh = try? await repository.snapshot(), !isRetired { snapshot = fresh }
+            guard !isRetired else { return nil }
             errorMessage = failure; return nil
         }
     }
@@ -528,7 +580,19 @@ extension RepositoryWorkspaceModel {
         guard let preview = actionPreviews[token], let operationID = actionIDs[token] else { return false }
         let success = await perform {
             guard let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
-            _ = try await repo.commit(preview, operationId: operationID)
+            if self.accountWorkspace {
+                guard case let .deleteTask(taskId, _) = preview.action,
+                      preview.effects.count == 1, preview.sessionCount == 0,
+                      let guardValue = preview.guards.first(where: { $0.entityId == taskId }),
+                      try await repo.preview(preview.action) == preview else {
+                    throw RepositoryError.unsupportedOperation("This pilot supports reviewed deletion of one Inbox task.")
+                }
+                let request = try MutationRequest(mutationId: operationID.value, workspaceId: preview.binding.workspaceId,
+                    entityId: taskId, action: "delete_task", expectedRevision: guardValue.confirmedRevision)
+                try await repo.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant(), guarding: guardValue)
+            } else {
+                _ = try await repo.commit(preview, operationId: operationID)
+            }
         }
         if success { if let editor = actionEditors[token] { discardEditor(editor) }; discardAction(token) }; return success
     }
@@ -625,7 +689,7 @@ extension RepositoryWorkspaceModel {
         switch state {
         case .pending: "Saved locally; synchronization pending. Open the editor to view your preserved draft."
         case .inFlight: "Sending changes. Editing is paused; your draft remains viewable in the editor."
-        case .conflict: "Changes conflict with newer data. Open the editor to view your preserved draft."
+        case .conflict: "Open Outbox to compare your draft with the server and resolve the conflict."
         case .permissionRequired: "Editing needs permission. Your preserved draft remains viewable in the editor."
         }
     }

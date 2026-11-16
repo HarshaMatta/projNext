@@ -75,13 +75,23 @@ final class RepositoryLaunchTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: sibling.appendingPathComponent("marker"), encoding: .utf8), "safe")
     }
 
-    func testNewInstallWorksWithoutSelectingFolder() async throws {
+    func testSignedInInstallWorksWithoutSelectingFolder() async throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("nx026-newinstall-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         let storageManager = AccountStorageManager(rootDirectory: tempDir)
-        let provider = AppGroupRepositoryProvider(storageManager: storageManager)
+        let suite = "Next.Test.NewInstall." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let bindingStore = ActiveBindingStore(defaults: defaults)
+        let provider = AppGroupRepositoryProvider(storageManager: storageManager, bindingStore: bindingStore)
+        do {
+            _ = try await provider.repository()
+            XCTFail("A fresh install must require sign-in")
+        } catch is AccountBindingError {}
+        let binding = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("new-account"))
+        try bindingStore.saveBinding(binding)
 
         // Opening repository automatically sets up SQLite storage without selecting a folder bookmark
         let repo = try await provider.repository()
@@ -90,7 +100,7 @@ final class RepositoryLaunchTests: XCTestCase {
 
         let snapshot = try await repo.snapshot()
         XCTAssertNotNil(snapshot)
-        XCTAssertEqual(snapshot.binding.workspaceId.rawValue, "workspace-demo")
+        XCTAssertEqual(snapshot.binding, binding)
 
         // User can create a task directly without folder selection
         let success = await model.add(title: "Fresh Install Task", description: "Created in SQLite directly", projectID: nil)

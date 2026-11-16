@@ -1,0 +1,76 @@
+{
+  "project_ref": "qccanuremdtywpaelcwm",
+  "started_at": "2026-11-16T04:29:10.275338+00:00",
+  "image": "postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f",
+  "scope": [
+    "auth",
+    "public",
+    "next_private"
+  ],
+  "excluded": [
+    "other managed schemas",
+    "Storage object bytes",
+    "Edge functions/config/secrets",
+    "role password hashes"
+  ],
+  "hosted_changes_executed": false,
+  "passed": true,
+  "tls": "verify-full with Supabase Root 2021 CA",
+  "ca_sha256": "700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7",
+  "restore_network": "none",
+  "restore_host_mounts": [],
+  "restore_storage": "tmpfs",
+  "source_server_version": "17.11",
+  "source_transaction_read_only": true,
+  "artifacts": {
+    "database.dump": {
+      "bytes": 116034,
+      "sha256": "75bc3c13de9a2d38b646ab889106de523511074252828a502ea7a8024da64b9b"
+    },
+    "roles.sql": {
+      "bytes": 5900,
+      "sha256": "1e71662811a4204b46be89f05f6c9604a7d350d34e642a44f2d5405c6f0481ed"
+    },
+    "public-baseline.sql": {
+      "bytes": 81,
+      "sha256": "5ba5b54a7c7def6d392a70bc8b8082df8c99972b96e8ada97b39cdefa1748e21"
+    },
+    "source-schema.sql": {
+      "bytes": 78517,
+      "sha256": "1bb7dc6467a43d7920ad40973d7e9c5af70fc55d65991c40196de64beb72e20e"
+    },
+    "source-ledger.jsonl": {
+      "bytes": 3468,
+      "sha256": "c26c04cbfcdd855b4ceda2d8f5cc439d818e8c4359e697b30e897d1685d5fec5"
+    },
+    "source-metadata.jsonl": {
+      "bytes": 31475,
+      "sha256": "428fc0ac562c8903e8ac57fdcde82128831bf3549fabfe78f33d2b5e2b0e10f4"
+    }
+  },
+  "local_role_grantor_adaptation": "membership grantor becomes restore_admin; original roles.sql retained",
+  "local_public_acl_adaptation": "public-baseline.sql reproduces source PUBLIC privileges omitted by provider pg_init_privs baseline",
+  "tables_verified": 27,
+  "rows_verified": 82,
+  "sequences_verified": 1,
+  "row_and_sequence_hashes_match": true,
+  "schema_definitions_match": true,
+  "owners_grants_rls_role_attributes_memberships_match": true,
+  "source_metadata_sha256": "5f5f8da6d89cee358b74192c607dea569e8ad213e4a72113f544b3f7d34025d8",
+  "restored_metadata_sha256": "5f5f8da6d89cee358b74192c607dea569e8ad213e4a72113f544b3f7d34025d8",
+  "source_schema_sha256": "dd24e7058308896f8103d5f43b73269ea0de2e01e9f470941fd5f846e0d1141f",
+  "restored_schema_sha256": "dd24e7058308896f8103d5f43b73269ea0de2e01e9f470941fd5f846e0d1141f",
+  "source_ledger_sha256": "c26c04cbfcdd855b4ceda2d8f5cc439d818e8c4359e697b30e897d1685d5fec5",
+  "restored_ledger_sha256": "c26c04cbfcdd855b4ceda2d8f5cc439d818e8c4359e697b30e897d1685d5fec5",
+  "restore_container_removed": true,
+  "finished_at": "2026-11-16T04:29:24.271430+00:00",
+  "tool_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "tool_sha256": "719be45c55d87547459b2b7ff260887fdceb39fb0d8ead4e7601f9a78343feca",
+  "recovery_archive": {
+    "bytes": 29102,
+    "sha256": "a9d2a42b6607f93d9fbd8a21f31d18a7fd424a96260862a07a09970ef424c6d9",
+    "mode": "0600",
+    "location_class": "private temporary directory outside repository"
+  },
+  "temporary_password_file_removed": true
+}

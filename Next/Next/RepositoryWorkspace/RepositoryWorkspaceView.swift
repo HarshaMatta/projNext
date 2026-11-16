@@ -3,13 +3,15 @@ import NextDomain
 
 struct RepositoryWorkspaceView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
+    let isSynthetic: Bool
     let runID: String
     @State private var tab = 0
     @State private var approvedImportHash: String?
 
-    init(model: RepositoryWorkspaceModel, runID: String = "production") {
+    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false) {
         self.model = model
         self.runID = runID
+        self.isSynthetic = isSynthetic
     }
 
     var body: some View {
@@ -78,7 +80,7 @@ struct RepositoryWorkspaceView: View {
     private var importSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.importJournal == nil {
-                Text("Select an existing legacy vault or bundled fixtures to preview import:").font(.caption)
+
                 #if os(macOS)
                 Button("Choose Legacy Vault Folder...") {
                     let panel = NSOpenPanel()
@@ -92,10 +94,15 @@ struct RepositoryWorkspaceView: View {
                 }
                 .accessibilityIdentifier("import-choose-folder")
                 #endif
-                Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
-                    .accessibilityIdentifier("import-preview-baseline")
-                Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
-                    .accessibilityIdentifier("import-preview-resume")
+                if isSynthetic {
+                    Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
+                        .accessibilityIdentifier("import-preview-baseline")
+                    Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
+                        .accessibilityIdentifier("import-preview-resume")
+                }
+                #if os(iOS)
+                if !isSynthetic { Text("Folder import is available on Mac.") }
+                #endif
                 Spacer()
             }
             if let journal = model.importJournal {
@@ -173,12 +180,15 @@ struct RepositoryWorkspaceView: View {
                     }
                 }
             }
-            Section("Local outbox · no dispatcher") {
+            Section("Local outbox") {
                 Text("States: pending, in_flight, conflict, permission_required")
                     .accessibilityIdentifier("outbox-states")
                 ForEach(model.snapshot?.outbox ?? [], id: \.clientEntryId) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
+                        if item.state == .conflict, case let .task(record) = model.snapshot?.entity(item.request.entityId)?.confirmed {
+                            conflictReview(item, record: record)
+                        }
                         Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
                         Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
                         Text(String(decoding: item.requestBytes, as: UTF8.self))
@@ -189,14 +199,39 @@ struct RepositoryWorkspaceView: View {
                 }
             }
             #if DEBUG
-            Section("Synthetic cache ingestion") {
-                Text("Stage an edit on Synthetic plan, then ingest a higher synthetic confirmed revision. This preserves the draft and produces a real repository conflict. No server receipt is simulated.")
-                Button("Ingest synthetic higher revision") { Task { await model.ingestSyntheticConflict() } }
-                    .accessibilityIdentifier("ingest-synthetic-conflict")
-                    .disabled(model.isBusy || model.snapshot?.pendingState(for: SyntheticWorkspaceSeed.conflictTaskID) != .pending)
+            if isSynthetic {
+                Section("Synthetic cache ingestion") {
+                    Text("Stage an edit on Synthetic plan, then ingest a higher synthetic confirmed revision. This preserves the draft and produces a real repository conflict. No server receipt is simulated.")
+                    Button("Ingest synthetic higher revision") { Task { await model.ingestSyntheticConflict() } }
+                        .accessibilityIdentifier("ingest-synthetic-conflict")
+                        .disabled(model.isBusy || model.snapshot?.pendingState(for: SyntheticWorkspaceSeed.conflictTaskID) != .pending)
+                }
             }
             #endif
         }.listStyle(.plain)
+    }
+
+    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: TaskRecord) -> some View {
+        let revision = record.metadata.revision
+        let deleted = record.metadata.deletedAt != nil
+        Text(deleted ? "Deleted on server at revision \(revision)" : "Server revision \(revision)")
+        if let fields = item.request.data {
+            let canonical = (try? JSONEncoder().encode(record)).flatMap { try? JSONDecoder().decode(JSONObject.self, from: $0) } ?? [:]
+            ForEach(fields.keys.sorted(), id: \.self) { field in
+                Text("\(field) · Your draft: \(errorText(fields[field] ?? .null))")
+                if !deleted { Text("Current server value: \(errorText(canonical[field] ?? .null))") }
+            }
+        } else {
+            Text("Your draft: \(item.request.action.rawValue)")
+            if !deleted { Text("Current server status: \(record.content.status.rawValue)") }
+        }
+        Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
+        if !deleted, revision > item.request.expectedRevision,
+           [.updateTask, .completeTask, .reopenTask].contains(item.request.action) {
+            Button("Reapply against revision \(revision)") {
+                Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: true) }
+            }
+        }
     }
 
     private func errorText(_ value: JSONValue) -> String {

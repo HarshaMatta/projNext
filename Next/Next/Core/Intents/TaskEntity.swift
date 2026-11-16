@@ -18,11 +18,12 @@ struct TaskEntity: AppEntity, IndexedEntity, Sendable {
     var priority: String?
     var tags: [String]
     var deadline: String?
+    var synchronizationStatus: String
 
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(title)",
-            subtitle: "\(project) • \(status)"
+            subtitle: "\(project) • \(status) • \(synchronizationStatus)"
         )
     }
 
@@ -49,7 +50,8 @@ struct TaskEntity: AppEntity, IndexedEntity, Sendable {
         scheduledTimeWindow: String? = nil,
         priority: String? = nil,
         tags: [String] = [],
-        deadline: String? = nil
+        deadline: String? = nil,
+        synchronizationStatus: String = "confirmed"
     ) {
         self.id = id
         self.title = title
@@ -61,6 +63,7 @@ struct TaskEntity: AppEntity, IndexedEntity, Sendable {
         self.priority = priority
         self.tags = tags
         self.deadline = deadline
+        self.synchronizationStatus = synchronizationStatus
     }
 
     init(from task: TaskItem) {
@@ -102,7 +105,8 @@ struct TaskEntity: AppEntity, IndexedEntity, Sendable {
             scheduledTimeWindow: nil,
             priority: projection.content.priority?.rawValue,
             tags: [],
-            deadline: nil
+            deadline: nil,
+            synchronizationStatus: projection.pendingState?.rawValue ?? "confirmed"
         )
     }
 }
@@ -139,11 +143,8 @@ struct TaskEntityQuery: EntityQuery, EnumerableEntityQuery, EntityStringQuery {
     }
 
     func allEntities() async throws -> [TaskEntity] {
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            return []
-        }
+        guard let session = try? await IntentRepositorySession.open(repositoryProvider) else { return [] }
+        let snapshot = session.snapshot
 
         var projectTitles: [DomainID: String] = [:]
         for entity in snapshot.visibleEntities where !entity.isDeleted && entity.kind == .project {
@@ -152,6 +153,7 @@ struct TaskEntityQuery: EntityQuery, EnumerableEntityQuery, EntityStringQuery {
             }
         }
 
+        try session.validate()
         return snapshot.taskProjections.map { projection in
             let project = projection.content.projectId.flatMap { projectTitles[$0] } ?? "General"
             return TaskEntity(from: projection, projectTitle: project)

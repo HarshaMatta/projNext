@@ -14,6 +14,9 @@ public actor SyncEngine {
     public let transport: any SyncTransport
     public let tokenProvider: @Sendable () async throws -> String
     public let workspaceId: DomainID
+    private let syncOwnerReviews: Bool
+    private var invalidated = false
+    private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
 
     public init(
@@ -21,21 +24,24 @@ public actor SyncEngine {
         transport: any SyncTransport,
         tokenProvider: @escaping @Sendable () async throws -> String,
         workspaceId: DomainID,
+        syncOwnerReviews: Bool = false,
         onSyncDidApplyChanges: (@Sendable () async -> Void)? = nil
     ) {
         self.repository = repository
         self.transport = transport
         self.tokenProvider = tokenProvider
         self.workspaceId = workspaceId
+        self.syncOwnerReviews = syncOwnerReviews
         self.onSyncDidApplyChanges = onSyncDidApplyChanges
     }
 
     /// Pushes pending outbox items sequentially.
-    /// Halts if a 409 conflict, 403 permission required, or network error occurs.
+    /// A rejected entry stays available for resolution while independent entries proceed.
     public func drainOutbox() async throws -> (pushedCount: Int, blockedReason: SyncCycleStatus?) {
         let snapshot = try await repository.snapshot()
         let pendingItems = snapshot.outbox.filter { $0.state == .pending }
         var pushed = 0
+        var firstBlocked: SyncCycleStatus?
 
         guard !pendingItems.isEmpty else { return (0, nil) }
         let token = try await tokenProvider()
@@ -44,16 +50,25 @@ public actor SyncEngine {
             // Transition to inFlight before transmission
             try await repository.transition(item.clientEntryId, to: .inFlight, error: nil)
 
-            let result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
+            let result: Result<MutationReceipt, SyncError>
+            do {
+                try Task.checkCancellation()
+                result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
+                try Task.checkCancellation()
+            } catch {
+                try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                throw error
+            }
             switch result {
             case let .success(receipt):
                 do {
                     let record = try receipt.confirmedRecord.map { try DomainRecord(json: $0) }
-                    if item.request.action == .updateTask {
+                    if item.request.action.entityKind == .task {
                         guard case .task = record,
+                              (record?.metadata.deletedAt != nil) == (item.request.action == .deleteTask),
                               receipt.beforeRevision == item.request.expectedRevision,
-                              receipt.afterRevision == receipt.beforeRevision + 1 else {
-                            throw SyncError.invalidPayload("Task edit requires its committed record and revision")
+                              receipt.beforeRevision < Int64.max, receipt.afterRevision == receipt.beforeRevision + 1 else {
+                            throw SyncError.invalidPayload("Task write requires its committed record and revision")
                         }
                     }
                     try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: record)
@@ -70,7 +85,7 @@ public actor SyncEngine {
                         "message": .string(message)
                     ])
                     try await repository.transition(item.clientEntryId, to: .conflict, error: errorJson)
-                    return (pushed, .conflictEncountered(entryId: item.clientEntryId, code: code, message: message))
+                    firstBlocked = firstBlocked ?? .conflictEncountered(entryId: item.clientEntryId, code: code, message: message)
 
                 case let .permissionRequired(code, message):
                     let errorJson: JSONValue = .object([
@@ -78,7 +93,7 @@ public actor SyncEngine {
                         "message": .string(message)
                     ])
                     try await repository.transition(item.clientEntryId, to: .permissionRequired, error: errorJson)
-                    return (pushed, .permissionRequired(entryId: item.clientEntryId, code: code, message: message))
+                    firstBlocked = firstBlocked ?? .permissionRequired(entryId: item.clientEntryId, code: code, message: message)
 
                 case let .networkUnavailable(reason):
                     // Recover back to pending for retry
@@ -91,7 +106,7 @@ public actor SyncEngine {
                 }
             }
         }
-        return (pushed, nil)
+        return (pushed, firstBlocked)
     }
 
     /// Pulls incremental changes starting from the stored cursor.
@@ -114,6 +129,7 @@ public actor SyncEngine {
 
         while hasMore {
             let result = try await transport.fetchChanges(workspaceId: workspaceId, cursor: currentCursor, limit: 100, bearerToken: token)
+            try Task.checkCancellation()
             switch result {
             case let .success(page):
                 guard !page.nextCursor.isEmpty,
@@ -155,6 +171,7 @@ public actor SyncEngine {
 
         repeat {
             let result = try await transport.fetchSnapshot(workspaceId: workspaceId, pageToken: pageToken, limit: 100, bearerToken: token)
+            try Task.checkCancellation()
             switch result {
             case let .success(page):
                 accumulatedRecords.append(contentsOf: page.records)
@@ -178,20 +195,60 @@ public actor SyncEngine {
 
     /// Executes a complete synchronization pass: drain outbox, then pull changes (or snapshot).
     public func syncCycle() async throws -> SyncCycleStatus {
+        guard !invalidated else { throw CancellationError() }
+        if let activeCycle { return try await activeCycle.value }
+        let cycle = Task { try await performCycle() }
+        activeCycle = cycle
+        defer { activeCycle = nil }
+        return try await cycle.value
+    }
+
+    /// Fence this engine before making another account visible, including A → B → A.
+    public func invalidate() async {
+        invalidated = true
+        activeCycle?.cancel()
+        _ = await activeCycle?.result
+    }
+
+    private func performCycle() async throws -> SyncCycleStatus {
         let attemptTime = try Instant(ISO8601DateFormatter().string(from: Date()))
         try await repository.recordSyncAttempt(at: attemptTime, success: false)
 
         let (pushed, blocked) = try await drainOutbox()
-        if let blocked {
-            return blocked
-        }
+        if let blocked, case .offline = blocked { return blocked }
 
         do {
+            let ownerRepository = syncOwnerReviews ? repository as? SQLiteRepository : nil
+            let ownerTransport = transport as? URLSessionSyncTransport
+            var replies: [(PendingProposalDecision, ProposalDecisionReply)] = []
+            if let ownerRepository, let ownerTransport {
+                for queued in try await ownerRepository.queuedDecisions() {
+                    try Task.checkCancellation()
+                    do {
+                        let reply = try await ownerTransport.proposalDecisions(queued, bearerToken: try await tokenProvider())
+                        replies.append((queued, reply))
+                    } catch SyncError.conflict {
+                        try await ownerRepository.refuseDecision(queued, reason: "The server rejected the reviewed revision.")
+                    } catch SyncError.permissionRequired {
+                        try await ownerRepository.refuseDecision(queued, reason: "Permission to apply this decision has changed.")
+                    }
+                }
+            }
             let (pulled, snapshotRecovered) = try await pullChanges()
+            if let ownerRepository, let ownerTransport {
+                for (queued, reply) in replies {
+                    try Task.checkCancellation()
+                    try await ownerRepository.confirmDecision(queued, reply: reply)
+                }
+                let reviews = try await ownerTransport.ownerReviews(workspaceId: workspaceId, bearerToken: try await tokenProvider())
+                try Task.checkCancellation()
+                try await ownerRepository.cacheOwnerReviews(reviews)
+            }
             try await repository.recordSyncAttempt(at: attemptTime, success: true)
-            if pushed > 0 || pulled > 0 || snapshotRecovered {
+            if blocked != nil || pushed > 0 || pulled > 0 || snapshotRecovered {
                 await onSyncDidApplyChanges?()
             }
+            if let blocked { return blocked }
             if snapshotRecovered {
                 return .cursorExpiredRecovered(pushedCount: pushed, snapshotCount: pulled)
             }

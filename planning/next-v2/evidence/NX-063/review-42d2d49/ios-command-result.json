@@ -1,0 +1,27 @@
+{
+  "source_sha": "42d2d497cd5da2eaf0845b3de96c1687d62b6689",
+  "command": [
+    "xcodebuild",
+    "-project",
+    "Next/Next.xcodeproj",
+    "-scheme",
+    "NextRepository",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "platform=iOS Simulator,id=D0398762-6A9C-47CD-8C59-D1780D1A4BD2",
+    "-parallel-testing-enabled",
+    "NO",
+    "-collect-test-diagnostics",
+    "never",
+    "-only-testing:NextRepositoryTests",
+    "-only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testNormalLaunchRequiresAccountOnDisposableSimulator",
+    "-only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch",
+    "-resultBundlePath",
+    "/private/tmp/nx063-ios27-42d2d49/tests.xcresult",
+    "test-without-building"
+  ],
+  "exit_code": 0,
+  "log": "/private/tmp/nx063-ios27-42d2d49/test.log",
+  "xcresult_complete": true
+}

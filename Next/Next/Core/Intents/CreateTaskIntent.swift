@@ -36,16 +36,19 @@ struct CreateTaskIntent: AppIntent, Sendable {
         self.repositoryProvider = StaticRepositoryProvider(repository: repository)
     }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> {
+    func perform() async throws -> some IntentResult & ReturnsValue<TaskEntity> & ProvidesDialog {
         let trimmedTitle = try TaskInputValidator.validateTitle(title)
         let validatedDate = try TaskInputValidator.validateDate(scheduledDate)
         let validatedTime = try TaskInputValidator.validateTimeWindow(scheduledTimeWindow)
         let validatedProjectName = try TaskInputValidator.validateProjectName(projectTitle)
 
-        guard let repo = try? await repositoryProvider.repository(),
-              let snapshot = try? await repo.snapshot()
-        else {
-            throw TaskIntentError.repositoryUnavailable
+        let session = try await IntentRepositorySession.open(repositoryProvider)
+        let repo = session.repository, snapshot = session.snapshot
+        if session.isAccountBound {
+            guard ["General", "Inbox"].contains(where: { $0.caseInsensitiveCompare(validatedProjectName) == .orderedSame }),
+                  validatedDate == nil, validatedTime == nil else {
+                throw TaskIntentError.validationFailed("Open Next to set projects, deadlines or work sessions. Shortcuts capture adds one Inbox task.")
+            }
         }
 
         var resolvedProjectId: DomainID?
@@ -77,7 +80,7 @@ struct CreateTaskIntent: AppIntent, Sendable {
         let entryId = try DomainID("local:outbox:\(UUID().uuidString)")
         let nowInstant = try Instant(ISO8601DateFormatter().string(from: Date()))
 
-        var taskData: JSONObject = [
+        let taskData: JSONObject = [
             "title": .string(trimmedTitle),
             "descriptionMarkdown": .string(""),
             "projectId": resolvedProjectId.map { .string($0.rawValue) } ?? .null,
@@ -93,7 +96,7 @@ struct CreateTaskIntent: AppIntent, Sendable {
             data: taskData
         )
 
-        try await repo.stage(request, entryId: entryId, createdAt: nowInstant)
+        try await session.stage(request, entryId: entryId, createdAt: nowInstant)
 
         let effectiveStatusString = (validatedDate != nil && !validatedDate!.isEmpty) ? "scheduled" : "active"
         let entity = TaskEntity(
@@ -103,17 +106,13 @@ struct CreateTaskIntent: AppIntent, Sendable {
             status: effectiveStatusString,
             isCompleted: false,
             scheduledDate: validatedDate,
-            scheduledTimeWindow: validatedTime
+            scheduledTimeWindow: validatedTime,
+            synchronizationStatus: "pending"
         )
 
-        #if canImport(CoreSpotlight)
-        Task {
-            try? await CSSearchableIndex.default().indexAppEntities([entity])
-        }
-        #endif
-
+        try session.validate()
         await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
-
-        return .result(value: entity)
+        try session.validate()
+        return .result(value: entity, dialog: "Saved locally; synchronization pending. Open Next to sync.")
     }
 }

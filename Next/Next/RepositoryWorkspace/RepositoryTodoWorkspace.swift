@@ -36,6 +36,9 @@ struct RepositoryTodoWorkspace: View {
                 Button("Local actions", action: showLocalActions).font(.caption).accessibilityIdentifier("show-local-actions")
             }
         }
+        #if os(macOS)
+        .focusedSceneValue(\.repositoryCommands, commandActions)
+        #endif
         .background(Color.canvas)
         .toolbar {
             Button { editor = model.beginTaskEditor() } label: { Label("Capture task", systemImage: "plus") }
@@ -61,6 +64,13 @@ struct RepositoryTodoWorkspace: View {
         .onAppear { syncGroups(); listFocused = true }
         .onChange(of: model.taskGroups.map(\.id)) { _, _ in syncGroups() }
     }
+    #if os(macOS)
+    private var commandActions: RepositoryCommandActions {
+        let edit: (() -> Void)? = selected == nil ? nil : { editSelection() }
+        let toggle: (() -> Void)? = selected == nil ? nil : { completeSelection() }
+        return RepositoryCommandActions(capture: { editor = model.beginTaskEditor() }, edit: edit, toggle: toggle)
+    }
+    #endif
     private func syncGroups() {
         let current = Set(model.taskGroups.map(\.id)); expandedGroups.formUnion(current.subtracting(knownGroups)); knownGroups = current
     }

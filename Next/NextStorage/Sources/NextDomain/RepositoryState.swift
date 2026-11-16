@@ -15,6 +15,8 @@ package struct RepositoryState: Sendable {
     package var imports: [String: LegacyImportJournal] = [:]
     package var uiActions: [String: TaskUIActionJournal] = [:]
     package var syncState: SyncCursorState = SyncCursorState()
+    package var refusedProposalDecisions: [DomainID: String] = [:]
+    package var pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:]
     package var proposals: [String: ProposalRecord] = [:]
     package var connections: [String: ConnectionSummary] = [:]
     package var connectionPreferences: [String: Bool] = [:]
@@ -25,7 +27,7 @@ package struct RepositoryState: Sendable {
                            outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item),
                            actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId },
                            proposals: proposals.values.sorted { $0.createdAt < $1.createdAt },
-                           connectionSummaries: fetchConnectionSummaries())
+                           refusedProposalDecisions: refusedProposalDecisions, pendingProposalDecisions: pendingProposalDecisions, connectionSummaries: fetchConnectionSummaries())
     }
 
     package mutating func cache(_ records: [DomainRecord]) throws {
@@ -144,6 +146,38 @@ package struct RepositoryState: Sendable {
             clientCreatedAt: createdAt, state: .pending, attempts: 0, lastError: nil)
         outbox[entryId.rawValue] = StoredOutbox(item: item, affectedIds: affected, order: nextOrder); nextOrder += 1
         return item
+    }
+
+    package mutating func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
+        guard let row = outbox[entryId.rawValue], row.item.state == .conflict else {
+            throw RepositoryError.invalidTransition
+        }
+        let request = row.item.request
+        let key = request.entityId.rawValue
+        guard row.affectedIds == [key], var entity = entities[key], case let .task(current) = entity.confirmed,
+              current.metadata.revision == reviewedRevision, request.action.entityKind == .task else {
+            throw RepositoryError.revisionConflict
+        }
+        outbox.removeValue(forKey: entryId.rawValue)
+        entity.draft = nil
+        entity.localVersion += 1
+        entities[key] = entity
+        switch decision {
+        case .discard:
+            try validateReferences()
+            invalidateUIActions()
+        case let .reapply(mutationId, newEntryId, createdAt):
+            guard !entity.isDeleted else { throw RepositoryError.entityDeleted }
+            guard [.updateTask, .completeTask, .reopenTask].contains(request.action),
+                  reviewedRevision > request.expectedRevision,
+                  mutationId != request.mutationId, newEntryId != entryId,
+                  !outbox.values.contains(where: { $0.item.request.mutationId == mutationId }) else {
+                throw RepositoryError.invalidTransition
+            }
+            let replacement = try MutationRequest(mutationId: mutationId, workspaceId: binding.workspaceId,
+                entityId: request.entityId, action: request.action.rawValue, expectedRevision: reviewedRevision, data: request.data)
+            _ = try stage(replacement, entryId: newEntryId, createdAt: createdAt)
+        }
     }
 
     package mutating func transition(_ id: DomainID, to next: OutboxState, error: JSONValue?) throws {
@@ -667,7 +701,7 @@ package struct RepositoryState: Sendable {
 }
 
 /// Uses the same domain reducer as SQLite; it is an actual repository, not a replacement parser/model.
-public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
+public actor InMemoryRepository: TaskConflictResolving, TaskRepository, LegacyImportRepository {
     package var state: RepositoryState
     public init(binding: WorkspaceBinding) { state = RepositoryState(binding: binding) }
     public func snapshot() -> RepositorySnapshot { state.snapshot }
@@ -676,6 +710,11 @@ public actor InMemoryRepository: TaskRepository, LegacyImportRepository {
     }
     @discardableResult public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
         var candidate = state; let item = try candidate.stage(request, entryId: entryId, createdAt: createdAt); state = candidate; return item
+    }
+    public func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
+        var candidate = state
+        try candidate.resolveConflict(entryId: entryId, reviewedRevision: reviewedRevision, decision: decision)
+        state = candidate
     }
     public func transition(_ entryId: DomainID, to next: OutboxState, error: JSONValue?) throws {
         var candidate = state; try candidate.transition(entryId, to: next, error: error); state = candidate

@@ -82,7 +82,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
   await admin.unsafe(`
     DO $$
     BEGIN
-      IF NOT EXISTS (
+      IF EXISTS (SELECT FROM pg_roles WHERE rolname='next_auth_reader') AND NOT EXISTS (
         SELECT 1 FROM pg_policies
         WHERE schemaname = 'auth' AND tablename = 'sessions' AND policyname = 'next_auth_session_reader'
       ) THEN
@@ -91,7 +91,7 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
           USING (true);
       END IF;
 
-      IF NOT EXISTS (
+      IF EXISTS (SELECT FROM pg_roles WHERE rolname='next_auth_reader') AND NOT EXISTS (
         SELECT 1 FROM pg_policies
         WHERE schemaname = 'auth' AND tablename = 'sessions' AND policyname = 'next_auth_session_locker'
       ) THEN

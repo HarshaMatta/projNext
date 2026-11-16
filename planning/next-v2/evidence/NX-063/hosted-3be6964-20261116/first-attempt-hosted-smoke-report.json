@@ -1,0 +1,95 @@
+{
+  "project_ref": "qccanuremdtywpaelcwm",
+  "bundle_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "started_at": "2026-11-16T04:54:45.307770+00:00",
+  "passed": false,
+  "hosted_changes_executed": true,
+  "checks": {
+    "create_test_user_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "provider_signin_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "create_test_user_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "provider_signin_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "anonymous_without_apikey": {
+      "status": 401,
+      "expected": 401,
+      "passed": true,
+      "error_code": "unauthenticated"
+    },
+    "anonymous_with_publishable_key": {
+      "status": 401,
+      "expected": 401,
+      "passed": true,
+      "error_code": "unauthenticated"
+    },
+    "authenticated_me_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "authenticated_me_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "create_owned_task_a": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "create_owned_task_b": {
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    "own_task_read_a": {
+      "status": 400,
+      "expected": 200,
+      "passed": false,
+      "error_code": "invalid_request"
+    }
+  },
+  "test_users_created": 2,
+  "test_users_deleted": 2,
+  "messages_sent": 0,
+  "tokens_or_service_key_logged": false,
+  "issued_access_token_lifetimes_seconds": [
+    3600,
+    3600
+  ],
+  "gateway_secret_names": [
+    "NEXT_AUTH_ISSUER",
+    "NEXT_AUTH_AUDIENCE",
+    "NEXT_GATEWAY_DATABASE_URL",
+    "NEXT_SYNC_CURSOR_SECRET"
+  ],
+  "secrets_published": true,
+  "function_deployed": true,
+  "distinct_account_bound_workspaces": true,
+  "failed_stage": "two-account resource and workspace isolation",
+  "error": "own_task_read_a returned 400, expected 200",
+  "rollback": {
+    "runtime_disabled": true,
+    "function_removed": true,
+    "database_preserved": true,
+    "secrets_preserved": true
+  },
+  "test_application_data_removed": true,
+  "test_user_cleanup_complete": true,
+  "finished_at": "2026-11-16T04:55:27.008789+00:00"
+}

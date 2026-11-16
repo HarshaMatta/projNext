@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import uuid
@@ -34,6 +35,10 @@ def main():
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--mutations", action="store_true", help="Also run NX-012 mutation and transaction scenarios")
     parser.add_argument("--native-title-replay", action="store_true", help="Exercise the Swift engine against the local PostgreSQL-backed router (macOS)")
+    parser.add_argument("--image", default=IMAGE, help="Pinned local PostgreSQL image; never pulled by this harness")
+    parser.add_argument("--hosted-profile", action="store_true", help="Model hosted roles and use the explicit fresh-install Auth variant")
+    parser.add_argument("--bundle-dir", type=Path, help="Verify and apply the exact prepared bundle with the hosted profile")
+    parser.add_argument("--supabase-cli", help="Also dry-run/apply bundled migrations with this CLI against the disposable local URL")
     args = parser.parse_args()
     output = args.output_dir.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -41,24 +46,41 @@ def main():
     initial_status = run(["git", "-c", "core.fsmonitor=false", "status", "--porcelain"])
     container = "next-v2-auth-" + uuid.uuid4().hex[:12]
     report = {"source_sha": source_sha, "source_dirty": bool(initial_status),
-              "image": IMAGE, "bind": "127.0.0.1 ephemeral", "host_mounts": [],
+              "image": args.image, "hosted_profile": args.hosted_profile, "bind": "127.0.0.1 ephemeral", "host_mounts": [],
               "data_storage": "container-only tmpfs", "provider_baseline": "supabase/auth v2.197.0 metadata fixture",
               "live_auth_tested": False, "passed": False}
     started = False
+    administrator = "bootstrap_admin" if args.hosted_profile else "postgres"
 
     def sql(script):
         return run(["docker", "exec", "-i", container, "psql", "-X", "-v", "ON_ERROR_STOP=1",
-                    "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres", "-At"], data=script)
+                    "-h", "127.0.0.1", "-U", administrator, "-d", "postgres", "-At"], data=script)
 
     try:
         if initial_status and not args.allow_dirty:
             raise RuntimeError("Final authentication evidence requires a clean source commit")
+        if args.bundle_dir:
+            if not args.hosted_profile:
+                raise RuntimeError("An exact hosted bundle requires --hosted-profile")
+            bundle = args.bundle_dir.resolve()
+            manifest = json.loads((bundle / "manifest.json").read_text())
+            if manifest['source_sha'] != source_sha or manifest.get('profile') != 'hosted-fresh-install':
+                raise RuntimeError("Bundle source/profile differs from the tested checkout")
+            for name, digest in manifest['sha256'].items():
+                if hashlib.sha256((bundle / name).read_bytes()).hexdigest() != digest:
+                    raise RuntimeError("Bundle hash mismatch: " + name)
+                if name.startswith('supabase/functions/') and (bundle / name).read_bytes() != (ROOT / name).read_bytes():
+                    raise RuntimeError("Runtime source differs from copied bundle: " + name)
+            report['bundle_source_sha'] = manifest['source_sha']
+        else:
+            bundle = None
         run(["docker", "run", "--detach", "--rm", "--pull=never", "--publish", "127.0.0.1::5432",
              "--tmpfs", "/var/lib/postgresql/data:rw,noexec,nosuid", "--name", container,
-             "-e", "POSTGRES_HOST_AUTH_METHOD=trust", IMAGE], timeout=30)
+             "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-e", "POSTGRES_USER=" + administrator,
+             "-e", "POSTGRES_DB=postgres", args.image], timeout=30)
         started = True
         for _ in range(150):
-            ready = subprocess.run(["docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"], capture_output=True)
+            ready = subprocess.run(["docker", "exec", container, "pg_isready", "-h", "127.0.0.1", "-U", administrator], capture_output=True)
             if ready.returncode == 0:
                 break
             time.sleep(0.1)
@@ -66,30 +88,55 @@ def main():
             raise RuntimeError("Disposable PostgreSQL did not become ready")
         fixture = ROOT / "supabase/functions/tests/fixtures/provider_auth_v2.197.0.sql"
         sql(fixture.read_bytes())
-        report["provider_fixture_sha256"] = hashlib.sha256(fixture.read_bytes()).hexdigest()
-        provider_policy = ROOT / "supabase/provider_auth_policy.sql"
-        if provider_policy.exists():
-            report["provider_policy_sha256"] = hashlib.sha256(provider_policy.read_bytes()).hexdigest()
-        report["migrations"] = []
-        for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
-            data = migration.read_bytes()
-            report["migrations"].append({"name": migration.name, "sha256": hashlib.sha256(data).hexdigest()})
-            (output / (migration.stem + ".log")).write_bytes(sql(data))
-        sql(b"CREATE ROLE next_auth_test_login LOGIN NOSUPERUSER NOBYPASSRLS; GRANT next_gateway TO next_auth_test_login;")
+        if args.hosted_profile:
+            sql((ROOT / "supabase/tests/hosted-provider-privileges.sql").read_bytes())
         port = run(["docker", "port", container, "5432/tcp"]).decode().strip()
         if not port.startswith("127.0.0.1:") or not port.split(":")[-1].isdigit():
             raise RuntimeError("Expected loopback-only ephemeral database binding")
+        report["provider_fixture_sha256"] = hashlib.sha256(fixture.read_bytes()).hexdigest()
+        provider_policy = ROOT / "supabase/provider_auth_policy.sql"
+        if provider_policy.exists() and not args.hosted_profile:
+            report["provider_policy_sha256"] = hashlib.sha256(provider_policy.read_bytes()).hexdigest()
+        report["migrations"] = []
+        for migration in sorted(((bundle or ROOT) / "supabase/migrations").glob("*.sql")):
+            variant = ROOT / "supabase/hosted/migrations" / migration.name
+            selected = variant if args.hosted_profile and not bundle and variant.exists() else migration
+            data = selected.read_bytes()
+            report["migrations"].append({"name": migration.name, "sha256": hashlib.sha256(data).hexdigest()})
+            if not args.supabase_cli:
+                (output / (migration.stem + ".log")).write_bytes(sql((b"SET ROLE postgres;\n" if args.hosted_profile else b"") + data))
+        if args.supabase_cli:
+            if not bundle:
+                raise RuntimeError("CLI rollout verification requires an exact hosted bundle")
+            version = run([args.supabase_cli, '--version'], cwd=output).decode().strip()
+            if version != '3.1.0':
+                raise RuntimeError('Expected installed CLI 3.1.0, got ' + version)
+            report['supabase_cli_version'] = version
+            cli_root = output / 'cli-workdir'
+            shutil.copytree(bundle / 'supabase/migrations', cli_root / 'supabase/migrations')
+            shutil.copyfile(bundle / 'supabase/config.toml', cli_root / 'supabase/config.toml')
+            # An explicit loopback database URL avoids Management API/JIT roles.
+            command = [args.supabase_cli, 'db', 'push', '--remote=postgresql://postgres@' + port + '/postgres?sslmode=disable',
+                       '--skip-vault', '--workdir', str(cli_root), '--yes']
+            dry_run = run([*command, '--dry-run'], cwd=output, log_path=output / 'cli-db-push-dry-run.log')
+            if any(m['name'].encode() not in dry_run for m in report['migrations']):
+                raise RuntimeError('CLI dry-run did not list the exact expected migration set')
+            run(command, cwd=output, log_path=output / 'cli-db-push.log')
+            report['cli_rollout_target'] = 'disposable loopback URL only; no hosted db push/dry-run'
+        sql(b"CREATE ROLE next_auth_test_login LOGIN NOSUPERUSER NOINHERIT NOBYPASSRLS; GRANT next_gateway TO next_auth_test_login;")
+        if bundle:
+            sql(b"SET ROLE postgres;\n" + (bundle / 'gateway-role.sql').read_bytes())
         env = os.environ.copy()
         env["NEXT_SYNC_CURSOR_SECRET"] = os.urandom(32).hex()
         env.pop("NEXT_SYNC_CURSOR_PREVIOUS_SECRET", None)
-        env["NEXT_AUTH_DATABASE_URL"] = "postgres://postgres@" + port + "/postgres"
+        env["NEXT_AUTH_DATABASE_URL"] = "postgres://" + administrator + "@" + port + "/postgres"
         deno = str(Path(args.deno).resolve()) if "/" in args.deno else args.deno
         functions = ROOT / "supabase/functions"
         report["deno_version"] = run([deno, "--version"], env=env).decode().strip()
         commands = {
             "check": [
                 deno, "check", "--frozen",
-                "_shared/auth.ts", "_shared/postgres_auth.ts",
+                "v2/index.ts", "_shared/auth.ts", "_shared/postgres_auth.ts",
                 "_shared/apple_auth.ts", "_shared/consent.ts", "_shared/endpoints.ts",
                 "_shared/mcp.ts", "_shared/mcp_tools.ts", "_shared/schedule_policy.ts",
                 "tests/auth_test.ts", "tests/postgres_auth_test.ts", "tests/apple_oauth_test.ts",

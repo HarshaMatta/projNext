@@ -3,7 +3,7 @@ import GRDB
 import NextDomain
 
 /// A caller-selected, single-account/workspace cache. No default app/vault path or network client.
-public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIActionRepository {
+public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
     private let database: DatabaseQueue
     private let binding: WorkspaceBinding
 
@@ -171,6 +171,15 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 """)
             try afterV6Schema?(db)
         }
+        migrator.registerMigration("next_storage_v7") { db in
+            try db.execute(sql: """
+                CREATE TABLE next_proposal_decision (
+                    proposal_id TEXT PRIMARY KEY REFERENCES next_proposal(proposal_id),
+                    mutation_id TEXT UNIQUE NOT NULL, decision TEXT NOT NULL,
+                    request_bytes BLOB NOT NULL, refusal TEXT
+                )
+                """)
+        }
         try migrator.migrate(database)
         try database.write { db in
             if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_binding") == 0 {
@@ -214,6 +223,15 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
             let item = try state.stage(request, entryId: entryId, createdAt: createdAt)
             try Self.save(state, db: db) // Entity, identity registry and exact outbox payload commit together.
             return item
+        }
+    }
+
+    public func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
+        let binding = binding
+        try database.write { db in
+            var candidate = try Self.load(db, binding: binding)
+            try candidate.resolveConflict(entryId: entryId, reviewedRevision: reviewedRevision, decision: decision)
+            try Self.save(candidate, db: db)
         }
     }
 
@@ -326,6 +344,87 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
         let binding = binding
         return try database.read { db in
             try Self.load(db, binding: binding).fetchProposals(status: status)
+        }
+    }
+
+    public func queueProposalDecision(reviewed: ProposalRecord, decision: ProposalDecisionType, mutationId: DomainID) throws {
+        let binding = binding
+        try database.write { db in
+            let state = try Self.load(db, binding: binding)
+            guard reviewed.workspaceId == binding.workspaceId, reviewed.status == .pending,
+                  reviewed.reviewedEffects?.isEmpty == false,
+                  state.proposals[reviewed.id.rawValue] == reviewed else { throw RepositoryError.revisionConflict }
+            let request = ProposalDecisionRequest(mutationId: mutationId, expectedRevision: reviewed.revision,
+                planId: reviewed.planId, payloadSha256: reviewed.payloadSha256, decision: decision)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            try db.execute(sql: """
+                INSERT INTO next_proposal_decision(proposal_id, mutation_id, decision, request_bytes)
+                VALUES (?, ?, ?, ?)
+                """, arguments: [reviewed.id.rawValue, mutationId.rawValue, decision.rawValue, try encoder.encode(request)])
+        }
+    }
+
+    func queuedDecisions() throws -> [PendingProposalDecision] {
+        try database.read { db in
+            try Row.fetchAll(db, sql: "SELECT proposal_id, request_bytes FROM next_proposal_decision WHERE refusal IS NULL ORDER BY rowid")
+                .map { PendingProposalDecision(proposalId: try DomainID($0["proposal_id"] as String), requestBytes: $0["request_bytes"]) }
+        }
+    }
+
+    func refuseDecision(_ pending: PendingProposalDecision, reason: String) throws {
+        try database.write { db in
+            try db.execute(sql: "UPDATE next_proposal_decision SET refusal=? WHERE proposal_id=? AND request_bytes=?",
+                           arguments: [reason, pending.proposalId.rawValue, pending.requestBytes])
+        }
+    }
+
+    public func discardRefusedDecision(_ id: DomainID) throws {
+        try database.write { db in
+            try db.execute(sql: "DELETE FROM next_proposal_decision WHERE proposal_id=? AND refusal IS NOT NULL", arguments: [id.rawValue])
+            guard db.changesCount == 1 else { throw RepositoryError.invalidTransition }
+        }
+    }
+
+    func confirmDecision(_ pending: PendingProposalDecision, reply: ProposalDecisionReply) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let command = try JSONDecoder().decode(ProposalDecisionRequest.self, from: pending.requestBytes)
+            let result = reply.record, receipt = reply.receipt
+            guard let reviewed = state.proposals[pending.proposalId.rawValue], let effects = reviewed.reviewedEffects,
+                  result.id == reviewed.id, result.workspaceId == binding.workspaceId, result.planId == command.planId,
+                  result.payloadSha256 == command.payloadSha256, result.targetEntityIds == reviewed.targetEntityIds,
+                  result.status == (command.decision == .accept ? .accepted : .rejected),
+                  receipt.entityId == result.id, receipt.workspaceId == binding.workspaceId, receipt.action == "decide_proposal",
+                  receipt.mutationId == command.mutationId, receipt.beforeRevision == command.expectedRevision,
+                  receipt.afterRevision == command.expectedRevision + 1, result.revision == receipt.afterRevision,
+                  reply.effects.count == (command.decision == .accept ? effects.count : 0) else { throw RepositoryError.payloadMismatch }
+            for (effect, committed) in zip(effects, reply.effects) {
+                guard committed.workspaceId == binding.workspaceId, effect["action"] == .string(committed.action),
+                      effect["entityId"] == .string(committed.entityId.rawValue),
+                      effect["expectedRevision"] == .integer(committed.beforeRevision),
+                      committed.afterRevision == committed.beforeRevision + 1 else { throw RepositoryError.payloadMismatch }
+            }
+            try db.execute(sql: "DELETE FROM next_proposal_decision WHERE proposal_id=? AND request_bytes=?",
+                           arguments: [result.id.rawValue, pending.requestBytes])
+            guard db.changesCount == 1 else { throw RepositoryError.entryNotFound }
+            state.recordProposal(result.record(preserving: reviewed))
+            try Self.save(state, db: db)
+        }
+    }
+
+    func cacheOwnerReviews(_ reviews: [ProposalRecord]) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            let queued = Set(state.pendingProposalDecisions.keys)
+            state.proposals = state.proposals.filter { queued.contains($0.value.id) }
+            for review in reviews {
+                guard review.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
+                if !queued.contains(review.id) { state.recordProposal(review) }
+            }
+            try Self.save(state, db: db)
         }
     }
 
@@ -538,6 +637,13 @@ public actor SQLiteRepository: TaskRepository, LegacyImportRepository, TaskUIAct
                 lastAttemptedAt: try attempt.map(Instant.init),
                 lastSuccessfulAt: try success.map(Instant.init)
             )
+        }
+        for row in try Row.fetchAll(db, sql: "SELECT proposal_id, decision, refusal FROM next_proposal_decision") {
+            let raw: String = row["decision"]
+            guard let decision = ProposalDecisionType(rawValue: raw) else { throw RepositoryError.invalidValue("proposal decision") }
+            let id = try DomainID(row["proposal_id"] as String)
+            state.pendingProposalDecisions[id] = decision
+            state.refusedProposalDecisions[id] = row["refusal"] as String?
         }
         for row in try Row.fetchAll(db, sql: "SELECT proposal_id, payload FROM next_proposal") {
             let proposal = try decoder.decode(ProposalRecord.self, from: row["payload"])

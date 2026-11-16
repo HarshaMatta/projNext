@@ -1,0 +1,18 @@
+{
+  "project_ref": "qccanuremdtywpaelcwm",
+  "source_archive_sha256": "a9d2a42b6607f93d9fbd8a21f31d18a7fd424a96260862a07a09970ef424c6d9",
+  "encrypted_archive_sha256": "7b87e94282ad5171dd3829d4a88d30ad769b1afba29ed59edc251fb8a6687138",
+  "algorithm": "AES-256-GCM",
+  "format": "NX063GCM1 | nonce (12 bytes) | ciphertext with GCM tag",
+  "aad": "NX063:qccanuremdtywpaelcwm:a9d2a42b6607f93d9fbd8a21f31d18a7fd424a96260862a07a09970ef424c6d9",
+  "keychain_service": "com.matta.Next.recovery.qccanuremdtywpaelcwm",
+  "keychain_account": "nx063-20261116T042910Z",
+  "keychain_helper": "keychain-access",
+  "archive": "nx063-recovery.tar.gz.aesgcm",
+  "private_directory": "/Users/harsha/Library/Application Support/Next/Recovery/Supabase/qccanuremdtywpaelcwm/20261116T042910Z",
+  "decrypted_sha256_verified": true,
+  "key_retrieved_from_login_keychain": true,
+  "archive_mode": "0600",
+  "directory_mode": "0700",
+  "storage": "persistent local Application Support, outside temporary storage"
+}
