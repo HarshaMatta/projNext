@@ -1,0 +1,23 @@
+{
+  "contract": {
+    "command": [
+      "/private/tmp/nx063-contract-venv/bin/python",
+      "tools/validate_next_v2_contract.py"
+    ],
+    "exit_code": 0
+  },
+  "deployment-tool": {
+    "command": [
+      "python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tools/tests",
+      "-p",
+      "test_prepare_next_v2_deployment.py",
+      "-v"
+    ],
+    "exit_code": 0
+  }
+}

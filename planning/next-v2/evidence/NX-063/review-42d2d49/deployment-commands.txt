@@ -1,0 +1,53 @@
+NX-063 HOSTED DEPLOYMENT REVIEW — NOT EXECUTED
+Source commit: 42d2d497cd5da2eaf0845b3de96c1687d62b6689
+Target: https://qccanuremdtywpaelcwm.supabase.co
+
+Prerequisites and approval boundary
+- Obtain user approval of this bundle before any hosted change.
+- Use an authenticated Supabase CLI and administrator psql service named next-v2-test-admin.
+- Use only disposable test accounts; confirm project owner and existing data before proceeding.
+- Capture a restorable backup, migration history, roles, Auth session columns/policies and existing
+  function metadata. If migrations already exist or Auth differs from the tested fixture, stop
+  and reconcile the exact differences; never repair migration history to suppress a mismatch.
+- Confirm Auth uses ES256/RS256, audience authenticated, and access-token lifetime <=3600 seconds.
+- The gateway requires auth.sessions id/user_id/oauth_client_id/not_after and auth.users id.
+- Apple must authorize bundle ID com.matta.Next with valid signing/App Group entitlements.
+
+After approval, from this bundle directory
+1. supabase link --project-ref qccanuremdtywpaelcwm
+2. supabase migration list --linked
+3. supabase db push --linked --dry-run
+   Compare the dry-run to manifest.json; apply only that reviewed missing migration set.
+4. supabase db push --linked
+5. psql -X -v ON_ERROR_STOP=1 service=next-v2-test-admin -f supabase/provider_auth_policy.sql
+6. psql -X -v ON_ERROR_STOP=1 service=next-v2-test-admin -f gateway-role.sql
+   In administrator psql: \password next_gateway_runtime
+7. Create a private secret file OUTSIDE this bundle from gateway-secrets.example.env, mode 0600.
+   Use the restricted runtime role's TLS connection URL and a generated cursor secret.
+   supabase secrets set --project-ref qccanuremdtywpaelcwm --env-file /absolute/private/gateway.env
+8. supabase functions deploy v2 --project-ref qccanuremdtywpaelcwm --no-verify-jwt
+   Platform JWT verification is disabled because the gateway itself verifies the configured
+   issuer/JWKS, audience, session and live authorization on every request. No anonymous bypass.
+
+Smoke and acceptance checks
+- GET /functions/v1/v2/me without a Bearer token: gateway 401 invalid_token, never 404 or 2xx.
+- Apple sign-in on iOS and Mac: owner /me profiles bind the same subject and workspace.
+- With session JWTs retained only in Keychain: offline create/restart, cross-client edit,
+  complete/reopen/reviewed delete, exact receipts and revisions; check all crash windows.
+- Verify two accounts, expiry/refresh interruption, sign-out and A/B/A isolation across windows,
+  restarted extension and widget refresh. Reject revoked/foreign sessions and connector owner_review.
+- Preserve screenshots/results without credentials or personal content; retain exact source SHA.
+
+Rollback / stop
+- On authentication, isolation or integrity failure, stop native testing and disable new gateway
+  connections with administrator SQL: ALTER ROLE next_gateway_runtime NOLOGIN;
+  REVOKE next_gateway FROM next_gateway_runtime;
+- Remove only the new function: supabase functions delete v2 --project-ref qccanuremdtywpaelcwm
+  If a prior deployment was recorded, redeploy that recorded source/config instead.
+- Preserve database, outboxes and evidence. Do not reverse data migrations or reset the project.
+  Any database restoration or shared-secret deletion requires a separately reviewed recovery step.
+
+Reference documentation
+https://supabase.com/docs/guides/functions/function-configuration
+https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
+https://supabase.com/docs/reference/cli/introduction

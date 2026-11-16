@@ -1,0 +1,52 @@
+{
+  "started": "2026-11-16T02:31:38.918881+00:00",
+  "selected_checks": [
+    "macos-full"
+  ],
+  "results": [
+    {
+      "command": [
+        "xcodebuild",
+        "-project",
+        "/private/tmp/next-nx063-account/Next/Next.xcodeproj",
+        "-scheme",
+        "Next",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS",
+        "-derivedDataPath",
+        "/private/tmp/nx063-bb3e3eb-mac-derived",
+        "-resultBundlePath",
+        "/private/tmp/nx063-macos-bb3e3eb/artifacts/macos-full.xcresult",
+        "CODE_SIGNING_ALLOWED=NO",
+        "-parallel-testing-enabled",
+        "NO",
+        "test"
+      ],
+      "exit_code": 65,
+      "timed_out": false,
+      "duration_seconds": 219.755,
+      "log": "/private/tmp/nx063-macos-bb3e3eb/artifacts/macos-full.log",
+      "name": "macos-full",
+      "xcresult": "/private/tmp/nx063-macos-bb3e3eb/artifacts/macos-full.xcresult",
+      "summary": "/private/tmp/nx063-macos-bb3e3eb/artifacts/macos-full-summary.json",
+      "passed": false
+    }
+  ],
+  "ios_content_size_requested": null,
+  "macos_exclude_owned_window_tests": false,
+  "macos_interactive_focus": false,
+  "ui_tests": [],
+  "macos_tests": [],
+  "macos_derived_data": "/private/tmp/nx063-bb3e3eb-mac-derived",
+  "ios_derived_data": "/private/tmp/nx063-macos-bb3e3eb/build/ios",
+  "scope": "Debug disposable synthetic repository and bundled-fixture-only legacy import; no personal vault, network sync or production cutover.",
+  "storage_scratch_path": "/private/tmp/nx063-macos-bb3e3eb/build/storage",
+  "source_sha": "bb3e3eb525ebb03fc30ce77eda91d3bf1255597c",
+  "xcode": "Xcode 27.1\nBuild version 27A9275",
+  "swift": "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "macos": "ProductName:\t\tmacOS\nProductVersion:\t\t27.0.1\nBuildVersion:\t\t26A434",
+  "exit_code": 1,
+  "completed": "2026-11-16T02:35:19.955175+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "source_sha": "bb3e3eb525ebb03fc30ce77eda91d3bf1255597c",
+  "source_dirty": false,
+  "image": "postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d",
+  "bind": "127.0.0.1 ephemeral",
+  "host_mounts": [],
+  "data_storage": "container-only tmpfs",
+  "provider_baseline": "supabase/auth v2.197.0 metadata fixture",
+  "live_auth_tested": false,
+  "passed": false,
+  "error": "['docker', 'run', '--detach'] exited 1: failed to connect to the docker API at unix:///Users/harsha/.docker/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /Users/harsha/.docker/run/docker.sock: connect: no such file or directory\n",
+  "source_changed_during_run": false
+}

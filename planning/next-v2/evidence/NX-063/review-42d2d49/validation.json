@@ -1,0 +1,46 @@
+{
+  "implementation_sha": "42d2d497cd5da2eaf0845b3de96c1687d62b6689",
+  "backend_storage_tested_sha": "bb3e3eb525ebb03fc30ce77eda91d3bf1255597c",
+  "backend_storage_unchanged_to_implementation_sha": true,
+  "storage": {
+    "enabled_passed": 76,
+    "postgres_tests_skipped_in_package_run": 2,
+    "postgres_harness_passed": true
+  },
+  "ios": {
+    "repository_tests_passed": 53,
+    "ui_tests_passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "xcresult_complete": true,
+    "runtime": "iOS 27.0 (24A434)",
+    "source_sha": "42d2d497cd5da2eaf0845b3de96c1687d62b6689"
+  },
+  "release_builds": {
+    "macos_unsigned": "passed",
+    "ios_simulator_unsigned": "passed",
+    "ios_simulator_adhoc_signed": "passed",
+    "public_configuration_resolved": true,
+    "ios_simulator_adhoc_startup": "Observed ordinary sign-in screen; no Apple authorization attempted"
+  },
+  "contract": {
+    "schemas": 130,
+    "schema_cases": 64,
+    "scenarios": 5,
+    "policy_vectors": 59,
+    "empty_proposal_page": "passed"
+  },
+  "deployment_tool_tests_passed": 3,
+  "copied_gateway_typecheck": "passed",
+  "ci_at_implementation_sha": "7/7 passed",
+  "macos_ui_tests_excluded_by_user": true,
+  "hosted_changes_executed": false,
+  "native_integrated_acceptance": false,
+  "independent_review": "pending",
+  "remaining": [
+    "User approval and authenticated hosted deployment",
+    "Real Apple sign-in and interrupted refresh",
+    "Ordinary Release two-client lifecycle and all crash windows",
+    "Real windows/extension account switching and legacy-byte preservation"
+  ]
+}
