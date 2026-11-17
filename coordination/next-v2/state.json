@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 292,
+  "revision": 293,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -294,7 +294,8 @@
     "aaad35f6-160b-4fae-aeae-780f161cf4c4",
     "7921fe14-776c-4f30-a459-8bdeb9c5031d",
     "99e78d91-ddc8-43e8-894e-76d927ca8272",
-    "35f168cc-cf5b-40c0-973d-89cf080f2bd8"
+    "35f168cc-cf5b-40c0-973d-89cf080f2bd8",
+    "1348aae8-359a-4b9f-b85e-df25cc3cef14"
   ],
   "tasks": {
     "NX-000": {
@@ -823,9 +824,9 @@
     "NX-063": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx063-native-1117",
-      "lease_until": "2026-11-17T19:13:42.450421Z",
+      "lease_until": "2026-11-17T19:23:24.782826Z",
       "branch": "codex/nx063-native-acceptance-1117",
-      "next_action": "Record clarified user report, repair sign-out failure ordering with architect advice and regression tests, then independent re-review",
+      "next_action": "Run account-scoped widget and sign-out regressions; independent rereview; user offline recovery pending",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82",
@@ -833,7 +834,7 @@
         "https://github.com/HarshaMatta/projNext/commit/85522ca",
         "https://github.com/HarshaMatta/projNext/commit/db25f3e"
       ],
-      "updated_at": "2026-11-17T15:13:42.450421Z",
+      "updated_at": "2026-11-17T15:23:24.782826Z",
       "reviewer": null
     },
     "NX-064": {
