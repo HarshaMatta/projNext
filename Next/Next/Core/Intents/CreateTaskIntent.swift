@@ -111,7 +111,7 @@ struct CreateTaskIntent: AppIntent, Sendable {
         )
 
         try session.validate()
-        await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
+        await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo, expectedScope: session.widgetScope)
         try session.validate()
         return .result(value: entity, dialog: "Saved locally; synchronization pending. Open Next to sync.")
     }

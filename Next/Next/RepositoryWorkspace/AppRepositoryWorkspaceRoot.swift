@@ -25,6 +25,16 @@ struct AppleSignInChallenge {
 }
 
 @MainActor
+struct AccountRuntimeEffects {
+    var loadCredentials: () throws -> NativeAccountSession? = { try NativeAccountKeychain.load() }
+    var clearCredentials: () throws -> Void = { try NativeAccountKeychain.clear() }
+    var clearBinding: () -> Void = { ActiveBindingStore.shared.clearBinding() }
+    var clearProjection: () throws -> Void = { try WidgetSnapshotStore().write(.empty) }
+    var reloadWidgets: () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
+    var invalidateEngine: (SyncEngine?) async -> Void = { engine in await engine?.invalidate() }
+}
+
+@MainActor
 final class AppRepositoryWorkspaceSession: ObservableObject {
     @Published private(set) var model: RepositoryWorkspaceModel?
     @Published private(set) var failure: String?
@@ -38,12 +48,15 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     private var credentials: NativeAccountSession?
     private var refreshTask: Task<NativeAccountSession, Error>?
     private var engine: SyncEngine?
+    private var accountScope: WidgetAccountScope?
+    private let effects: AccountRuntimeEffects
     private let open: () async throws -> any TaskRepository
     private let usesAccount: Bool
 
-    init(open: (() async throws -> any TaskRepository)? = nil) {
+    init(open: (() async throws -> any TaskRepository)? = nil, effects: AccountRuntimeEffects? = nil, usesAccount: Bool? = nil) {
         self.open = open ?? { try await AppGroupRepositoryProvider.shared.repository() }
-        self.usesAccount = open == nil
+        self.usesAccount = usesAccount ?? (open == nil)
+        self.effects = effects ?? AccountRuntimeEffects()
     }
 
     func prepare(_ request: ASAuthorizationAppleIDRequest) {
@@ -90,29 +103,36 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
-        do {
-            try NativeAccountKeychain.clear()
-            generation = UUID()
-            refreshTask?.cancel()
-            refreshTask = nil
-            challenge = AppleSignInChallenge()
-            credentials = nil
-            let oldEngine = engine
-            engine = nil
-            model?.retire()
-            model = nil
-            syncIssue = nil
-            needsSignIn = false
-            opening = false
-            ActiveBindingStore.shared.clearBinding()
-            try WidgetSnapshotStore().write(.empty)
-            await oldEngine?.invalidate()
-            WidgetCenter.shared.reloadAllTimelines()
-            needsSignIn = true
-            failure = AccountBindingError.signInRequired.localizedDescription
-        } catch {
-            failure = error.localizedDescription
+        do { try effects.clearCredentials() }
+        catch {
+            // Credential deletion is the barrier: preserve the live session on failure.
+            syncIssue = "Sign-out failed. Try again."
+            return
         }
+        generation = UUID()
+        refreshTask?.cancel()
+        refreshTask = nil
+        challenge = AppleSignInChallenge()
+        credentials = nil
+        accountScope = nil
+        let oldEngine = engine
+        engine = nil
+        model?.retire()
+        model = nil
+        syncIssue = nil
+        needsSignIn = false
+        opening = false
+        effects.clearBinding()
+        var cleanupFailed = false
+        do { try effects.clearProjection() } catch { cleanupFailed = true }
+        // Neither projection I/O nor a stale rendered widget may keep the old
+        // engine live or prevent the signed-out screen from becoming reachable.
+        effects.reloadWidgets()
+        await effects.invalidateEngine(oldEngine)
+        needsSignIn = true
+        failure = cleanupFailed
+            ? "Signed out. Widget refresh may be delayed."
+            : AccountBindingError.signInRequired.localizedDescription
     }
 
     func synchronize() async {
@@ -128,7 +148,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         }
         await model.refresh()
         if generation == attempt, let snapshot = model.snapshot {
-            AppWidgetSnapshotCoordinator.shared.refresh(from: snapshot)
+            AppWidgetSnapshotCoordinator.shared.refresh(from: snapshot, scope: accountScope)
         }
     }
 
@@ -141,16 +161,18 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         defer { if generation == attempt { opening = false; isLoading = false } }
         do {
             if usesAccount {
-                guard let saved = try NativeAccountKeychain.load() else {
-                    try WidgetSnapshotStore().write(.empty)
-                    WidgetCenter.shared.reloadAllTimelines()
-                    ActiveBindingStore.shared.clearBinding()
+                guard let saved = try effects.loadCredentials() else {
+                    accountScope = nil
+                    effects.clearBinding()
                     needsSignIn = true
+                    try? effects.clearProjection()
+                    effects.reloadWidgets()
                     throw AccountBindingError.signInRequired
                 }
                 let client = try NativeAccountClient.configured()
                 guard client.project == saved.project else { throw NativeAccountError.configuration }
                 try ActiveBindingStore.shared.saveBinding(saved.binding)
+                accountScope = WidgetAccountScope.current(in: UserDefaults(suiteName: WidgetSnapshotStore.defaultAppGroupIdentifier) ?? .standard)
                 credentials = saved
                 needsSignIn = false
             }
@@ -166,11 +188,12 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                     engine = SyncEngine(repository: repository,
                         transport: try NativeAccountClient.configured().syncTransport(),
                         tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId, syncOwnerReviews: true)
+                    let establishedScope = accountScope
                     ready.didCommit = { [weak self, weak ready] in
                         Task {
                             guard let self, self.generation == attempt else { return }
                             if let snapshot = try? await repository.snapshot(), self.generation == attempt {
-                                AppWidgetSnapshotCoordinator.shared.refresh(from: snapshot)
+                                AppWidgetSnapshotCoordinator.shared.refresh(from: snapshot, scope: establishedScope)
                             }
                             guard ready != nil else { return }
                             await self.synchronize()

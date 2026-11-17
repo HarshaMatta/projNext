@@ -368,7 +368,7 @@ struct BatchUpdateTasksIntent: AppIntent, Sendable {
         let receiptsJSONData = (try? encoder.encode(receipts)) ?? Data()
         let receiptsJSON = String(data: receiptsJSONData, encoding: .utf8) ?? "[]"
 
-        await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo)
+        await AppWidgetSnapshotCoordinator.refreshWidgets(from: repo, expectedScope: nil)
 
         let resultEntity = BatchUpdateResultEntity(
             appliedCount: appliedCount,

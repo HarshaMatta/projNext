@@ -164,12 +164,104 @@ import NextStorage
         let store = WidgetSnapshotStore(fileURL: root.appendingPathComponent("projection.json"))
         let empty = WidgetSnapshot.empty
         try store.write(empty)
-        let refresh = Task { await AppWidgetSnapshotCoordinator.refreshWidgets(from: gate, store: store, accountStore: bindings) }
+        let expectedScope = WidgetAccountScope(subject: binding.subject, workspaceId: binding.workspaceId.rawValue, generation: try XCTUnwrap(bindings.generation))
+        let refresh = Task { await AppWidgetSnapshotCoordinator.refreshWidgets(from: gate, expectedScope: expectedScope, store: store, accountStore: bindings) }
         while !(await gate.started) { await Task.yield() }
         bindings.clearBinding()
         await gate.resume()
         await refresh.value
         XCTAssertEqual(try store.read(), empty)
+    }
+
+    func testWidgetRefreshCannotRelabelOriginalInvocationAfterABA() async throws {
+        let invocation = try await IntentRepositorySession.open(provider)
+        let store = WidgetSnapshotStore(fileURL: root.appendingPathComponent("projection.json"), accountDefaults: defaults)
+        try store.write(.empty)
+        let b = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("intent-account-b"))
+        try bindings.saveBinding(b)
+        try bindings.saveBinding(binding)
+        await AppWidgetSnapshotCoordinator.refreshWidgets(from: invocation.repository,
+            expectedScope: invocation.widgetScope, store: store, accountStore: bindings)
+        XCTAssertEqual(try store.read(), .empty)
+    }
+
+    func testProjectionFailureDoesNotUndoDurableIntentStage() async throws {
+        let invocation = try await IntentRepositorySession.open(provider)
+        let capture = CreateTaskIntent(repositoryProvider: provider)
+        capture.title = "Durable offline capture"
+        let result = try await capture.perform()
+        XCTAssertEqual(result.value?.synchronizationStatus, "pending")
+        // A missing projection container must remain best effort after staging.
+        await AppWidgetSnapshotCoordinator.refreshWidgets(from: invocation.repository,
+            expectedScope: invocation.widgetScope, store: WidgetSnapshotStore(fileURL: nil), accountStore: bindings)
+        let snapshot = try await invocation.repository.snapshot()
+        XCTAssertEqual(snapshot.outbox.count, 1)
+        XCTAssertEqual(snapshot.taskProjections.count, 1)
+    }
+
+    func testSignOutStillRetiresSessionWhenProjectionCleanupFails() async throws {
+        let repo = try await provider.repository()
+        var events: [String] = []
+        let effects = AccountRuntimeEffects(
+            clearCredentials: { events.append("credentials") },
+            clearBinding: { self.bindings.clearBinding(); events.append("binding") },
+            clearProjection: { events.append("projection"); throw CocoaError(.fileWriteNoPermission) },
+            reloadWidgets: { events.append("reload") },
+            invalidateEngine: { _ in events.append("invalidate") })
+        let session = AppRepositoryWorkspaceSession(open: { repo }, effects: effects)
+        await session.start()
+        let oldModel = try XCTUnwrap(session.model)
+        await session.signOut()
+        XCTAssertEqual(events, ["credentials", "binding", "projection", "reload", "invalidate"])
+        XCTAssertNil(session.model)
+        XCTAssertTrue(session.needsSignIn)
+        XCTAssertFalse(session.isLoading)
+        XCTAssertNotNil(session.failure)
+        XCTAssertThrowsError(try bindings.activeBinding())
+        let saved = await oldModel.add(title: "Retired action", description: "", projectID: nil)
+        XCTAssertFalse(saved)
+    }
+
+    func testCredentialDeletionFailurePreservesLiveSessionAndAllowsRetry() async throws {
+        let repo = try await provider.repository()
+        var rejectClear = true
+        var cleanupCount = 0
+        let effects = AccountRuntimeEffects(
+            clearCredentials: { if rejectClear { throw CocoaError(.fileWriteNoPermission) } },
+            clearBinding: { self.bindings.clearBinding(); cleanupCount += 1 },
+            clearProjection: {}, reloadWidgets: {}, invalidateEngine: { _ in })
+        let session = AppRepositoryWorkspaceSession(open: { repo }, effects: effects)
+        await session.start()
+        let oldModel = try XCTUnwrap(session.model)
+        await session.signOut()
+        XCTAssertTrue(session.model === oldModel)
+        XCTAssertEqual(try bindings.activeBinding(), binding)
+        XCTAssertEqual(cleanupCount, 0)
+        XCTAssertFalse(session.needsSignIn)
+        XCTAssertNotNil(session.syncIssue, "A live workspace must show the credential-deletion failure")
+        rejectClear = false
+        await session.signOut()
+        XCTAssertNil(session.model)
+        XCTAssertTrue(session.needsSignIn)
+        XCTAssertEqual(cleanupCount, 1)
+    }
+
+    func testSignedOutStartupReachesSignInDespiteProjectionFailure() async throws {
+        var events: [String] = []
+        let effects = AccountRuntimeEffects(loadCredentials: { nil }, clearCredentials: {},
+            clearBinding: { self.bindings.clearBinding(); events.append("binding") },
+            clearProjection: { events.append("projection"); throw CocoaError(.fileWriteNoPermission) },
+            reloadWidgets: { events.append("reload") }, invalidateEngine: { _ in })
+        let session = AppRepositoryWorkspaceSession(open: {
+            XCTFail("Signed-out startup must not open a repository")
+            return try await self.provider.repository()
+        }, effects: effects, usesAccount: true)
+        await session.start()
+        XCTAssertEqual(events, ["binding", "projection", "reload"])
+        XCTAssertTrue(session.needsSignIn)
+        XCTAssertFalse(session.isLoading)
+        XCTAssertNil(session.model)
+        XCTAssertNotNil(session.failure)
     }
 
     func testRetiredWindowCannotPublishSuspendedRefreshOrStageAnotherWrite() async throws {

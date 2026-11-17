@@ -17,6 +17,70 @@ func snapshotRoundTripsAndPersists() throws {
 }
 
 @Test
+func scopedSnapshotRejectsSignedOutAndRetiredAccountGenerations() throws {
+    let suite = "Next.Test.WidgetScope." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer {
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: file)
+    }
+    func bind(_ subject: UUID, generation: String) throws -> WidgetAccountScope {
+        struct Binding: Encodable { let subject: UUID; let workspaceId: String }
+        defaults.set(generation, forKey: "Next.activeAccountGeneration")
+        defaults.set(try JSONEncoder().encode(Binding(subject: subject, workspaceId: "widget-account")),
+                     forKey: "Next.authenticatedWorkspaceBinding.v1")
+        return WidgetAccountScope(subject: subject, workspaceId: "widget-account", generation: generation)
+    }
+    let a = UUID()
+    let scope = try bind(a, generation: "first-a")
+    let snapshot = WidgetSnapshot.placeholder(now: Date(timeIntervalSince1970: 1_000))
+    let writer = WidgetSnapshotStore(fileURL: file, accountDefaults: defaults)
+    try writer.write(snapshot, scope: scope)
+    // A restarted extension must resolve the account from shared state.
+    #expect(try WidgetSnapshotStore(fileURL: file, accountDefaults: defaults).read() == snapshot)
+    defaults.removeObject(forKey: "Next.authenticatedWorkspaceBinding.v1")
+    #expect(try writer.read() == .empty, "Failed file cleanup must not expose a signed-out projection")
+    _ = try bind(UUID(), generation: "b")
+    #expect(try writer.read() == .empty)
+    let newA = try bind(a, generation: "second-a")
+    #expect(try writer.read() == .empty, "Returning to A must not revive the old generation")
+    #expect(throws: WidgetSnapshotStoreError.staleAccountScope) { try writer.write(snapshot, scope: scope) }
+    try writer.write(snapshot, scope: newA)
+    #expect(try writer.read() == snapshot)
+    // Emulate a separate process that validated before switching and replaced
+    // the file afterward. The old envelope must never be relabeled as new A.
+    try WidgetSnapshotStore(fileURL: file).write(snapshot, scope: scope)
+    #expect(try WidgetSnapshotStore(fileURL: file, accountDefaults: defaults).read() == .empty)
+}
+
+@Test
+func scopedSnapshotFailsClosedForLegacyMalformedAndUnavailableBinding() throws {
+    let suite = "Next.Test.WidgetScope." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer {
+        defaults.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: file)
+    }
+    let snapshot = WidgetSnapshot.placeholder(now: Date(timeIntervalSince1970: 1_000))
+    try WidgetSnapshotStore(fileURL: file).write(snapshot)
+    let scoped = WidgetSnapshotStore(fileURL: file, accountDefaults: defaults)
+    #expect(try scoped.read() == .empty)
+    defaults.set("generation", forKey: "Next.activeAccountGeneration")
+    defaults.set(Data("invalid binding".utf8), forKey: "Next.authenticatedWorkspaceBinding.v1")
+    #expect(try scoped.read() == .empty)
+    let binding = "{\"subject\":\"\(UUID().uuidString)\",\"workspaceId\":\"widget-account\"}"
+    defaults.set(Data(binding.utf8), forKey: "Next.authenticatedWorkspaceBinding.v1")
+    #expect(try scoped.read() == .empty, "Unscoped legacy snapshots are not authenticated")
+    try Data("invalid snapshot".utf8).write(to: file)
+    #expect(try scoped.read() == .empty)
+    #expect(try WidgetSnapshotStore(fileURL: file, requiresAccountScope: true).read() == .empty)
+    try scoped.write(.empty)
+    #expect(try scoped.read() == .empty)
+}
+
+@Test
 func builderUsesRealDatesAndDurationFractions() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
