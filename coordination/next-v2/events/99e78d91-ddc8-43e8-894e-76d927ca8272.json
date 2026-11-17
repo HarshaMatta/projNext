@@ -1,0 +1,13 @@
+{
+  "id": "99e78d91-ddc8-43e8-894e-76d927ca8272",
+  "task": "NX-063",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx063-native-1117",
+  "branch": null,
+  "next_action": "",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-17T15:11:57.662323Z",
+  "revision": 291
+}

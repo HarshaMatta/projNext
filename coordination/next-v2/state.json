@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 290,
+  "revision": 291,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -292,7 +292,8 @@
     "2351d77c-ddda-4862-b188-c32e402d8fa1",
     "7453146c-6f4d-4057-b481-06587218163a",
     "aaad35f6-160b-4fae-aeae-780f161cf4c4",
-    "7921fe14-776c-4f30-a459-8bdeb9c5031d"
+    "7921fe14-776c-4f30-a459-8bdeb9c5031d",
+    "99e78d91-ddc8-43e8-894e-76d927ca8272"
   ],
   "tasks": {
     "NX-000": {
@@ -819,9 +820,9 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-nx063-native-1117",
-      "lease_until": "2026-11-17T19:10:41.036415Z",
+      "lease_until": "2026-11-17T19:11:57.662323Z",
       "branch": "codex/nx063-native-acceptance-1117",
       "next_action": "Record user-reported Apple sign-in and two-device Inbox success, then independent review of remaining acceptance criteria",
       "blocker": "",
@@ -830,7 +831,7 @@
         "https://github.com/HarshaMatta/projNext/commit/15c43ac75ed933fe8d027b41d993f8a7812b71c6",
         "https://github.com/HarshaMatta/projNext/commit/85522ca"
       ],
-      "updated_at": "2026-11-17T15:10:41.036415Z",
+      "updated_at": "2026-11-17T15:11:57.662323Z",
       "reviewer": null
     },
     "NX-064": {
