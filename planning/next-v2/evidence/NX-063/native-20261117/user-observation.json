@@ -1,0 +1,26 @@
+{
+  "date": "2026-11-17",
+  "reporter": "user",
+  "reported_observation": "Successful Apple sign-in and two-device Inbox test",
+  "direct_user_statement": "Record my successful Apple sign-in and two-device Inbox test as NX-063 evidence.",
+  "observation_classification": "user-reported basic native acceptance smoke; not agent-observed per-operation receipts",
+  "native_source_sha": "d36fb7e20ccf22d0d37b4c8d837697919dd05ccc",
+  "hosted_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "builds": "Apple Development signed Release Mac and physical iPhone, com.matta.Next",
+  "not_inferred": [
+    "offline creation",
+    "acknowledgment crash windows",
+    "interrupted refresh",
+    "conflicting edits and deletion-versus-edit",
+    "in-flight account switching and extension restart",
+    "legacy fixture byte preservation"
+  ],
+  "task_accepted": false,
+  "independent_review": "pending",
+  "next_priority_after_acceptance": {
+    "task": "NX-065",
+    "demo": "Ask ChatGPT to add Submit my research notes, then verify exactly one item in iPhone Inbox",
+    "executed": false
+  },
+  "hosted_changes_performed_in_this_addendum": false
+}
