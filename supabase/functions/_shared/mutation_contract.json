@@ -838,5 +838,224 @@
       "mutationId"
     ],
     "additionalProperties": false
+  },
+  "CreateConnection": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "create_connection"
+      },
+      "expectedRevision": {
+        "const": 0
+      },
+      "data": {
+        "$ref": "#/components/schemas/CreateConnectionData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "CreateConnectionData": {
+    "type": "object",
+    "properties": {
+      "provider": {
+        "type": "string",
+        "minLength": 1
+      },
+      "clientId": {
+        "$ref": "#/components/schemas/ExternalId"
+      },
+      "grant": {
+        "$ref": "#/components/schemas/Grant"
+      },
+      "authorizationRequestId": {
+        "$ref": "#/components/schemas/ExternalId"
+      },
+      "consentNonce": {
+        "$ref": "#/components/schemas/Id"
+      }
+    },
+    "required": [
+      "provider",
+      "clientId",
+      "grant",
+      "authorizationRequestId",
+      "consentNonce"
+    ],
+    "additionalProperties": false,
+    "description": "Owner consent only. Server fetches actual pending OAuth details and compares client/registered redirect/owner/nonce; supplied client/provider fields cannot forge a delegated identity. Grant becomes active only for the verified approved client/subject binding."
+  },
+  "Grant": {
+    "type": "object",
+    "properties": {
+      "capabilities": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GrantCapability"
+        },
+        "minItems": 1,
+        "uniqueItems": true,
+        "contains": {
+          "const": "read"
+        }
+      },
+      "projects": {
+        "$ref": "#/components/schemas/ProjectScope"
+      }
+    },
+    "required": [
+      "capabilities",
+      "projects"
+    ],
+    "additionalProperties": false,
+    "description": "Application-enforced rights, not provider-defined custom OAuth scopes. Routine writes require read plus routine_write; proposal creation requires read plus submit_proposals."
+  },
+  "GrantCapability": {
+    "type": "string",
+    "enum": [
+      "read",
+      "routine_write",
+      "submit_proposals"
+    ]
+  },
+  "ProjectScope": {
+    "type": "object",
+    "properties": {
+      "projectIds": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Id"
+        },
+        "uniqueItems": true
+      },
+      "includeInbox": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "projectIds",
+      "includeInbox"
+    ],
+    "additionalProperties": false,
+    "anyOf": [
+      {
+        "properties": {
+          "projectIds": {
+            "minItems": 1
+          }
+        }
+      },
+      {
+        "properties": {
+          "includeInbox": {
+            "const": true
+          }
+        }
+      }
+    ],
+    "description": "Explicit resource grant. No wildcard or implicit access to newly created projects; null task project means Inbox and needs includeInbox."
+  },
+  "Connection": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "revision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "createdAt": {
+        "$ref": "#/components/schemas/Instant"
+      },
+      "updatedAt": {
+        "$ref": "#/components/schemas/Instant"
+      },
+      "deletedAt": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Instant"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "provider": {
+        "type": "string",
+        "minLength": 1
+      },
+      "clientId": {
+        "$ref": "#/components/schemas/ExternalId"
+      },
+      "grant": {
+        "$ref": "#/components/schemas/Grant"
+      },
+      "grantVersion": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "active",
+          "revoked"
+        ]
+      },
+      "revokedAt": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/Instant"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "schedule": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/RunSchedule"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "workspaceId",
+      "revision",
+      "createdAt",
+      "updatedAt",
+      "deletedAt",
+      "provider",
+      "clientId",
+      "grant",
+      "grantVersion",
+      "status",
+      "revokedAt",
+      "schedule"
+    ],
+    "additionalProperties": false,
+    "description": "Owner-authorized delegated connection. Effective capabilities and projects are loaded from current server state on every call; token claims cannot expand them. Revocation is immediate for mutations, reads, retries and cached receipt retrieval."
   }
 }

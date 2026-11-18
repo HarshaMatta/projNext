@@ -7,7 +7,8 @@ import {
 } from "./auth.ts";
 import { type ConsentStore } from "./consent.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
-import { handleMcpRequest, resolveMcpAccessRequest } from "./mcp.ts";
+import { createMcpHttpHandler, mcpResourceMetadata, type McpHttpConfig } from "./mcp_http.ts";
+import type { OAuthConsentGateway } from "./oauth_consent.ts";
 import { createMutationRouter, isMutationRoute } from "./mutation_endpoints.ts";
 import { createSyncRouter, isSyncRoute } from "./sync_endpoints.ts";
 import { handleListTaskSources } from "./source_endpoints.ts";
@@ -323,15 +324,22 @@ export async function handleCreateConnection(
 export function createGatewayRouter(
   authenticator: ReturnType<typeof createAuthenticator>,
   consentStore?: ConsentStore,
+  options: { mcp?: McpHttpConfig; mcpAuth?: ReturnType<typeof createAuthenticator>; oauthConsent?: OAuthConsentGateway } = {},
 ) {
   const mutationRouter = createMutationRouter(authenticator);
   const syncRouter = createSyncRouter(authenticator);
+  const mcpHandler = createMcpHttpHandler(options.mcpAuth ?? authenticator, options.mcp);
   return async (request: Request): Promise<Response> => {
     if (isMutationRoute(request)) return await mutationRouter(request);
     if (isSyncRoute(request)) return await syncRouter(request);
     const url = new URL(request.url);
     const method = request.method;
     const pathname = url.pathname;
+
+    if (options.oauthConsent && /^\/v2\/consent\//.test(pathname)) return await options.oauthConsent(request);
+    if (options.oauthConsent && method === "POST" && pathname === "/v2/connections") {
+      return errorResponse("invalid_request", "Use the provider consent approval route", 405);
+    }
 
     try {
       if (method === "GET" && pathname === "/v2/me") {
@@ -400,56 +408,10 @@ export function createGatewayRouter(
         return await handler(request);
       }
 
-      if (pathname === "/v2/mcp") {
-        if (method === "OPTIONS") {
-          return new Response(null, {
-            status: 204,
-            headers: {
-              "Access-Control-Allow-Origin": "*",
-              "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-              "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept",
-              "Access-Control-Max-Age": "86400",
-            },
-          });
-        }
-
-        if (method === "GET") {
-          const accept = request.headers.get("accept") ?? "";
-          if (accept.includes("text/event-stream")) {
-            const body = `event: endpoint\ndata: ${pathname}\n\n`;
-            return new Response(body, {
-              status: 200,
-              headers: {
-                "Content-Type": "text/event-stream",
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive",
-                "Access-Control-Allow-Origin": "*",
-              },
-            });
-          }
-          return jsonResponse({
-            name: "Next V2 Hosted MCP Adapter",
-            version: "2.0.0",
-            status: "ready",
-            transport: ["http", "sse"],
-          }, 200, { "Access-Control-Allow-Origin": "*" });
-        }
-
-        if (method === "POST") {
-          const handler = authenticator.protect(
-            (req) => resolveMcpAccessRequest(req),
-            (req, access, tx) => handleMcpRequest(req, access, tx as PostgresAuthTransaction),
-          );
-          const response = await handler(request);
-          const headers = new Headers(response.headers);
-          headers.set("Access-Control-Allow-Origin", "*");
-          return new Response(response.body, {
-            status: response.status,
-            statusText: response.statusText,
-            headers,
-          });
-        }
+      if (pathname === "/v2/.well-known/oauth-protected-resource" && method === "GET" && options.mcp) {
+        return mcpResourceMetadata(options.mcp);
       }
+      if (pathname === "/v2/mcp") return await mcpHandler(request);
 
       const taskSourcesMatch = /^\/v2\/tasks\/([^/]+)\/sources$/.exec(pathname);
       if (method === "GET" && taskSourcesMatch) {

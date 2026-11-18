@@ -1,0 +1,6 @@
+{
+  "supabaseUrl": "https://REPLACE.supabase.co",
+  "publishableKey": "sb_publishable_REPLACE",
+  "gatewayUrl": "https://REPLACE.supabase.co/functions/v1/v2",
+  "appBaseUrl": "https://harshamatta.github.io/projNext/"
+}

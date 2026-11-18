@@ -36,7 +36,9 @@ export interface McpToolDefinition {
     type: "object";
     properties: Record<string, unknown>;
     required?: string[];
+    additionalProperties?: boolean;
   };
+  annotations?: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
 }
 
 export const MCP_SERVER_INFO = {
@@ -44,7 +46,8 @@ export const MCP_SERVER_INFO = {
   version: "2.0.0",
 };
 
-export const MCP_PROTOCOL_VERSION = "2024-11-05";
+export const MCP_PROTOCOL_VERSION = "2025-06-18";
+export const MCP_SUPPORTED_PROTOCOLS = ["2025-03-26", MCP_PROTOCOL_VERSION];
 
 export const MCP_TOOLS: McpToolDefinition[] = [
   {
@@ -124,17 +127,6 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           type: "array",
           items: { type: "string" },
           description: "Optional web URLs",
-        },
-        sourceRef: {
-          type: "object",
-          properties: {
-            provider: { type: "string" },
-            containerId: { type: "string" },
-            itemId: { type: "string" },
-            url: { type: "string" },
-          },
-          required: ["provider", "containerId", "itemId"],
-          description: "Optional origin conversation or message reference",
         },
       },
       required: ["mutationId", "taskId", "title"],
@@ -286,6 +278,15 @@ export const MCP_TOOLS: McpToolDefinition[] = [
   },
 ];
 
+// Tool hints describe effects; the live grant and mutation engine remain authoritative.
+for (const tool of MCP_TOOLS) {
+  const read = ["list_tasks", "get_task"].includes(tool.name);
+  tool.annotations = { readOnlyHint: read, destructiveHint: tool.name === "delete_task" || tool.name === "update_task",
+    idempotentHint: read || ["create_task", "update_task", "delete_task", "record_sync_result"].includes(tool.name),
+    openWorldHint: false };
+  tool.inputSchema.additionalProperties = false;
+}
+
 /**
  * Inspect incoming JSON-RPC request to dynamically resolve the required AccessRequest
  * for authenticator.protect
@@ -419,7 +420,8 @@ export async function handleMcpJsonRpc(
       jsonrpc: "2.0",
       id,
       result: {
-        protocolVersion: MCP_PROTOCOL_VERSION,
+        protocolVersion: MCP_SUPPORTED_PROTOCOLS.includes(String(rpc.params?.protocolVersion))
+          ? rpc.params!.protocolVersion : MCP_PROTOCOL_VERSION,
         capabilities: {
           tools: {},
         },
@@ -529,7 +531,7 @@ export async function handleMcpRequest(
     );
   }
 
-  if (!body || typeof body !== "object") {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
     return Response.json(
       {
         jsonrpc: "2.0",
@@ -540,7 +542,25 @@ export async function handleMcpRequest(
     );
   }
 
-  const response = await handleMcpJsonRpc(body as JsonRpcRequest, access, tx);
+  const rpc = body as JsonRpcRequest;
+  const version = request.headers.get("MCP-Protocol-Version");
+  if (version !== null && !MCP_SUPPORTED_PROTOCOLS.includes(version)) {
+    return Response.json({ jsonrpc: "2.0", id: rpc.id ?? null,
+      error: { code: -32600, message: "Unsupported MCP protocol version" } }, { status: 400 });
+  }
+  if (rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string" ||
+    (rpc.id !== undefined && typeof rpc.id !== "string" && typeof rpc.id !== "number" && rpc.id !== null) ||
+    (rpc.params !== undefined && (!rpc.params || typeof rpc.params !== "object" || Array.isArray(rpc.params)))) {
+    return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, { status: 400 });
+  }
+  if (rpc.id === undefined) {
+    // Unknown or write notifications cannot perform effects. No JSON-RPC response to a notification.
+    if (rpc.method !== "notifications/initialized" && rpc.method !== "notifications/cancelled") {
+      return new Response(null, { status: 400 });
+    }
+    return new Response(null, { status: 202 });
+  }
+  const response = await handleMcpJsonRpc(rpc, access, tx);
   return Response.json(response, {
     status: 200,
     headers: {

@@ -1084,7 +1084,7 @@
     "/v2/tasks/{taskId}/sessions": {
       "get": {
         "operationId": "listTaskSessions",
-        "summary": "List an authorized task’s work sessions",
+        "summary": "List an authorized task\u2019s work sessions",
         "responses": {
           "200": {
             "description": "Successful authorized result",
@@ -2989,7 +2989,8 @@
             }
           }
         },
-        "description": "All writes route through the common revision/idempotency/authorization transaction boundary. Route ID must equal entityId when both are present; no direct client task-table writes."
+        "description": "Legacy memory-consent fixture route. Production uses /v2/consent/{authorizationRequestId}/approve and returns 405 here. Explicit provider approval precedes the atomic application connection/nonce/receipt/event transaction; no browser approval assertion is trusted.",
+        "deprecated": true
       }
     },
     "/v2/connections/{connectionId}": {
@@ -3349,7 +3350,7 @@
     "/v2/runs": {
       "get": {
         "operationId": "listRuns",
-        "summary": "List owner runs or caller’s scoped bound runs",
+        "summary": "List owner runs or caller\u2019s scoped bound runs",
         "responses": {
           "200": {
             "description": "Successful authorized result",
@@ -4505,6 +4506,174 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v2/consent/{authorizationRequestId}/approve": {
+      "post": {
+        "operationId": "approveOAuthConsent",
+        "summary": "Owner explicitly approves a verified provider request and Next application grant",
+        "responses": {
+          "200": {
+            "description": "Committed application grant; redirectUrl only on the first confirmed response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "receipt": {
+                      "$ref": "#/components/schemas/MutationReceipt"
+                    },
+                    "redirectUrl": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "replayed": {
+                      "type": "boolean"
+                    },
+                    "reconnectRequired": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "receipt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No current application grant or owner rights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Missing or non-visible resource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision or immutable request conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MutationConflict"
+                }
+              }
+            }
+          }
+        },
+        "x-allowed-principals": [
+          "owner"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConnection"
+              }
+            }
+          }
+        },
+        "description": "Durable owner/session/workspace/client/nonce binding. Stage immutable request, call provider outside SQL, finalize application connection and original receipt atomically. Uncertain provider/finalize outcomes require a new authorization; exact committed replay returns receipt without reissuing a provider code.",
+        "parameters": [
+          {
+            "name": "authorizationRequestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalId"
+            }
+          }
+        ]
+      }
+    },
+    "/v2/consent/{authorizationRequestId}/deny": {
+      "post": {
+        "operationId": "denyOAuthConsent",
+        "summary": "Owner retires durable consent before provider denial",
+        "x-allowed-principals": [
+          "owner"
+        ],
+        "parameters": [
+          {
+            "name": "authorizationRequestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExternalId"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "consentNonce": {
+                    "$ref": "#/components/schemas/Id"
+                  }
+                },
+                "required": [
+                  "consentNonce"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Provider denial redirect; no Next grant created"
+          },
+          "409": {
+            "description": "Expired, consumed or non-pending consent requires restart"
+          }
+        }
+      }
+    },
+    "/v2/.well-known/oauth-protected-resource": {
+      "get": {
+        "operationId": "getMcpProtectedResource",
+        "summary": "Explicitly configured OAuth protected-resource metadata; no inferred Host URLs",
+        "responses": {
+          "200": {
+            "description": "Resource URL and configured authorization server issuer"
           }
         }
       }
@@ -8889,6 +9058,9 @@
           },
           "expiresAt": {
             "$ref": "#/components/schemas/Instant"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
           }
         },
         "required": [
