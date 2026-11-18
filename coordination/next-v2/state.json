@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 293,
+  "revision": 294,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -295,7 +295,8 @@
     "7921fe14-776c-4f30-a459-8bdeb9c5031d",
     "99e78d91-ddc8-43e8-894e-76d927ca8272",
     "35f168cc-cf5b-40c0-973d-89cf080f2bd8",
-    "1348aae8-359a-4b9f-b85e-df25cc3cef14"
+    "1348aae8-359a-4b9f-b85e-df25cc3cef14",
+    "1e45a92d-e1b0-4909-992e-764f4a97bdbf"
   ],
   "tasks": {
     "NX-000": {
@@ -822,11 +823,11 @@
       "reviewer": "HarshaMatta:human"
     },
     "NX-063": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:codex-nx063-native-1117",
-      "lease_until": "2026-11-17T19:23:24.782826Z",
+      "lease_until": "2026-11-19T01:38:00.644616Z",
       "branch": "codex/nx063-native-acceptance-1117",
-      "next_action": "Run account-scoped widget and sign-out regressions; independent rereview; user offline recovery pending",
+      "next_action": "Record explicit Harsha acceptance from 2026-11-18 and move to NX-065",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/82",
@@ -834,7 +835,7 @@
         "https://github.com/HarshaMatta/projNext/commit/85522ca",
         "https://github.com/HarshaMatta/projNext/commit/db25f3e"
       ],
-      "updated_at": "2026-11-17T15:23:24.782826Z",
+      "updated_at": "2026-11-18T21:38:00.644616Z",
       "reviewer": null
     },
     "NX-064": {

@@ -1,0 +1,13 @@
+{
+  "id": "1e45a92d-e1b0-4909-992e-764f4a97bdbf",
+  "task": "NX-063",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx063-native-1117",
+  "branch": "codex/nx063-native-acceptance-1117",
+  "next_action": "Record explicit Harsha acceptance from 2026-11-18 and move to NX-065",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-18T21:38:00.644616Z",
+  "revision": 294
+}
