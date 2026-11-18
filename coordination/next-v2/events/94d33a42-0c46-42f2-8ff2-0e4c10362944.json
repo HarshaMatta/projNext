@@ -1,0 +1,15 @@
+{
+  "id": "94d33a42-0c46-42f2-8ff2-0e4c10362944",
+  "task": "NX-063",
+  "action": "review",
+  "actor": "HarshaMatta:codex-nx063-native-1117",
+  "branch": null,
+  "next_action": "Record explicit Harsha human acceptance; proceed to NX-065",
+  "note": "Harsha explicitly accepted NX-063 on 2026-11-18. Retain historical test limitations and local follow-up fix separately from deployed source.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/82"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-18T21:39:04.151032Z",
+  "revision": 295
+}
