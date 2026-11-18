@@ -1,0 +1,13 @@
+{
+  "id": "df5f4c2f-c303-4f9e-a971-4aef340417c8",
+  "task": "NX-065",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx065-1118",
+  "branch": "codex/nx065-chatgpt-connection",
+  "next_action": "Implement and verify hosted MCP discovery and secure Inbox-only OAuth connection flow; no hosted writes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-18T21:39:30.162830Z",
+  "revision": 297
+}

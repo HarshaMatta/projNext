@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 296,
+  "revision": 297,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -298,7 +298,8 @@
     "1348aae8-359a-4b9f-b85e-df25cc3cef14",
     "1e45a92d-e1b0-4909-992e-764f4a97bdbf",
     "94d33a42-0c46-42f2-8ff2-0e4c10362944",
-    "8b084efe-786a-4f16-afef-1c1d12356328"
+    "8b084efe-786a-4f16-afef-1c1d12356328",
+    "df5f4c2f-c303-4f9e-a971-4aef340417c8"
   ],
   "tasks": {
     "NX-000": {
@@ -853,14 +854,14 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:codex-nx065-1118",
+      "lease_until": "2026-11-19T01:39:30.162830Z",
+      "branch": "codex/nx065-chatgpt-connection",
+      "next_action": "Implement and verify hosted MCP discovery and secure Inbox-only OAuth connection flow; no hosted writes",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-18T21:39:30.162830Z",
       "reviewer": null
     },
     "NX-066": {
