@@ -1,6 +1,6 @@
 {
   "handoff_date": "2026-11-18",
-  "user_intent": "Continue in a new chat: explain remaining work and locations, then finish NX-063 acceptance before prioritizing NX-065 ChatGPT setup. First demo: ask ChatGPT once to add Submit my research notes; verify exactly one item on iPhone.",
+  "user_intent": "Stay in the current chat. Harsha accepted NX-063. Work on NX-065 ChatGPT connection and exactly-once iPhone Inbox demo for Submit my research notes. Do not fork or transfer chats.",
   "current_checkout": "/Users/harsha/.codex/worktrees/inbox-apple-signin/projNext",
   "branch": "codex/nx063-native-acceptance-1117",
   "fix_commit": "dd18611276fef9e3d7f697e23da44e7779df1946",
@@ -16,7 +16,7 @@
     "Independent reviewer required before accepting tasks. Do not treat merge as acceptance."
   ],
   "nx063": {
-    "status": "open; catalog acceptance incomplete; hosted bundle deployed and historical PR82 merged",
+    "status": "Accepted by Harsha on 2026-11-18; live coordination transition still to be recorded.",
     "deployed_source": "3be6964874d81044222097b4169b5a7933f8b396",
     "supabase_project": "qccanuremdtywpaelcwm",
     "deployment_evidence": "planning/next-v2/evidence/NX-063-deployment.md",
@@ -49,11 +49,11 @@
       "Next/NextRepositoryTests/AccountIntentTests.swift",
       "Next/NextCore/Tests/NextCoreTests/NextCoreTests.swift"
     ],
-    "manual_next_step": "Guide offline recovery one instruction at a time, starting by turning iPhone Airplane Mode on and Wi-Fi off, then ask confirmation before next step. Installed devices still run earlier d36fb7e source; do not attribute manual results to dd18611 unless rebuilt/installed.",
+    "manual_next_step": "None requested: user explicitly accepted NX-063 and directed moving on.",
     "issue105": "Mac sign-in did not reproduce it; still not fixed or closed."
   },
   "nx065": {
-    "status": "planned, dependency NX-063 not accepted; do not claim connection or executed demo",
+    "status": "Next priority; user accepted NX-063. Reconcile live coordination and inspect existing integration before implementation.",
     "locations": [
       "planning/next-v2/tasks.json",
       "planning/next-v2/evidence",
@@ -98,10 +98,15 @@
   "recovery_security": "Historical approved deployment retained encrypted verified backup in secure durable Application Support with login-Keychain keys; see deployment evidence. No plaintext DB passwords retained; do not ask reset or retrieve service-role keys unless current action authorized. No hosted mutation needed for handoff.",
   "original_checkout": "/Users/harsha/Harsha/Code/projNext has unrelated dirty user work; do not alter.",
   "next_chat_start": [
-    "Read this handoff and current repository instructions; inspect git status and live progress.",
-    "Present concise remaining-work map. Preserve draft stack and current committed fix/evidence.",
-    "Verify Mac build if needed and get final independent review of exact fix/evidence; do not accept full NX-063 while ordinary native observations missing.",
-    "Resume user-led offline test one instruction at a time; record factual results.",
-    "After genuine NX-063 acceptance prioritize requested NX-065 ChatGPT demo."
-  ]
+    "Read current repository instructions, this latest_user_direction and live progress.",
+    "Record Harsha acceptance of NX-063 accurately; preserve prior test facts without inventing results.",
+    "Move to NX-065 ChatGPT connection and the requested exactly-once Inbox demo, one user instruction at a time.",
+    "Preserve NX-066 through NX-068 drafts; no hosted changes without new approval."
+  ],
+  "latest_user_direction": {
+    "date": "2026-11-18",
+    "quote": "NX063 is validated. its done. its correct. next we need to move on",
+    "effect": "User accepts NX-063 and directs moving to NX-065. This supersedes earlier handoff instructions to gate NX-065 on further NX-063 manual tests. Preserve historical results accurately; do not invent additional passes. Record human acceptance in live coordination using supported transitions, without blocking NX-065 planning on redundant testing.",
+    "current_chat": "User cancelled chat transfer and explicitly directed NX-065 work here."
+  }
 }
