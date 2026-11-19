@@ -1,0 +1,13 @@
+{
+  "id": "95b69f78-c825-4ca5-9c6f-6eb23d7dde79",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-repair-1119",
+  "branch": null,
+  "next_action": "Bounded OAuth repair complete: PR106 head63f43143c6212cc6fc14cf9558404685c872f707 independently reviewed and all7 CI checks pass. Next resolve existing Apple web Services ID/secret and identity mapping, approved OAuth Server/client settings, and observed hosted ChatGPT/native demo blockers; whole NX-065 remains incomplete.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:34:45.554431Z",
+  "revision": 310
+}
