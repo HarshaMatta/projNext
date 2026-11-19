@@ -1,0 +1,13 @@
+{
+  "id": "c7269665-c13c-4a32-a1da-2c083f6b83a8",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-repair-1119",
+  "branch": null,
+  "next_action": "Require focused OAuth pass before full hosted-profile forward-upgrade mutation/auth regression suite",
+  "note": "Bounded repair committed at a8997370504594c442fdab12c2121faacf4596f6: DomainError consent failures, PostgreSQL JSON objects, valid committed collision fixture, settled concurrency cleanup and exact regressions. Focused OAuth-only PostgreSQL17.11 hosted-role run started via temporary driver outside repository; no hosted changes.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:27:04.985450Z",
+  "revision": 305
+}
