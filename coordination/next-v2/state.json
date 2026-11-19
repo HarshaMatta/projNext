@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 300,
+  "revision": 301,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -302,7 +302,8 @@
     "df5f4c2f-c303-4f9e-a971-4aef340417c8",
     "5e62f64b-8a3f-4798-b3d2-f36872d4b7cf",
     "e8702389-dbf3-4ffb-a134-19d960a6f549",
-    "6e78a85c-e19b-48c5-b037-d5df278a1ce1"
+    "6e78a85c-e19b-48c5-b037-d5df278a1ce1",
+    "9948aaf7-a33b-4391-b28e-782a3c8f079a"
   ],
   "tasks": {
     "NX-000": {
@@ -859,12 +860,14 @@
     "NX-065": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-checkpoint-1119",
-      "lease_until": "2026-11-19T19:00:44.914595Z",
+      "lease_until": "2026-11-19T19:12:51.350573Z",
       "branch": "codex/nx065-config-upgrade-checkpoint",
-      "next_action": "Preserve PR106 at 922ede9; inspect Phase1 configuration, fix only rehearsal transaction and retain PostgreSQL17 evidence; no hosted writes",
+      "next_action": "Resolve Apple web and dedicated OAuth client inputs; diagnose7 OAuth failures before feature work/deployment packet",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-19T15:00:44.914595Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/106"
+      ],
+      "updated_at": "2026-11-19T15:12:51.350573Z",
       "reviewer": null
     },
     "NX-066": {

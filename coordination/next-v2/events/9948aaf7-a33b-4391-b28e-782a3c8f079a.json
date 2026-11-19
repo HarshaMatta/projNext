@@ -1,0 +1,15 @@
+{
+  "id": "9948aaf7-a33b-4391-b28e-782a3c8f079a",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-checkpoint-1119",
+  "branch": null,
+  "next_action": "Resolve Apple web and dedicated OAuth client inputs; diagnose7 OAuth failures before feature work/deployment packet",
+  "note": "Phase1: OAuth Server disabled, hooks empty, Apple web startup rejects missing OAuth secret, Site URL localhost and redirects empty; Pages main/docs files404; correct-account callback retained privately only as public config evidence. Phase2 tested clean638f532 on pinned PostgreSQL17.11: populated entities/tasks/connections unchanged; only2 additive migrations against retained3be6964 baseline. Full harness still fails7 existing OAuth steps; browser2 pass. No hosted writes or demo.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/106"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:12:51.350573Z",
+  "revision": 301
+}
