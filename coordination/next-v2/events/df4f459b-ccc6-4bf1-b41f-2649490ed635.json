@@ -1,0 +1,13 @@
+{
+  "id": "df4f459b-ccc6-4bf1-b41f-2649490ed635",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-repair-1119",
+  "branch": null,
+  "next_action": "Wait for coordinator final CI status; keep claim active for any bounded repairs before release",
+  "note": "Coordinator reports reviewed evidence head 63f43143c6212cc6fc14cf9558404685c872f707 pushed to PR106. CI auth, mutations, schema, contracts and coordination checks pass; native-storage-recovery and swift-wire remain pending. Runtime and retained evidence unchanged. Whole task and hosted/native demo remain incomplete.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:33:59.919358Z",
+  "revision": 308
+}
