@@ -1,13 +1,12 @@
 import { AuthorizationError, createAuthenticator, type AuthorizedAccess, type AuthTransaction } from "./auth.ts";
 import { DomainError } from "./domain_error.ts";
-import { canonicalJson, object, payloadHash, strictJson, validateSchema } from "./mutation_json.ts";
+import { object, payloadHash, strictJson, validateSchema } from "./mutation_json.ts";
 import { PostgresAuthTransaction, type ConnectionGrant } from "./postgres_auth.ts";
 import { type OAuthProvider, validateProviderRedirect } from "./oauth_provider.ts";
 
-class ConsentError extends Error {
-  constructor(readonly code: string, readonly status = 409) { super(code); }
+function reject(code = "consent_restart_required", status = 409): never {
+  throw new DomainError(status, { code, message: code, retryable: status === 503 });
 }
-function reject(code = "consent_restart_required", status = 409): never { throw new ConsentError(code, status); }
 function postgresTx(tx: AuthTransaction): PostgresAuthTransaction {
   if (!(tx instanceof PostgresAuthTransaction)) throw new AuthorizationError("authorization_unavailable", 503);
   return tx;
@@ -156,7 +155,7 @@ export function createOAuthConsentGateway(
           await tx.sql`INSERT INTO next_private.change_events
             (workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)
             VALUES (${access.workspaceId},${changeId},${result.sequence},${String(body.entityId)},1,'upsert',
-              ${canonicalJson(record)}::jsonb,transaction_timestamp(),transaction_timestamp()+interval '2160 hours')`;
+              ${tx.sql.json(record)}::jsonb,transaction_timestamp(),transaction_timestamp()+interval '2160 hours')`;
           await tx.sql`UPDATE next_private.oauth_consents SET state='consumed' WHERE authorization_id=${id}`;
           return await receiptFor(access, tx);
         });
@@ -172,9 +171,9 @@ export function createOAuthConsentGateway(
       }
     } catch (error) {
       if (error instanceof DomainError) return Response.json(error.body, { status: error.status, headers });
-      const code = error instanceof ConsentError ? error.code : error instanceof AuthorizationError ?
+      const code = error instanceof AuthorizationError ?
         (error.status === 401 ? "unauthenticated" : error.code) : "temporarily_unavailable";
-      const status = error instanceof ConsentError || error instanceof AuthorizationError ? error.status : 503;
+      const status = error instanceof AuthorizationError ? error.status : 503;
       return Response.json({ code, message: code, retryable: status === 503 },
         { status, headers: { ...headers, ...(status === 401 ? { "WWW-Authenticate": "Bearer" } : {}) } });
     }

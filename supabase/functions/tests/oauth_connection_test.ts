@@ -6,10 +6,17 @@ import { createGatewayRouter } from "../_shared/endpoints.ts";
 import { createOAuthConsentGateway } from "../_shared/oauth_consent.ts";
 import { type OAuthProvider, SupabaseOAuthProvider } from "../_shared/oauth_provider.ts";
 import { withBrowserCors } from "../_shared/browser_cors.ts";
-import { canonicalJson, validateSchema } from "../_shared/mutation_json.ts";
+import { canonicalJson, payloadHash, validateSchema } from "../_shared/mutation_json.ts";
 
 function assert(value: unknown, message = "Assertion failed"): asserts value { if (!value) throw new Error(message); }
-function equal(a: unknown, b: unknown) { assert(canonicalJson(a as never) === canonicalJson(b as never), "Values differ"); }
+function equal(actual: unknown, expected: unknown, context = "Values differ") {
+  assert(canonicalJson(actual as never) === canonicalJson(expected as never),
+    `${context}: expected ${JSON.stringify(expected)}, actual ${JSON.stringify(actual)}`);
+}
+async function errorResponse(response: Response, status: number, code: string, context: string) {
+  equal(response.status, status, context + " status");
+  equal(await response.json(), { code, message: code, retryable: status === 503 }, context + " body");
+}
 const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
 const OWNER = "10000000-0000-4000-8000-000000000001", OTHER = "10000000-0000-4000-8000-000000000003";
 const CLIENT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd", CONNECTOR = "20000000-0000-4000-8000-000000000009";
@@ -28,13 +35,16 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
   const auth = createAuthenticator({ issuer: ISSUER, audiences: ["authenticated"], keyResolver: resolver }, store);
   const mcpAuth = createAuthenticator({ issuer: ISSUER, audiences: [RESOURCE], keyResolver: resolver }, store);
   const seed = await Deno.readTextFile(new URL("./fixtures/postgres_auth_seed.sql", import.meta.url));
-  let providerCalls = 0, failProvider = false, remembered = false;
+  let providerCalls = 0, failProvider = false, failDetails = false, remembered = false;
   let onApprove: (() => Promise<void>) | undefined;
   const provider: OAuthProvider = {
-    details: (id) => Promise.resolve(remembered ? { redirectUrl: REDIRECT + "?code=synthetic" } : {
+    details: (id) => {
+      if (failDetails) throw new Error("Synthetic private provider detail must not escape");
+      return Promise.resolve(remembered ? { redirectUrl: REDIRECT + "?code=synthetic" } : {
       authorizationId: id, ownerUserId: A, clientId: CLIENT, clientName: "Synthetic ChatGPT",
       redirectUri: REDIRECT, scopes: ["openid", "offline_access"],
-    }),
+      });
+    },
     consent: async (_id, _action) => {
       providerCalls++;
       if (onApprove) await onApprove();
@@ -62,7 +72,7 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
     await admin`INSERT INTO auth.sessions(id,user_id,not_after,oauth_client_id) VALUES
       (${OTHER}::uuid,${A}::uuid,now()+interval '1 hour',NULL),
       (${CONNECTOR}::uuid,${A}::uuid,now()+interval '1 hour',${CLIENT}::uuid)`;
-    providerCalls = 0; failProvider = false; remembered = false; onApprove = undefined;
+    providerCalls = 0; failProvider = false; failDetails = false; remembered = false; onApprove = undefined;
   }
   async function pending(id = "request-1") {
     const response = await call("/consent/" + id, await token()); equal(response.status, 200);
@@ -93,11 +103,16 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       const anotherGateway = createOAuthConsentGateway(auth, provider);
       const resumed = await anotherGateway(new Request("https://local.invalid/v2/consent/request-1", { headers: { Authorization: "Bearer " + await token() } }));
       equal((await resumed.json()).consentNonce, body.data.consentNonce);
-      equal((await call("/consent/request-1/approve", await token({ session_id: OTHER }), body)).status, 403);
-      equal((await call("/consent/request-1", await token({ sub: B, session_id: "10000000-0000-4000-8000-000000000002" }))).status, 404);
-      equal((await call("/consent/request-1/approve", await token(), { ...body, workspaceId: "workspace-b" })).status, 403);
-      equal((await call("/consent/request-1/approve", await token(), { ...body, data: { ...body.data, clientId: "forged-client" } })).status, 403);
+      await errorResponse(await call("/consent/request-1/approve", await token({ session_id: OTHER }), body), 403, "forbidden", "other owner session");
+      await errorResponse(await call("/consent/request-1", await token({ sub: B, session_id: "10000000-0000-4000-8000-000000000002" })), 404, "not_found", "other account");
+      await errorResponse(await call("/consent/request-1/approve", await token(), { ...body, workspaceId: "workspace-b" }), 403, "forbidden", "other workspace");
+      await errorResponse(await call("/consent/request-1/approve", await token(), { ...body, data: { ...body.data, clientId: "forged-client" } }), 403, "forbidden", "unverified client");
       equal(providerCalls, 0); equal(await state(), "pending"); equal(await countGrants(), 0);
+    });
+    await t.step("unexpected provider errors return only the safe unavailable response", async () => {
+      await reset(); failDetails = true;
+      await errorResponse(await call("/consent/private-provider-error", await token()), 503, "temporarily_unavailable", "unexpected provider error");
+      equal(await state("private-provider-error"), undefined); equal(await countGrants(), 0); equal(providerCalls, 0);
     });
     await t.step("concurrent approval calls provider once and atomically records connection receipt and event", async () => {
       await reset(); const body = await pending();
@@ -105,18 +120,33 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       const barrier = new Promise<void>((r) => { release = r; }); const started = new Promise<void>((r) => { entered = r; });
       onApprove = async () => { entered(); await barrier; };
       const first = call("/consent/request-1/approve", await token(), body);
-      await started;
-      const second = await call("/consent/request-1/approve", await token(), body); equal(second.status, 409);
-      release(); const response = await first; equal(response.status, 200); const applied = await response.json();
+      let response: Response;
+      try {
+        const reached = await Promise.race([started.then(() => "provider"), first.then((result) => result)]);
+        assert(reached === "provider", `First approval completed before provider barrier: ${reached instanceof Response ? reached.status : reached}`);
+        await errorResponse(await call("/consent/request-1/approve", await token(), body), 409, "consent_restart_required", "concurrent approval");
+      } finally {
+        release();
+        response = await first;
+      }
+      equal(response.status, 200); const applied = await response.json();
       equal(await countGrants(), 1); equal(providerCalls, 1); equal(await state(), "consumed");
       const retried = await call("/consent/request-1/approve", await token(), body); equal(retried.status, 200);
-      equal((await retried.json()).receipt, applied.receipt); equal(providerCalls, 1);
-      equal((await call("/consent/request-1/approve", await token(), { ...body, entityId: "different" })).status, 409);
+      equal(await retried.json(), { receipt: applied.receipt, replayed: true, reconnectRequired: true }, "exact approval replay"); equal(providerCalls, 1);
+      equal(applied.receipt.payloadSha256, await payloadHash(body), "receipt canonical payload hash");
+      const reordered = { data: body.data, expectedRevision: 0, action: body.action, workspaceId: body.workspaceId,
+        entityId: body.entityId, mutationId: body.mutationId };
+      equal(await (await call("/consent/request-1/approve", await token(), reordered)).json(),
+        { receipt: applied.receipt, replayed: true, reconnectRequired: true }, "canonical key-order replay");
+      await errorResponse(await call("/consent/request-1/approve", await token(), { ...body, entityId: "different" }), 409, "idempotency_payload_mismatch", "changed replay payload");
       const totals = (await admin`SELECT
         (SELECT count(*) FROM next_private.mutation_receipts WHERE mutation_id='grant-request-1') AS receipts,
         (SELECT count(*) FROM next_private.change_events WHERE entity_id='connection-request-1') AS events`)[0];
       equal(Number(totals.receipts), 1); equal(Number(totals.events), 1);
-      validateSchema((await admin`SELECT record FROM next_private.change_events WHERE entity_id='connection-request-1'`)[0].record, "Connection");
+      const event = (await admin`SELECT record,jsonb_typeof(record) AS record_type FROM next_private.change_events WHERE entity_id='connection-request-1'`)[0];
+      equal(event.record_type, "object", "connection event JSON type");
+      validateSchema(event.record, "Connection"); equal(event.record.grant, body.data.grant); equal(event.record.id, body.entityId);
+      equal(providerCalls, 1, "replays never call provider");
     });
     await t.step("provider uncertainty, expiry, denial and logout cannot enable or retry a grant", async () => {
       for (const mode of ["uncertain", "expired", "denied", "logout"]) {
@@ -126,22 +156,41 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
         if (mode === "logout") onApprove = async () => { await admin`DELETE FROM auth.sessions WHERE id=${OWNER}::uuid`; };
         const response = mode === "denied" ? await call("/consent/request-1/deny", await token(), { consentNonce: body.data.consentNonce }) :
           await call("/consent/request-1/approve", await token(), body);
-        equal(response.status, mode === "denied" ? 200 : 409); equal(await countGrants(), 0);
+        if (mode === "denied") equal(response.status, 200);
+        else await errorResponse(response, 409, "consent_restart_required", mode + " approval");
+        equal(await countGrants(), 0);
         const previousCalls = providerCalls;
         equal((await call("/consent/request-1/approve", await token(), body)).status, mode === "logout" ? 401 : 409);
         equal(providerCalls, previousCalls); equal(await countGrants(), 0);
       }
     });
-    await t.step("failed SQL finalize rolls back nonce, connection, receipt and event and forbids provider replay", async () => {
+    await t.step("committed entity collision fails finalize before grant writes and forbids provider replay", async () => {
       await reset(); const body = await pending();
-      // A competing entity reservation after provider approval forces a real FK/unique failure in finalize.
-      onApprove = async () => { await admin`INSERT INTO next_private.entities(workspace_id,id,entity_type)
-        VALUES ('workspace-a','connection-request-1','task')`; };
-      equal((await call("/consent/request-1/approve", await token(), body)).status, 409);
+      let collisionVerified = false;
+      // Commit a complete competing task before returning provider approval. Finalize fails at its first entity INSERT.
+      onApprove = async () => {
+        await admin.begin(async (transaction) => {
+          const sql = transaction as TransactionQuery;
+          await sql`INSERT INTO next_private.entities(workspace_id,id,entity_type)
+            VALUES ('workspace-a','connection-request-1','task')`;
+          await sql`INSERT INTO next_private.tasks(workspace_id,id,sort_key,title)
+            VALUES ('workspace-a','connection-request-1','a0','Competing task')`;
+        });
+        const committed = await admin`SELECT e.entity_type,t.title,t.sort_key FROM next_private.entities e
+          JOIN next_private.tasks t USING (workspace_id,id) WHERE e.workspace_id='workspace-a' AND e.id='connection-request-1'`;
+        collisionVerified = committed.length === 1 && committed[0].entity_type === "task" &&
+          committed[0].title === "Competing task" && committed[0].sort_key === "a0";
+      };
+      const response = await call("/consent/request-1/approve", await token(), body);
+      assert(collisionVerified, "Competing task must be committed and visible before provider approval returns");
+      await errorResponse(response, 409, "consent_restart_required", "committed collision finalize");
       equal(await state(), "indeterminate"); equal(await countGrants(), 0);
+      equal((await admin`SELECT e.entity_type,t.title,t.sort_key FROM next_private.entities e
+        JOIN next_private.tasks t USING (workspace_id,id) WHERE e.workspace_id='workspace-a' AND e.id='connection-request-1'`),
+        [{ entity_type: "task", title: "Competing task", sort_key: "a0" }], "competing task persists");
       equal(Number((await admin`SELECT count(*) AS n FROM next_private.mutation_receipts WHERE mutation_id='grant-request-1'`)[0].n), 0);
       equal(Number((await admin`SELECT count(*) AS n FROM next_private.change_events WHERE entity_id='connection-request-1'`)[0].n), 0);
-      equal((await call("/consent/request-1/approve", await token(), body)).status, 409); equal(providerCalls, 1);
+      await errorResponse(await call("/consent/request-1/approve", await token(), body), 409, "consent_restart_required", "collision replay"); equal(providerCalls, 1);
     });
     await t.step("remembered provider consent never creates or reactivates Next grants", async () => {
       await reset(); remembered = true;
@@ -183,10 +232,10 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
     await t.step("dedicated client hook preserves native claims and maps initial and refreshed client claims", async () => {
       await admin`INSERT INTO next_private.oauth_client_audiences(client_id,audience) VALUES (${CLIENT}::uuid,${RESOURCE}) ON CONFLICT DO NOTHING`;
       const event = { user_id: A, claims: { aud: "authenticated", sub: A, role: "authenticated" }, authentication_method: "oauth" };
-      equal((await admin`SELECT next_private.mcp_access_token_hook(${JSON.stringify(event)}::jsonb) AS value`)[0].value, event);
+      equal((await admin`SELECT next_private.mcp_access_token_hook(${admin.json(event)}::jsonb) AS value`)[0].value, event);
       for (const method of ["oauth", "token_refresh"]) {
         const delegated = { ...event, claims: { ...event.claims, client_id: CLIENT }, authentication_method: method };
-        const result = (await admin`SELECT next_private.mcp_access_token_hook(${JSON.stringify(delegated)}::jsonb) AS value`)[0].value;
+        const result = (await admin`SELECT next_private.mcp_access_token_hook(${admin.json(delegated)}::jsonb) AS value`)[0].value;
         equal(result, { ...delegated, claims: { ...delegated.claims, aud: RESOURCE } });
       }
       const privileges = await admin`SELECT has_function_privilege('next_gateway','next_private.mcp_access_token_hook(jsonb)','EXECUTE') AS gateway,
@@ -195,7 +244,7 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       const managed = await admin`SELECT 1 FROM pg_roles WHERE rolname='supabase_auth_admin'`;
       if (managed.length) {
         const result = await admin.begin(async (transaction) => { const sql = transaction as TransactionQuery; await sql`SET LOCAL ROLE supabase_auth_admin`;
-          return await sql`SELECT next_private.mcp_access_token_hook(${JSON.stringify({ ...event, claims: { ...event.claims, client_id: CLIENT } })}::jsonb) AS value`; });
+          return await sql`SELECT next_private.mcp_access_token_hook(${sql.json({ ...event, claims: { ...event.claims, client_id: CLIENT } })}::jsonb) AS value`; });
         equal(result[0].value.claims.aud, RESOURCE);
       }
     });
