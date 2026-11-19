@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 308,
+  "revision": 309,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -310,7 +310,8 @@
     "c7269665-c13c-4a32-a1da-2c083f6b83a8",
     "d161cc86-90a0-4961-a870-175c758ae2a6",
     "5eaaecc1-94f7-45cf-b546-526cc32f1d00",
-    "df4f459b-ccc6-4bf1-b41f-2649490ed635"
+    "df4f459b-ccc6-4bf1-b41f-2649490ed635",
+    "c88644eb-383c-4fec-b259-cf4a9017d637"
   ],
   "tasks": {
     "NX-000": {
@@ -867,15 +868,15 @@
     "NX-065": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-repair-1119",
-      "lease_until": "2026-11-19T19:33:59.919358Z",
+      "lease_until": "2026-11-19T19:34:42.114101Z",
       "branch": "codex/nx065-config-upgrade-checkpoint",
-      "next_action": "Wait for coordinator final CI status; keep claim active for any bounded repairs before release",
+      "next_action": "Release bounded repair claim; resolve existing Apple web Services ID/secret and identity mapping, approved OAuth Server/client settings, and observed hosted ChatGPT/native demo blockers before whole-task review",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/106",
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421"
       ],
-      "updated_at": "2026-11-19T15:33:59.919358Z",
+      "updated_at": "2026-11-19T15:34:42.114101Z",
       "reviewer": null
     },
     "NX-066": {
