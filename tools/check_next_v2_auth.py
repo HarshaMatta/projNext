@@ -107,7 +107,9 @@ def main():
             if args.forward_upgrade and migration.name == '20261118010000_durable_oauth_consent.sql':
                 if args.supabase_cli:
                     raise RuntimeError("Use direct migration mode for the populated forward-upgrade rehearsal")
-                sql((ROOT / "supabase/functions/tests/fixtures/postgres_auth_seed.sql").read_bytes())
+                # Entity/body consistency is deferred until the whole seed is loaded.
+                seed = ROOT / "supabase/functions/tests/fixtures/postgres_auth_seed.sql"
+                sql(b"BEGIN;\n" + seed.read_bytes() + b"\nCOMMIT;\n")
                 upgrade_before = upgrade_snapshot()
             variant = ROOT / "supabase/hosted/migrations" / migration.name
             selected = variant if args.hosted_profile and not bundle and variant.exists() else migration
