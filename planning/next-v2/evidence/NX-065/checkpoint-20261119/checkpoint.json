@@ -1,0 +1,82 @@
+{
+  "task": "NX-065",
+  "scope": "Phase 1 configuration inspection and Phase 2 transaction fix checkpoint; not full task acceptance",
+  "tested_commit": "638f532bde6cb9830734298e7332708b1604b057",
+  "baseline_commit": "3be6964874d81044222097b4169b5a7933f8b396",
+  "code_change": "Explicit BEGIN/COMMIT around the forward-upgrade fixture load only; shared SQL fixture unchanged",
+  "fixture_callers_inspected": [
+    "tools/rehearse_incident_recovery.py (explicit BEGIN/COMMIT)",
+    "supabase/functions/tests/postgres_auth_test.ts (admin.begin)",
+    "supabase/functions/tests/integration_matrix_test.ts (admin.begin)",
+    "other postgres.js unsafe(seed) callers found; shared fixture deliberately unchanged"
+  ],
+  "populated_upgrade": {
+    "passed": true,
+    "unchanged_records": [
+      "entities",
+      "tasks",
+      "connections"
+    ],
+    "snapshot_sha256": "29f56fd5cfe4718d39bbdaac00775e350d08e3cf4ceed17d61acb2f3c2ee7556",
+    "image": "postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f",
+    "migration_set": [
+      "20261118010000_durable_oauth_consent.sql",
+      "20261118011000_mcp_client_audience_hook.sql"
+    ],
+    "historical_migration_bytes_match_retained_deployed_source": true
+  },
+  "checks": {
+    "passed": [
+      "check",
+      "lint",
+      "unit",
+      "postgres",
+      "schedule",
+      "apple_oauth",
+      "mcp",
+      "browser_consent (2 tests)"
+    ],
+    "full_harness_passed": false,
+    "failed": "oauth_connection_test.ts: 7 failed steps, also failing in GitHub CI before this fix",
+    "not_reached": [
+      "mutation_check",
+      "mutation_unit",
+      "mutation_postgres",
+      "sync_postgres"
+    ],
+    "source_dirty": false,
+    "source_changed_during_run": false,
+    "container_removed": true,
+    "log_credential_pattern_scan_passed": true
+  },
+  "review": "GitHub PR106 reviews list was empty; independent final review not established",
+  "deployment_ready": false,
+  "live_apple_login_tested": false,
+  "iphone_demo_tested": false,
+  "next_action": "Resolve Apple web/OAuth configuration inputs and seven OAuth test failures before Phase 3/4 completion and a concrete hosted approval packet",
+  "artifacts_sha256": {
+    "20261104200500_next_v2_foundation.log.gz": "6c1262ec8de83c9d5030d3b577b72338979dd0e8d6f8a152b0ed6241bb5995dd",
+    "20261105011000_auth_store_boundary.log.gz": "e97436f2a2de9a85cadfd9424db9fef75ead0c9177afbbe92c292a72cc9d8551",
+    "20261105070000_preview_and_grant_lock_safety.log.gz": "0f38d3968361bd9e68893cbbca96e6467a285675a52ea2bb3690b26ae62b12bf",
+    "20261105080000_import_preview_replacement_boundary.log.gz": "e19d95050d9c412b57061c9749fd0297e3c667eceee24037e24c0ab8eb111d83",
+    "20261106210000_transactional_task_mutations.log.gz": "a774ff87f53ea80c317c327d486c1558644ff2ecd086218e0b565369d98968a1",
+    "20261107034000_mutation_plan_replay.log.gz": "e47ac4d66345a4e82c09863bea6c323c821fd110e44f8ce5bc9e64c1b8328928",
+    "20261114010000_materialize_task_snapshots.log.gz": "43a60c8417644198fd134b876a5eb2de556abcb9c84c2d4402aabde3ef72056f",
+    "20261115010000_account_identity.log.gz": "b57a84aa2ae07d3a45f790b8e1ade7b9a7596b606b0dd667cbcf626b5a7a157b",
+    "20261118010000_durable_oauth_consent.log.gz": "b188885103ac64055ce5f2c1a01635c818b47a6a8d6b4b8f3624981889f7596c",
+    "20261118011000_mcp_client_audience_hook.log.gz": "080b0cf3338b175b4e3636b19085adda419f71e4232a8ec0f53ec1cb05bd6a31",
+    "apple_oauth.log.gz": "861d89e88a7760f7b69005abb77877ca65b8ea009ad6fb4b30946b1e8fcececf",
+    "browser_consent.log.gz": "2b6c091622e902da7164b948fecf8123616b145cde71592c519a364e2baf56ad",
+    "check.log.gz": "ae5d53092c9cd3f05cbdc18d78f76543c353a2cc33ea323a8c896c9c547aeec2",
+    "configuration.json": "981e97e66f34f5a176ae752b9a17786a7ce4d7261f7826c77091f2d20c236af3",
+    "lint.log.gz": "db809342a5778a9440498ef9dc6b408f31b0dcb6e30a7000d8fd5bd320220329",
+    "mcp.log.gz": "6fc3c182369462e82ec92664fa1192668900b80864bad2e26e58758978518d9e",
+    "migration-selection.json": "1426fbaf9a316ab418e64effb525c66a0f7392a4117baf1f7b4b63cc98e681fe",
+    "oauth_connection.log.gz": "d0c556800520da2e671d6f6a5b4474b5092d1b4d7ac18bc19a377e2f754da49c",
+    "postgres.log.gz": "31bdae470423e4d9d98785e599d23b7dc73d5e42e05b02a5cbdc6147d2b70d2f",
+    "postgres17-report.json": "60df5595715c4f0f67c9d9b5a47648f4e144a8746b6c5c68cc3d081f8e32eba7",
+    "pre-fix-report.json": "668db0ef8e2153ca07d40e9c279570250bc44e1f606110353387fdbe5d3501f4",
+    "schedule.log.gz": "a026ce16f47c64fb999ec2a76cb3da925a888b844e01fd90f6d4f9b74b235604",
+    "unit.log.gz": "61e5f71d3559a69c3d68a90eaf947b6ddbff7eb5cd1ce3480f2861a00a936bf4"
+  }
+}
