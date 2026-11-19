@@ -1,0 +1,79 @@
+{
+  "source_sha": "92523e0fb87fac262adfd8d9fa69ef2d5392e89a",
+  "source_dirty": false,
+  "image": "postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f",
+  "hosted_profile": true,
+  "bind": "127.0.0.1 ephemeral",
+  "host_mounts": [],
+  "data_storage": "container-only tmpfs",
+  "provider_baseline": "supabase/auth v2.197.0 metadata fixture",
+  "live_auth_tested": false,
+  "passed": true,
+  "provider_fixture_sha256": "7a5b854bcf203dd58d9f01409fc1a1539f62cd4bb608c243702c371c970d7a08",
+  "migrations": [
+    {
+      "name": "20261104200500_next_v2_foundation.sql",
+      "sha256": "a9eaf964a1bdff8ae70ffe5dc275d7ff4e025d697d6bc8741232183a7c869ac8"
+    },
+    {
+      "name": "20261105011000_auth_store_boundary.sql",
+      "sha256": "83bbbbfa4ada549e3c8fb4ce8e10d865731c0eaff75bf31d6c82ea3f2504faf7"
+    },
+    {
+      "name": "20261105070000_preview_and_grant_lock_safety.sql",
+      "sha256": "dbbb31060e8b8926dff970929af153acd958209b76b520154d99e6cf71aef661"
+    },
+    {
+      "name": "20261105080000_import_preview_replacement_boundary.sql",
+      "sha256": "eaa7815a7310bc6d0fbbb350d8c432622ba488e00b280a22c7bec22cb928048a"
+    },
+    {
+      "name": "20261106210000_transactional_task_mutations.sql",
+      "sha256": "81bc1e265b8dbfe570380a0fd8ad04cd944f46a5c31c3fefe829825b90d71211"
+    },
+    {
+      "name": "20261107034000_mutation_plan_replay.sql",
+      "sha256": "1d91b18fa06fbc74bddd6a290d721b5276d2c9ed65df42bd84e76e83ea3a8e57"
+    },
+    {
+      "name": "20261114010000_materialize_task_snapshots.sql",
+      "sha256": "27b92dec58079a711477f70954f7b1668737ee9460ab3b59d8dbc45e3307ba3c"
+    },
+    {
+      "name": "20261115010000_account_identity.sql",
+      "sha256": "471c325ee0eafe3f762f85c037e474b41e1c9f8598ec0e9f1026ef73b8ae8890"
+    },
+    {
+      "name": "20261118010000_durable_oauth_consent.sql",
+      "sha256": "947c056cb27ee84133401c3c07e43053ee033217ad5c11e78753ed3b136e9aef"
+    },
+    {
+      "name": "20261118011000_mcp_client_audience_hook.sql",
+      "sha256": "0a320aeb682f3a28d10885d62ab9c637026cca1928d1dad86d16875af0b2ca37"
+    }
+  ],
+  "populated_forward_upgrade_preserved": true,
+  "preupgrade_snapshot_sha256": "773c4c9eda7cf8a94c996af13fee6f4ea1747c6444cdae424d5e9b2cbe009397",
+  "deno_version": "deno 2.9.8 (stable, release, aarch64-apple-darwin)\nv8 15.0.245.2-rusty\ntypescript 6.0.3",
+  "logs": {
+    "check": "d5f361a88c8722f09ad77626242238b0016a2d34e723dbf7492ab9dbf95f5024",
+    "lint": "c938c2b0930468243bc2420847ba9a07767a59bc6c52570cbc28f029b1e640b4",
+    "unit": "acc07e315f9e1f1cc910ba4afff5be241dd4ee46741ed3c97c5daebcd9f68f3f",
+    "postgres": "a430a633f56eddddc4f458eaf87150c93633b950aea05d81ba6049df11885968",
+    "schedule": "80e73cd864b9a29c03be7391f34dfecf929d99eca1b70d3b67f80f9738c4020d",
+    "apple_oauth": "1df44074b05d10603fa32e2f89c9a86c80986dc036978e910ad9729c4a1e2a82",
+    "mcp": "58f8e0262548345af7916fc99559d0642b2bc2ac010300f5494d86c83676d8ae",
+    "oauth_connection": "9b9b32764f7cfdaf137530bbc3b117900912a2add18d3b7543a963d9ce3496bc",
+    "browser_consent": "598edaa39166f1e54848b52a83dbcaf11646fa8916ce5f5c79a3bc25634d1c0a",
+    "mutation_check": "94e9ef760895b15252102a3e68046cdfa54b04727a412d0abdb4e3b3bb2602a5",
+    "mutation_unit": "19d3849253fa6791246aa561b3df151958debad235b804b418b253e5fbc32976",
+    "mutation_postgres": "b268dda3810d616ffb84b13510997ae73f5a4a9e98040e712d42a4e1e1200e91",
+    "sync_postgres": "52c327c8d58542f90b2c024f7e45a3697a1d1a2ab929b4c8e097aa8567cfc8b4"
+  },
+  "zero_token_logs_verified": true,
+  "local_auth_gateway_tested": true,
+  "mutations_tested": true,
+  "server_version": "17.11 (Debian 17.11-1.pgdg13+2)",
+  "container_removed": true,
+  "source_changed_during_run": false
+}
