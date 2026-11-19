@@ -1,0 +1,13 @@
+{
+  "id": "9d654b0e-d710-441b-ab66-b39b19a21736",
+  "task": "NX-065",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx065-repair-1119",
+  "branch": "codex/nx065-config-upgrade-checkpoint",
+  "next_action": "Repair bounded OAuth domain errors, JSON bindings and test fixtures; run focused PostgreSQL17.11 OAuth suite first",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:24:43.131168Z",
+  "revision": 303
+}
