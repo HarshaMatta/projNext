@@ -1,0 +1,13 @@
+{
+  "id": "2dc5d660-812e-4ccd-8aae-ed753a6b80f2",
+  "task": "NX-065",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx065-repair-1119",
+  "branch": null,
+  "next_action": "",
+  "note": "role=next_backend; requested_model=gpt-6.1-sol; actual_model=unknown; bounded local OAuth repair only; hosted demo remains blocked",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:24:46.071854Z",
+  "revision": 304
+}
