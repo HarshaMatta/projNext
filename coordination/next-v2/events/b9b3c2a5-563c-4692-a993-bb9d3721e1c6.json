@@ -1,0 +1,15 @@
+{
+  "id": "b9b3c2a5-563c-4692-a993-bb9d3721e1c6",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-checkpoint-1119",
+  "branch": null,
+  "next_action": "PR106 head a3dafad retains Phase1/2 checkpoint; tested code 638f532 preserves populated upgrade but7 OAuth steps fail. Resolve Apple web Services ID/secret and identity mapping, approved OAuth Server/client settings, then repair OAuth tests before Phase3/4 or deployment. Task and demo remain incomplete.",
+  "note": "",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:13:37.857069Z",
+  "revision": 302
+}
