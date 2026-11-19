@@ -56,7 +56,8 @@ export function createOAuthConsentGateway(
             return Response.json({ providerRedirectUrl: details.redirectUrl, applicationGrantUnchanged: true }, { headers });
           }
           row = await owner(async (access, tx) => {
-            if (details.authorizationId !== id || details.ownerUserId !== access.subjectUserId) reject("forbidden", 403);
+            if (details.authorizationId !== id) reject("forbidden", 403);
+            if (details.ownerUserId !== access.subjectUserId) reject("not_found", 404);
             await tx.sql`INSERT INTO next_private.oauth_consents
               (authorization_id,owner_user_id,owner_session_id,workspace_id,client_id,client_name,redirect_uri,scopes,nonce,expires_at)
               VALUES (${id},${access.subjectUserId}::uuid,${tx.ownerSessionId()}::uuid,${access.workspaceId},
