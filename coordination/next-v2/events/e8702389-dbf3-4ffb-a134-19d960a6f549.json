@@ -1,0 +1,13 @@
+{
+  "id": "e8702389-dbf3-4ffb-a134-19d960a6f549",
+  "task": "NX-065",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx065-checkpoint-1119",
+  "branch": "codex/nx065-config-upgrade-checkpoint",
+  "next_action": "Preserve PR106 at 922ede9; inspect Phase1 configuration, fix only rehearsal transaction and retain PostgreSQL17 evidence; no hosted writes",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:00:13.995141Z",
+  "revision": 299
+}
