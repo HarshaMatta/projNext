@@ -1,0 +1,13 @@
+{
+  "id": "6e78a85c-e19b-48c5-b037-d5df278a1ce1",
+  "task": "NX-065",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx065-checkpoint-1119",
+  "branch": null,
+  "next_action": "",
+  "note": "Expired prior claim inspected; PR106 clean at 922ede9 preserved in separate worktree; Phase1/2 checkpoint only",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-19T15:00:44.914595Z",
+  "revision": 300
+}
