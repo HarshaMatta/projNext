@@ -1,0 +1,13 @@
+{
+  "id": "9fcf1219-9d40-48c6-906c-416740b1e4a1",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx066-sync-1120",
+  "branch": null,
+  "next_action": "Verify repaired project and work-session sync with canonical PostgreSQL, 2-client Swift tests and ordinary iOS UI",
+  "note": "Preserved and incorporated original local draft 1e35496 on current main. Repaired session revision/dependency handling, historical feed access, project/session input handling and Shortcuts persistence. Contract validation and populated local upgrade rehearsal pass. Canonical PostgreSQL and native regression checks in progress. Local-only continuation; previous drafts retained.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T07:41:05.338746Z",
+  "revision": 333
+}
