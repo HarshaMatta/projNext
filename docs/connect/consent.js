@@ -1,5 +1,23 @@
 import { loadConfig, authorizationId, readStored, startSignIn, gateway, clearSession, SESSION, OPERATION } from "./client.js";
 const message = document.getElementById("message");
+const retry = document.getElementById("retry");
+function offerRetry(config, session, id, operation) {
+  retry.hidden = false;
+  retry.onclick = async () => {
+    retry.disabled = true;
+    try {
+      const result = await gateway(config, session.accessToken, "/consent/" + id + "/approve", operation.body);
+      clearSession(sessionStorage);
+      retry.hidden = true;
+      if (result.redirectUrl) location.replace(result.redirectUrl);
+      else message.textContent = "Next saved the connection. Start a new request from your assistant to finish linking.";
+    } catch (error) {
+      message.textContent = error.message;
+      if (error.status && error.status < 500) retry.hidden = true;
+      else retry.disabled = false;
+    }
+  };
+}
 try {
   const id = authorizationId(location.search), config = await loadConfig();
   const session = readStored(sessionStorage, SESSION), signin = document.getElementById("signin");
@@ -12,16 +30,26 @@ try {
       catch { message.textContent = "Sign-in could not start. Reload this connection request."; signin.disabled = false; }
     };
   } else {
-    const details = await gateway(config, session.accessToken, "/consent/" + id);
-    if (details.providerRedirectUrl) {
+    const details = await gateway(config, session.accessToken, "/consent/" + id).catch((error) => {
+      const saved = readStored(sessionStorage, OPERATION);
+      if (error.code !== "consent_restart_required" || saved?.id !== id) throw error;
+      message.textContent = "If your approval response was interrupted, retry the same connection request.";
+      offerRetry(config, session, id, saved);
+      return null;
+    });
+    if (details?.providerRedirectUrl) {
       clearSession(sessionStorage);
       message.textContent = "The provider remembered an earlier authorization. Your Next permissions have not changed. If Next has no active connection, remove the remembered authorization and start a new request.";
-      const resume = document.createElement("a"); resume.href = details.providerRedirectUrl; resume.textContent = "Return to ChatGPT";
+      const resume = document.createElement("a"); resume.href = details.providerRedirectUrl; resume.textContent = "Return to your assistant";
       document.getElementById("review").before(resume);
-    } else {
+    } else if (details) {
       message.textContent = "Review the access below.";
       document.getElementById("review").hidden = false;
       document.getElementById("client").textContent = details.clientName;
+      if (details.provider === "gemini") {
+        document.getElementById("permissions").textContent =
+          "Gemini can list, read, create and rename Inbox tasks. Protected titles require approval in Next.";
+      }
       document.getElementById("redirect").textContent = "Returns to: " + new URL(details.registeredRedirectUri).origin;
       document.getElementById("scopes").textContent = "Sign-in scopes: " + details.requestedOAuthScopes.join(", ");
       const approve = document.getElementById("approve"), deny = document.getElementById("deny");
@@ -34,7 +62,7 @@ try {
           if (!operation || operation.id !== id || operation.body.data.consentNonce !== details.consentNonce) {
             operation = { id, expiresAt: Date.parse(details.expiresAt), body: {
               mutationId: crypto.randomUUID(), workspaceId: details.workspaceId, entityId: crypto.randomUUID(),
-              action: "create_connection", expectedRevision: 0, data: { provider: "chatgpt", clientId: details.clientId,
+              action: "create_connection", expectedRevision: 0, data: { provider: details.provider ?? "chatgpt", clientId: details.clientId,
                 authorizationRequestId: id, consentNonce: details.consentNonce,
                 grant: { capabilities: ["read", "routine_write"], projects: { projectIds: [], includeInbox: true } } } } };
             sessionStorage.setItem(OPERATION, JSON.stringify(operation));
@@ -45,8 +73,14 @@ try {
           const result = await gateway(config, session.accessToken, "/consent/" + id + "/" + action, body);
           clearSession(sessionStorage);
           if (result.redirectUrl) location.replace(result.redirectUrl);
-          else message.textContent = "The connection was already saved. Start a new ChatGPT connection request to complete sign-in.";
-        } catch (error) { message.textContent = error.message; }
+          else message.textContent = "Next saved the connection. Start a new request from your assistant to finish linking.";
+        } catch (error) {
+          message.textContent = error.message;
+          if (action === "approve" && (!error.status || error.status >= 500)) {
+            document.getElementById("review").hidden = true;
+            offerRetry(config, session, id, { body });
+          }
+        }
       }
       approve.onclick = () => decide("approve"); deny.onclick = () => decide("deny");
     }

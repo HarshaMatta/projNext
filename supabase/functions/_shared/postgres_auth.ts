@@ -211,6 +211,7 @@ export class PostgresAuthTransaction implements AuthTransaction {
       subjectUserId,
       workspaceId: row.workspace_id,
       clientId: row.client_id,
+      provider: row.provider,
       status: row.status,
       revokedAt: row.revoked_at?.toISOString() ?? null,
       grantVersion: Number(row.grant_version),
@@ -408,7 +409,7 @@ export class PostgresAuthTransaction implements AuthTransaction {
       throw new Error("Owner session required");
     }
     const rows = await this.sql`
-      SELECT c.*, e.revision
+      SELECT c.*, e.revision, e.created_at, e.updated_at
       FROM next_private.connections c
       JOIN next_private.entities e ON e.workspace_id = c.workspace_id AND e.id = c.id
       WHERE c.workspace_id = ${workspaceId}

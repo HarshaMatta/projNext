@@ -23,6 +23,8 @@ const CLIENT = "dddddddd-dddd-4ddd-8ddd-dddddddddddd", CONNECTOR = "20000000-000
 const ISSUER = "https://synthetic.example.invalid/auth/v1", RESOURCE = "https://gateway.example.invalid/functions/v1/v2/mcp";
 const METADATA = "https://gateway.example.invalid/functions/v1/v2/.well-known/oauth-protected-resource";
 const REDIRECT = "https://chatgpt.example.invalid/oauth/callback", ORIGIN = "https://pages.example.invalid";
+const GEMINI = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", GEMINI_SESSION = "20000000-0000-4000-8000-000000000010";
+const GEMINI_REDIRECT = "https://gemini.example.invalid/oauth/callback";
 
 Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary", async (t) => {
   const url = Deno.env.get("NEXT_AUTH_DATABASE_URL");
@@ -247,6 +249,145 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
           return await sql`SELECT next_private.mcp_access_token_hook(${sql.json({ ...event, claims: { ...event.claims, client_id: CLIENT } })}::jsonb) AS value`; });
         equal(result[0].value.claims.aud, RESOURCE);
       }
+    });
+    await t.step("Gemini OAuth, narrow Inbox tools and owner revocation leave ChatGPT working", async () => {
+      await reset();
+      await admin`INSERT INTO auth.sessions(id,user_id,not_after,oauth_client_id)
+        VALUES (${GEMINI_SESSION}::uuid,${A}::uuid,now()+interval '1 hour',${GEMINI}::uuid)`;
+      const owner = await token(), chatgpt = await token({ session_id: CONNECTOR, client_id: CLIENT, aud: RESOURCE });
+      const gemini = await token({ session_id: GEMINI_SESSION, client_id: GEMINI, aud: RESOURCE });
+      const geminiWithNativeAudience = await token({ session_id: GEMINI_SESSION, client_id: GEMINI });
+      const other = await token({ sub: B, session_id: "10000000-0000-4000-8000-000000000002" });
+      const upstream: typeof fetch = (input, init) => {
+        const path = new URL(new Request(input, init).url).pathname.split("/");
+        const authorizationId = path[5];
+        const geminiRequest = authorizationId.startsWith("gemini");
+        const clientId = geminiRequest ? GEMINI : CLIENT;
+        const redirect = authorizationId === "gemini-swapped" || !geminiRequest ? REDIRECT : GEMINI_REDIRECT;
+        if (path[6] === "consent") {
+          providerCalls++;
+          return Promise.resolve(Response.json({ redirect_url: redirect + "?code=synthetic" }));
+        }
+        return Promise.resolve(Response.json({ authorization_id: authorizationId, user: { id: A },
+          client: { id: clientId, name: "Untrusted display label" }, redirect_uri: redirect, scope: "openid" }));
+      };
+      function previewRouter(enabled: boolean) {
+        const oauth = new SupabaseOAuthProvider({ issuer: ISSUER, publishableKey: "sb_publishable_synthetic",
+          siteOrigin: ORIGIN, allowedClientIds: [CLIENT], allowedRedirectUris: [REDIRECT],
+          ...(enabled ? { gemini: { clientId: GEMINI, redirectUris: [GEMINI_REDIRECT] } } : {}) }, upstream);
+        const native = createAuthenticator({ issuer: ISSUER, audiences: ["authenticated"], keyResolver: resolver,
+          allowConnection: (connection) => oauth.allowsNativeConnection(connection) }, store);
+        const mcp = createAuthenticator({ issuer: ISSUER, audiences: [RESOURCE], keyResolver: resolver,
+          allowConnection: (connection) => oauth.allowsMcpConnection(connection) }, store);
+        return withBrowserCors(createGatewayRouter(native, undefined, { mcpAuth: mcp,
+          mcp: { resourceUrl: RESOURCE, metadataUrl: METADATA, authorizationServerUrl: ISSUER, allowedOrigins: [ORIGIN] },
+          oauthConsent: createOAuthConsentGateway(native, oauth) }), [ORIGIN]);
+      }
+      const enabled = previewRouter(true), disabled = previewRouter(false);
+      function send(path: string, bearer: string, body?: unknown, method = body ? "POST" : "GET", route = enabled) {
+        return route(new Request("https://local.invalid/v2" + path, { method,
+          headers: { Authorization: "Bearer " + bearer, "Content-Type": "application/json", Origin: ORIGIN },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+      }
+      async function requestGrant(requestId: string) {
+        const response = await send("/consent/" + requestId, owner);
+        equal(response.status, 200);
+        const details = await response.json();
+        return { workspaceId: "workspace-a", entityId: requestId, mutationId: "grant-" + requestId, expectedRevision: 0,
+          action: "create_connection", data: { provider: details.provider, clientId: details.clientId,
+            authorizationRequestId: requestId, consentNonce: details.consentNonce,
+            grant: { capabilities: ["read", "routine_write"], projects: { projectIds: [], includeInbox: true } } } };
+      }
+      equal((await send("/consent/gemini-swapped", owner)).status, 503);
+      const grant = await requestGrant("gemini-preview"), approve = "/consent/gemini-preview/approve";
+      equal(grant.data.provider, "gemini");
+      equal((await send(approve, owner, grant, "POST", disabled)).status, 409);
+      equal((await send(approve, owner, { ...grant, data: { ...grant.data, provider: "chatgpt" } })).status, 403);
+      const broader = { ...grant.data.grant, projects: { projectIds: ["project-a"], includeInbox: true } };
+      equal((await send(approve, owner, { ...grant, data: { ...grant.data, grant: broader } })).status, 403);
+      equal(providerCalls, 0);
+      const consent = await send(approve, owner, grant);
+      equal(consent.status, 200);
+      equal((await consent.json()).redirectUrl, GEMINI_REDIRECT + "?code=synthetic");
+      equal(providerCalls, 1);
+      const chatGrant = await requestGrant("chat-preview");
+      equal((await send("/consent/chat-preview/approve", owner, chatGrant)).status, 200);
+      await admin`INSERT INTO next_private.connection_projects(workspace_id,connection_id,project_id)
+        VALUES ('workspace-a','gemini-preview','project-a')`;
+      const rpc = (method: string, params?: unknown) => ({ jsonrpc: "2.0", id: 1, method, params });
+      const invoke = (name: string, args: unknown) => rpc("tools/call", { name, arguments: args });
+      function toolData(value: { result: { content: { text: string }[] } }) {
+        return JSON.parse(value.result.content[0].text);
+      }
+      async function tool(name: string, args: unknown) {
+        const response = await send("/mcp", gemini, invoke(name, args));
+        equal(response.status, 200);
+        return toolData(await response.json());
+      }
+      const source = await send("/mcp", chatgpt, invoke("attach_source", {
+        sourceRefId: "gemini-source", taskId: "task-inbox", provider: "chatgpt",
+        containerId: "private-thread", itemId: "private-message",
+      }));
+      equal(source.status, 200); equal(toolData(await source.json()).status, "source_attached");
+      const discovery = rpc("tools/list");
+      const previewTools = (await (await send("/mcp", gemini, discovery)).json()).result.tools;
+      equal(previewTools.map((value: { name: string }) => value.name), ["list_tasks", "get_task", "create_task", "update_task"]);
+      const legacyTools = (await (await send("/mcp", chatgpt, discovery)).json()).result.tools;
+      equal(legacyTools.length, 7);
+      equal((await send("/mcp", gemini, discovery, "POST", disabled)).status, 403);
+      equal((await send("/me", geminiWithNativeAudience)).status, 403);
+      equal((await send("/mcp", gemini, invoke("get_task", { taskId: "task-b" }))).status, 403);
+      equal((await tool("get_task", { taskId: "task-a" })).error, "forbidden");
+      const inbox = { id: "task-inbox", title: "Synthetic inbox", status: "open", revision: 1 };
+      equal(await tool("list_tasks", {}), { tasks: [inbox], count: 1 });
+      equal(await tool("get_task", { taskId: "task-inbox" }), inbox);
+      const chatTask = toolData(await (await send("/mcp", chatgpt, invoke("get_task", { taskId: "task-inbox" }))).json());
+      equal(chatTask.sources[0].sourceContainerId, "private-thread");
+      for (const [name, args, errorCode] of [
+        ["delete_task", { taskId: "task-inbox" }, -32601],
+        ["update_task", { taskId: "task-inbox", title: "Invalid", expectedRevision: 1, mutationId: "extra", status: "completed" }, -32602],
+        ["list_tasks", { projectId: "project-a" }, -32602],
+      ] as const) {
+        equal((await (await send("/mcp", gemini, invoke(name, args))).json()).error.code, errorCode);
+      }
+      const create = { taskId: "gemini-inbox", mutationId: "gemini-create", title: "Capture from Gemini" };
+      const created = await tool("create_task", create);
+      equal(created.status, "created"); assert(created.receiptId); equal(created.confirmedRecord, undefined);
+      equal(await tool("create_task", create), created);
+      equal((await tool("create_task", { ...create, title: "Different" })).error, "idempotency_payload_mismatch");
+      const edit = { taskId: create.taskId, mutationId: "gemini-edit", expectedRevision: 1, title: "Renamed in Gemini" };
+      equal((await tool("update_task", edit)).status, "updated");
+      equal((await tool("update_task", { ...edit, mutationId: "stale-edit" })).error, "conflict");
+      const protection = { workspaceId: "workspace-a", entityId: create.taskId, expectedRevision: 2,
+        mutationId: "protect-gemini-title", action: "set_field_protection", data: { fields: ["title"], enabled: true } };
+      equal((await send("/tasks/gemini-inbox/protection", owner, protection, "PUT")).status, 200);
+      const proposed = await tool("update_task", { ...edit, mutationId: "protected-edit", expectedRevision: 3, title: "Pending title" });
+      equal(proposed.status, "proposed_for_review"); assert(proposed.creationReceipt.receiptId);
+      equal((await tool("get_task", { taskId: create.taskId })).title, edit.title);
+
+      const revoke = { workspaceId: "workspace-a", entityId: grant.entityId, expectedRevision: 1,
+        mutationId: "gemini-revoke", action: "revoke_connection" };
+      const path = "/connections/" + grant.entityId;
+      equal((await send(path, gemini, revoke, "DELETE")).status, 401);
+      equal((await send(path, other, { ...revoke, workspaceId: "workspace-b" }, "DELETE")).status, 404);
+      equal((await send(path, owner, { ...revoke, expectedRevision: 2 }, "DELETE")).status, 409);
+      const preflight = await send(path, owner, undefined, "OPTIONS");
+      assert(preflight.headers.get("Access-Control-Allow-Methods")?.includes("DELETE"));
+      const revoked = await send(path, owner, revoke, "DELETE");
+      equal(revoked.status, 200); const receipt = await revoked.json();
+      equal(receipt.action, "revoke_connection"); equal(receipt.afterRevision, 2);
+      equal(await (await send(path, owner, revoke, "DELETE")).json(), receipt);
+      equal((await send(path, owner, { ...revoke, expectedRevision: 2 }, "DELETE")).status, 409);
+      equal((await send("/mcp", gemini, invoke("create_task", create))).status, 403);
+      equal((await send("/mcp", gemini, rpc("initialize"))).status, 403);
+      equal((await send("/mcp", chatgpt, discovery)).status, 200);
+      equal((await send("/me", owner)).status, 200);
+      const events = await admin`SELECT record FROM next_private.change_events WHERE entity_id='gemini-preview' ORDER BY revision`;
+      equal(events.map((row) => row.record.status), ["active", "revoked"]);
+      const counts = await admin`SELECT
+        (SELECT count(*)::int FROM next_private.tasks WHERE id='gemini-inbox') AS tasks,
+        (SELECT count(*)::int FROM next_private.mutation_receipts WHERE mutation_id='gemini-create') AS receipts`;
+      equal(counts[0], { tasks: 1, receipts: 1 });
     });
   } finally { await pool.end(); await admin.end(); }
 });

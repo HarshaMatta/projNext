@@ -74,7 +74,9 @@ def prepare(project_url, output, root=ROOT):
         'NEXT_OAUTH_SITE_ORIGIN=https://harshamatta.github.io\n'
         'NEXT_SUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_PUBLISHABLE_KEY\n'
         'NEXT_OAUTH_ALLOWED_CLIENT_IDS=["REPLACE_WITH_PREREGISTERED_CLIENT_UUID"]\n'
-        'NEXT_OAUTH_ALLOWED_REDIRECT_URIS=["REPLACE_WITH_EXACT_CHATGPT_CALLBACK"]\n')
+        'NEXT_OAUTH_ALLOWED_REDIRECT_URIS=["REPLACE_WITH_EXACT_CHATGPT_CALLBACK"]\n'
+        '# Optional Gemini Inbox preview. Omit this entry until the dedicated client and audience mapping are verified.\n'
+        '# NEXT_GEMINI_OAUTH_CLIENT={"clientId":"REPLACE_WITH_GEMINI_CLIENT_UUID","redirectUris":["REPLACE_WITH_EXACT_GEMINI_CALLBACK"]}\n')
     (output / "gateway-role.sql").write_text(
         "-- Administrator executes only after inspecting existing roles and approving the deployment.\n"
         "CREATE ROLE next_gateway_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;\n"
@@ -218,6 +220,11 @@ Review and set only the new gateway configuration values using a private env fil
 Configure the dedicated client audience mapping and Custom Access Token Hook as a separately
 reviewed exact SQL/configuration step, preserving native/no-client tokens. Validate initial and
 refreshed client audience against the MCP resource before enabling the connection.
+For a Gemini preview, use a separate preregistered client and its observed exact callbacks.
+Map that client to the same MCP resource and set the optional NEXT_GEMINI_OAUTH_CLIENT
+configuration. Leave the ChatGPT client, callbacks and audience mapping in place.
+Remove the optional setting to disable Gemini on this gateway. Before rolling back to a
+gateway that predates the preview restrictions, revoke all active Gemini Next grants.
   supabase functions deploy v2 --remote={reference} --no-verify-jwt --workdir /ABSOLUTE/EXACT/BUNDLE
 Publish the reviewed browser files plus public config through the existing Pages process only after
 approval. No private credentials or refresh tokens belong in Pages. Do not change unknown existing

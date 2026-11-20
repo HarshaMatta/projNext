@@ -1,5 +1,6 @@
 import type { AccessRequest, AuthorizedAccess } from "./auth.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
+import { conforms, type Json } from "./mutation_json.ts";
 import {
   executeAttachSource,
   executeCreateTask,
@@ -287,6 +288,33 @@ for (const tool of MCP_TOOLS) {
   tool.inputSchema.additionalProperties = false;
 }
 
+const inboxId = { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$" };
+const inboxWriteFields = {
+  mutationId: { ...inboxId, description: "New ID for each deliberate write. Reuse it and all arguments when retrying." },
+  taskId: { ...inboxId, description: "Task ID. For a new task, generate an ID and keep it unchanged for retries." },
+  title: { type: "string", minLength: 1, pattern: "\\S", description: "The Inbox task title." },
+};
+
+function inboxTool(
+  name: string, description: string, properties: Record<string, unknown>, required: string[] = [], write = false,
+): McpToolDefinition {
+  return { name, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
+    annotations: { readOnlyHint: !write, destructiveHint: write, idempotentHint: true, openWorldHint: false } };
+}
+
+const GEMINI_INBOX_TOOLS = [
+  inboxTool("list_tasks", "List tasks in your Next Inbox with their current revisions.", {
+    status: { type: "string", enum: ["open", "completed", "all"], description: "Defaults to open." },
+    limit: { type: "integer", minimum: 1, maximum: 50, description: "Defaults to 50." },
+  }),
+  inboxTool("get_task", "Get an Inbox task's title, status, and revision by task ID.", { taskId: inboxId }, ["taskId"]),
+  inboxTool("create_task", "Create one task in your Next Inbox. A successful write returns a receipt.",
+    inboxWriteFields, ["mutationId", "taskId", "title"], true),
+  inboxTool("update_task", "Rename one Inbox task. A protected title may require owner approval in Next.",
+    { ...inboxWriteFields, expectedRevision: { type: "integer", minimum: 1, description: "Revision returned by list or get." } },
+    ["mutationId", "taskId", "expectedRevision", "title"], true),
+];
+
 /**
  * Inspect incoming JSON-RPC request to dynamically resolve the required AccessRequest
  * for authenticator.protect
@@ -397,6 +425,7 @@ export async function handleMcpJsonRpc(
   tx: PostgresAuthTransaction,
 ): Promise<JsonRpcResponse> {
   const id = rpc.id ?? null;
+  const inboxPreview = access.connectionProvider === "gemini";
 
   if (rpc.jsonrpc !== "2.0") {
     return {
@@ -436,7 +465,7 @@ export async function handleMcpJsonRpc(
       jsonrpc: "2.0",
       id,
       result: {
-        tools: MCP_TOOLS,
+        tools: inboxPreview ? GEMINI_INBOX_TOOLS : MCP_TOOLS,
       },
     };
   }
@@ -461,30 +490,39 @@ export async function handleMcpJsonRpc(
       };
     }
 
-    const args = (params.arguments ?? {}) as Record<string, unknown>;
+    const args = (params.arguments === undefined ? {} : params.arguments) as Record<string, unknown>;
+    if (inboxPreview) {
+      const tool = GEMINI_INBOX_TOOLS.find((candidate) => candidate.name === toolName);
+      if (!tool) return { jsonrpc: "2.0", id, error: { code: -32601, message: "Tool is unavailable for this connection" } };
+      if (!conforms(args as Json, tool.inputSchema)) {
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid arguments for this Inbox tool" } };
+      }
+    }
+    // Preserve the legacy explicit-null behavior for other clients.
+    const toolArgs = args ?? {};
     let toolResult: ToolResult;
 
     switch (toolName) {
       case "list_tasks":
-        toolResult = await executeListTasks(args, access, tx);
+        toolResult = await executeListTasks(toolArgs, access, tx, inboxPreview);
         break;
       case "get_task":
-        toolResult = await executeGetTask(args, access, tx);
+        toolResult = await executeGetTask(toolArgs, access, tx, inboxPreview);
         break;
       case "create_task":
-        toolResult = await executeCreateTask(args, access, tx);
+        toolResult = await executeCreateTask(toolArgs, access, tx, inboxPreview);
         break;
       case "update_task":
-        toolResult = await executeUpdateTask(args, access, tx);
+        toolResult = await executeUpdateTask(toolArgs, access, tx, inboxPreview);
         break;
       case "delete_task":
-        toolResult = await executeDeleteTask(args, access, tx);
+        toolResult = await executeDeleteTask(toolArgs, access, tx);
         break;
       case "attach_source":
-        toolResult = await executeAttachSource(args, access, tx);
+        toolResult = await executeAttachSource(toolArgs, access, tx);
         break;
       case "record_sync_result":
-        toolResult = await executeRecordSyncResult(args, access, tx);
+        toolResult = await executeRecordSyncResult(toolArgs, access, tx);
         break;
       default:
         return {

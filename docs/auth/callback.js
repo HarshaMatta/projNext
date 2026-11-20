@@ -5,7 +5,9 @@ try {
   if (codes.length !== 1 || params.has("error")) throw new Error("Sign-in was cancelled or expired. Start a new connection.");
   const config = await loadConfig();
   const id = await exchangeCallback(config, codes[0], sessionStorage);
-  location.replace(config.appBaseUrl + "connect/consent.html?authorization_id=" + encodeURIComponent(id));
+  location.replace(config.appBaseUrl + (id === null
+    ? "connect/manage.html"
+    : "connect/consent.html?authorization_id=" + encodeURIComponent(id)));
 } catch (error) {
   clearSession(sessionStorage);
   document.getElementById("message").textContent = error.message;
