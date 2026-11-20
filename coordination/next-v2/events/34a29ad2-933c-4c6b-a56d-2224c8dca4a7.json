@@ -1,0 +1,13 @@
+{
+  "id": "34a29ad2-933c-4c6b-a56d-2224c8dca4a7",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "Resume approved rollout when operator supplies dry-run result. PR107 is the prepared configuration-only follow-up and has not been merged.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T01:46:59.974301Z",
+  "revision": 314
+}
