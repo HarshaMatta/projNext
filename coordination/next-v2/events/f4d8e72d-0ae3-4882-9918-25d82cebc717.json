@@ -1,0 +1,13 @@
+{
+  "id": "f4d8e72d-0ae3-4882-9918-25d82cebc717",
+  "task": "NX-065",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx065-demo-1120",
+  "branch": "codex/nx065-publish-config",
+  "next_action": "Record the live Inbox connection and exact replay result",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:29:31.365259Z",
+  "revision": 339
+}
