@@ -1,0 +1,13 @@
+{
+  "id": "6a8c7f57-e438-41bd-a073-dff92d48f979",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx066-sync-1120",
+  "branch": "codex/nx066-finish-project-session-sync",
+  "next_action": "Integrate the preserved draft 1e35496 onto current main, fix any acceptance gaps, and verify locally",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T07:36:10.261888Z",
+  "revision": 332
+}
