@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 339,
+  "revision": 340,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -341,7 +341,8 @@
     "fc79180c-3b3d-4cb7-9df0-f8f32f77ea0e",
     "5713e374-6f30-4c3d-9f74-c65f4b120a71",
     "82eb0053-01ad-432c-aaae-dc065b580022",
-    "f4d8e72d-0ae3-4882-9918-25d82cebc717"
+    "f4d8e72d-0ae3-4882-9918-25d82cebc717",
+    "1e4963dd-4d6d-4055-8d3b-90bb3ff20193"
   ],
   "tasks": {
     "NX-000": {
@@ -896,9 +897,9 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-demo-1120",
-      "lease_until": "2026-11-20T20:29:31.365259Z",
+      "lease_until": "2026-11-20T20:29:34.916309Z",
       "branch": "codex/nx065-publish-config",
       "next_action": "Record the live Inbox connection and exact replay result",
       "blocker": "",
@@ -907,7 +908,7 @@
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T16:29:31.365259Z",
+      "updated_at": "2026-11-20T16:29:34.916309Z",
       "reviewer": null
     },
     "NX-066": {
