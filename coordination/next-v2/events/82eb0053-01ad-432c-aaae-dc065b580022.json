@@ -1,0 +1,13 @@
+{
+  "id": "82eb0053-01ad-432c-aaae-dc065b580022",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx066-finish-1120",
+  "branch": null,
+  "next_action": "Use local branch codex/nx066-finish-project-session-sync at 6877a09 for independent integration review and combined physical-client acceptance when authorized",
+  "note": "Local coding delivered. Retained exact commit evidence for 14 PostgreSQL groups, real two-client replay and cursor recovery, 86 Swift storage tests, 60 iOS repository and App Intent tests, and the successful ordinary Schedule XCUITest. No PR, hosted deploy or task acceptance. Independent reviewer was interrupted by credit limits.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:12:23.601941Z",
+  "revision": 338
+}
