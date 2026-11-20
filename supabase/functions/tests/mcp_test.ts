@@ -117,30 +117,19 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       });
       const res = await router(req);
       equal(res.status, 204);
-      equal(res.headers.get("access-control-allow-origin"), "*");
+      equal(res.headers.get("access-control-allow-origin"), null);
       assert(res.headers.get("access-control-allow-methods")?.includes("POST"));
     });
 
-    // 2. GET /v2/mcp JSON discovery and SSE handshake
-    await t.step("GET /v2/mcp returns discovery metadata or SSE stream", async () => {
-      // Regular GET
-      const getReq = new Request("https://local.example.invalid/v2/mcp", { method: "GET" });
-      const getRes = await router(getReq);
-      equal(getRes.status, 200);
-      const json = await getRes.json();
-      equal(json.name, "Next V2 Hosted MCP Adapter");
-      equal(json.status, "ready");
-
-      // SSE GET
-      const sseReq = new Request("https://local.example.invalid/v2/mcp", {
-        method: "GET",
-        headers: { accept: "text/event-stream" },
-      });
-      const sseRes = await router(sseReq);
-      equal(sseRes.status, 200);
-      equal(sseRes.headers.get("content-type"), "text/event-stream");
-      const text = await sseRes.text();
-      assert(text.includes("event: endpoint"));
+    await t.step("MCP GET authenticates and rejects unsupported SSE", async () => {
+      await resetDb();
+      const unauthorized = await router(new Request("https://local.example.invalid/v2/mcp"));
+      equal(unauthorized.status, 401);
+      const response = await router(new Request("https://local.example.invalid/v2/mcp", {
+        headers: { authorization: "Bearer " + await connectorToken(), accept: "text/event-stream" },
+      }));
+      equal(response.status, 405);
+      equal(await response.text(), "");
     });
 
     // 3. MCP JSON-RPC initialize
@@ -169,7 +158,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       const json = await res.json();
       equal(json.jsonrpc, "2.0");
       equal(json.id, 1);
-      equal(json.result.protocolVersion, "2024-11-05");
+      equal(json.result.protocolVersion, "2025-06-18");
       equal(json.result.serverInfo.name, "Next V2 Hosted MCP Adapter");
       assert(json.result.capabilities.tools !== undefined);
     });

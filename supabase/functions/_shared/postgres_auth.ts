@@ -79,6 +79,12 @@ export class PostgresAuthTransaction implements AuthTransaction {
   finish(): void {
     this.#live = false;
   }
+  /** Only trusted consent code may bind a durable nonce to the locked owner session. */
+  ownerSessionId(): string {
+    this.identity();
+    if (!this.#session || this.#session.clientId !== null) throw new Error("Owner session required");
+    return this.#session.id;
+  }
   private assertLive(): void {
     if (!this.#live) throw new Error("Authorization transaction has ended");
   }

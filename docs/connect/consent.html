@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Connect Next Inbox</title><link rel="stylesheet" href="consent.css"></head>
+<body><main><h1>Connect Next Inbox</h1><p id="message" role="status">Loading connection details…</p>
+<button id="signin" hidden>Sign in with Apple</button>
+<section id="review" hidden><p><strong id="client"></strong> requests access to your Next account.</p>
+<p id="redirect"></p><p id="scopes"></p>
+<p>This connection can read and add or update tasks in your Inbox. Project access is excluded. Protected or destructive changes require review in Next.</p>
+<label><input id="confirm" type="checkbox"> Allow this app to read and update my Next Inbox.</label>
+<div><button id="approve" disabled>Connect Inbox</button> <button id="deny">Cancel connection</button></div></section>
+<p>Next receives only requests you choose to send through the connected app. Connecting does not give Next access to your private ChatGPT history.</p>
+</main><script type="module" src="consent.js"></script></body></html>

@@ -1,0 +1,112 @@
+{
+  "handoff_date": "2026-11-18",
+  "user_intent": "Stay in the current chat. Harsha accepted NX-063. Work on NX-065 ChatGPT connection and exactly-once iPhone Inbox demo for Submit my research notes. Do not fork or transfer chats.",
+  "current_checkout": "/Users/harsha/.codex/worktrees/inbox-apple-signin/projNext",
+  "branch": "codex/nx063-native-acceptance-1117",
+  "fix_commit": "dd18611276fef9e3d7f697e23da44e7779df1946",
+  "base_main": "d36fb7e20ccf22d0d37b4c8d837697919dd05ccc",
+  "initial_evidence_commit": "db25f3edbaa3c88454b5ae4bdf4d253a841ef98f",
+  "constraints": [
+    "Keep NX-066 through NX-068 draft stack intact; no hosted changes or deployment without new approval.",
+    "macOS UI tests waived; logic tests/builds allowed.",
+    "One user instruction at a time.",
+    "Never record credentials or personal vault/task contents.",
+    "Use rtk prefix for shell commands. Read current AGENTS, RTK.md, planning/next-v2/README.md, WORKING_AGREEMENT.md and AGENT_ORCHESTRATION.md.",
+    "Read live progress and claim dependency-ready work before implementation, except historical local-draft waiver only applies to NX-066 through NX-068.",
+    "Independent reviewer required before accepting tasks. Do not treat merge as acceptance."
+  ],
+  "nx063": {
+    "status": "Accepted by Harsha on 2026-11-18; live coordination transition still to be recorded.",
+    "deployed_source": "3be6964874d81044222097b4169b5a7933f8b396",
+    "supabase_project": "qccanuremdtywpaelcwm",
+    "deployment_evidence": "planning/next-v2/evidence/NX-063-deployment.md",
+    "confirmed_user_evidence": [
+      "Successful Apple sign-in and two-device Inbox test on merged-main signed Release Mac/iPhone builds.",
+      "User confirmed editing, completing, reopening and deleting the same task across Mac and iPhone: Yes, all four actions."
+    ],
+    "offline_recovery": "User answered Not yet to offline create, quit, offline reopen, reconnect, then exactly one copy on other device. Do not infer pass.",
+    "remaining_acceptance": [
+      "Ordinary offline create/relaunch/reconnect exactly-once recovery; both acknowledgment crash windows.",
+      "Unrelated pulls during conflict; conflicting fields/draft retention, discard or deliberate reapply; deletion versus edit.",
+      "Interrupted real sign-in/refresh recovery.",
+      "A/B/A switching with in-flight request across simultaneous windows and restarted extension; projection refresh and sign-out.",
+      "Startup retry, demo-store isolation and disposable legacy-vault bytes preserved through ordinary capture/edit/delete."
+    ],
+    "local_fix": "dd18611 completes sign-out teardown and sign-in reachability after widget projection cleanup failure. Keeps credential deletion as first barrier. Account-scoped subject/workspace/generation envelope fails closed for stale/legacy/malformed snapshots and delayed A/B/A publishers; Intent uses original invocation scope. Includes regression tests.",
+    "review": "Initial independent reviewer requested changes for missing full native evidence and sign-out cleanup bug. Read-only architect found no further concrete design issues. Preliminary independent rereview of dd18611 found original source defect resolved and no new concrete issue, but final correction review is pending. Actual model identity unknown; requested next_reviewer gpt-6-astra high.",
+    "tests": {
+      "source": "dd18611276fef9e3d7f697e23da44e7779df1946",
+      "NextCore": "6 passed, zero failed; retained core2 log",
+      "NextRepositoryTests": "58 passed, zero failed/skipped in conclusive xcresult summary; iPhone17Pro iOS26.5; no UI tests",
+      "Mac_Release": "Quiet build product exists but process exit lost after overnight; final pass not verified. Do not claim success; rerun build if necessary.",
+      "earlier_attempts": "native1 chose unsupported macOS target for iOS test bundle; native2 and native3 exposed compile errors corrected in committed patch. Native4 quiet log contains compiler-driver error messages, but xcresult is conclusively Passed with all 58 tests."
+    },
+    "code_locations": [
+      "Next/Next/RepositoryWorkspace/AppRepositoryWorkspaceRoot.swift",
+      "Next/Next/Core/Widget/WidgetSnapshotCoordinator.swift",
+      "Next/Next/Core/Intents/RepositoryProvider.swift",
+      "Next/NextCore/Sources/NextCore/WidgetSnapshotStore.swift",
+      "Next/NextRepositoryTests/AccountIntentTests.swift",
+      "Next/NextCore/Tests/NextCoreTests/NextCoreTests.swift"
+    ],
+    "manual_next_step": "None requested: user explicitly accepted NX-063 and directed moving on.",
+    "issue105": "Mac sign-in did not reproduce it; still not fixed or closed."
+  },
+  "nx065": {
+    "status": "Next priority; user accepted NX-063. Reconcile live coordination and inspect existing integration before implementation.",
+    "locations": [
+      "planning/next-v2/tasks.json",
+      "planning/next-v2/evidence",
+      "supabase/functions",
+      "docs and contracts discover via rg for ChatGPT, OAuth, MCP and NX-065"
+    ],
+    "next": "Once NX-063 independently accepted, claim NX-065 and verify hosted descriptor, OAuth/token identity/grants/scopes/expiry/refresh/logout and current ChatGPT setup. Read local integration code first; use openai-docs skill and official OpenAI current sources for UI instructions. Give one setup step at a time.",
+    "demo": "One ChatGPT request to add Submit my research notes, one iPhone Inbox item with correlated mutation/receipt evidence. Do not create duplicate test tasks.",
+    "full_acceptance": "Also two accounts/two scoped grants, corrections, duplicate/missed runs, isolation/immediate revocation, no-work versus writes; independent proposals/stale approval/owner correction protection/replay; provider trigger/grant/run/mutation/receipt/reopened revision with both apps closed. Simple demo does not establish all these."
+  },
+  "nx066_068_drafts": {
+    "path": "/private/tmp/next-nx063-account",
+    "branch": "codex/nx068-recurrence-planner",
+    "head": "4433cfbdb45a3aefd2f7b7613064804b0b2b075c",
+    "tested_source": "a9972897cf6a70e8056104cb42056d17cfcf1f45",
+    "evidence": "/private/tmp/next-nx063-account/planning/next-v2/evidence/NX-066-068-local-drafts/README.txt",
+    "branches": [
+      "codex/nx066-project-session-sync at 1e35496",
+      "codex/nx067-atomic-structural-actions at dc75227",
+      "codex/nx068-recurrence-planner integrated tip"
+    ],
+    "implemented": [
+      "NX-066 canonical project/work-session commands, receipts/feed/snapshot/cursor support, native schedule controls and compatibility gating.",
+      "NX-067 durable reviewed prepare/apply structural plans, exact revision/membership checks, atomic moves/ranks/deletions, uncertain reply replay.",
+      "NX-068 persisted recurrence/template/occurrence identities, atomic completion/reopen/successor, rule policy and planner/Mac/Intent reconnection."
+    ],
+    "verified": "Local PostgreSQL17.11 + CLI3.1.0 forward-upgrade/gateway/Swift HTTP suite; 86 NextStorage tests; 41 Intent tests; iOS build; contract/tool checks. Three synthetic iOS UI tests passed runner, outer diagnostics stalled/interrupted; not a successful full UI harness.",
+    "remaining": "Independent exact-stack integration review and ordinary two-client native acceptance including two sessions/task, timezones, structural failure/retry/cancel and recurrence/DST/relaunch/concurrency. No hosted smoke/deployment/Apple testing for this new bundle; fresh backup/preflight and explicit approval required before future deployment. Keep tasks open."
+  },
+  "other_remaining": [
+    "NX-064 real macOS import interruption/reconciliation depends NX-063 and NX-021.",
+    "NX-074 server recovery/native replay/alert/spend rehearsal depends NX-063 and NX-051.",
+    "NX-060 already in review (PR77/79); independent integration acceptance pending. Inspect live task catalog/state for complete backlog."
+  ],
+  "coordination": {
+    "last_read_revision": 293,
+    "NX063_owner": "HarshaMatta:codex-nx063-native-1117",
+    "lease_until": "2026-11-17T19:23:24.782826Z",
+    "note": "Lease may now be expired. Read live status/log, reconcile before a new claim; do not pretend heartbeat or release succeeded. NX-065/066/067/068 all planned in live coordinator. No ongoing Gemini contribution observed.",
+    "helper": "/private/tmp/nx063-progress-1117.py supplies gh auth token in memory without printing it; if absent recreate equivalent or use credential manager, never output token."
+  },
+  "recovery_security": "Historical approved deployment retained encrypted verified backup in secure durable Application Support with login-Keychain keys; see deployment evidence. No plaintext DB passwords retained; do not ask reset or retrieve service-role keys unless current action authorized. No hosted mutation needed for handoff.",
+  "original_checkout": "/Users/harsha/Harsha/Code/projNext has unrelated dirty user work; do not alter.",
+  "next_chat_start": [
+    "Read current repository instructions, this latest_user_direction and live progress.",
+    "Record Harsha acceptance of NX-063 accurately; preserve prior test facts without inventing results.",
+    "Move to NX-065 ChatGPT connection and the requested exactly-once Inbox demo, one user instruction at a time.",
+    "Preserve NX-066 through NX-068 drafts; no hosted changes without new approval."
+  ],
+  "latest_user_direction": {
+    "date": "2026-11-18",
+    "quote": "NX063 is validated. its done. its correct. next we need to move on",
+    "effect": "User accepts NX-063 and directs moving to NX-065. This supersedes earlier handoff instructions to gate NX-065 on further NX-063 manual tests. Preserve historical results accurately; do not invent additional passes. Record human acceptance in live coordination using supported transitions, without blocking NX-065 planning on redundant testing.",
+    "current_chat": "User cancelled chat transfer and explicitly directed NX-065 work here."
+  }
+}

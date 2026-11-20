@@ -7,7 +7,7 @@ import WidgetKit
 @MainActor
 protocol WidgetSnapshotCoordinating: AnyObject {
     func refresh(state: any WorkspaceStateApplying)
-    func refresh(from snapshot: RepositorySnapshot)
+    func refresh(from snapshot: RepositorySnapshot, scope: WidgetAccountScope?)
 }
 
 public struct RepositoryWidgetSnapshotProjector: Sendable {
@@ -144,12 +144,15 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
         }
     }
 
-    func refresh(from snapshot: RepositorySnapshot) {
+    func refresh(from snapshot: RepositorySnapshot, scope: WidgetAccountScope?) {
+        guard let scope, scope.subject == snapshot.binding.subject,
+              scope.workspaceId == snapshot.binding.workspaceId.rawValue,
+              scope == WidgetAccountScope.current(in: UserDefaults(suiteName: WidgetSnapshotStore.defaultAppGroupIdentifier) ?? .standard) else { return }
         let previous = try? store.read()
         let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
 
         do {
-            try store.write(next)
+            try store.write(next, scope: scope)
         } catch {
             print("Unable to write widget snapshot: \(error)")
             return
@@ -163,16 +166,21 @@ final class AppWidgetSnapshotCoordinator: WidgetSnapshotCoordinating {
 
     nonisolated static func refreshWidgets(
         from repository: any TaskRepository,
+        expectedScope: WidgetAccountScope?,
         store: WidgetSnapshotStore = WidgetSnapshotStore(),
         accountStore: ActiveBindingStore = .shared
     ) async {
-        let generation = accountStore.generation
+        guard let expectedScope, expectedScope.generation == accountStore.generation,
+              let binding = try? accountStore.activeBinding(), binding.subject == expectedScope.subject,
+              binding.workspaceId.rawValue == expectedScope.workspaceId else { return }
         guard let snapshot = try? await repository.snapshot() else { return }
         await MainActor.run {
-            guard generation == accountStore.generation,
+            guard expectedScope.generation == accountStore.generation,
+                  expectedScope.subject == snapshot.binding.subject,
+                  expectedScope.workspaceId == snapshot.binding.workspaceId.rawValue,
                   (try? accountStore.activeBinding()) == snapshot.binding else { return }
             let next = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot)
-            try? store.write(next)
+            try? store.write(next, scope: expectedScope)
             guard !AppRuntimeEnvironment.isHostedUnitTest else { return }
             WidgetCenter.shared.reloadAllTimelines()
         }

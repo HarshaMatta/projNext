@@ -1,4 +1,5 @@
 import Foundation
+import NextCore
 import NextDomain
 import NextStorage
 
@@ -122,6 +123,10 @@ struct IntentRepositorySession: Sendable {
     private let generation: String?
 
     var isAccountBound: Bool { provider.isAccountBound }
+    var widgetScope: WidgetAccountScope? {
+        guard let binding, let generation else { return nil }
+        return WidgetAccountScope(subject: binding.subject, workspaceId: binding.workspaceId.rawValue, generation: generation)
+    }
 
     static func open(_ provider: any RepositoryProviding) async throws -> Self {
         let generation = provider.accountGeneration

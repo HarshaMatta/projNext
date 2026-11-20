@@ -1,0 +1,35 @@
+{
+  "task": "NX-065",
+  "reviewer": "nx065_independent_review",
+  "actual_model": "unknown",
+  "candidate": "92523e0fb87fac262adfd8d9fa69ef2d5392e89a",
+  "base": "a3dafad699c8722a9935c35a7a8fda3fd8735421",
+  "recommendation": "approve_targeted_repairs",
+  "findings": [],
+  "scope": "Bounded two-file consent/error/JSONB/collision/concurrency/assertion repairs only; not full NX-065, hosted rollout, native verification, merge or task acceptance",
+  "evidence_paths": [
+    "focused-pass/report.json",
+    "focused-pass/oauth_connection.log.gz",
+    "focused-driver.json",
+    "full-pass/report.json"
+  ],
+  "verified": [
+    "Exact candidate clean and unchanged during focused and full runs",
+    "Focused OAuth suite:2 tests,9 steps passed before broad run",
+    "External driver differs only in ROOT/report metadata/one-suite selection; original hosted bootstrap,restricted login and permissions retained",
+    "Hosted fixture creates supabase_auth_admin, exercising managed-role hook branch",
+    "All13 full harness log hashes independently match report; typecheck,lint and all test groups pass",
+    "PostgreSQL17.11 hosted profile,populated forward-upgrade preservation,mutations tested,zero-token scan and container cleanup verified",
+    "git diff --check passes; no schema or constraint changes",
+    "DomainError safe statuses/bodies,unknown-error masking,object JSONB serialization and unchanged canonical payload hashing inspected",
+    "Complete committed competing task verified before provider return; zero connection/receipt/event and no provider replay",
+    "Concurrency finally releases barrier and awaits first request"
+  ],
+  "limitations": [
+    "Collision fails at first entity INSERT; does not prove rollback after partial receipt/event writes",
+    "Local synthetic provider fixture only; live_auth_tested=false",
+    "Hosted CI remains pending after parent push"
+  ],
+  "blockers": [],
+  "next_action": "Retain this review with exact-SHA evidence; coordinator completes authorized PR update and checks CI."
+}

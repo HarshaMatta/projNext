@@ -1,0 +1,88 @@
+{
+  "checked_at": "2026-11-19T15:11:56.784799+00:00",
+  "read_only_hosted_inspection": true,
+  "project_url": "https://qccanuremdtywpaelcwm.supabase.co",
+  "chatgpt": {
+    "account_verified": "Harsha matta Plus in Safari",
+    "form": "Plugins > Add > Add custom MCP server > Advanced OAuth settings",
+    "callback_url": "https://chatgpt.com/connector/oauth/m-coyESzwCnW",
+    "callback_context": "Observed in an unsaved form; recheck before registering the client. No connector was created.",
+    "authentication_inputs": [
+      "OAuth",
+      "No authentication",
+      "OAuth or no authentication"
+    ],
+    "oauth_inputs": [
+      "User-Defined OAuth Client",
+      "OAuth client ID",
+      "optional OAuth client secret",
+      "token endpoint auth method",
+      "default/base scopes",
+      "authorization/token/registration URLs",
+      "authorization server base",
+      "resource",
+      "PKCE S256",
+      "OIDC settings"
+    ],
+    "token_endpoint_auth_methods": [
+      "none",
+      "client_secret_basic",
+      "client_secret_post"
+    ],
+    "registration_observation": "User-Defined OAuth Client selected; DCR and CIMD unavailable while discovery fails",
+    "account_note": "Initial Brave session used a different account; callback was subsequently independently observed in Harsha Safari session.",
+    "discovery": "Failed against currently deployed MCP endpoint; protected-resource metadata returns 404",
+    "option_menu_provenance": "Authentication/registration/token-method option menus inspected in initial Brave account. Safari verified Harsha account, OAuth default, User-Defined OAuth Client default, callback and editable OAuth fields. Recheck account-specific option availability after discovery works."
+  },
+  "supabase_oauth_server": {
+    "enabled": false,
+    "evidence": "Authenticated Safari dashboard OAuth Server toggle off",
+    "registration": "Blocked while OAuth Server disabled; no client created or credentials obtained",
+    "openid_discovery_status": 200,
+    "note": "Public OIDC discovery alone does not establish OAuth Server enablement"
+  },
+  "apple": {
+    "enabled": true,
+    "configured_client_id": "com.matta.Next",
+    "web_services_id_verified": false,
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": [],
+    "web_authorization_start_status": 400,
+    "web_authorization_start_error": "Unsupported provider: missing OAuth secret",
+    "client_secret_validity": "Missing for browser OAuth; expiry cannot be validated",
+    "expected_provider_callback": "https://qccanuremdtywpaelcwm.supabase.co/auth/v1/callback",
+    "provider_callback_registered_with_apple": "Unverified; requires Apple Developer account inspection",
+    "same_web_native_identity": "Unverified; browser sign-in blocked, authenticated user/workspace comparison not performed"
+  },
+  "auth_hooks": {
+    "existing_hook_observed": false,
+    "evidence": "Authenticated dashboard Hooks empty state: Create an auth hook; no installed hook rows"
+  },
+  "github_pages": {
+    "url": "https://harshamatta.github.io/projNext/",
+    "publishing_type": "legacy",
+    "branch": "main",
+    "path": "/docs",
+    "https_enforced": true,
+    "publication": "docs/connect and docs/auth will be included after approved integration into main; PR branch is not the publishing source",
+    "public_statuses": {
+      "/projNext/connect/config.json": 404,
+      "/projNext/connect/consent.html": 404,
+      "/projNext/auth/callback.html": 404
+    },
+    "public_configuration": "Not prepared because publishable key and approved hosted OAuth settings remain unverified"
+  },
+  "requires_harsha": [
+    "Verify/provide the intended Apple web Services ID and its association with the native app com.matta.Next; register the provider callback in Apple Developer.",
+    "Provide a valid Apple web client secret privately through the provider configuration; never paste it into this report or chat.",
+    "Approve the complete reviewed hosted configuration packet before enabling OAuth Server, registering the dedicated client, audience mapping, hook or gateway changes.",
+    "After web configuration is usable, sign in and compare authenticated user/workspace IDs with the existing native account."
+  ],
+  "remaining_inputs": [
+    "Dedicated registered ChatGPT client ID and chosen token endpoint authentication method",
+    "Verified public publishable key",
+    "Approved OAuth consent URL and browser redirect allowlist",
+    "Real web/native identity comparison"
+  ],
+  "hosted_writes_executed": false
+}

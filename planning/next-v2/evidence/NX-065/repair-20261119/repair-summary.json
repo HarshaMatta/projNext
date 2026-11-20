@@ -1,0 +1,111 @@
+{
+  "task": "NX-065",
+  "scope": "Targeted local OAuth repair; whole task and hosted demo remain incomplete",
+  "role": "next_backend",
+  "requested_model": "gpt-6.1-sol",
+  "actual_model": "unknown",
+  "base_commit": "a3dafad699c8722a9935c35a7a8fda3fd8735421",
+  "code_commits": [
+    "a8997370504594c442fdab12c2121faacf4596f6",
+    "92523e0fb87fac262adfd8d9fa69ef2d5392e89a"
+  ],
+  "tested_commit": "92523e0fb87fac262adfd8d9fa69ef2d5392e89a",
+  "changed_code_files": [
+    "supabase/functions/_shared/oauth_consent.ts",
+    "supabase/functions/tests/oauth_connection_test.ts"
+  ],
+  "repairs": [
+    "Use DomainError for safe expected consent failures across authorization transactions; auth.ts unchanged; unknown errors safely masked and broad finalize409 retained",
+    "Bind change record and hook inputs using postgres.js JSON object helpers; canonical receipt hashing unchanged",
+    "Commit and independently verify complete competing entity/task body before provider approval returns; assert fixture verification separately",
+    "Always release concurrency barrier and settle first request, including second-request assertion failure; detect premature first completion",
+    "Assert exact safe errors,unknown error masking,object-shaped Connection event,canonical hash,key-order replay and exact receipt replay"
+  ],
+  "focused_attempts": [
+    {
+      "source_sha": "a8997370504594c442fdab12c2121faacf4596f6",
+      "passed": false,
+      "result": "2 tests:1 passed,1 failed;8 steps passed,1 failed",
+      "failure": "Original other-account expected404 exposed existing provider-details owner mismatch403 after DomainError repair",
+      "report": "focused-first-failed/report.json"
+    },
+    {
+      "source_sha": "92523e0fb87fac262adfd8d9fa69ef2d5392e89a",
+      "passed": true,
+      "result": "2 tests and9 steps passed",
+      "report": "focused-pass/report.json"
+    }
+  ],
+  "owner_boundary_resolution": "Coordinator and independent reviewer directed minimal provider-details split: authorizationId mismatch remains403; foreign owner returns404/not_found. Original expected404 and all403 assertions preserved; no test status weakening.",
+  "test_order": "Focused OAuth-only disposable hosted-role PostgreSQL17.11 first; second focused pass before full suite. Both final runs tested same clean unchanged codeSHA.",
+  "commands": [
+    "rtk proxy python3 -B /private/tmp/nx065-focused-driver-1119.py --hosted-profile --image postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f --output-dir /private/tmp/nx065-focused-a899737-1119",
+    "rtk proxy python3 -B /private/tmp/nx065-focused-driver-1119.py --hosted-profile --image postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f --output-dir /private/tmp/nx065-focused-92523e0-1119",
+    "rtk proxy python3 -B tools/check_next_v2_auth.py --hosted-profile --forward-upgrade --mutations --image postgres:17.11@sha256:ff87138949ad9a46f32ff23bd6852b52ce024a13dffe9b4087be98292cdd3b4f --output-dir /private/tmp/nx065-broad-92523e0-1119"
+  ],
+  "full_result": {
+    "passed": true,
+    "report": "full-pass/report.json",
+    "command_groups": [
+      "check",
+      "lint",
+      "unit",
+      "postgres",
+      "schedule",
+      "apple_oauth",
+      "mcp",
+      "oauth_connection",
+      "browser_consent",
+      "mutation_check",
+      "mutation_unit",
+      "mutation_postgres",
+      "sync_postgres"
+    ],
+    "populated_forward_upgrade_preserved": true,
+    "source_dirty": false,
+    "source_changed_during_run": false,
+    "container_removed": true,
+    "zero_token_logs_verified": true
+  },
+  "evidence_storage": "JSON reports copied unchanged; logs gzip-compressed with mtime0; driver source embedded in JSON for reproduction outside repository; retained artifacts scanned for JWT, Bearer-JWT and private-key patterns",
+  "limitations": [
+    "Collision fails at first finalize entity INSERT; no claim of rollback after receipt/event writes",
+    "Local synthetic provider only; no live Apple login,hosted OAuth/ChatGPT connection,native demo or deployment",
+    "CI pending parent push; no task review/done transition"
+  ],
+  "next_action": "Coordinator updates PR106 and monitors all CI checks; claim remains active for review/repairs until coordinator release",
+  "artifacts_sha256": {
+    "focused-driver.json": "cc801b79e53c3c6c4878b7471ae3f3287695c378101db60a0b94321a8eea4ad5",
+    "focused-first-failed/oauth_connection.log.gz": "b1581cf788a6b0bff2bfe30a505ec1d664dc9eb4a738d5e724aae8a04d2fe67d",
+    "focused-first-failed/report.json": "65516663ca852b8d6ea1f36a44d2626bc031422dcaef0f612875bc3b93d66465",
+    "focused-pass/oauth_connection.log.gz": "f405f038b546508ca31eab1b1ac06f39a12fbe9bbf0cff5fd066fb08a6e0243a",
+    "focused-pass/report.json": "6a02cce39c7707b7c1bcf9c500fcce88f5c24db8ec24496fe3bbb3822e94f1a5",
+    "full-pass/20261104200500_next_v2_foundation.log.gz": "6c1262ec8de83c9d5030d3b577b72338979dd0e8d6f8a152b0ed6241bb5995dd",
+    "full-pass/20261105011000_auth_store_boundary.log.gz": "e97436f2a2de9a85cadfd9424db9fef75ead0c9177afbbe92c292a72cc9d8551",
+    "full-pass/20261105070000_preview_and_grant_lock_safety.log.gz": "0f38d3968361bd9e68893cbbca96e6467a285675a52ea2bb3690b26ae62b12bf",
+    "full-pass/20261105080000_import_preview_replacement_boundary.log.gz": "e19d95050d9c412b57061c9749fd0297e3c667eceee24037e24c0ab8eb111d83",
+    "full-pass/20261106210000_transactional_task_mutations.log.gz": "a774ff87f53ea80c317c327d486c1558644ff2ecd086218e0b565369d98968a1",
+    "full-pass/20261107034000_mutation_plan_replay.log.gz": "e47ac4d66345a4e82c09863bea6c323c821fd110e44f8ce5bc9e64c1b8328928",
+    "full-pass/20261114010000_materialize_task_snapshots.log.gz": "43a60c8417644198fd134b876a5eb2de556abcb9c84c2d4402aabde3ef72056f",
+    "full-pass/20261115010000_account_identity.log.gz": "b57a84aa2ae07d3a45f790b8e1ade7b9a7596b606b0dd667cbcf626b5a7a157b",
+    "full-pass/20261118010000_durable_oauth_consent.log.gz": "b188885103ac64055ce5f2c1a01635c818b47a6a8d6b4b8f3624981889f7596c",
+    "full-pass/20261118011000_mcp_client_audience_hook.log.gz": "080b0cf3338b175b4e3636b19085adda419f71e4232a8ec0f53ec1cb05bd6a31",
+    "full-pass/apple_oauth.log.gz": "ef211a91290ec2d774b1609bb7567f4630c5d444db5e9f2a83ef1e6cc37a6c09",
+    "full-pass/approved-inbox-snapshot.json": "d9ea98ab3b21eb12acbdccac9544fadef8a9695baac4eed4b4bb91a65c8950f1",
+    "full-pass/browser_consent.log.gz": "91873c66ea20917f0b2231b4c6f05cee436f6e3b3dadf3660fa4a1e06e0a75cc",
+    "full-pass/check.log.gz": "ae5d53092c9cd3f05cbdc18d78f76543c353a2cc33ea323a8c896c9c547aeec2",
+    "full-pass/lint.log.gz": "db809342a5778a9440498ef9dc6b408f31b0dcb6e30a7000d8fd5bd320220329",
+    "full-pass/mcp.log.gz": "cf7196d3df8cd343be2e1c6dc24cd2bc0712ca4c8d30a579ea6702268ded62fc",
+    "full-pass/mixed-inbox-feed.json": "35f8698f7cb7cdebcda72cfb56682cab88e9b44fb2f70cea838f0cbee6f97c6d",
+    "full-pass/mutation_check.log.gz": "d0ee0e060617f4c66b7bf1a2a4566a3379e1fd15cad072ae8a0476702d645b45",
+    "full-pass/mutation_postgres.log.gz": "1772ad7daace480aead1a949f95f027e241872dde6e94e9b4a404862d0f8e761",
+    "full-pass/mutation_unit.log.gz": "92b795c1942a0101fc6be6d945287dcd7d6abdbc36c5caafed60be8cfc1b7875",
+    "full-pass/oauth_connection.log.gz": "5c8f8e4ad51cbccdf1fafaf3379d27850247925ebf51683f32018cc5a6ee9f02",
+    "full-pass/postgres.log.gz": "55902fa85c4776e5f736a8b1c335be238482542e02ff8180723d392735ab9450",
+    "full-pass/report.json": "344d1e9511ad8777be96e1bdebe66cdb13c158c4876cdfcad61bf33bc37f7379",
+    "full-pass/schedule.log.gz": "4a08ab1e213e7c34a5991ff3664335b546b2e9a342e39955e8bdeb839ac5bc31",
+    "full-pass/sync_postgres.log.gz": "9becc421682c4027f864cb7f100704871f227a9e0517e3b74d91c20bf41801e5",
+    "full-pass/unit.log.gz": "8273c43e5682b19c18aac041d7bd4131dfc775cf25806020b0b9aee095ec5d2e",
+    "independent-review.json": "ae430856096dcee8403ba8076497977c7299bd691fa63e0ae25b8bbacdae235d"
+  }
+}

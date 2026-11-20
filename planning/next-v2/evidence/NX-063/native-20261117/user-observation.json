@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-17",
+  "reporter": "user",
+  "reported_observation": "Successful Apple sign-in and two-device Inbox test",
+  "direct_user_statement": "Record my successful Apple sign-in and two-device Inbox test as NX-063 evidence.",
+  "observation_classification": "user-reported basic native acceptance smoke; not agent-observed per-operation receipts",
+  "native_source_sha": "d36fb7e20ccf22d0d37b4c8d837697919dd05ccc",
+  "hosted_source_sha": "3be6964874d81044222097b4169b5a7933f8b396",
+  "builds": "Apple Development signed Release Mac and physical iPhone, com.matta.Next",
+  "not_inferred": [
+    "offline creation",
+    "acknowledgment crash windows",
+    "interrupted refresh",
+    "conflicting edits and deletion-versus-edit",
+    "in-flight account switching and extension restart",
+    "legacy fixture byte preservation"
+  ],
+  "task_accepted": false,
+  "independent_review": "Initial review requests changes: missing native acceptance evidence and sign-out projection cleanup defect. Fix dd18611276fef9e3d7f697e23da44e7779df1946 awaiting independent rereview.",
+  "next_priority_after_acceptance": {
+    "task": "NX-065",
+    "demo": "Ask ChatGPT to add Submit my research notes, then verify exactly one item in iPhone Inbox",
+    "executed": false
+  },
+  "hosted_changes_performed_in_this_addendum": false,
+  "confirmed_cross_device_actions": [
+    "edit",
+    "complete",
+    "reopen",
+    "delete"
+  ],
+  "cross_device_confirmation": {
+    "question": "Did your successful two-device Inbox test include editing, completing, reopening and deleting the same task across the Mac and iPhone?",
+    "answer": "Yes, all four actions"
+  },
+  "offline_recovery_confirmation": {
+    "question": "Did you also verify offline recovery: create an Inbox task while offline, quit and reopen Next while still offline, reconnect, then see exactly one copy on the other device?",
+    "answer": "Not yet",
+    "passed": false
+  }
+}
