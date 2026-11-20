@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 325,
+  "revision": 326,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -327,7 +327,8 @@
     "03a4271a-ca47-460e-9ef0-2763b44db0d4",
     "bcc319c3-6905-4b55-be8f-d02846ef3fdf",
     "8987b706-0aed-40ee-b374-3ab0cb79b66a",
-    "49dc820a-0866-4327-94a8-9ee01966b70e"
+    "49dc820a-0866-4327-94a8-9ee01966b70e",
+    "3c1b2b16-4cb9-4bcc-be3a-683bed515c47"
   ],
   "tasks": {
     "NX-000": {
@@ -882,18 +883,18 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:codex-nx065-live-1119",
-      "lease_until": "2026-11-20T09:54:54.245858Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx065-publish-config",
-      "next_action": "Finish private ChatGPT client setup, verify browser and native bindings before the grant, then perform the Inbox and replay demo",
+      "next_action": "After the owner saves the private ChatGPT OAuth client secret, verify Apple browser login matches native and complete Inbox delivery and same-mutation replay",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/106",
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T05:54:54.245858Z",
+      "updated_at": "2026-11-20T05:55:21.170219Z",
       "reviewer": null
     },
     "NX-066": {

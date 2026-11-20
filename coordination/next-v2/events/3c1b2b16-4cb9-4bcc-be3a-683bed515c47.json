@@ -1,0 +1,13 @@
+{
+  "id": "3c1b2b16-4cb9-4bcc-be3a-683bed515c47",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "After the owner saves the private ChatGPT OAuth client secret, verify Apple browser login matches native and complete Inbox delivery and same-mutation replay",
+  "note": "Hosted gateway v2 version 3, client audience mapping and access token hook verified. Private ChatGPT connector form staged. Apple sign-in and live demo pending.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T05:55:21.170219Z",
+  "revision": 326
+}
