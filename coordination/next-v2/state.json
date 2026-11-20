@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 322,
+  "revision": 323,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -324,7 +324,8 @@
     "f6996534-79c1-4f31-abf9-a727d4d17748",
     "740d31be-086c-4182-bcc6-0f1555c9761a",
     "50f47b08-3bc1-4dff-abbe-19318732242e",
-    "03a4271a-ca47-460e-9ef0-2763b44db0d4"
+    "03a4271a-ca47-460e-9ef0-2763b44db0d4",
+    "bcc319c3-6905-4b55-be8f-d02846ef3fdf"
   ],
   "tasks": {
     "NX-000": {
@@ -879,18 +880,18 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
+      "status": "claimed",
+      "owner": "HarshaMatta:codex-nx065-live-1119",
+      "lease_until": "2026-11-20T08:56:59.708950Z",
       "branch": "codex/nx065-publish-config",
-      "next_action": "After the owner creates the staged confidential OAuth client, verify it and map its audience, deploy v2, and enable the hook",
+      "next_action": "Verify the registered client and deploy the approved gateway and audience hook",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/106",
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T04:39:31.548053Z",
+      "updated_at": "2026-11-20T04:56:59.708950Z",
       "reviewer": null
     },
     "NX-066": {
