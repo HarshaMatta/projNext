@@ -1,0 +1,13 @@
+{
+  "id": "7cc11c8a-bc3b-4676-bb6c-6b45d79137db",
+  "task": "NX-065",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx065-local-grants-1120",
+  "branch": "codex/nx065-account-grant-verification",
+  "next_action": "Complete the approved disposable account and grant matrix and record exact evidence",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:42:56.799459Z",
+  "revision": 343
+}
