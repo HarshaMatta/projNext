@@ -99,9 +99,9 @@ import XCTest
         wait(editor, "exists == true")
         let zone = app.textFields["session-editor-zone"]
         wait(zone, "value == %@", value: "America/New_York")
+        tap(app.buttons["session-editor-clear-zone"], app: app)
         zone.tap()
-        zone.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: 16) +
-            String(repeating: XCUIKeyboardKey.delete.rawValue, count: 16) + "Asia/Tokyo\n")
+        zone.typeText("Asia/Tokyo\n")
         wait(zone, "value == %@", value: "Asia/Tokyo")
         tap(app.buttons["session-editor-save"], app: app)
         wait(editor, "exists == false")

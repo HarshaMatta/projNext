@@ -324,7 +324,13 @@ private struct WorkspaceSessionEditor: View {
             Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
-            TextField("IANA time zone", text: $draft.zone).submitLabel(.done).accessibilityIdentifier("session-editor-zone")
+            HStack {
+                TextField("IANA time zone", text: $draft.zone).submitLabel(.done).accessibilityIdentifier("session-editor-zone")
+                if !draft.zone.isEmpty {
+                    Button { draft.zone = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.borderless).accessibilityLabel("Clear time zone").accessibilityIdentifier("session-editor-clear-zone")
+                }
+            }
             Text("Changing the display zone preserves these instants. Task deadlines are independent.").font(.caption)
             if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
             HStack {
