@@ -1,0 +1,13 @@
+{
+  "id": "9e42e186-0475-4b77-aac6-6c5642892b51",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-demo-1120",
+  "branch": null,
+  "next_action": "",
+  "note": "Live interactive Inbox demo passed 2026-11-20. Apple browser consent owner and workspace matched native Next. Dedicated confidential ChatGPT client had Inbox-only read and routine write, zero project selections. Real ChatGPT write created one task and owner saw it in the iPhone Inbox. Exact repeat reached the production MCP gateway and returned the same receipt, revision and sequence. Before and after replay there was one task, one create receipt and one task change event. Interactive evidence only.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:29:37.967978Z",
+  "revision": 341
+}
