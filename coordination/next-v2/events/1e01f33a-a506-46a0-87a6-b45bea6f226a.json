@@ -1,0 +1,13 @@
+{
+  "id": "1e01f33a-a506-46a0-87a6-b45bea6f226a",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-demo-1120",
+  "branch": null,
+  "next_action": "Live Inbox demo verified; retain broader proposals and scheduled-run acceptance as separate outstanding NX-065 work",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:29:41.190306Z",
+  "revision": 342
+}
