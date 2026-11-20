@@ -1,0 +1,15 @@
+{
+  "id": "b865a000-42d1-4818-8919-35ceb1732596",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "Verify migration apply receipt, register dedicated ChatGPT client, install mapping, deploy gateway and hook.",
+  "note": "PR107 merged efa3476; published browser config byte hash matches. Applied and verified exact Site URL, redirect allowlist, and OAuth Server settings with dynamic registration disabled. OAuth discovery confirms S256 and confidential-client auth. Hook config preview scope verified; not applied. Waiting for operator to enter database password for the two approved migrations.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/107"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T01:53:12.538571Z",
+  "revision": 317
+}
