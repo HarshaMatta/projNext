@@ -1,0 +1,13 @@
+{
+  "id": "5713e374-6f30-4c3d-9f74-c65f4b120a71",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx066-finish-1120",
+  "branch": null,
+  "next_action": "Finish exact reruns and record local acceptance evidence, with independent integration review open",
+  "note": "Local commits resolve concurrent project/session drafts and retain blocked captures without stalling cursor recovery. Full 85-test Swift suite and local PostgreSQL two-client sync passed on 9110d00; schema dump/restore was exact. The first simulator run found the project task menu inaccessible to the test; added a scrollable task chooser. Exact verification of ed5f2cb in progress.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:02:20.936427Z",
+  "revision": 337
+}
