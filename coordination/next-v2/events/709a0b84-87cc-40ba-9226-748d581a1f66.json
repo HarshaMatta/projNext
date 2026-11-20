@@ -1,0 +1,13 @@
+{
+  "id": "709a0b84-87cc-40ba-9226-748d581a1f66",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx066-sync-1120",
+  "branch": "codex/nx066-project-session-sync",
+  "next_action": "Implement and test project and work-session sync across the existing backend and native paths",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T07:35:02.563022Z",
+  "revision": 328
+}
