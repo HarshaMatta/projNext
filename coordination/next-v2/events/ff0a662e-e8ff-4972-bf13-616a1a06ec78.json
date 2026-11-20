@@ -1,0 +1,13 @@
+{
+  "id": "ff0a662e-e8ff-4972-bf13-616a1a06ec78",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-local-grants-1120",
+  "branch": null,
+  "next_action": "Complete disposable provider lifecycle and independent proposal review checks, then record evidence for user review",
+  "note": "User chose disposable local accounts for isolation. Production read-only verified one account, one active Inbox grant, one mapped OAuth client and correct audience-hook ACLs. Clean hosted-style PostgreSQL suite passed at 841585f including simultaneous local two-account/two-grant access boundaries, expired JWT denial, logout denial and immediate revocation of committed replay. Production account and grants untouched.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:48:14.301546Z",
+  "revision": 345
+}

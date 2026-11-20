@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 344,
+  "revision": 345,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -346,7 +346,8 @@
     "9e42e186-0475-4b77-aac6-6c5642892b51",
     "1e01f33a-a506-46a0-87a6-b45bea6f226a",
     "7cc11c8a-bc3b-4676-bb6c-6b45d79137db",
-    "0309cfe1-dbfd-4ddf-9940-76d7f9fec6fd"
+    "0309cfe1-dbfd-4ddf-9940-76d7f9fec6fd",
+    "ff0a662e-e8ff-4972-bf13-616a1a06ec78"
   ],
   "tasks": {
     "NX-000": {
@@ -903,16 +904,16 @@
     "NX-065": {
       "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-local-grants-1120",
-      "lease_until": "2026-11-20T20:43:00.419457Z",
+      "lease_until": "2026-11-20T20:48:14.301546Z",
       "branch": "codex/nx065-account-grant-verification",
-      "next_action": "Complete the approved disposable account and grant matrix and record exact evidence",
+      "next_action": "Complete disposable provider lifecycle and independent proposal review checks, then record evidence for user review",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/106",
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T16:43:00.419457Z",
+      "updated_at": "2026-11-20T16:48:14.301546Z",
       "reviewer": null
     },
     "NX-066": {
