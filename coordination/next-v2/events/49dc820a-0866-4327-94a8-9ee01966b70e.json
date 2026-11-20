@@ -1,0 +1,15 @@
+{
+  "id": "49dc820a-0866-4327-94a8-9ee01966b70e",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "Finish private ChatGPT client setup, verify browser and native bindings before the grant, then perform the Inbox and replay demo",
+  "note": "Verified the dedicated confidential client with the sole callback and client_secret_basic. Installed only its audience mapping, verified seven gateway values against expected digests, deployed v2 version 3 with the reviewed Deno import map, and verified active hook plus live MCP metadata and 401 challenge. Staged the user-defined OAuth client in ChatGPT with the verified ID and only openid and offline_access. Owner enters the client secret privately.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/106"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T05:54:54.245858Z",
+  "revision": 325
+}
