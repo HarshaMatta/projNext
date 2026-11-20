@@ -123,11 +123,14 @@ import XCTest
         wait(deadline, "label CONTAINS %@", value: "2026-12-01")
 
         section("Outbox", app: app)
-        for id in ["ui:session:edit", "ui:session:edit-second"] {
-            wait(app.staticTexts["outbox-state-" + id], "label == %@", value: "pending")
-        }
         let created = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-local:session:")).firstMatch
+        reveal(created, app: app, preferTop: true)
         wait(created, "label == %@", value: "pending")
+        for id in ["ui:session:edit", "ui:session:edit-second"] {
+            let state = app.staticTexts["outbox-state-" + id]
+            reveal(state, app: app)
+            wait(state, "label == %@", value: "pending")
+        }
         app.terminate()
     }
 
