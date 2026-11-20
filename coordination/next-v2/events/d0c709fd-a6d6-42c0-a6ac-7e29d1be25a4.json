@@ -1,0 +1,13 @@
+{
+  "id": "d0c709fd-a6d6-42c0-a6ac-7e29d1be25a4",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-local-grants-1120",
+  "branch": null,
+  "next_action": "Live Inbox demo passed. Review local results at 8c08652; hosted lifecycle, alternate grant and second account, provider closed-app runs and live proposal review remain open",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:54:57.306525Z",
+  "revision": 347
+}
