@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 323,
+  "revision": 324,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -325,7 +325,8 @@
     "740d31be-086c-4182-bcc6-0f1555c9761a",
     "50f47b08-3bc1-4dff-abbe-19318732242e",
     "03a4271a-ca47-460e-9ef0-2763b44db0d4",
-    "bcc319c3-6905-4b55-be8f-d02846ef3fdf"
+    "bcc319c3-6905-4b55-be8f-d02846ef3fdf",
+    "8987b706-0aed-40ee-b374-3ab0cb79b66a"
   ],
   "tasks": {
     "NX-000": {
@@ -880,9 +881,9 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-live-1119",
-      "lease_until": "2026-11-20T08:56:59.708950Z",
+      "lease_until": "2026-11-20T08:57:03.096871Z",
       "branch": "codex/nx065-publish-config",
       "next_action": "Verify the registered client and deploy the approved gateway and audience hook",
       "blocker": "",
@@ -891,7 +892,7 @@
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T04:56:59.708950Z",
+      "updated_at": "2026-11-20T04:57:03.096871Z",
       "reviewer": null
     },
     "NX-066": {

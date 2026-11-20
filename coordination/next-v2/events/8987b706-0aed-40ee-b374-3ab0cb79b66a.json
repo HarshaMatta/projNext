@@ -1,0 +1,13 @@
+{
+  "id": "8987b706-0aed-40ee-b374-3ab0cb79b66a",
+  "task": "NX-065",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": "codex/nx065-publish-config",
+  "next_action": "Verify the registered client and deploy the approved gateway and audience hook",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T04:57:03.096871Z",
+  "revision": 324
+}
