@@ -58,6 +58,11 @@ public struct OutboxItem: Equatable, Codable, Sendable {
     public package(set) var attempts: Int64
     /// Opaque server error JSON, not a locally simulated authorization decision.
     public package(set) var lastError: JSONValue?
+
+    public var hasUnavailableSessionTask: Bool {
+        request.action == .createSession && state == .conflict &&
+            lastError == .object(["code": .string("session_task_unavailable")])
+    }
 }
 
 public enum TaskConflictDecision: Sendable {

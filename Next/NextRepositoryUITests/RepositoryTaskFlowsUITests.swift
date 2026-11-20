@@ -78,6 +78,57 @@ import XCTest
     }
     private func saveProject(_ app: XCUIApplication) { tap(app.buttons["project-editor-save"], app: app); wait(app.textFields["project-editor-title"], "exists == false") }
     private func section(_ name: String, app: XCUIApplication) { tap(app.segmentedControls.buttons[name], app: app) }
+
+    func testWorkSessionEditsAndQueuedDeletionSurviveRelaunch() {
+        let run = "sessions-" + UUID().uuidString
+        var app = launch(run, reset: true)
+        section("Schedule", app: app)
+
+        let add = app.buttons["session-add"]
+        tap(add, app: app, scroll: true)
+        tap(app.buttons["Edit candidate"], app: app)
+        let editor = app.staticTexts["session-editor-heading"]
+        wait(editor, "exists == true")
+        tap(app.buttons["session-editor-save"], app: app)
+        wait(editor, "exists == false")
+
+        let first = app.buttons["session-open-ui:session:edit"]
+        tap(first, app: app, scroll: true)
+        wait(editor, "exists == true")
+        let zone = app.textFields["session-editor-zone"]
+        wait(zone, "value == %@", value: "America/New_York")
+        zone.tap()
+        zone.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: 16) +
+            String(repeating: XCUIKeyboardKey.delete.rawValue, count: 16) + "Asia/Tokyo")
+        wait(zone, "value == %@", value: "Asia/Tokyo")
+        tap(app.buttons["session-editor-save"], app: app)
+        wait(editor, "exists == false")
+
+        tap(app.buttons["session-open-ui:session:edit-second"], app: app, scroll: true)
+        tap(app.buttons["session-editor-delete"], app: app)
+        tap(app.buttons["Delete work session"], app: app)
+        wait(editor, "exists == false")
+
+        app.terminate()
+        app = launch(run, reset: false)
+        section("Schedule", app: app)
+        let label = app.staticTexts["session-ui:session:edit"]
+        reveal(label, app: app)
+        wait(label, "label CONTAINS %@", value: "Asia/Tokyo")
+        wait(label, "label CONTAINS %@", value: "2026-11-05T14:00:00Z")
+        let deadline = app.staticTexts["deadline-ui:task:edit"]
+        reveal(deadline, app: app, preferTop: true)
+        wait(deadline, "label CONTAINS %@", value: "2026-12-01")
+
+        section("Outbox", app: app)
+        for id in ["ui:session:edit", "ui:session:edit-second"] {
+            wait(app.staticTexts["outbox-state-" + id], "label == %@", value: "pending")
+        }
+        let created = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-local:session:")).firstMatch
+        wait(created, "label == %@", value: "pending")
+        app.terminate()
+    }
+
     private func confirm(_ app: XCUIApplication) { tap(app.buttons["confirm-local-action"], app: app); wait(app.buttons["confirm-local-action"], "exists == false") }
     private func inspectAndCancel(_ app: XCUIApplication) {
         section("Outbox", app: app)

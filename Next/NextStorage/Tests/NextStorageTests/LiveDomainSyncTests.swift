@@ -63,6 +63,16 @@ func projectsAndSessionsConvergeWithPostgres() async throws {
         try await stage(a, "update_session", id, 1, ["timing": .object(timing(hour, zone: "Asia/Tokyo"))])
     }
     #expect(try await engine(a).drainOutbox().pushedCount == 2); try await converge()
+    try await stage(a, "update_session", "live-one", 2, ["timing": .object(timing(14))])
+    try await stage(b, "update_session", "live-one", 2, ["timing": .object(timing(15))])
+    #expect(try await engine(a).drainOutbox().pushedCount == 1)
+    #expect(try await engine(b).drainOutbox().blockedReason != nil)
+    _ = try await engine(b).pullChanges()
+    let conflict = try #require(try await b.snapshot().outbox.first)
+    #expect(conflict.state == .conflict)
+    try await b.resolveConflict(entryId: conflict.clientEntryId, reviewedRevision: 3, decision: .discard)
+    #expect(try await b.snapshot().outbox.isEmpty)
+    try await converge()
     // A real expired signed cursor recovers the mixed graph without destroying an unrelated draft.
     try await stage(b, "update_task", "task-inbox", 1, ["title": .string("Unrelated offline edit")])
     let pending = try await b.snapshot().outbox
@@ -73,11 +83,17 @@ func projectsAndSessionsConvergeWithPostgres() async throws {
     guard case let .task(task)? = state.entity(try DomainID("live-task"))?.confirmed else { throw SyncError.invalidPayload("Missing task") }
     #expect(task.content.due == .date(try DateOnly("2027-02-01")))
     #expect(state.scheduleProjection.sessions.filter { $0.taskId == task.metadata.id }.count == 2)
-    for id in ["live-one", "live-two"] { try await stage(a, "delete_session", id, 2) }
+    for (id, revision) in [("live-one", Int64(3)), ("live-two", Int64(2))] { try await stage(a, "delete_session", id, revision) }
     #expect(try await engine(a).drainOutbox().pushedCount == 2); try await converge()
+    try await stage(b, "create_session", "offline-session", 0, ["taskId": .string("live-task"), "timing": .object(timing(16))])
+    let sessionBytes = try #require(try await b.snapshot().outbox.first { $0.request.action == .createSession }?.requestBytes)
     let revision = try #require(try await a.snapshot().entity(DomainID("live-task"))?.confirmedRevision)
     try await stage(a, "delete_task", "live-task", revision)
     #expect(try await engine(a).drainOutbox().pushedCount == 1); try await converge()
+    let unavailable = try #require(try await b.snapshot().outbox.first { $0.hasUnavailableSessionTask })
+    #expect(unavailable.requestBytes == sessionBytes)
+    try await b.resolveConflict(entryId: unavailable.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await b.snapshot().outbox == pending)
     let impact: JSONObject = ["projectId": .string("live-project"), "projectRevision": .integer(2), "taskIds": .array([]), "taskRevisions": .object([:]), "sessionIds": .array([])]
     try await stage(a, "delete_project", "live-project", 2, ["impactHash": .string(ImportEncoding.sha256(try ImportEncoding.canonical(impact))), "taskDisposition": .string("move_to_inbox")])
     #expect(try await engine(a).drainOutbox().pushedCount == 1); try await converge()

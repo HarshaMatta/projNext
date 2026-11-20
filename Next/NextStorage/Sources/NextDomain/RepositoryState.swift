@@ -56,6 +56,7 @@ package struct RepositoryState: Sendable {
                     "entityId": .string(key), "currentRevision": .integer(meta.revision)])
             }
         }
+        flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
     }
@@ -168,8 +169,14 @@ package struct RepositoryState: Sendable {
         }
         let request = row.item.request
         let key = request.entityId.rawValue
-        guard row.affectedIds == [key], var entity = entities[key], case let .task(current) = entity.confirmed,
-              current.metadata.revision == reviewedRevision, request.action.entityKind == .task else {
+        if row.item.hasUnavailableSessionTask, entities[key] == nil, reviewedRevision == 0,
+           case .discard = decision {
+            outbox.removeValue(forKey: entryId.rawValue)
+            invalidateUIActions()
+            return
+        }
+        guard row.affectedIds == [key], var entity = entities[key], let current = entity.confirmed,
+              current.metadata.revision == reviewedRevision, request.action.entityKind == current.kind else {
             throw RepositoryError.revisionConflict
         }
         outbox.removeValue(forKey: entryId.rawValue)
@@ -182,7 +189,7 @@ package struct RepositoryState: Sendable {
             invalidateUIActions()
         case let .reapply(mutationId, newEntryId, createdAt):
             guard !entity.isDeleted else { throw RepositoryError.entityDeleted }
-            guard [.updateTask, .completeTask, .reopenTask].contains(request.action),
+            guard [.updateTask, .completeTask, .reopenTask, .updateProject, .updateSession].contains(request.action),
                   reviewedRevision > request.expectedRevision,
                   mutationId != request.mutationId, newEntryId != entryId,
                   !outbox.values.contains(where: { $0.item.request.mutationId == mutationId }) else {
@@ -299,6 +306,7 @@ package struct RepositoryState: Sendable {
         for record in records {
             guard coverage.contains(record.kind) else { throw RepositoryError.invalidValue("record outside snapshot coverage") }
             guard record.metadata.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
+            if let kind = identities[record.metadata.id.rawValue], kind != record.kind { throw RepositoryError.identityCollision }
         }
         syncCoverage = coverage
         let recordIds = Set(records.map { $0.metadata.id.rawValue })
@@ -350,8 +358,25 @@ package struct RepositoryState: Sendable {
             lastAttemptedAt: syncState.lastAttemptedAt,
             lastSuccessfulAt: acquiredAt
         )
+        flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
+    }
+
+    private mutating func flagSessionCapturesWithoutParent() {
+        for entryId in Array(outbox.keys) {
+            guard var entry = outbox[entryId], entry.item.request.action == .createSession else { continue }
+            let sessionId = entry.item.request.entityId.rawValue
+            guard let session = entities[sessionId], session.confirmed == nil,
+                  case let .session(content) = session.draft else { continue }
+            if let task = entities[content.taskId.rawValue], task.kind == .task, !task.isDeleted { continue }
+
+            // Keep the original capture in the outbox for review and remove its invalid projection.
+            entities.removeValue(forKey: sessionId)
+            entry.item.state = .conflict
+            entry.item.lastError = .object(["code": .string("session_task_unavailable")])
+            outbox[entryId] = entry
+        }
     }
 
     package mutating func updateSyncCursor(_ cursor: String, acquiredAt: Instant) {

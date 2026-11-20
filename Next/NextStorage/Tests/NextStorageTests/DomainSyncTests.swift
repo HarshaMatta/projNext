@@ -129,3 +129,67 @@ private func domainSession() throws -> DomainRecord {
     #expect(before.outbox.map { $0.request.action } == [.createTask, .createSession])
     #expect(before.taskProjections.first?.content.due == nil)
 }
+
+@Test func projectAndSessionConflictsCanDiscardCanonicalStateOrReapplyWithFreshIdentity() async throws {
+    for sqlite in [false, true] {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let repo: any TaskRepository = sqlite ? try SQLiteRepository(databaseURL: url, binding: domainBinding) : InMemoryRepository(binding: domainBinding)
+        let resolver = try #require(repo as? any TaskConflictResolving)
+        try await repo.cacheConfirmed([domainProject(), domainTask(), domainSession()])
+        let projectEdit = try MutationRequest(mutationId: domainID("project-edit"), workspaceId: domainBinding.workspaceId,
+            entityId: domainID("domain-project"), action: "update_project", expectedRevision: 1, data: ["title": .string("Local title")])
+        _ = try await repo.stage(projectEdit, entryId: domainID("project-entry"), createdAt: domainTime)
+        let sessionEdit = try MutationRequest(mutationId: domainID("session-edit"), workspaceId: domainBinding.workspaceId,
+            entityId: domainID("domain-session"), action: "delete_session", expectedRevision: 1)
+        _ = try await repo.stage(sessionEdit, entryId: domainID("session-entry"), createdAt: domainTime)
+        let remoteProject = DomainRecord.project(ProjectRecord(metadata: try domainMeta("domain-project", 2), content: ProjectContent(title: "Remote title")))
+        let remoteSession = DomainRecord.session(WorkSessionRecord(metadata: try domainMeta("domain-session", 2), content: SessionContent(taskId: try domainID("domain-task"),
+            timing: .resolved(startAt: domainTime, endAt: try Instant("2027-01-15T11:00:00Z"), timeZoneId: "Asia/Tokyo"))))
+        try await repo.cacheConfirmed([remoteProject, remoteSession])
+        #expect(try await repo.snapshot().outbox.allSatisfy { $0.state == .conflict })
+        await #expect(throws: RepositoryError.self) { try await resolver.resolveConflict(entryId: domainID("session-entry"), reviewedRevision: 1, decision: .discard) }
+        try await resolver.resolveConflict(entryId: domainID("session-entry"), reviewedRevision: 2, decision: .discard)
+        try await resolver.resolveConflict(entryId: domainID("project-entry"), reviewedRevision: 2,
+            decision: .reapply(mutationId: domainID("fresh-project-edit"), entryId: domainID("fresh-project-entry"), createdAt: domainTime))
+        let after = try await repo.snapshot()
+        #expect(after.entity(try domainID("domain-session"))?.confirmed == remoteSession)
+        #expect(after.entity(try domainID("domain-session"))?.draft == nil)
+        #expect(after.outbox.count == 1 && after.outbox.first?.request.expectedRevision == 2)
+        #expect(after.outbox.first?.request.mutationId != projectEdit.mutationId)
+        _ = try await repo.createSession(taskId: domainID("domain-task"), timing: .resolved(startAt: domainTime,
+            endAt: Instant("2027-01-15T11:00:00Z"), timeZoneId: "UTC"), sessionId: domainID("after-conflict"), entryId: domainID("after-conflict-entry"), createdAt: domainTime)
+    }
+}
+
+@Test(arguments: [false, true])
+func deletedParentLeavesPendingSessionReviewableAndAdvancesCursor(reset: Bool) async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("sqlite")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let repo = try SQLiteRepository(databaseURL: url, binding: domainBinding)
+    let task = try domainTask()
+    try await repo.cacheConfirmed([task])
+    let sessionId = try domainID("pending-session")
+    let pending = try await repo.createSession(taskId: task.metadata.id,
+        timing: .resolved(startAt: domainTime, endAt: Instant("2027-01-15T11:00:00Z"), timeZoneId: "UTC"),
+        sessionId: sessionId, entryId: domainID("pending-session-entry"), createdAt: domainTime)
+
+    if reset {
+        try await repo.resetCoveredSnapshot(records: [], coverage: [.task, .project, .workSession], resumeCursor: "after-delete", acquiredAt: domainTime)
+    } else {
+        let tombstone = DomainRecord.task(TaskRecord(metadata: RecordMetadata(id: task.metadata.id, workspaceId: domainBinding.workspaceId,
+            revision: 2, createdAt: domainTime, updatedAt: domainTime, deletedAt: domainTime), content: TaskContent(title: "Canonical task")))
+        try await repo.applyChangesPage(records: [tombstone], cursor: "after-delete", acquiredAt: domainTime)
+    }
+
+    let reopened = try SQLiteRepository(databaseURL: url, binding: domainBinding)
+    let snapshot = try await reopened.snapshot()
+    let conflict = try #require(snapshot.outbox.first)
+    #expect(conflict.hasUnavailableSessionTask)
+    #expect(conflict.requestBytes == pending.requestBytes)
+    #expect(snapshot.entity(sessionId) == nil)
+    #expect(snapshot.scheduleProjection.sessions.isEmpty)
+    #expect(try await reopened.fetchSyncState().cursor == "after-delete")
+    try await reopened.resolveConflict(entryId: conflict.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+}

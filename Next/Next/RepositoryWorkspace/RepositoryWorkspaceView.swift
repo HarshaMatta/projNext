@@ -82,7 +82,8 @@ struct RepositoryWorkspaceView: View {
                 ForEach(model.snapshot?.scheduleProjection.sessions ?? []) { session in
                     Button { sessionEditor = WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision) } label: {
                         Text("\(session.taskId.rawValue) · \(timingText(session.timing))")
-                    }.accessibilityIdentifier("session-\(session.id.rawValue)")
+                            .accessibilityIdentifier("session-\(session.id.rawValue)")
+                    }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
                 }
             }
         }.listStyle(.plain)
@@ -197,8 +198,11 @@ struct RepositoryWorkspaceView: View {
                 ForEach(model.snapshot?.outbox ?? [], id: \.clientEntryId) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
-                        if item.state == .conflict, case let .task(record) = model.snapshot?.entity(item.request.entityId)?.confirmed {
+                        if item.state == .conflict, let record = model.snapshot?.entity(item.request.entityId)?.confirmed {
                             conflictReview(item, record: record)
+                        } else if item.hasUnavailableSessionTask {
+                            Text("This work session’s task is no longer available.")
+                            Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: 0, reapply: false) } }
                         }
                         Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
                         Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
@@ -222,7 +226,7 @@ struct RepositoryWorkspaceView: View {
         }.listStyle(.plain)
     }
 
-    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: TaskRecord) -> some View {
+    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: DomainRecord) -> some View {
         let revision = record.metadata.revision
         let deleted = record.metadata.deletedAt != nil
         Text(deleted ? "Deleted on server at revision \(revision)" : "Server revision \(revision)")
@@ -234,11 +238,11 @@ struct RepositoryWorkspaceView: View {
             }
         } else {
             Text("Your draft: \(item.request.action.rawValue)")
-            if !deleted { Text("Current server status: \(record.content.status.rawValue)") }
+            if !deleted, case let .task(task) = record { Text("Current server status: \(task.content.status.rawValue)") }
         }
         Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
         if !deleted, revision > item.request.expectedRevision,
-           [.updateTask, .completeTask, .reopenTask].contains(item.request.action) {
+           [.updateTask, .completeTask, .reopenTask, .updateProject, .updateSession].contains(item.request.action) {
             Button("Reapply against revision \(revision)") {
                 Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: true) }
             }
@@ -306,9 +310,9 @@ private struct WorkspaceSessionEditor: View {
                 Button("Save") {
                     Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
                         end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision) { dismiss() } }
-                }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil)
-                if draft.sessionId != nil { Button("Delete", role: .destructive) { confirmDeletion = true } }
-            }
+                }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
+                if draft.sessionId != nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
+            }.buttonStyle(.borderless)
         }.padding().frame(minWidth: 360)
         .confirmationDialog("Delete this work session?", isPresented: $confirmDeletion) {
             Button("Delete work session", role: .destructive) {
