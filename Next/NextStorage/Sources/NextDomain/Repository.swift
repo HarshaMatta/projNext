@@ -33,7 +33,7 @@ public struct MutationRequest: Equatable, Codable, Sendable {
               (action.creates ? expectedRevision == 0 : expectedRevision > 0) else { throw RepositoryError.invalidValue("expected revision") }
         self.mutationId = mutationId; self.workspaceId = workspaceId; self.entityId = entityId
         self.action = action; self.expectedRevision = expectedRevision; self.data = data
-        let noData = action == .completeTask || action == .reopenTask || action == .deleteTask || action == .deleteProject || action == .deleteSession
+        let noData = action == .completeTask || action == .reopenTask || action == .deleteTask || action == .deleteSession
         guard noData ? data == nil : data != nil else { throw RepositoryError.invalidValue("mutation data") }
         // Validate encodability/safe integers now, before a caller can stage any local change.
         _ = try JSONEncoder().encode(data)
@@ -173,4 +173,10 @@ public protocol CanonicalSyncRepository: TaskRepository {
     func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) async throws
     func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) async throws
     func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) async throws
+}
+
+/// Local atomic capture only; each server mutation retains its own durable identity.
+public protocol TaskSessionCaptureRepository: TaskRepository {
+    func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                     sessionEntryId: DomainID, createdAt: Instant) async throws
 }

@@ -2,7 +2,7 @@ import { AuthorizationError, type createAuthenticator } from "./auth.ts";
 import { DomainError, invalid } from "./domain_error.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { createMutationRouter } from "./mutation_endpoints.ts";
-import { payloadHash } from "./mutation_json.ts";
+import { object, strictJson, payloadHash } from "./mutation_json.ts";
 import { readDomainRecord, visibleDomainIds } from "./domain_sync.ts";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
@@ -25,19 +25,19 @@ export function createDomainRouter(auth: ReturnType<typeof createAuthenticator>)
         const allowed = restore ? ["POST"] : match?.[3] ? [] : match ? ["PATCH", "DELETE"] : ["POST"];
         if (!allowed.includes(request.method)) invalid();
         const text = await request.text();
-        const body = JSON.parse(text);
+        const body = object(strictJson(text));
         const action = restore ? "restore_" + (restore[1] === "projects" ? "project" : "session")
           : (request.method === "DELETE" ? "delete_" : request.method === "PATCH" ? "update_" : "create_") +
             (url.pathname.startsWith("/v2/projects") ? "project" : "session");
         if (body.action !== action || (match && body.entityId !== id) || (restore && body.entityId !== id) ||
-          (parent && body.data?.taskId !== id)) invalid();
+          (parent && object(body.data).taskId !== id)) invalid();
         const target = new URL(request.url); target.pathname = "/v2/mutations";
         return await mutate(new Request(target, { method: "POST", headers: request.headers, body: text }));
       }
       const workspace = url.searchParams.get("workspaceId");
       if (!workspace || !ID.test(workspace)) invalid();
       const preview = !!match?.[3];
-      return await auth.protect(() => ({ action: preview ? "owner" : id ? "read" : "list",
+      return await auth.protect(() => ({ action: "owner",
         selectedWorkspaceId: workspace, ...(id ? { resourceIds: [id] } : {}) }), async (_request, access, raw) => {
         if (!(raw instanceof PostgresAuthTransaction)) throw new AuthorizationError("authorization_unavailable", 503);
         if (preview) {

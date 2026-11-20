@@ -74,10 +74,10 @@ struct RepositoryWorkspaceView: View {
             }
             Section("Work sessions") {
                 Menu("Add work session") {
-                    ForEach(model.tasks.filter { model.blockReason($0) == nil }) { task in
+                    ForEach(model.sessionTaskChoices) { task in
                         Button(task.content.title) { sessionEditor = WorkspaceSessionDraft(taskId: task.id) }
                     }
-                }.disabled(model.isBusy || model.requiresReload)
+                }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("session-add")
 
                 ForEach(model.snapshot?.scheduleProjection.sessions ?? []) { session in
                     Button { sessionEditor = WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision) } label: {
@@ -295,10 +295,10 @@ private struct WorkspaceSessionEditor: View {
     @State private var confirmDeletion = false
     var body: some View {
         Form {
-            Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline)
-            DatePicker("Start", selection: $draft.start).environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
-            DatePicker("End", selection: $draft.end).environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
-            TextField("IANA time zone", text: $draft.zone)
+            Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
+            DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
+            DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
+            TextField("IANA time zone", text: $draft.zone).accessibilityIdentifier("session-editor-zone")
             Text("Changing the display zone preserves these instants. Task deadlines are independent.").font(.caption)
             if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
             HStack {

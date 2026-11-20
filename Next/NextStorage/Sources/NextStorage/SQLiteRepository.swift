@@ -857,3 +857,15 @@ public actor SQLiteRepository: CanonicalSyncRepository, TaskConflictResolving, T
         }
     }
 }
+
+extension SQLiteRepository: TaskSessionCaptureRepository {
+    public func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                            sessionEntryId: DomainID, createdAt: Instant) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            try state.captureTask(task, taskEntryId: taskEntryId, session: session, sessionEntryId: sessionEntryId, createdAt: createdAt)
+            try Self.save(state, db: db)
+        }
+    }
+}

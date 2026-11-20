@@ -86,3 +86,46 @@ private func domainSession() throws -> DomainRecord {
     }
     #expect(await repo.snapshot() == before)
 }
+
+@Test func pendingIndependentSessionsSurviveResetWithoutComparingParentRevision() async throws {
+    for sqlite in [false, true] {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let repo: any TaskRepository = sqlite ? try SQLiteRepository(databaseURL: url, binding: domainBinding) : InMemoryRepository(binding: domainBinding)
+        try await repo.cacheConfirmed([domainTask(8)])
+        let timing = SessionTiming.resolved(startAt: domainTime, endAt: try Instant("2027-01-15T10:30:00Z"), timeZoneId: "America/New_York")
+        for id in ["first", "second"] {
+            _ = try await repo.createSession(taskId: domainID("domain-task"), timing: timing, sessionId: domainID(id), entryId: domainID("entry-" + id), createdAt: domainTime)
+        }
+        let before = try await repo.snapshot().outbox
+        try await repo.resetToSnapshot(records: [domainTask(8)], resumeCursor: "new", acquiredAt: domainTime)
+        let after = try await repo.snapshot()
+        #expect(after.outbox == before)
+        #expect(after.outbox.allSatisfy { $0.state == .pending })
+        #expect(after.entities.filter { $0.kind == .workSession }.count == 2)
+    }
+}
+
+@Test func atomicTaskSessionCaptureRollsBackOnInvalidSessionAndPersistsBothRequests() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("sqlite")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let repo = try SQLiteRepository(databaseURL: url, binding: domainBinding)
+    let task = try MutationRequest(mutationId: domainID("capture-task-mutation"), workspaceId: domainBinding.workspaceId,
+        entityId: domainID("capture-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Captured"), "due": .null])
+    func session(_ taskID: String) throws -> MutationRequest {
+        try MutationRequest(mutationId: domainID("capture-session-mutation"), workspaceId: domainBinding.workspaceId,
+            entityId: domainID("capture-session"), action: "create_session", expectedRevision: 0,
+            data: ["taskId": .string(taskID), "timing": .object(["kind": .string("resolved"), "startAt": .string("2027-01-15T10:00:00Z"),
+                "endAt": .string("2027-01-15T11:00:00Z"), "timeZoneId": .string("America/New_York")])])
+    }
+    await #expect(throws: RepositoryError.self) {
+        try await repo.captureTask(task, taskEntryId: domainID("capture-task-entry"), session: session("wrong"), sessionEntryId: domainID("capture-session-entry"), createdAt: domainTime)
+    }
+    #expect(try await repo.snapshot().entities.isEmpty)
+    try await repo.captureTask(task, taskEntryId: domainID("capture-task-entry"), session: session("capture-task"), sessionEntryId: domainID("capture-session-entry"), createdAt: domainTime)
+    let before = try await repo.snapshot()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: domainBinding)
+    #expect(try await reopened.snapshot() == before)
+    #expect(before.outbox.map { $0.request.action } == [.createTask, .createSession])
+    #expect(before.taskProjections.first?.content.due == nil)
+}

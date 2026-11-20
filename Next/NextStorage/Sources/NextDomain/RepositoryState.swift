@@ -68,6 +68,11 @@ package struct RepositoryState: Sendable {
         }
         guard outbox[entryId.rawValue] == nil else { throw RepositoryError.identityCollision }
         let key = request.entityId.rawValue
+        if request.action.entityKind == .task, outbox.values.contains(where: { row in
+            guard row.item.request.action.entityKind == .workSession else { return false }
+            if case let .session(value)? = entities[row.item.request.entityId.rawValue]?.visibleContent { return value.taskId.rawValue == key }
+            return false
+        }) { throw RepositoryError.pendingMutationRequiresReconciliation }
         let existing = entities[key]
         if request.action.creates {
             guard identities[key] == nil else { throw RepositoryError.identityCollision }
@@ -78,7 +83,8 @@ package struct RepositoryState: Sendable {
             guard existing.confirmedRevision == request.expectedRevision else { throw RepositoryError.revisionConflict }
         }
 
-        var affected: Set<String> = [key]
+        let affected: Set<String> = [key]
+        var references: Set<String> = []
         let content: EntityContent
         switch request.action {
         case .createTask:
@@ -110,22 +116,29 @@ package struct RepositoryState: Sendable {
             let data = request.data!; try data.keysExactly(SessionContent.keys)
             let session = try SessionContent(json: data)
             guard case .resolved = session.timing else { throw RepositoryError.unsupportedOperation("legacy session creation requires import") }
-            content = .session(session); affected.insert(session.taskId.rawValue)
+            content = .session(session); references.insert(session.taskId.rawValue)
         case .updateSession:
             guard case let .session(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             let data = request.data!; try data.keysExactly(["timing"])
             let session = try SessionContent(json: current.json.merging(data) { _, new in new })
             guard case .resolved = session.timing else { throw RepositoryError.unsupportedOperation("legacy session mutation requires import") }
-            content = .session(session); affected.insert(session.taskId.rawValue)
+            content = .session(session); references.insert(session.taskId.rawValue)
         case .deleteTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             content = .task(current)
         case .deleteProject:
             guard case let .project(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
+            let data = request.data!
+            try data.keysExactly(["impactHash", "taskDisposition"])
+            guard try data.text("taskDisposition") == "move_to_inbox" || data.text("taskDisposition") == "trash_tasks",
+                  !entities.values.contains(where: { entity in
+                      if case let .task(task) = entity.visibleContent { return !entity.isDeleted && task.projectId == request.entityId }
+                      return false
+                  }) else { throw RepositoryError.unsupportedOperation("project members require structural review") }
             content = .project(current)
         case .deleteSession:
             guard case let .session(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
-            content = .session(current); affected.insert(current.taskId.rawValue)
+            content = .session(current); references.insert(current.taskId.rawValue)
         }
         // Preserve immutable server preconditions: NX-022 must explicitly reconcile/rebase causal edits.
         guard !outbox.values.contains(where: { !$0.affectedIds.isDisjoint(with: affected) }) else {
@@ -136,9 +149,9 @@ package struct RepositoryState: Sendable {
         identities[key] = request.action.entityKind
         entities[key] = CachedEntity(id: request.entityId, workspaceId: binding.workspaceId, kind: request.action.entityKind,
             confirmed: existing?.confirmed, draft: content, localVersion: (existing?.localVersion ?? 0) + 1)
-        for parent in affected where parent != key {
+        for parent in references {
             guard var task = entities[parent], task.kind == .task, !task.isDeleted else { throw RepositoryError.missingReference }
-            guard task.importProvenance == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
+            guard task.importProvenance == nil, task.confirmed == nil || task.draft == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             task.localVersion += 1; entities[parent] = task
         }
         try validateReferences()
@@ -318,7 +331,7 @@ package struct RepositoryState: Sendable {
         }
         for entryId in Array(outbox.keys) {
             let item = outbox[entryId]!
-            for affectedId in item.affectedIds {
+            for affectedId in [item.item.request.entityId.rawValue] {
                 if let entity = entities[affectedId], let rev = entity.confirmedRevision {
                     if item.item.request.expectedRevision < rev {
                         outbox[entryId]!.item.state = .conflict
@@ -854,5 +867,24 @@ public extension InMemoryRepository {
     }
     func rollbackImport(_ sessionId: DomainID) throws -> LegacyImportJournal {
         var candidate = state; let result = try candidate.rollbackImport(sessionId); state = candidate; return result
+    }
+}
+
+extension InMemoryRepository: TaskSessionCaptureRepository {
+    public func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                            sessionEntryId: DomainID, createdAt: Instant) throws {
+        var candidate = state
+        try candidate.captureTask(task, taskEntryId: taskEntryId, session: session, sessionEntryId: sessionEntryId, createdAt: createdAt)
+        state = candidate
+    }
+}
+
+package extension RepositoryState {
+    mutating func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                             sessionEntryId: DomainID, createdAt: Instant) throws {
+        guard task.action == .createTask, session.action == .createSession,
+              session.data?["taskId"] == .string(task.entityId.rawValue) else { throw RepositoryError.invalidValue("capture session parent") }
+        _ = try stage(task, entryId: taskEntryId, createdAt: createdAt)
+        _ = try stage(session, entryId: sessionEntryId, createdAt: createdAt)
     }
 }

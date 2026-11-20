@@ -40,7 +40,7 @@ GRANT SELECT,INSERT ON next_private.snapshot_domain_records TO next_gateway;
 CREATE FUNCTION next_private.wire_instant(value timestamptz) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT SET search_path=pg_catalog
 AS $$ SELECT to_char(value AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') $$;
-REVOKE ALL ON FUNCTION next_private.wire_instant(timestamptz) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION next_private.wire_instant(timestamptz) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION next_private.wire_instant(timestamptz) TO next_gateway;
 
 -- Invoker rights: the verified transaction still supplies tenant context and RLS.
@@ -69,6 +69,11 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $$
  ELSE NULL END
  FROM next_private.entities e WHERE e.workspace_id=next_private.current_workspace() AND e.id=wanted_id AND e.purged_at IS NULL
 $$;
-REVOKE ALL ON FUNCTION next_private.canonical_record(text) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION next_private.canonical_record(text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION next_private.canonical_record(text) TO next_gateway;
+DO $$ BEGIN
+ IF EXISTS (SELECT FROM pg_roles WHERE rolname='service_role') THEN
+  REVOKE ALL ON FUNCTION next_private.wire_instant(timestamptz), next_private.canonical_record(text) FROM service_role;
+ END IF;
+END $$;
 COMMIT;

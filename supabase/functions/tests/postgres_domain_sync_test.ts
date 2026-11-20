@@ -189,6 +189,50 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
       const del=await request("/v2/sync/push",command("delete_project","domain-project",1,{impactHash:preview.body.impactHash,taskDisposition:"move_to_inbox"}));equal(del.status,200);
       equal((await request("/v2/sync/push",command("restore_project","domain-project",2))).status,200);
     });
+    await t.step("expanded feeds are owner-only and malformed domain writes are rejected", async () => {
+      equal((await request("/v2/snapshot?workspaceId=workspace-a&entityTypes=task,project,work_session", undefined, "connector")).status, 403);
+      for (const body of [null, [], 1, "invalid"]) {
+        const response = await gateway(new Request("https://local.example.invalid/v2/projects", {
+          method: "POST", headers: { authorization: "Bearer " + await token(), "Content-Type": "application/json" }, body: JSON.stringify(body),
+        }));
+        equal(response.status, 400);
+      }
+      equal((await request("/v2/sync/push", command("delete_task", "domain-task", 6))).status, 400);
+    });
+    if ((await Deno.permissions.query({ name: "env", variable: "NEXT_NATIVE_TITLE_REPLAY" })).state === "granted" && Deno.env.get("NEXT_NATIVE_TITLE_REPLAY") === "1") {
+      await t.step("two Swift SQLite clients converge through project and session lifecycle", async () => {
+        await resetDatabase();
+        const bearer = await token();
+        const types = ["project", "task", "work_session"];
+        const expired = await createSignedCursor(cursorScope({ subjectUserId: USER, workspaceId: "workspace-a", connectionId: null,
+          grantVersion: null, projectScope: { allOwned: true, includeInbox: true, projectIds: [] } }, types), 0, "2020-01-01T00:00:00.000Z");
+        const requests: string[] = [], replies: string[] = [];
+        const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
+          if (new URL(request.url).pathname !== "/v2/sync/push") return await gateway(request);
+          const bytes = await request.clone().text();
+          if (JSON.parse(bytes).mutationId !== "live-create_session-live-one-0") return await gateway(request);
+          requests.push(bytes);
+          const response = await gateway(request);
+          if (response.status === 200) {
+            replies.push(await response.clone().text());
+            if (replies.length === 1) return new Response("synthetic lost committed reply", { status: 503 });
+          }
+          return response;
+        });
+        try {
+          const result = await new Deno.Command("swift", {
+            args: ["test", "--package-path", "../../Next/NextStorage", "--scratch-path", "/private/tmp/nx066-storage-build", "--filter", "projectsAndSessionsConvergeWithPostgres"],
+            env: { NEXT_DOMAIN_SYNC_URL: "http://127.0.0.1:" + server.addr.port, NEXT_DOMAIN_SYNC_TOKEN: bearer, NEXT_DOMAIN_SYNC_EXPIRED_CURSOR: expired },
+            stdout: "piped", stderr: "piped",
+          }).output();
+          const output = new TextDecoder().decode(result.stdout) + new TextDecoder().decode(result.stderr);
+          assert(result.success && output.includes("projectsAndSessionsConvergeWithPostgres() passed"), output);
+          equal(requests.length, 2); equal(requests[0], requests[1]); equal(JSON.parse(replies[0]), JSON.parse(replies[1]));
+        } finally { await server.shutdown(); }
+      });
+      await resetDatabase();
+      await request("/v2/sync/push", command("create_task", "domain-task", 0, { title: "Task" }));
+    }
     await t.step("invalid intervals and revoked grant fail before any effects",async()=>{
       const bad=command("create_session","bad-session",0,{taskId:"domain-task",timing:{...timing(10),endAt:"2027-01-15T09:00:00Z"}});
       equal((await request("/v2/sync/push",bad)).status,400);

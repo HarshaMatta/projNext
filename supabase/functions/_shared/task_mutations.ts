@@ -390,13 +390,14 @@ export class TaskMutationEngine {
         }
       }
       const id = String(command.entityId);
-      const auxiliaryKind = String(command.action).includes("project") ? "project" : String(command.action).includes("session") ? "work_session" : null;
+      const auxiliaryKind = ["create_project", "update_project", "delete_project", "restore_project"].includes(String(command.action)) ? "project"
+        : ["create_session", "update_session", "delete_session", "restore_session"].includes(String(command.action)) ? "work_session" : null;
       const before = auxiliaryKind ? (staged.get(id) ?? await this.domain(id)) : await load(id);
       const metadata = await this.entity(id);
       let after: ObjectValue;
       let fields: string[];
       if (auxiliaryKind) {
-        if (auxiliaryKind === "project" && access.actorKind !== "owner") denied();
+        if (access.actorKind !== "owner") denied();
         const creating = String(command.action).startsWith("create_");
         const restoring = String(command.action).startsWith("restore_");
         const deleting = String(command.action).startsWith("delete_");
@@ -443,8 +444,7 @@ export class TaskMutationEngine {
         }
         const states = (parent.fieldStates as ObjectValue[]).map((v) => ({ ...v }));
         const old = states.find((v) => v.field === "sessionTiming");
-        if (access.actorKind === "connector" && old?.protected) reasons.push("protected_field");
-        const state: ObjectValue = { field: "sessionTiming", lastWriterKind: access.actorKind === "connector" ? "assistant" : "owner",
+        const state: ObjectValue = { field: "sessionTiming", lastWriterKind: "owner",
           lastMutationId: command.mutationId, protected: old?.protected ?? false, protectedAt: old?.protectedAt ?? null };
         if (access.actorKind === "owner" && old?.lastWriterKind === "assistant") { state.protected = true; state.protectedAt = now; }
         const parentAfter: ObjectValue = { ...parent, revision: Number(parent.revision) + 1, updatedAt: now,
@@ -600,6 +600,12 @@ export class TaskMutationEngine {
         } else if (command.action === "set_field_protection") {
           fields = object(command.data).fields as string[];
         } else if (command.action === "delete_task") {
+          const dependents = await this.sql`SELECT e.id FROM next_private.entities e
+            LEFT JOIN next_private.tasks child ON child.workspace_id=e.workspace_id AND child.id=e.id
+            LEFT JOIN next_private.work_sessions session ON session.workspace_id=e.workspace_id AND session.id=e.id
+            WHERE e.workspace_id=${this.workspace} AND e.deleted_at IS NULL AND e.purged_at IS NULL
+              AND (child.parent_id=${id} OR session.task_id=${id})`;
+          if (dependents.some((row) => !staged.get(String(row.id))?.deletedAt)) invalid("review_required");
           fields = [];
           after.deletedAt = now;
           const purgeDate = new Date(new Date(now).getTime() + 720 * 3600 * 1000).toISOString();

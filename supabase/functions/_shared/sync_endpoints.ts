@@ -68,7 +68,7 @@ export function createSyncRouter(
         const result = await authenticator.withAuthorization(
           identity,
           {
-            action: "list",
+            action: entityTypes.some((kind) => kind !== "task") ? "owner" : "list",
             selectedWorkspaceId: requestedWorkspaceId,
           },
           async (access, tx) => {
@@ -164,7 +164,7 @@ export function createSyncRouter(
         const result = await authenticator.withAuthorization(
           identity,
           {
-            action: "list",
+            action: entityTypes.some((kind) => kind !== "task") ? "owner" : "list",
             selectedWorkspaceId: requestedWorkspaceId,
           },
           async (access, tx) => {
