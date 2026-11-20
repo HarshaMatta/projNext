@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 329,
+  "revision": 330,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -331,7 +331,8 @@
     "3c1b2b16-4cb9-4bcc-be3a-683bed515c47",
     "a95141af-5989-485c-8c89-9056c03cb025",
     "709a0b84-87cc-40ba-9226-748d581a1f66",
-    "945ed28d-152a-44a7-bae5-e67a73928f35"
+    "945ed28d-152a-44a7-bae5-e67a73928f35",
+    "26d30164-3dfa-434a-8ab9-fb7f796126ec"
   ],
   "tasks": {
     "NX-000": {
@@ -901,14 +902,14 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:codex-nx066-sync-1120",
-      "lease_until": "2026-11-20T11:35:05.668519Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx066-project-session-sync",
-      "next_action": "Implement and test project and work-session sync across the existing backend and native paths",
+      "next_action": "Preserve the existing draft branch at 1e35496; integrate onto current main on a separate continuation branch",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-20T07:35:05.668519Z",
+      "updated_at": "2026-11-20T07:36:03.558155Z",
       "reviewer": null
     },
     "NX-067": {

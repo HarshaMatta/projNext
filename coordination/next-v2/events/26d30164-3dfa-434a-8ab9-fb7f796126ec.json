@@ -1,0 +1,13 @@
+{
+  "id": "26d30164-3dfa-434a-8ab9-fb7f796126ec",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx066-sync-1120",
+  "branch": null,
+  "next_action": "Preserve the existing draft branch at 1e35496; integrate onto current main on a separate continuation branch",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T07:36:03.558155Z",
+  "revision": 330
+}
