@@ -1,0 +1,13 @@
+{
+  "id": "36d6df12-3f90-4387-9a76-f7bc0e9fb506",
+  "task": "NX-065",
+  "action": "claim",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": "codex/nx065-publish-config",
+  "next_action": "Publish exact browser config and apply approved gated production rollout",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T01:50:03.249831Z",
+  "revision": 315
+}
