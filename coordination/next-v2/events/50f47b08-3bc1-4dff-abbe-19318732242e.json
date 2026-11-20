@@ -1,0 +1,15 @@
+{
+  "id": "50f47b08-3bc1-4dff-abbe-19318732242e",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "Verify the registered confidential client, map its audience, and deploy the gateway and hook",
+  "note": "Verified both approved production migration versions and installed hook function via read-only hosted SQL. No audience mappings existed. Staged the dedicated confidential client in the Supabase dashboard with the verified callback and handed off creation to the owner.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/106"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T04:38:44.550329Z",
+  "revision": 321
+}
