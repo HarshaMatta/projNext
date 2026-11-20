@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 319,
+  "revision": 320,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -321,7 +321,8 @@
     "2aa84d84-2c75-45c0-a5cc-3aaaf8f2fb19",
     "b865a000-42d1-4818-8919-35ceb1732596",
     "9259bd21-9c96-4c60-a37f-9bb263882466",
-    "f6996534-79c1-4f31-abf9-a727d4d17748"
+    "f6996534-79c1-4f31-abf9-a727d4d17748",
+    "740d31be-086c-4182-bcc6-0f1555c9761a"
   ],
   "tasks": {
     "NX-000": {
@@ -876,9 +877,9 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-live-1119",
-      "lease_until": "2026-11-20T08:36:49.399100Z",
+      "lease_until": "2026-11-20T08:36:52.713775Z",
       "branch": "codex/nx065-publish-config",
       "next_action": "Register the dedicated ChatGPT OAuth client and verify the hosted gateway configuration",
       "blocker": "",
@@ -887,7 +888,7 @@
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T04:36:49.399100Z",
+      "updated_at": "2026-11-20T04:36:52.713775Z",
       "reviewer": null
     },
     "NX-066": {

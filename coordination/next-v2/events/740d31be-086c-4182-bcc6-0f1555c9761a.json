@@ -1,0 +1,13 @@
+{
+  "id": "740d31be-086c-4182-bcc6-0f1555c9761a",
+  "task": "NX-065",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": "codex/nx065-publish-config",
+  "next_action": "Register the dedicated ChatGPT OAuth client and verify the hosted gateway configuration",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T04:36:52.713775Z",
+  "revision": 320
+}
