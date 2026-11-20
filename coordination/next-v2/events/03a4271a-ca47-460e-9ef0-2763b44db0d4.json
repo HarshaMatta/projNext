@@ -1,0 +1,13 @@
+{
+  "id": "03a4271a-ca47-460e-9ef0-2763b44db0d4",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "After the owner creates the staged confidential OAuth client, verify it and map its audience, deploy v2, and enable the hook",
+  "note": "Both production migrations verified. Staged owner confirmation for the OAuth client. Gateway and hook pending.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T04:39:31.548053Z",
+  "revision": 322
+}
