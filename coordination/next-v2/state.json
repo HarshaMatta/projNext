@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 315,
+  "revision": 316,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -317,7 +317,8 @@
     "eab70da5-5632-4248-b800-d91a350e555b",
     "a1ac8ed0-e186-458a-b09a-679da9703f69",
     "34a29ad2-933c-4c6b-a56d-2224c8dca4a7",
-    "36d6df12-3f90-4387-9a76-f7bc0e9fb506"
+    "36d6df12-3f90-4387-9a76-f7bc0e9fb506",
+    "2aa84d84-2c75-45c0-a5cc-3aaaf8f2fb19"
   ],
   "tasks": {
     "NX-000": {
@@ -872,9 +873,9 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:codex-nx065-live-1119",
-      "lease_until": "2026-11-20T05:50:03.249831Z",
+      "lease_until": "2026-11-20T05:50:05.888107Z",
       "branch": "codex/nx065-publish-config",
       "next_action": "Publish exact browser config and apply approved gated production rollout",
       "blocker": "",
@@ -883,7 +884,7 @@
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T01:50:03.249831Z",
+      "updated_at": "2026-11-20T01:50:05.888107Z",
       "reviewer": null
     },
     "NX-066": {

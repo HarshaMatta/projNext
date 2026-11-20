@@ -1,0 +1,13 @@
+{
+  "id": "2aa84d84-2c75-45c0-a5cc-3aaaf8f2fb19",
+  "task": "NX-065",
+  "action": "start",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "",
+  "note": "Verified production migration dry run against reviewed candidate: exactly two approved migrations, no seeds or roles. Verified recovery report available.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T01:50:05.888107Z",
+  "revision": 316
+}
