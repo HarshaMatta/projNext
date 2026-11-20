@@ -1,0 +1,13 @@
+{
+  "id": "be9e0d56-c30d-4f31-b53e-25e71ed18b6e",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:codex-nx065-local-grants-1120",
+  "branch": null,
+  "next_action": "Review local evidence at 8c08652 and resume live acceptance only with a disposable hosted connection and scope",
+  "note": "Local regression suite passed all 13 groups at c9b4414 with simultaneous grant isolation, revoked replay denial, independent/stale proposal review and two-client Swift replay. Real disposable Supabase Auth v2.197.0 with ES256 passed PKCE exchange, natural expiry, rotation retaining audience and session, and global logout isolated by account. User selected disposable local testing. Local evidence committed at 8c08652.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T16:54:53.890849Z",
+  "revision": 346
+}
