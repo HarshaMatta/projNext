@@ -81,6 +81,11 @@ private func domainSession() throws -> DomainRecord {
         try await repo.resetCoveredSnapshot(records: [task,task], coverage: [.task,.project], resumeCursor: "bad", acquiredAt: domainTime)
     }
     #expect(await repo.snapshot() == before)
+    let projectWithTaskID = DomainRecord.project(ProjectRecord(metadata: task.metadata, content: ProjectContent(title: "Wrong kind")))
+    await #expect(throws: RepositoryError.identityCollision) {
+        try await repo.resetCoveredSnapshot(records: [projectWithTaskID], coverage: [.task, .project], resumeCursor: "bad", acquiredAt: domainTime)
+    }
+    #expect(await repo.snapshot() == before)
     await #expect(throws: (any Error).self) {
         try await repo.resetCoveredSnapshot(records: [domainProject()], coverage: [.task], resumeCursor: "bad", acquiredAt: domainTime)
     }
@@ -192,4 +197,19 @@ func deletedParentLeavesPendingSessionReviewableAndAdvancesCursor(reset: Bool) a
     #expect(try await reopened.fetchSyncState().cursor == "after-delete")
     try await reopened.resolveConflict(entryId: conflict.clientEntryId, reviewedRevision: 0, decision: .discard)
     #expect(try await reopened.snapshot().outbox.isEmpty)
+}
+
+@Test func expiredCursorLeavesDeletedSessionEditReviewable() async throws {
+    let repo = InMemoryRepository(binding: domainBinding)
+    let task = try domainTask(), session = try domainSession()
+    try await repo.cacheConfirmed([task, session])
+    let request = try MutationRequest(mutationId: domainID("remove-session-mutation"), workspaceId: domainBinding.workspaceId,
+        entityId: session.metadata.id, action: "delete_session", expectedRevision: 1)
+    let queued = try await repo.stage(request, entryId: domainID("remove-session-entry"), createdAt: domainTime)
+    try await repo.resetCoveredSnapshot(records: [task], coverage: [.task, .project, .workSession], resumeCursor: "after-remove", acquiredAt: domainTime)
+    let conflict = try #require(await repo.snapshot().outbox.first)
+    #expect(conflict.wasRemovedFromSnapshot)
+    #expect(conflict.requestBytes == queued.requestBytes)
+    try await repo.resolveConflict(entryId: conflict.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(await repo.snapshot().outbox.isEmpty)
 }

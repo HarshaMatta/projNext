@@ -63,6 +63,11 @@ public struct OutboxItem: Equatable, Codable, Sendable {
         request.action == .createSession && state == .conflict &&
             lastError == .object(["code": .string("session_task_unavailable")])
     }
+
+    public var wasRemovedFromSnapshot: Bool {
+        request.action.entityKind != .task && state == .conflict &&
+            lastError == .object(["code": .string("entity_outside_snapshot")])
+    }
 }
 
 public enum TaskConflictDecision: Sendable {

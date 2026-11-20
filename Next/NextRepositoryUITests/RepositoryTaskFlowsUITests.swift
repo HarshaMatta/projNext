@@ -86,7 +86,9 @@ import XCTest
 
         let add = app.buttons["session-add"]
         tap(add, app: app, scroll: true)
-        tap(app.buttons["Edit candidate"], app: app)
+        let task = app.buttons["session-task-ui:task:edit"]
+        reveal(task, app: app)
+        tap(task, app: app)
         let editor = app.staticTexts["session-editor-heading"]
         wait(editor, "exists == true")
         tap(app.buttons["session-editor-save"], app: app)
@@ -99,7 +101,7 @@ import XCTest
         wait(zone, "value == %@", value: "America/New_York")
         zone.tap()
         zone.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: 16) +
-            String(repeating: XCUIKeyboardKey.delete.rawValue, count: 16) + "Asia/Tokyo")
+            String(repeating: XCUIKeyboardKey.delete.rawValue, count: 16) + "Asia/Tokyo\n")
         wait(zone, "value == %@", value: "Asia/Tokyo")
         tap(app.buttons["session-editor-save"], app: app)
         wait(editor, "exists == false")
@@ -112,7 +114,7 @@ import XCTest
         app.terminate()
         app = launch(run, reset: false)
         section("Schedule", app: app)
-        let label = app.staticTexts["session-ui:session:edit"]
+        let label = app.buttons["session-open-ui:session:edit"]
         reveal(label, app: app)
         wait(label, "label CONTAINS %@", value: "Asia/Tokyo")
         wait(label, "label CONTAINS %@", value: "2026-11-05T14:00:00Z")

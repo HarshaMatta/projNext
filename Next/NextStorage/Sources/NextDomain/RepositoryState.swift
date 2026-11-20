@@ -169,7 +169,7 @@ package struct RepositoryState: Sendable {
         }
         let request = row.item.request
         let key = request.entityId.rawValue
-        if row.item.hasUnavailableSessionTask, entities[key] == nil, reviewedRevision == 0,
+        if row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
            case .discard = decision {
             outbox.removeValue(forKey: entryId.rawValue)
             invalidateUIActions()
@@ -318,11 +318,10 @@ package struct RepositoryState: Sendable {
             entities.removeValue(forKey: id)
             if pendingAffected.contains(id) {
                 for key in outbox.keys where outbox[key]!.affectedIds.contains(id) {
-                    outbox[key]!.item.state = .permissionRequired
-                    outbox[key]!.item.lastError = .object(["code": .string("task_outside_snapshot")])
+                    let isTask = entity.kind == .task
+                    outbox[key]!.item.state = isTask ? .permissionRequired : .conflict
+                    outbox[key]!.item.lastError = .object(["code": .string(isTask ? "task_outside_snapshot" : "entity_outside_snapshot")])
                 }
-            } else {
-                // Keep minimal lifetime identity/type knowledge after cache removal.
             }
         }
         for record in records {
