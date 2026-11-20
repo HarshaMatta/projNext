@@ -11,7 +11,7 @@ export interface OAuthDetails {
   scopes: string[];
 }
 export interface OAuthProvider {
-  details(id: string, authorization: string): Promise<OAuthDetails | { redirectUrl: string }>;
+  details(id: string, authorization: string): Promise<OAuthDetails | { redirectUrl: string } | { restartRequired: true }>;
   consent(id: string, action: "approve" | "deny", authorization: string): Promise<string>;
   permitsBinding?(clientId: string, redirectUri: string, provider: string): boolean;
 }
@@ -37,6 +37,12 @@ export function validateProviderRedirect(value: string, registered: string): str
     throw new Error("Provider redirect mismatch");
   }
   return actual.href;
+}
+
+function matchingRedirect(value: string, registrations: readonly string[]): string | undefined {
+  for (const registered of registrations) {
+    try { return validateProviderRedirect(value, registered); } catch { /* try the next registered target */ }
+  }
 }
 
 export class SupabaseOAuthProvider implements OAuthProvider {
@@ -108,21 +114,16 @@ export class SupabaseOAuthProvider implements OAuthProvider {
     }
   }
 
-  private allowedRedirect(value: string, includeGemini: boolean): string {
-    const redirects = includeGemini
-      ? [...this.config.allowedRedirectUris, ...(this.config.gemini?.redirectUris ?? [])]
-      : this.config.allowedRedirectUris;
-    for (const registered of redirects) {
-      try { return validateProviderRedirect(value, registered); } catch { /* try exact registered target */ }
-    }
-    throw new Error("Unregistered provider redirect");
-  }
-
-  async details(id: string, authorization: string): Promise<OAuthDetails | { redirectUrl: string }> {
+  async details(id: string, authorization: string): ReturnType<OAuthProvider["details"]> {
     const body = await this.call(id, authorization);
     // A remembered redirect has no verified client details. Keep the legacy
     // ChatGPT resume behavior; Gemini must restart with fresh Next consent.
-    if (typeof body.redirect_url === "string") return { redirectUrl: this.allowedRedirect(body.redirect_url, false) };
+    if (typeof body.redirect_url === "string") {
+      const redirectUrl = matchingRedirect(body.redirect_url, this.config.allowedRedirectUris);
+      if (redirectUrl) return { redirectUrl };
+      if (matchingRedirect(body.redirect_url, this.config.gemini?.redirectUris ?? [])) return { restartRequired: true };
+      throw new Error("Unregistered provider redirect");
+    }
     const client = body.client as Record<string, unknown> | undefined;
     const user = body.user as Record<string, unknown> | undefined;
     const provider = typeof client?.id === "string" && client.id === this.config.gemini?.clientId
@@ -140,6 +141,9 @@ export class SupabaseOAuthProvider implements OAuthProvider {
   async consent(id: string, action: "approve" | "deny", authorization: string): Promise<string> {
     const body = await this.call(id, authorization, action);
     if (typeof body.redirect_url !== "string") throw new Error("Invalid provider consent response");
-    return this.allowedRedirect(body.redirect_url, true);
+    const redirectUrl = matchingRedirect(body.redirect_url,
+      [...this.config.allowedRedirectUris, ...(this.config.gemini?.redirectUris ?? [])]);
+    if (!redirectUrl) throw new Error("Unregistered provider redirect");
+    return redirectUrl;
   }
 }

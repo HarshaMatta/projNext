@@ -52,6 +52,7 @@ export function createOAuthConsentGateway(
         let row = prior;
         if (!row) {
           const details = await provider.details(id, authorization);
+          if ("restartRequired" in details) reject();
           if ("redirectUrl" in details) {
             // Provider remembered consent is not fresh Next application consent. Never create/reactivate a grant.
             return Response.json({ providerRedirectUrl: details.redirectUrl, applicationGrantUnchanged: true }, { headers });

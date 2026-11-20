@@ -64,9 +64,13 @@ export async function gateway(config, token, path, body, method = body ? "POST" 
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}) });
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw Object.assign(new Error(data?.code === "consent_restart_required" ?
-    "Start a new authorization request from your assistant. You can check for an existing connection in Next." :
-    "The request could not be completed."), { status: response.status, code: data?.code });
+  const code = data?.code;
+  if (!response.ok) {
+    const message = code === "consent_restart_required"
+      ? "Start a new authorization request from your assistant. If it remembers an earlier authorization, unlink Next there first."
+      : "The request could not be completed.";
+    throw Object.assign(new Error(message), { status: response.status, code });
+  }
   if (!data) throw new Error("The server did not return a result.");
   return data;
 }

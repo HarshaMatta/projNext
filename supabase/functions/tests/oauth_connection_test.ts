@@ -264,6 +264,9 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
         const geminiRequest = authorizationId.startsWith("gemini");
         const clientId = geminiRequest ? GEMINI : CLIENT;
         const redirect = authorizationId === "gemini-swapped" || !geminiRequest ? REDIRECT : GEMINI_REDIRECT;
+        if (authorizationId === "gemini-remembered") {
+          return Promise.resolve(Response.json({ redirect_url: redirect + "?code=synthetic" }));
+        }
         if (path[6] === "consent") {
           providerCalls++;
           return Promise.resolve(Response.json({ redirect_url: redirect + "?code=synthetic" }));
@@ -308,7 +311,15 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       equal(providerCalls, 0);
       const consent = await send(approve, owner, grant);
       equal(consent.status, 200);
-      equal((await consent.json()).redirectUrl, GEMINI_REDIRECT + "?code=synthetic");
+      const applied = await consent.json();
+      equal(applied.redirectUrl, GEMINI_REDIRECT + "?code=synthetic");
+      equal(await (await send(approve, owner, grant)).json(),
+        { receipt: applied.receipt, replayed: true, reconnectRequired: true });
+      await errorResponse(await send("/consent/gemini-remembered", owner), 409, "consent_restart_required",
+        "remembered Gemini redirect must not release a fresh authorization code");
+      const relink = await requestGrant("gemini-relink");
+      await errorResponse(await send("/consent/gemini-relink/approve", owner, relink), 409, "connection_already_exists",
+        "fresh provider consent cannot overwrite the saved Next grant");
       equal(providerCalls, 1);
       const chatGrant = await requestGrant("chat-preview");
       equal((await send("/consent/chat-preview/approve", owner, chatGrant)).status, 200);
@@ -384,6 +395,9 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       equal((await send("/me", owner)).status, 200);
       const events = await admin`SELECT record FROM next_private.change_events WHERE entity_id='gemini-preview' ORDER BY revision`;
       equal(events.map((row) => row.record.status), ["active", "revoked"]);
+      const reconnected = await send("/consent/gemini-relink/approve", owner, relink);
+      equal(reconnected.status, 200);
+      equal((await reconnected.json()).redirectUrl, GEMINI_REDIRECT + "?code=synthetic");
       const counts = await admin`SELECT
         (SELECT count(*)::int FROM next_private.tasks WHERE id='gemini-inbox') AS tasks,
         (SELECT count(*)::int FROM next_private.mutation_receipts WHERE mutation_id='gemini-create') AS receipts`;

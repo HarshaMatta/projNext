@@ -1,6 +1,12 @@
 import { loadConfig, authorizationId, readStored, startSignIn, gateway, clearSession, SESSION, OPERATION } from "./client.js";
 const message = document.getElementById("message");
 const retry = document.getElementById("retry");
+function showSavedConnection(provider) {
+  message.textContent = provider === "gemini"
+    ? "Next saved your approval. If Gemini didn’t finish linking, revoke Gemini access in Next, unlink Next in Gemini, and connect again."
+    : "Next saved the connection. Start a new request from your assistant to finish linking.";
+}
+
 function offerRetry(config, session, id, operation) {
   retry.hidden = false;
   retry.onclick = async () => {
@@ -10,7 +16,7 @@ function offerRetry(config, session, id, operation) {
       clearSession(sessionStorage);
       retry.hidden = true;
       if (result.redirectUrl) location.replace(result.redirectUrl);
-      else message.textContent = "Next saved the connection. Start a new request from your assistant to finish linking.";
+      else showSavedConnection(operation.body.data.provider);
     } catch (error) {
       message.textContent = error.message;
       if (error.status && error.status < 500) retry.hidden = true;
@@ -73,9 +79,11 @@ try {
           const result = await gateway(config, session.accessToken, "/consent/" + id + "/" + action, body);
           clearSession(sessionStorage);
           if (result.redirectUrl) location.replace(result.redirectUrl);
-          else message.textContent = "Next saved the connection. Start a new request from your assistant to finish linking.";
+          else showSavedConnection(details.provider);
         } catch (error) {
-          message.textContent = error.message;
+          if (details.provider === "gemini" && error.code === "connection_already_exists") {
+            showSavedConnection("gemini");
+          } else message.textContent = error.message;
           if (action === "approve" && (!error.status || error.status >= 500)) {
             document.getElementById("review").hidden = true;
             offerRetry(config, session, id, { body });
