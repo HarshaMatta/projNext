@@ -1,0 +1,13 @@
+{
+  "id": "9259bd21-9c96-4c60-a37f-9bb263882466",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:codex-nx065-live-1119",
+  "branch": null,
+  "next_action": "Awaiting credential-dependent migration receipt. Browser Pages and Supabase OAuth URL settings are live. Resume approved rollout without new approval.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-20T01:53:15.156734Z",
+  "revision": 318
+}

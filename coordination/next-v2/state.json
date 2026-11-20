@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "c405b8a455855a5296661df4fc7668ffebb17b255b4ac96fd367fda2cbeabf2e",
-  "revision": 317,
+  "revision": 318,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -319,7 +319,8 @@
     "34a29ad2-933c-4c6b-a56d-2224c8dca4a7",
     "36d6df12-3f90-4387-9a76-f7bc0e9fb506",
     "2aa84d84-2c75-45c0-a5cc-3aaaf8f2fb19",
-    "b865a000-42d1-4818-8919-35ceb1732596"
+    "b865a000-42d1-4818-8919-35ceb1732596",
+    "9259bd21-9c96-4c60-a37f-9bb263882466"
   ],
   "tasks": {
     "NX-000": {
@@ -874,18 +875,18 @@
       "reviewer": null
     },
     "NX-065": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:codex-nx065-live-1119",
-      "lease_until": "2026-11-20T05:53:12.538571Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx065-publish-config",
-      "next_action": "Verify migration apply receipt, register dedicated ChatGPT client, install mapping, deploy gateway and hook.",
+      "next_action": "Awaiting credential-dependent migration receipt. Browser Pages and Supabase OAuth URL settings are live. Resume approved rollout without new approval.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/106",
         "https://github.com/HarshaMatta/projNext/commit/a3dafad699c8722a9935c35a7a8fda3fd8735421",
         "https://github.com/HarshaMatta/projNext/pull/107"
       ],
-      "updated_at": "2026-11-20T01:53:12.538571Z",
+      "updated_at": "2026-11-20T01:53:15.156734Z",
       "reviewer": null
     },
     "NX-066": {
