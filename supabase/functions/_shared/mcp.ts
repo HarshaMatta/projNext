@@ -48,7 +48,7 @@ export const MCP_SERVER_INFO = {
 };
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
-export const MCP_SUPPORTED_PROTOCOLS = ["2025-03-26", MCP_PROTOCOL_VERSION];
+export const MCP_SUPPORTED_PROTOCOLS = ["2025-03-26", MCP_PROTOCOL_VERSION, "2025-11-25"];
 
 export const MCP_TOOLS: McpToolDefinition[] = [
   {
