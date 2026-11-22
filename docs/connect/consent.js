@@ -28,7 +28,7 @@ try {
   const id = authorizationId(location.search), config = await loadConfig();
   const session = readStored(sessionStorage, SESSION), signin = document.getElementById("signin");
   if (!session) {
-    message.textContent = "Sign in to the same Next account you use on your iPhone.";
+    message.textContent = "Sign in with the same account you use in Next.";
     signin.hidden = false;
     signin.onclick = async () => {
       signin.disabled = true;
@@ -59,6 +59,9 @@ try {
       document.getElementById("redirect").textContent = "Returns to: " + new URL(details.registeredRedirectUri).origin;
       document.getElementById("scopes").textContent = "Sign-in scopes: " + details.requestedOAuthScopes.join(", ");
       const approve = document.getElementById("approve"), deny = document.getElementById("deny");
+      if (details.provider === "gemini" || details.provider === "chatgpt") {
+        approve.textContent = "Connect " + details.clientName;
+      }
       document.getElementById("confirm").onchange = (event) => { approve.disabled = !event.target.checked; };
       async function decide(action) {
         approve.disabled = true; deny.disabled = true;
@@ -68,6 +71,7 @@ try {
           if (!operation || operation.id !== id || operation.body.data.consentNonce !== details.consentNonce) {
             operation = { id, expiresAt: Date.parse(details.expiresAt), body: {
               mutationId: crypto.randomUUID(), workspaceId: details.workspaceId, entityId: crypto.randomUUID(),
+              // Older deployed gateways only serve ChatGPT and omit this field.
               action: "create_connection", expectedRevision: 0, data: { provider: details.provider ?? "chatgpt", clientId: details.clientId,
                 authorizationRequestId: id, consentNonce: details.consentNonce,
                 grant: { capabilities: ["read", "routine_write"], projects: { projectIds: [], includeInbox: true } } } } };

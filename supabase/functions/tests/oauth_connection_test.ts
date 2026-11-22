@@ -4,7 +4,7 @@ import { createAuthenticator } from "../_shared/auth.ts";
 import { type TransactionQuery, PostgresAuthStore } from "../_shared/postgres_auth.ts";
 import { createGatewayRouter } from "../_shared/endpoints.ts";
 import { createOAuthConsentGateway } from "../_shared/oauth_consent.ts";
-import { type OAuthProvider, SupabaseOAuthProvider } from "../_shared/oauth_provider.ts";
+import { loadOAuthClients, type OAuthProvider, SupabaseOAuthProvider } from "../_shared/oauth_provider.ts";
 import { withBrowserCors } from "../_shared/browser_cors.ts";
 import { canonicalJson, payloadHash, validateSchema } from "../_shared/mutation_json.ts";
 
@@ -25,6 +25,13 @@ const METADATA = "https://gateway.example.invalid/functions/v1/v2/.well-known/oa
 const REDIRECT = "https://chatgpt.example.invalid/oauth/callback", ORIGIN = "https://pages.example.invalid";
 const GEMINI = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", GEMINI_SESSION = "20000000-0000-4000-8000-000000000010";
 const GEMINI_REDIRECT = "https://gemini.example.invalid/oauth/callback";
+const providerConfig = { issuer: ISSUER, publishableKey: "sb_publishable_synthetic", siteOrigin: ORIGIN };
+const chatgptRegistration = {
+  clientId: CLIENT, provider: "chatgpt", displayName: "ChatGPT", redirectUris: [REDIRECT], enabled: true,
+};
+const geminiRegistration = {
+  clientId: GEMINI, provider: "gemini", displayName: "Gemini", redirectUris: [GEMINI_REDIRECT], enabled: true,
+};
 
 Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary", async (t) => {
   const url = Deno.env.get("NEXT_AUTH_DATABASE_URL");
@@ -40,10 +47,12 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
   let providerCalls = 0, failProvider = false, failDetails = false, remembered = false;
   let onApprove: (() => Promise<void>) | undefined;
   const provider: OAuthProvider = {
+    permitsBinding: (clientId, redirectUri, provider) =>
+      clientId === CLIENT && redirectUri === REDIRECT && provider === "chatgpt",
     details: (id) => {
       if (failDetails) throw new Error("Synthetic private provider detail must not escape");
       return Promise.resolve(remembered ? { redirectUrl: REDIRECT + "?code=synthetic" } : {
-      authorizationId: id, ownerUserId: A, clientId: CLIENT, clientName: "Synthetic ChatGPT",
+      authorizationId: id, ownerUserId: A, clientId: CLIENT, clientName: "Synthetic ChatGPT", provider: "chatgpt",
       redirectUri: REDIRECT, scopes: ["openid", "offline_access"],
       });
     },
@@ -263,21 +272,25 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
         const authorizationId = path[5];
         const geminiRequest = authorizationId.startsWith("gemini");
         const clientId = geminiRequest ? GEMINI : CLIENT;
-        const redirect = authorizationId === "gemini-swapped" || !geminiRequest ? REDIRECT : GEMINI_REDIRECT;
+        const redirect = authorizationId === "chat-swapped" ? GEMINI_REDIRECT
+          : authorizationId === "gemini-swapped" || !geminiRequest ? REDIRECT : GEMINI_REDIRECT;
         if (authorizationId === "gemini-remembered") {
           return Promise.resolve(Response.json({ redirect_url: redirect + "?code=synthetic" }));
         }
         if (path[6] === "consent") {
           providerCalls++;
-          return Promise.resolve(Response.json({ redirect_url: redirect + "?code=synthetic" }));
+          const callback = authorizationId === "gemini-swapped-after-approval" ? REDIRECT : redirect;
+          const denied = JSON.parse(String(init?.body)).action === "deny";
+          const responseQuery = denied ? "?error=access_denied&error_description=Declined&state=synthetic" : "?code=synthetic";
+          return Promise.resolve(Response.json({ redirect_url: callback + responseQuery }));
         }
         return Promise.resolve(Response.json({ authorization_id: authorizationId, user: { id: A },
           client: { id: clientId, name: "Untrusted display label" }, redirect_uri: redirect, scope: "openid" }));
       };
-      function previewRouter(enabled: boolean) {
-        const oauth = new SupabaseOAuthProvider({ issuer: ISSUER, publishableKey: "sb_publishable_synthetic",
-          siteOrigin: ORIGIN, allowedClientIds: [CLIENT], allowedRedirectUris: [REDIRECT],
-          ...(enabled ? { gemini: { clientId: GEMINI, redirectUris: [GEMINI_REDIRECT] } } : {}) }, upstream);
+      function previewRouter(status: "enabled" | "disabled" | "removed") {
+        const clients = [chatgptRegistration];
+        if (status !== "removed") clients.push({ ...geminiRegistration, enabled: status === "enabled" });
+        const oauth = new SupabaseOAuthProvider({ ...providerConfig, clients }, upstream);
         const native = createAuthenticator({ issuer: ISSUER, audiences: ["authenticated"], keyResolver: resolver,
           allowConnection: (connection) => oauth.allowsNativeConnection(connection) }, store);
         const mcp = createAuthenticator({ issuer: ISSUER, audiences: [RESOURCE], keyResolver: resolver,
@@ -286,7 +299,7 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
           mcp: { resourceUrl: RESOURCE, metadataUrl: METADATA, authorizationServerUrl: ISSUER, allowedOrigins: [ORIGIN] },
           oauthConsent: createOAuthConsentGateway(native, oauth) }), [ORIGIN]);
       }
-      const enabled = previewRouter(true), disabled = previewRouter(false);
+      const enabled = previewRouter("enabled"), disabled = previewRouter("disabled"), removed = previewRouter("removed");
       function send(path: string, bearer: string, body?: unknown, method = body ? "POST" : "GET", route = enabled) {
         return route(new Request("https://local.invalid/v2" + path, { method,
           headers: { Authorization: "Bearer " + bearer, "Content-Type": "application/json", Origin: ORIGIN },
@@ -302,13 +315,30 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
             grant: { capabilities: ["read", "routine_write"], projects: { projectIds: [], includeInbox: true } } } };
       }
       equal((await send("/consent/gemini-swapped", owner)).status, 503);
+      equal((await send("/consent/chat-swapped", owner)).status, 503);
+      equal(await state("gemini-swapped"), undefined);
+      equal(await state("chat-swapped"), undefined);
       const grant = await requestGrant("gemini-preview"), approve = "/consent/gemini-preview/approve";
       equal(grant.data.provider, "gemini");
       equal((await send(approve, owner, grant, "POST", disabled)).status, 409);
+      equal((await send(approve, owner, grant, "POST", removed)).status, 409);
       equal((await send(approve, owner, { ...grant, data: { ...grant.data, provider: "chatgpt" } })).status, 403);
       const broader = { ...grant.data.grant, projects: { projectIds: ["project-a"], includeInbox: true } };
       equal((await send(approve, owner, { ...grant, data: { ...grant.data, grant: broader } })).status, 403);
       equal(providerCalls, 0);
+      const cancelled = await requestGrant("gemini-cancelled");
+      const cancelledResponse = await send("/consent/gemini-cancelled/deny", owner, { consentNonce: cancelled.data.consentNonce });
+      equal(cancelledResponse.status, 200);
+      equal(await cancelledResponse.json(), {
+        denied: true, redirectUrl: GEMINI_REDIRECT + "?error=access_denied&error_description=Declined&state=synthetic",
+      });
+      equal(await state("gemini-cancelled"), "denied");
+      const swapped = await requestGrant("gemini-swapped-after-approval");
+      await errorResponse(await send("/consent/gemini-swapped-after-approval/approve", owner, swapped), 409,
+        "consent_restart_required", "different configured client's callback after provider approval");
+      equal(await state("gemini-swapped-after-approval"), "indeterminate");
+      const rejectedGrants = await admin`SELECT count(*)::int AS count FROM next_private.connections WHERE client_id=${GEMINI}`;
+      equal(rejectedGrants[0].count, 0);
       const consent = await send(approve, owner, grant);
       equal(consent.status, 200);
       const applied = await consent.json();
@@ -320,7 +350,7 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       const relink = await requestGrant("gemini-relink");
       await errorResponse(await send("/consent/gemini-relink/approve", owner, relink), 409, "connection_already_exists",
         "fresh provider consent cannot overwrite the saved Next grant");
-      equal(providerCalls, 1);
+      equal(providerCalls, 3, "denial, mismatched approval and valid approval each reach the provider once");
       const chatGrant = await requestGrant("chat-preview");
       equal((await send("/consent/chat-preview/approve", owner, chatGrant)).status, 200);
       await admin`INSERT INTO next_private.connection_projects(workspace_id,connection_id,project_id)
@@ -346,6 +376,8 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       const legacyTools = (await (await send("/mcp", chatgpt, discovery)).json()).result.tools;
       equal(legacyTools.length, 7);
       equal((await send("/mcp", gemini, discovery, "POST", disabled)).status, 403);
+      equal((await send("/mcp", gemini, discovery, "POST", removed)).status, 403);
+      equal((await send("/mcp", chatgpt, discovery, "POST", disabled)).status, 200);
       equal((await send("/me", geminiWithNativeAudience)).status, 403);
       equal((await send("/mcp", gemini, invoke("get_task", { taskId: "task-b" }))).status, 403);
       equal((await tool("get_task", { taskId: "task-a" })).error, "forbidden");
@@ -410,13 +442,84 @@ Deno.test("Supabase provider HTTP uses documented routes, exact metadata and saf
   const requests: Request[] = [];
   let answer: unknown = { authorization_id: "request", client: { id: CLIENT, name: "ChatGPT" }, user: { id: A }, redirect_uri: REDIRECT, scope: "openid offline_access" };
   const fetcher: typeof fetch = (input, init) => { requests.push(new Request(input, init)); return Promise.resolve(Response.json(answer)); };
-  const provider = new SupabaseOAuthProvider({ issuer: ISSUER, publishableKey: "sb_publishable_synthetic", siteOrigin: ORIGIN,
-    allowedClientIds: [CLIENT], allowedRedirectUris: [REDIRECT] }, fetcher);
+  const provider = new SupabaseOAuthProvider({ ...providerConfig, clients: [chatgptRegistration] }, fetcher);
   const details = await provider.details("request", "Bearer synthetic"); assert("clientId" in details); equal(details.clientId, CLIENT);
   equal(requests[0].url, ISSUER + "/oauth/authorizations/request"); equal(requests[0].headers.get("Origin"), ORIGIN);
   answer = { redirect_url: REDIRECT + "?code=synthetic" };
-  await provider.consent("request", "approve", "Bearer synthetic");
+  await provider.consent("request", "approve", "Bearer synthetic", REDIRECT);
   equal(requests[1].url, ISSUER + "/oauth/authorizations/request/consent"); equal(await requests[1].json(), { action: "approve" });
   answer = { redirect_url: "https://evil.invalid/callback?code=synthetic" };
   let rejected = false; try { await provider.details("request", "Bearer synthetic"); } catch { rejected = true; } assert(rejected);
+});
+
+Deno.test("explicit OAuth registry replaces legacy lists without creating ambiguous bindings", () => {
+  const legacy: Record<string, string> = {
+    NEXT_OAUTH_ALLOWED_CLIENT_IDS: JSON.stringify([CLIENT]),
+    NEXT_OAUTH_ALLOWED_REDIRECT_URIS: JSON.stringify([REDIRECT]),
+    NEXT_GEMINI_OAUTH_CLIENT: JSON.stringify({ clientId: GEMINI, redirectUris: [GEMINI_REDIRECT] }),
+  };
+  const configured = (variables: Record<string, string>) =>
+    new SupabaseOAuthProvider({ ...providerConfig, clients: loadOAuthClients((key) => variables[key]) });
+  const compatible = configured(legacy);
+  assert(compatible.permitsBinding(CLIENT, REDIRECT, "chatgpt"));
+  assert(compatible.permitsBinding(GEMINI, GEMINI_REDIRECT, "gemini"));
+  assert(!compatible.permitsBinding(GEMINI, REDIRECT, "gemini"));
+  const explicit = configured({ ...legacy, NEXT_OAUTH_CLIENTS: JSON.stringify([geminiRegistration]) });
+  assert(!explicit.permitsBinding(CLIENT, REDIRECT, "chatgpt"));
+  assert(explicit.permitsBinding(GEMINI, GEMINI_REDIRECT, "gemini"));
+  for (const config of [
+    { ...legacy, NEXT_OAUTH_ALLOWED_CLIENT_IDS: JSON.stringify([CLIENT, GEMINI]) },
+    { ...legacy, NEXT_OAUTH_CLIENTS: "[" },
+    { ...legacy, NEXT_OAUTH_CLIENTS: "[]" },
+    { ...legacy, NEXT_OAUTH_CLIENTS: JSON.stringify([chatgptRegistration, { ...geminiRegistration, clientId: CLIENT }]) },
+    { ...legacy, NEXT_OAUTH_CLIENTS: JSON.stringify([{ ...chatgptRegistration, provider: "unknown" }]) },
+    { ...legacy, NEXT_OAUTH_CLIENTS: JSON.stringify([{ ...chatgptRegistration, redirectUris: ["https://*.example.invalid/callback"] }]) },
+  ]) {
+    let rejected = false;
+    try { configured(config as Record<string, string>); } catch { rejected = true; }
+    assert(rejected, "Invalid registry must fail even when legacy settings are present");
+  }
+});
+
+Deno.test("two ChatGPT clients must use their own exact callbacks and remembered navigation must be unambiguous", async () => {
+  const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const firstCallback = REDIRECT + "?channel=one", secondCallback = REDIRECT + "?channel=two";
+  let answer: unknown;
+  const fetcher: typeof fetch = () => Promise.resolve(Response.json(answer));
+  const registrations = [
+    { ...chatgptRegistration, redirectUris: [firstCallback] },
+    { ...chatgptRegistration, clientId: second, displayName: "Next Sandbox", redirectUris: [secondCallback] },
+  ];
+  const provider = new SupabaseOAuthProvider({ ...providerConfig, clients: registrations }, fetcher);
+  const upstream = (clientId: string, callback: string) => ({ authorization_id: "request",
+    client: { id: clientId, name: "Ignore this upstream label" }, user: { id: A },
+    redirect_uri: callback, provider: "gemini", scope: "openid" });
+  answer = upstream(second, secondCallback);
+  const verified = await provider.details("request", "Bearer synthetic");
+  assert("clientId" in verified);
+  equal(verified.clientId, second);
+  equal(verified.provider, "chatgpt");
+  equal(verified.clientName, "Next Sandbox");
+  for (const callback of [firstCallback, secondCallback + "&extra=value"]) {
+    answer = upstream(second, callback);
+    let rejected = false;
+    try { await provider.details("request", "Bearer synthetic"); } catch { rejected = true; }
+    assert(rejected, "Fresh authorization must match the client's exact registration");
+  }
+  answer = { redirect_url: secondCallback + "&code=synthetic" };
+  equal(await provider.details("request", "Bearer synthetic"), { redirectUrl: secondCallback + "&code=synthetic" });
+  const shared = new SupabaseOAuthProvider({ ...providerConfig, clients: [
+    ...registrations, { ...geminiRegistration, redirectUris: [secondCallback] },
+  ] }, fetcher);
+  equal(await shared.details("request", "Bearer synthetic"), { restartRequired: true });
+  for (const [registered, actual] of [
+    [REDIRECT, secondCallback + "&code=synthetic"],
+    [secondCallback, secondCallback + "&channel=other&code=synthetic"],
+    [secondCallback, secondCallback + "&code=first&code=second"],
+  ]) {
+    answer = { redirect_url: actual };
+    let rejected = false;
+    try { await provider.consent("request", "approve", "Bearer synthetic", registered); } catch { rejected = true; }
+    assert(rejected, "Appended callback parameters cannot alter the registered destination or duplicate OAuth fields");
+  }
 });

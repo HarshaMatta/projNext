@@ -36,7 +36,7 @@ export function createOAuthConsentGateway(
         const row = rows[0];
         if (row.owner_user_id !== access.subjectUserId || row.workspace_id !== access.workspaceId ||
           row.owner_session_id !== tx.ownerSessionId()) reject("forbidden", 403);
-        if (provider.permitsBinding && !provider.permitsBinding(row.client_id, row.redirect_uri, row.provider)) reject();
+        if (!provider.permitsBinding(row.client_id, row.redirect_uri, row.provider)) reject();
         return row;
       };
 
@@ -63,11 +63,11 @@ export function createOAuthConsentGateway(
             await tx.sql`INSERT INTO next_private.oauth_consents
               (authorization_id,owner_user_id,owner_session_id,workspace_id,client_id,client_name,provider,redirect_uri,scopes,nonce,expires_at)
               VALUES (${id},${access.subjectUserId}::uuid,${tx.ownerSessionId()}::uuid,${access.workspaceId},
-                ${details.clientId},${details.clientName},${details.provider ?? "chatgpt"},${details.redirectUri},${tx.sql.array(details.scopes)}::text[],
+                ${details.clientId},${details.clientName},${details.provider},${details.redirectUri},${tx.sql.array(details.scopes)}::text[],
                 ${crypto.randomUUID()}::uuid,clock_timestamp()+interval '10 minutes') ON CONFLICT DO NOTHING`;
             const saved = await bound(access, tx);
             if (saved.state !== "pending" || saved.expires_at <= new Date() || saved.client_id !== details.clientId ||
-              saved.provider !== (details.provider ?? "chatgpt") || saved.redirect_uri !== details.redirectUri) reject();
+              saved.provider !== details.provider || saved.redirect_uri !== details.redirectUri) reject();
             return saved;
           });
         }
@@ -85,7 +85,7 @@ export function createOAuthConsentGateway(
           await tx.sql`UPDATE next_private.oauth_consents SET state='denied' WHERE authorization_id=${id}`;
           return String(row.redirect_uri);
         });
-        const redirectUrl = validateProviderRedirect(await provider.consent(id, "deny", authorization), registered);
+        const redirectUrl = validateProviderRedirect(await provider.consent(id, "deny", authorization, registered), registered);
         return Response.json({ redirectUrl, denied: true }, { headers });
       }
 
@@ -141,7 +141,7 @@ export function createOAuthConsentGateway(
       }
       let redirectUrl: string;
       try {
-        redirectUrl = validateProviderRedirect(await provider.consent(id, "approve", authorization), staged.registered);
+        redirectUrl = validateProviderRedirect(await provider.consent(id, "approve", authorization, staged.registered), staged.registered);
         const receipt = await owner(async (access, tx) => {
           const row = await bound(access, tx);
           if (row.state !== "approving" || row.expires_at <= new Date() || row.payload_sha256 !== hash ||

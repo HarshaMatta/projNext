@@ -3,7 +3,7 @@ import { createAuthenticator } from "../_shared/auth.ts";
 import { createGatewayRouter } from "../_shared/endpoints.ts";
 import { PostgresAuthStore } from "../_shared/postgres_auth.ts";
 import { validateMcpHttpConfig } from "../_shared/mcp_http.ts";
-import { SupabaseOAuthProvider } from "../_shared/oauth_provider.ts";
+import { loadOAuthClients, SupabaseOAuthProvider } from "../_shared/oauth_provider.ts";
 import { createOAuthConsentGateway } from "../_shared/oauth_consent.ts";
 import { withBrowserCors } from "../_shared/browser_cors.ts";
 
@@ -17,11 +17,8 @@ if (import.meta.main) {
   const pool = postgres(required("NEXT_GATEWAY_DATABASE_URL"), { max: 4, prepare: false });
   const store = new PostgresAuthStore(pool);
   const issuer = required("NEXT_AUTH_ISSUER");
-  const geminiConfig = Deno.env.get("NEXT_GEMINI_OAUTH_CLIENT");
   const provider = new SupabaseOAuthProvider({ issuer, publishableKey: required("NEXT_SUPABASE_PUBLISHABLE_KEY"),
-    siteOrigin: required("NEXT_OAUTH_SITE_ORIGIN"), allowedClientIds: JSON.parse(required("NEXT_OAUTH_ALLOWED_CLIENT_IDS")),
-    allowedRedirectUris: JSON.parse(required("NEXT_OAUTH_ALLOWED_REDIRECT_URIS")),
-    ...(geminiConfig === undefined ? {} : { gemini: JSON.parse(geminiConfig) }) });
+    siteOrigin: required("NEXT_OAUTH_SITE_ORIGIN"), clients: loadOAuthClients((name) => Deno.env.get(name)) });
   const origins = JSON.parse(required("NEXT_GATEWAY_ALLOWED_ORIGINS"));
   const mcp = validateMcpHttpConfig({ resourceUrl: required("NEXT_MCP_RESOURCE_URL"),
     metadataUrl: required("NEXT_MCP_METADATA_URL"), authorizationServerUrl: issuer, allowedOrigins: origins });
