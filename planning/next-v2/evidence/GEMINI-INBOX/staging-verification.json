@@ -1,0 +1,27 @@
+{
+  "source_sha": "e6cfe4f16dc3813b1de632406f9091b2f0c5c107",
+  "staging_project": "nemhccjpozvffpdpqblh",
+  "metadata": 200,
+  "anonymous_mcp": 401,
+  "challenge_contains_resource_metadata": true,
+  "pr": "https://github.com/HarshaMatta/projNext/pull/108",
+  "free_project": true,
+  "migrations_applied": 11,
+  "gateway_deployed": true,
+  "provider_label_forgery_rejected": true,
+  "cross_client_callback_rejected": true,
+  "owner_denial_verified": true,
+  "replayed_mutation_and_revocation_receipts": true,
+  "disposable_users_workspaces_clients_and_mappings_removed": true,
+  "browser_consent_origin_configured": false,
+  "hosted_disposable_client_probe": {
+    "hosted_supabase_oauth": true,
+    "gemini_client_refresh": true,
+    "gemini_tool_count": 4,
+    "native_sqlite_sync": true,
+    "revocation_enforced": true,
+    "chatgpt_client_isolation": true,
+    "real_assistant_apps_tested": false,
+    "apple_sign_in_tested": false
+  }
+}
