@@ -1,4 +1,5 @@
 import { gateway, loadConfig, readStored, SESSION, startSignIn } from "./client.js";
+import { finishGeminiRevocation, geminiConnections, pendingGeminiSignIns } from "./gemini-access.js";
 
 const message = document.getElementById("message");
 const signIn = document.getElementById("signin");
@@ -15,41 +16,65 @@ async function loadConnections(config) {
   }
   const owner = currentSession.accessToken;
   const { workspace } = await gateway(config, owner, "/me");
-  const { items } = await gateway(config, owner, "/connections?workspaceId=" + encodeURIComponent(workspace.id) + "&limit=500");
+  const items = await geminiConnections(config, owner, workspace.id);
   const active = items.filter((item) => item.provider === "gemini" && item.status === "active");
+  let activeRemaining = active.length;
   message.textContent = active.length ? "Gemini has access to your Next Inbox." : "Gemini has no active access to your Next Inbox.";
-  for (const connection of active) {
+
+  function addButton(clientId, connection) {
     const row = document.createElement("li");
     const button = document.createElement("button");
-    const body = {
+    const body = connection && {
       mutationId: crypto.randomUUID(), workspaceId: workspace.id, entityId: connection.id,
       action: "revoke_connection", expectedRevision: connection.revision,
     };
+    let nextRevoked = !connection;
     button.type = "button";
-    button.textContent = "Revoke Gemini access";
+    button.textContent = nextRevoked ? "Clear previous Gemini sign-in" : "Revoke Gemini access";
     button.onclick = async () => {
       button.disabled = true;
       try {
-        await gateway(config, owner, "/connections/" + encodeURIComponent(connection.id), body, "DELETE");
-        row.remove();
-        message.textContent = list.childElementCount ? "One Gemini connection was revoked." : "Gemini access was revoked.";
+        if (!nextRevoked) {
+          await gateway(config, owner, "/connections/" + encodeURIComponent(connection.id), body, "DELETE");
+          nextRevoked = true;
+          activeRemaining--;
+        }
+        await finishGeminiRevocation(config, owner, workspace.id, clientId);
       } catch (error) {
         if (error.status === 401) {
           sessionStorage.removeItem(SESSION);
           await loadConnections(config);
-        } else if (error.status === 409 || error.status === 404) {
+        } else if (error.code === "gemini_connection_changed" || (!nextRevoked && (error.status === 409 || error.status === 404))) {
           button.textContent = "Reload Gemini connections";
           button.onclick = () => location.reload();
           message.textContent = "This connection changed. Reload to check its current status.";
+          button.disabled = false;
+        } else if (nextRevoked) {
+          button.textContent = "Retry clearing Gemini sign-in";
+          message.textContent = "Next Inbox access was revoked. Clear the previous Gemini sign-in to reconnect.";
           button.disabled = false;
         } else {
           message.textContent = "Access could not be confirmed as revoked. Retry the request.";
           button.disabled = false;
         }
+        return;
       }
+      row.remove();
+      if (!connection) message.textContent = "Previous Gemini sign-in cleared. You can reconnect from Gemini.";
+      else if (activeRemaining) message.textContent = "One Gemini connection was revoked. Other connections remain active.";
+      else message.textContent = "Gemini access was revoked. You can reconnect from Gemini.";
     };
     row.append(button);
     list.append(row);
+  }
+  for (const connection of active) addButton(connection.clientId, connection);
+  try {
+    const pending = await pendingGeminiSignIns(config, owner, items);
+    for (const clientId of pending) addButton(clientId, null);
+    if (pending.length && !active.length) message.textContent = "Clear the previous Gemini sign-in to reconnect.";
+  } catch (error) {
+    if (error.status === 401) throw error;
+    if (!active.length) message.textContent = "Next Inbox access is revoked. Reload to check the previous Gemini sign-in.";
   }
 }
 

@@ -59,8 +59,8 @@ export async function exchangeCallback(config, code, storage, fetcher = fetch) {
   // Refresh tokens are deliberately not persisted by this short consent flow.
   return flow.id;
 }
-export async function gateway(config, token, path, body, method = body ? "POST" : "GET") {
-  const response = await fetch(config.gatewayUrl + path, { method, credentials: "omit", redirect: "error",
+export async function gateway(config, token, path, body, method = body ? "POST" : "GET", fetcher = fetch) {
+  const response = await fetcher(config.gatewayUrl + path, { method, credentials: "omit", redirect: "error",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}) });
   const data = await response.json().catch(() => null);
