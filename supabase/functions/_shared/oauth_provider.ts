@@ -1,6 +1,6 @@
 import type { ConnectionRecord } from "./auth.ts";
 
-type AssistantProvider = "chatgpt" | "gemini";
+type AssistantProvider = "chatgpt" | "gemini" | "muse";
 interface AssistantClient {
   readonly clientId: string;
   readonly provider: AssistantProvider;
@@ -104,7 +104,7 @@ export class SupabaseOAuthProvider implements OAuthProvider {
       if (!entry || typeof entry !== "object" || Array.isArray(entry) ||
         Object.keys(entry).some((key) => !["clientId", "provider", "displayName", "redirectUris", "enabled"].includes(key)) ||
         typeof entry.clientId !== "string" || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(entry.clientId) ||
-        this.clients.has(entry.clientId) || (entry.provider !== "chatgpt" && entry.provider !== "gemini") ||
+        this.clients.has(entry.clientId) || !["chatgpt", "gemini", "muse"].includes(entry.provider as string) ||
         typeof entry.displayName !== "string" || !entry.displayName.trim() || entry.displayName.length > 200 ||
         typeof entry.enabled !== "boolean" || !Array.isArray(entry.redirectUris) || !entry.redirectUris.length ||
         new Set(entry.redirectUris).size !== entry.redirectUris.length) {
@@ -127,14 +127,14 @@ export class SupabaseOAuthProvider implements OAuthProvider {
   }
 
   allowsNativeConnection(connection: ConnectionRecord): boolean {
-    return connection.provider !== "gemini" && this.allowsMcpConnection(connection);
+    return connection.provider !== "gemini" && connection.provider !== "muse" && this.allowsMcpConnection(connection);
   }
 
   allowsMcpConnection(connection: ConnectionRecord): boolean {
     const client = this.clients.get(connection.clientId);
     if (client) return client.enabled && client.provider === connection.provider;
     // Existing connectors outside this registry continue using their stored grants.
-    return connection.provider !== "chatgpt" && connection.provider !== "gemini";
+    return connection.provider !== "chatgpt" && connection.provider !== "gemini" && connection.provider !== "muse";
   }
 
   private async call(id: string, authorization: string, action?: "approve" | "deny"): Promise<Record<string, unknown>> {

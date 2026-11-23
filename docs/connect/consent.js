@@ -2,8 +2,8 @@ import { loadConfig, authorizationId, readStored, startSignIn, gateway, clearSes
 const message = document.getElementById("message");
 const retry = document.getElementById("retry");
 function showSavedConnection(provider) {
-  message.textContent = provider === "gemini"
-    ? "Next saved your approval. If Gemini didn’t finish linking, revoke Gemini access in Next, unlink Next in Gemini, and connect again."
+  message.textContent = ["gemini", "muse"].includes(provider)
+    ? `Next saved your approval. If ${provider === "muse" ? "Muse" : "Gemini"} didn’t finish linking, revoke ${provider === "muse" ? "Muse" : "Gemini"} access in Next, unlink Next in ${provider === "muse" ? "Muse" : "Gemini"}, and connect again.`
     : "Next saved the connection. Start a new request from your assistant to finish linking.";
 }
 
@@ -52,14 +52,15 @@ try {
       message.textContent = "Review the access below.";
       document.getElementById("review").hidden = false;
       document.getElementById("client").textContent = details.clientName;
-      if (details.provider === "gemini") {
+      if (details.provider === "gemini" || details.provider === "muse") {
+        const name = details.provider === "muse" ? "Muse" : "Gemini";
         document.getElementById("permissions").textContent =
-          "Gemini can list, read, create and rename Inbox tasks. Protected titles require approval in Next.";
+          `${name} can list, read, create and rename Inbox tasks. Protected titles require approval in Next.`;
       }
       document.getElementById("redirect").textContent = "Returns to: " + new URL(details.registeredRedirectUri).origin;
       document.getElementById("scopes").textContent = "Sign-in scopes: " + details.requestedOAuthScopes.join(", ");
       const approve = document.getElementById("approve"), deny = document.getElementById("deny");
-      if (details.provider === "gemini" || details.provider === "chatgpt") {
+      if (["gemini", "chatgpt", "muse"].includes(details.provider)) {
         approve.textContent = "Connect " + details.clientName;
       }
       document.getElementById("confirm").onchange = (event) => { approve.disabled = !event.target.checked; };
@@ -85,8 +86,8 @@ try {
           if (result.redirectUrl) location.replace(result.redirectUrl);
           else showSavedConnection(details.provider);
         } catch (error) {
-          if (details.provider === "gemini" && error.code === "connection_already_exists") {
-            showSavedConnection("gemini");
+          if (["gemini", "muse"].includes(details.provider) && error.code === "connection_already_exists") {
+            showSavedConnection(details.provider);
           } else message.textContent = error.message;
           if (action === "approve" && (!error.status || error.status >= 500)) {
             document.getElementById("review").hidden = true;
