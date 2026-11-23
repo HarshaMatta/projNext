@@ -89,6 +89,10 @@ function toolError(code: string, message: string): ToolResult {
   };
 }
 
+function inboxTaskSummary(row: Record<string, unknown>) {
+  return { id: row.id, title: row.title, status: row.status, revision: Number(row.revision) };
+}
+
 /**
  * List tasks within granted scope
  */
@@ -96,13 +100,14 @@ export async function executeListTasks(
   args: Record<string, unknown>,
   access: AuthorizedAccess,
   tx: PostgresAuthTransaction,
+  inboxPreview = false,
 ): Promise<ToolResult> {
   const statusParam = typeof args.status === "string" ? args.status : "open";
   const limitParam = typeof args.limit === "number" && Number.isSafeInteger(args.limit)
     ? Math.min(Math.max(1, args.limit), 50)
     : 50;
 
-  const projectIdParam = typeof args.projectId === "string" && args.projectId.trim()
+  const projectIdParam = inboxPreview ? null : typeof args.projectId === "string" && args.projectId.trim()
     ? args.projectId.trim()
     : (args.projectId === null ? null : undefined);
 
@@ -284,6 +289,8 @@ export async function executeListTasks(
     }
   }
 
+  if (inboxPreview) return toolSuccess({ tasks: rows.map(inboxTaskSummary), count: rows.length });
+
   const taskIds = rows.map((r) => r.id as string);
   const sourcesByTask = new Map<string, SourceRefRecord[]>();
 
@@ -340,6 +347,7 @@ export async function executeGetTask(
   args: Record<string, unknown>,
   access: AuthorizedAccess,
   tx: PostgresAuthTransaction,
+  inboxPreview = false,
 ): Promise<ToolResult> {
   const taskId = typeof args.taskId === "string" ? args.taskId.trim() : "";
   if (!taskId) {
@@ -373,6 +381,9 @@ export async function executeGetTask(
       return toolError("forbidden", `Task is in project ${projectId} which is not in granted scope`);
     }
   }
+
+  if (inboxPreview) return projectId === null ? toolSuccess(inboxTaskSummary(r))
+    : toolError("forbidden", "Task is outside the Next Inbox");
 
   const srcRows = await tx.sql`
     SELECT id, target_entity_id, provider, source_account_id, source_container_id, source_item_id, url, observed_at
@@ -421,6 +432,7 @@ export async function executeCreateTask(
   args: Record<string, unknown>,
   access: AuthorizedAccess,
   tx: PostgresAuthTransaction,
+  inboxPreview = false,
 ): Promise<ToolResult> {
   const mutationId = typeof args.mutationId === "string" ? args.mutationId.trim() : "";
   const taskId = typeof args.taskId === "string" ? args.taskId.trim() : "";
@@ -432,7 +444,7 @@ export async function executeCreateTask(
 
   const workspaceId = access.workspaceId;
 
-  if (args.projectId == null) return await inboxMutation(args, "create_task", 0, access, tx);
+  if (args.projectId == null) return await inboxMutation(args, "create_task", 0, access, tx, inboxPreview);
 
   // Idempotency check: see if receipt already exists
   const existingReceipts = await tx.sql`
@@ -621,6 +633,7 @@ export async function executeCreateTask(
 async function inboxMutation(
   args: Record<string, unknown>, action: string, expectedRevision: number,
   access: AuthorizedAccess, tx: PostgresAuthTransaction,
+  inboxPreview = false,
 ): Promise<ToolResult> {
   const workspaceId = access.workspaceId, taskId = String(args.taskId).trim(), mutationId = String(args.mutationId).trim();
   try {
@@ -656,7 +669,7 @@ async function inboxMutation(
         }
       }
       const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null);
-      const committed = await engine.canonicalTaskResult(result);
+      const committed = inboxPreview ? result : await engine.canonicalTaskResult(result);
       return toolSuccess({ ...committed.body, status: action === "create_task" ? "created" :
         action === "delete_task" ? "deleted" : "updated", taskId, revision: result.body.afterRevision });
 
@@ -675,6 +688,7 @@ export async function executeUpdateTask(
   args: Record<string, unknown>,
   access: AuthorizedAccess,
   tx: PostgresAuthTransaction,
+  inboxPreview = false,
 ): Promise<ToolResult> {
   const mutationId = typeof args.mutationId === "string" ? args.mutationId.trim() : "";
   const taskId = typeof args.taskId === "string" ? args.taskId.trim() : "";
@@ -690,8 +704,9 @@ export async function executeUpdateTask(
 
   const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
     WHERE workspace_id=${workspaceId} AND id=${taskId}`;
+  if (inboxPreview && target?.project_id !== null) return toolError("forbidden", "Task is outside the Next Inbox");
   if (target?.project_id === null || (Object.hasOwn(args, "projectId") && args.projectId === null)) {
-    return await inboxMutation(args, "update_task", expectedRevision, access, tx);
+    return await inboxMutation(args, "update_task", expectedRevision, access, tx, inboxPreview);
   }
 
   // Preserve exact retries of receipts issued by the original MCP adapter.

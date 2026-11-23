@@ -74,7 +74,9 @@ def prepare(project_url, output, root=ROOT):
         'NEXT_OAUTH_SITE_ORIGIN=https://harshamatta.github.io\n'
         'NEXT_SUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_PUBLISHABLE_KEY\n'
         'NEXT_OAUTH_ALLOWED_CLIENT_IDS=["REPLACE_WITH_PREREGISTERED_CLIENT_UUID"]\n'
-        'NEXT_OAUTH_ALLOWED_REDIRECT_URIS=["REPLACE_WITH_EXACT_CHATGPT_CALLBACK"]\n')
+        'NEXT_OAUTH_ALLOWED_REDIRECT_URIS=["REPLACE_WITH_EXACT_CHATGPT_CALLBACK"]\n'
+        '# Optional explicit registry (overrides both legacy lists). Keep the existing ChatGPT entry when adding Gemini.\n'
+        '# NEXT_OAUTH_CLIENTS=[{"clientId":"REPLACE_WITH_CHATGPT_CLIENT_UUID","provider":"chatgpt","displayName":"ChatGPT","redirectUris":["REPLACE_WITH_EXACT_CHATGPT_CALLBACK"],"enabled":true},{"clientId":"REPLACE_WITH_GEMINI_CLIENT_UUID","provider":"gemini","displayName":"Gemini","redirectUris":["REPLACE_WITH_EXACT_GEMINI_CALLBACK"],"enabled":true}]\n')
     (output / "gateway-role.sql").write_text(
         "-- Administrator executes only after inspecting existing roles and approving the deployment.\n"
         "CREATE ROLE next_gateway_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;\n"
@@ -218,6 +220,12 @@ Review and set only the new gateway configuration values using a private env fil
 Configure the dedicated client audience mapping and Custom Access Token Hook as a separately
 reviewed exact SQL/configuration step, preserving native/no-client tokens. Validate initial and
 refreshed client audience against the MCP resource before enabling the connection.
+For a Gemini preview, use a separate preregistered client and its observed exact callbacks.
+Map that client to the same MCP resource and add it to NEXT_OAUTH_CLIENTS alongside the
+unchanged ChatGPT client and its exact callbacks. Do not replace the ChatGPT audience mapping.
+Disable the Gemini entry in the registry to reject consent and existing Gemini tokens.
+Before rolling back to a gateway that predates the preview restrictions, revoke all active
+Gemini Next grants.
   supabase functions deploy v2 --remote={reference} --no-verify-jwt --workdir /ABSOLUTE/EXACT/BUNDLE
 Publish the reviewed browser files plus public config through the existing Pages process only after
 approval. No private credentials or refresh tokens belong in Pages. Do not change unknown existing

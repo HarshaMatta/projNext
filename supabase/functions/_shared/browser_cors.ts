@@ -9,7 +9,7 @@ export function withBrowserCors(handler: (request: Request) => Promise<Response>
     const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
     if (origin) headers.set("Access-Control-Allow-Origin", origin);
     if (request.method === "OPTIONS") {
-      headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, OPTIONS");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, MCP-Protocol-Version, X-Effect-Plan-Id");
       return new Response(null, { status: 204, headers });
     }

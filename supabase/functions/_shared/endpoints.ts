@@ -6,6 +6,7 @@ import {
   createAuthenticator,
 } from "./auth.ts";
 import { type ConsentStore } from "./consent.ts";
+import { handleRevokeConnection } from "./connection_revocation.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { createMcpHttpHandler, mcpResourceMetadata, type McpHttpConfig } from "./mcp_http.ts";
 import type { OAuthConsentGateway } from "./oauth_consent.ts";
@@ -399,6 +400,13 @@ export function createGatewayRouter(
       }
 
       const connectionMatch = /^\/v2\/connections\/([^/]+)$/.exec(pathname);
+      if (method === "DELETE" && connectionMatch) {
+        const connectionId = decodeURIComponent(connectionMatch[1]);
+        return await authenticator.protect(
+          () => ({ action: "owner", mutation: true }),
+          (req, access, tx) => handleRevokeConnection(req, access, tx, connectionId),
+        )(request);
+      }
       if (method === "GET" && connectionMatch) {
         const connectionId = decodeURIComponent(connectionMatch[1]);
         const handler = authenticator.protect(

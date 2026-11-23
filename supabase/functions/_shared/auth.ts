@@ -101,6 +101,7 @@ export interface AuthorizedAccess extends DatabaseIdentity {
   readonly actorId: string;
   readonly actorKind: "owner" | "connector";
   readonly connectionId: string | null;
+  readonly connectionProvider?: string;
   readonly grantVersion: number | null;
   readonly projectScope: Readonly<
     { allOwned: boolean; projectIds: readonly string[]; includeInbox: boolean }
@@ -129,6 +130,7 @@ const own = (v: object, key: string): boolean => Object.hasOwn(v, key);
 export interface AuthOptions {
   issuer: string;
   audiences: readonly string[];
+  allowConnection?: (connection: ConnectionRecord) => boolean;
   /** Server-owned key resolver injection for local tests or an existing pinned JWKS integration. */
   keyResolver?: JWTVerifyGetKey;
   now?: () => number;
@@ -335,6 +337,7 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
             connection.clientId !== identity.clientId ||
             connection.status !== "active" || connection.revokedAt !== null
           ) deny("grant_revoked");
+          if (options.allowConnection && !options.allowConnection(connection)) deny();
           if (
             !DOMAIN_ID.test(connection.id) ||
             !Number.isSafeInteger(connection.grantVersion) ||
@@ -421,6 +424,7 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
             : `owner:${identity.subjectUserId}`,
           actorKind: connection ? "connector" : "owner",
           connectionId: connection?.id ?? null,
+          ...(connection?.provider ? { connectionProvider: connection.provider } : {}),
           grantVersion: connection?.grantVersion ?? null,
           projectScope: Object.freeze({
             allOwned: !connection,

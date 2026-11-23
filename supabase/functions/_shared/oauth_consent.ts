@@ -36,6 +36,7 @@ export function createOAuthConsentGateway(
         const row = rows[0];
         if (row.owner_user_id !== access.subjectUserId || row.workspace_id !== access.workspaceId ||
           row.owner_session_id !== tx.ownerSessionId()) reject("forbidden", 403);
+        if (!provider.permitsBinding(row.client_id, row.redirect_uri, row.provider)) reject();
         return row;
       };
 
@@ -51,6 +52,7 @@ export function createOAuthConsentGateway(
         let row = prior;
         if (!row) {
           const details = await provider.details(id, authorization);
+          if ("restartRequired" in details) reject();
           if ("redirectUrl" in details) {
             // Provider remembered consent is not fresh Next application consent. Never create/reactivate a grant.
             return Response.json({ providerRedirectUrl: details.redirectUrl, applicationGrantUnchanged: true }, { headers });
@@ -59,17 +61,17 @@ export function createOAuthConsentGateway(
             if (details.authorizationId !== id) reject("forbidden", 403);
             if (details.ownerUserId !== access.subjectUserId) reject("not_found", 404);
             await tx.sql`INSERT INTO next_private.oauth_consents
-              (authorization_id,owner_user_id,owner_session_id,workspace_id,client_id,client_name,redirect_uri,scopes,nonce,expires_at)
+              (authorization_id,owner_user_id,owner_session_id,workspace_id,client_id,client_name,provider,redirect_uri,scopes,nonce,expires_at)
               VALUES (${id},${access.subjectUserId}::uuid,${tx.ownerSessionId()}::uuid,${access.workspaceId},
-                ${details.clientId},${details.clientName},${details.redirectUri},${tx.sql.array(details.scopes)}::text[],
+                ${details.clientId},${details.clientName},${details.provider},${details.redirectUri},${tx.sql.array(details.scopes)}::text[],
                 ${crypto.randomUUID()}::uuid,clock_timestamp()+interval '10 minutes') ON CONFLICT DO NOTHING`;
             const saved = await bound(access, tx);
             if (saved.state !== "pending" || saved.expires_at <= new Date() || saved.client_id !== details.clientId ||
-              saved.redirect_uri !== details.redirectUri) reject();
+              saved.provider !== details.provider || saved.redirect_uri !== details.redirectUri) reject();
             return saved;
           });
         }
-        return Response.json({ authorizationRequestId: id, clientId: row.client_id, clientName: row.client_name,
+        return Response.json({ authorizationRequestId: id, clientId: row.client_id, clientName: row.client_name, provider: row.provider,
           registeredRedirectUri: row.redirect_uri, requestedOAuthScopes: row.scopes,
           consentNonce: row.nonce, workspaceId: row.workspace_id, expiresAt: row.expires_at.toISOString() }, { headers });
       }
@@ -83,13 +85,13 @@ export function createOAuthConsentGateway(
           await tx.sql`UPDATE next_private.oauth_consents SET state='denied' WHERE authorization_id=${id}`;
           return String(row.redirect_uri);
         });
-        const redirectUrl = validateProviderRedirect(await provider.consent(id, "deny", authorization), registered);
+        const redirectUrl = validateProviderRedirect(await provider.consent(id, "deny", authorization, registered), registered);
         return Response.json({ redirectUrl, denied: true }, { headers });
       }
 
       validateSchema(body, "CreateConnection");
       const data = object(body.data);
-      if (data.provider !== "chatgpt" || data.authorizationRequestId !== id) reject("invalid_request", 400);
+      if (!["chatgpt", "gemini"].includes(String(data.provider)) || data.authorizationRequestId !== id) reject("invalid_request", 400);
       const grantData = object(data.grant), projects = object(grantData.projects);
       const grant: ConnectionGrant = { capabilities: grantData.capabilities as ConnectionGrant["capabilities"],
         projectIds: projects.projectIds as string[], includeInbox: projects.includeInbox as boolean };
@@ -107,9 +109,13 @@ export function createOAuthConsentGateway(
       };
       const staged = await owner(async (access, tx) => {
         const row = await bound(access, tx);
-        if (body.workspaceId !== access.workspaceId || data.clientId !== row.client_id || data.consentNonce !== row.nonce) {
+        if (body.workspaceId !== access.workspaceId || data.clientId !== row.client_id ||
+          data.consentNonce !== row.nonce || data.provider !== row.provider) {
           reject("forbidden", 403);
         }
+        if (row.provider === "gemini" && (!grant.includeInbox || grant.projectIds.length !== 0 ||
+          grant.capabilities.length !== 2 || !grant.capabilities.includes("read") ||
+          !grant.capabilities.includes("routine_write"))) reject("forbidden", 403);
         if (row.state === "consumed") {
           if (row.mutation_id !== body.mutationId || row.connection_id !== body.entityId || row.payload_sha256 !== hash) {
             reject("idempotency_payload_mismatch");
@@ -135,13 +141,13 @@ export function createOAuthConsentGateway(
       }
       let redirectUrl: string;
       try {
-        redirectUrl = validateProviderRedirect(await provider.consent(id, "approve", authorization), staged.registered);
+        redirectUrl = validateProviderRedirect(await provider.consent(id, "approve", authorization, staged.registered), staged.registered);
         const receipt = await owner(async (access, tx) => {
           const row = await bound(access, tx);
           if (row.state !== "approving" || row.expires_at <= new Date() || row.payload_sha256 !== hash ||
-            row.nonce !== data.consentNonce || row.client_id !== data.clientId ||
+            row.nonce !== data.consentNonce || row.client_id !== data.clientId || row.provider !== data.provider ||
             row.mutation_id !== body.mutationId || row.connection_id !== body.entityId) reject();
-          const result = await tx.createConnection({ connectionId: String(body.entityId), provider: "chatgpt",
+          const result = await tx.createConnection({ connectionId: String(body.entityId), provider: String(row.provider),
             clientId: String(data.clientId), grant });
           const receiptId = crypto.randomUUID(), changeId = crypto.randomUUID();
           await tx.recordMutationReceipt({ receiptId, changeId, mutationId: String(body.mutationId), actorId: access.actorId,
@@ -151,7 +157,7 @@ export function createOAuthConsentGateway(
             WHERE workspace_id=${access.workspaceId} AND id=${String(body.entityId)}`;
           const record = { createdAt: meta.created_at.toISOString(), updatedAt: meta.updated_at.toISOString(),
             deletedAt: meta.deleted_at?.toISOString() ?? null, schedule: null, id: body.entityId, workspaceId: access.workspaceId, revision: 1,
-            provider: "chatgpt", clientId: data.clientId, grant: grantData, grantVersion: 1, status: "active", revokedAt: null };
+            provider: row.provider, clientId: data.clientId, grant: grantData, grantVersion: 1, status: "active", revokedAt: null };
           validateSchema(record, "Connection");
           await tx.sql`INSERT INTO next_private.change_events
             (workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)

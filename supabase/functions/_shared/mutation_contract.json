@@ -565,6 +565,34 @@
     "additionalProperties": false,
     "description": "Connector must have current read+submit_proposals rights for every affected project; submitting never applies effects."
   },
+  "RevokeConnection": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "revoke_connection"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
+  },
   "AddSourceReference": {
     "type": "object",
     "properties": {

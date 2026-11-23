@@ -29,3 +29,13 @@ Deno.test("browser PKCE callback uses one verifier and retains no refresh token"
   let failed = false; try { await exchangeCallback(config, "synthetic-code", tab, fetcher); } catch { failed = true; }
   assert(failed && calls === 1); assert(readStored(tab, SESSION, Date.now() + 600001) === null);
 });
+
+Deno.test("Gemini access management uses the Apple sign-in callback without an assistant authorization", async () => {
+  const tab = storage();
+  await startSignIn(config, null, tab);
+  const result = await exchangeCallback(config, "synthetic-code", tab, () =>
+    Promise.resolve(Response.json({ access_token: "synthetic-access", expires_in: 600 })));
+  assert(result === null);
+  assert(tab.getItem(FLOW) === null);
+  assert(readStored(tab, SESSION)?.accessToken === "synthetic-access");
+});

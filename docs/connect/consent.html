@@ -7,8 +7,10 @@
 <button id="signin" hidden>Sign in with Apple</button>
 <section id="review" hidden><p><strong id="client"></strong> requests access to your Next account.</p>
 <p id="redirect"></p><p id="scopes"></p>
-<p>This connection can read and add or update tasks in your Inbox. Project access is excluded. Protected or destructive changes require review in Next.</p>
-<label><input id="confirm" type="checkbox"> Allow this app to read and update my Next Inbox.</label>
+<p id="permissions">This connection can read and add or update tasks in your Inbox. Project access is excluded. Protected or destructive changes require review in Next.</p>
+<label><input id="confirm" type="checkbox"> Allow this app to read and make the changes shown above.</label>
 <div><button id="approve" disabled>Connect Inbox</button> <button id="deny">Cancel connection</button></div></section>
-<p>Next receives only requests you choose to send through the connected app. Connecting does not give Next access to your private ChatGPT history.</p>
+<p>Next receives requests made through the connection. Linking does not give Next access to your private assistant history.</p>
+<p><a href="manage.html">Manage Gemini access in Next</a></p>
+<button id="retry" hidden>Retry connection</button>
 </main><script type="module" src="consent.js"></script></body></html>

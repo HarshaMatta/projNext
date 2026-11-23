@@ -145,7 +145,7 @@ export function object(value: Json): ObjectValue {
 
 type Schema = { [key: string]: unknown };
 const contract = schemas as Record<string, Schema>;
-function conforms(value: Json, schema: Schema): boolean {
+export function conforms(value: Json, schema: Schema): boolean {
   if (schema.$ref) {
     return conforms(value, contract[String(schema.$ref).split("/").pop()!]);
   }
