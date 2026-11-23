@@ -1,0 +1,82 @@
+{
+  "source_sha": "12d5f8f64bf56e54075b9a41f723a1fdbbd3e0ba",
+  "source_dirty": false,
+  "image": "postgres:17.11",
+  "hosted_profile": false,
+  "bind": "127.0.0.1 ephemeral",
+  "host_mounts": [],
+  "data_storage": "container-only tmpfs",
+  "provider_baseline": "supabase/auth v2.197.0 metadata fixture",
+  "live_auth_tested": false,
+  "passed": true,
+  "provider_fixture_sha256": "7a5b854bcf203dd58d9f01409fc1a1539f62cd4bb608c243702c371c970d7a08",
+  "provider_policy_sha256": "4c60f988527cf435fc46fbc00ec9a9bd24628998fa6e6c67bd05d31ba83eebf7",
+  "migrations": [
+    {
+      "name": "20261104200500_next_v2_foundation.sql",
+      "sha256": "a9eaf964a1bdff8ae70ffe5dc275d7ff4e025d697d6bc8741232183a7c869ac8"
+    },
+    {
+      "name": "20261105011000_auth_store_boundary.sql",
+      "sha256": "3f732c284f92b4d59251379bc9e26ddc2553c556cdeefd1df2db5e83c14047ce"
+    },
+    {
+      "name": "20261105070000_preview_and_grant_lock_safety.sql",
+      "sha256": "dbbb31060e8b8926dff970929af153acd958209b76b520154d99e6cf71aef661"
+    },
+    {
+      "name": "20261105080000_import_preview_replacement_boundary.sql",
+      "sha256": "eaa7815a7310bc6d0fbbb350d8c432622ba488e00b280a22c7bec22cb928048a"
+    },
+    {
+      "name": "20261106210000_transactional_task_mutations.sql",
+      "sha256": "81bc1e265b8dbfe570380a0fd8ad04cd944f46a5c31c3fefe829825b90d71211"
+    },
+    {
+      "name": "20261107034000_mutation_plan_replay.sql",
+      "sha256": "1d91b18fa06fbc74bddd6a290d721b5276d2c9ed65df42bd84e76e83ea3a8e57"
+    },
+    {
+      "name": "20261114010000_materialize_task_snapshots.sql",
+      "sha256": "27b92dec58079a711477f70954f7b1668737ee9460ab3b59d8dbc45e3307ba3c"
+    },
+    {
+      "name": "20261115010000_account_identity.sql",
+      "sha256": "471c325ee0eafe3f762f85c037e474b41e1c9f8598ec0e9f1026ef73b8ae8890"
+    },
+    {
+      "name": "20261118010000_durable_oauth_consent.sql",
+      "sha256": "947c056cb27ee84133401c3c07e43053ee033217ad5c11e78753ed3b136e9aef"
+    },
+    {
+      "name": "20261118011000_mcp_client_audience_hook.sql",
+      "sha256": "0a320aeb682f3a28d10885d62ab9c637026cca1928d1dad86d16875af0b2ca37"
+    },
+    {
+      "name": "20261120020000_bind_oauth_consent_provider.sql",
+      "sha256": "7285c66798863c907c7bca050cbb3fb1e862743e287e5ae5320dd2f4dbdd1966"
+    },
+    {
+      "name": "20261122180000_bind_oauth_consent_muse_provider.sql",
+      "sha256": "c370c0a1658af4711003a92582567b0640f2a38e1ccf65cc72ce04c02f1cb1c4"
+    }
+  ],
+  "deno_version": "deno 2.9.8 (stable, release, aarch64-apple-darwin)\nv8 15.0.245.2-rusty\ntypescript 6.0.3",
+  "logs": {
+    "check": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lint": "a698d9f8e4931ec9909779458c1ad22d96eb263490bfaed8c1157cb0eb26acb3",
+    "unit": "4ae9d710c1afc3f26b651fc4e373d2636ad54438fa930036092ddb98b66fd097",
+    "postgres": "7b159c792adcd922caee12bbdd5d69b55c3cc34c0034f2e58a827f15ee43a05c",
+    "schedule": "e9e0a186cc67a8cc09f5f17e3c67d4d41967ae14657af391db3b658ca01ed20d",
+    "apple_oauth": "f080e10c09107e54367510b5197ddfd54a3e4ba9f13805a2fc42f6ce1e74f136",
+    "mcp": "2dc8dbccfd0bc0f7f8f761f238063e1dca60fb04e1363202022152e287dd33fe",
+    "oauth_connection": "7440afbaf1fbb96ba1adcd43d01cf28b9c5f4be7fa7ebd8d1601f9dc1be2e2d5",
+    "browser_consent": "fa88f82e65c6a7536070df9babc1c6ea0010bab9c1f92bb62c335706c5940e56"
+  },
+  "zero_token_logs_verified": true,
+  "local_auth_gateway_tested": true,
+  "mutations_tested": false,
+  "server_version": "17.11 (Debian 17.11-1.pgdg13+2)",
+  "container_removed": true,
+  "source_changed_during_run": false
+}
