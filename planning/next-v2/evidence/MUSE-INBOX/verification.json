@@ -1,5 +1,5 @@
 {
-  "source_sha": "12d5f8f64bf56e54075b9a41f723a1fdbbd3e0ba",
+  "source_sha": "dab4c0397c7def360526b114ae8987d57692d9e3",
   "source_dirty": false,
   "image": "postgres:17.11",
   "hosted_profile": false,
@@ -61,21 +61,27 @@
       "sha256": "c370c0a1658af4711003a92582567b0640f2a38e1ccf65cc72ce04c02f1cb1c4"
     }
   ],
+  "populated_forward_upgrade_preserved": true,
+  "preupgrade_snapshot_sha256": "5fa8112976a85d35859ba8af9344832154367d4a1fc681b65403152dfcf24590",
   "deno_version": "deno 2.9.8 (stable, release, aarch64-apple-darwin)\nv8 15.0.245.2-rusty\ntypescript 6.0.3",
   "logs": {
     "check": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "lint": "a698d9f8e4931ec9909779458c1ad22d96eb263490bfaed8c1157cb0eb26acb3",
-    "unit": "4ae9d710c1afc3f26b651fc4e373d2636ad54438fa930036092ddb98b66fd097",
-    "postgres": "7b159c792adcd922caee12bbdd5d69b55c3cc34c0034f2e58a827f15ee43a05c",
-    "schedule": "e9e0a186cc67a8cc09f5f17e3c67d4d41967ae14657af391db3b658ca01ed20d",
-    "apple_oauth": "f080e10c09107e54367510b5197ddfd54a3e4ba9f13805a2fc42f6ce1e74f136",
-    "mcp": "2dc8dbccfd0bc0f7f8f761f238063e1dca60fb04e1363202022152e287dd33fe",
-    "oauth_connection": "7440afbaf1fbb96ba1adcd43d01cf28b9c5f4be7fa7ebd8d1601f9dc1be2e2d5",
-    "browser_consent": "fa88f82e65c6a7536070df9babc1c6ea0010bab9c1f92bb62c335706c5940e56"
+    "unit": "2bc4ed2f8b8824aa7da013d42ebf7936d67700c509277e9a8de0b4eb66010098",
+    "postgres": "251294cfaa477ef3c460d8bef435b0512c764e678a0bce4751da7800c669497d",
+    "schedule": "039ac1e3f51b2d12efb58ac29b86d90db3a1413a6b2004f0e37a34397abeb15f",
+    "apple_oauth": "bd54557e15429ccab3b81d22c6f57e44f949b9cb275b2a3fe392c08dd9968a2d",
+    "mcp": "736c379f97367efd25341bac61c235797d8049b475968206dededbcf0d93e5a9",
+    "oauth_connection": "de50d903fec4a25ada58d10e4282516e410129f81507cb9ab6ac6cbf70b9eb55",
+    "browser_consent": "596716843d52b41e94017bf6cc526e3a3e85d7d5c31fe5e87b7eea54d2018ab2",
+    "mutation_check": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "mutation_unit": "981d454c6bba1a383e5ce1c2ef9efd99043c6dd9cd9637dd257bf39c9fca35a4",
+    "mutation_postgres": "109b5e7090c71f13421328689feba467e0c9e2bbd426db7994e1e0ee4c32d7d3",
+    "sync_postgres": "7425ad9a94c64a9ccb2aaa22c8b47264c4fd1f94b2de78bb5d107069c3f52107"
   },
   "zero_token_logs_verified": true,
   "local_auth_gateway_tested": true,
-  "mutations_tested": false,
+  "mutations_tested": true,
   "server_version": "17.11 (Debian 17.11-1.pgdg13+2)",
   "container_removed": true,
   "source_changed_during_run": false
