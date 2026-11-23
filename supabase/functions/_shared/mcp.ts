@@ -425,7 +425,7 @@ export async function handleMcpJsonRpc(
   tx: PostgresAuthTransaction,
 ): Promise<JsonRpcResponse> {
   const id = rpc.id ?? null;
-  const inboxPreview = access.connectionProvider === "gemini";
+  const inboxPreview = ["gemini", "muse"].includes(access.connectionProvider ?? "");
 
   if (rpc.jsonrpc !== "2.0") {
     return {

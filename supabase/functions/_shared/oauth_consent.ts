@@ -91,7 +91,7 @@ export function createOAuthConsentGateway(
 
       validateSchema(body, "CreateConnection");
       const data = object(body.data);
-      if (!["chatgpt", "gemini"].includes(String(data.provider)) || data.authorizationRequestId !== id) reject("invalid_request", 400);
+      if (!["chatgpt", "gemini", "muse"].includes(String(data.provider)) || data.authorizationRequestId !== id) reject("invalid_request", 400);
       const grantData = object(data.grant), projects = object(grantData.projects);
       const grant: ConnectionGrant = { capabilities: grantData.capabilities as ConnectionGrant["capabilities"],
         projectIds: projects.projectIds as string[], includeInbox: projects.includeInbox as boolean };

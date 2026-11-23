@@ -7,8 +7,8 @@
   "provider": "muse",
   "protocol": {
     "primary": "mcp",
-    "mcpVersion": "2024-11-05",
-    "transport": "http-post",
+    "mcpVersion": "2025-06-18",
+    "transport": "streamable-http",
     "endpoint": "/v2/mcp"
   },
   "capabilities": [
@@ -64,6 +64,10 @@
     "tokenIssuer": "supabase_auth",
     "scopeCheck": "granted_projects_only",
     "hardwareKeyPurgeVerification": "unverified_hypothesis",
-    "destructiveActionsRequireConfirmation": true
+    "destructiveActionsRequireConfirmation": true,
+    "oauthClientRegistration": "unverified_pending_live_setup",
+    "callbackUrls": [
+      "https://agent.meta.ai/api/hatch/oauth/callback"
+    ]
   }
 }

@@ -1,5 +1,6 @@
 import { authorizationId, exchangeCallback, readStored, startSignIn, validateConfig, FLOW, SESSION } from "../../../docs/connect/client.js";
 import { finishGeminiRevocation, pendingGeminiSignIns } from "../../../docs/connect/gemini-access.js";
+import { finishAssistantRevocation, pendingAssistantSignIns } from "../../../docs/connect/assistant-access.js";
 function assert(value: unknown): asserts value { if (!value) throw new Error("Assertion failed"); }
 const config = { supabaseUrl: "https://synthetic.supabase.co", gatewayUrl: "https://synthetic.supabase.co/functions/v1/v2",
   appBaseUrl: "https://pages.example.invalid/projNext/", publishableKey: "sb_publishable_synthetic" };
@@ -43,9 +44,11 @@ Deno.test("Gemini access management uses the Apple sign-in callback without an a
 
 const geminiClient = "10000000-0000-4000-8000-000000000001";
 const chatgptClient = "20000000-0000-4000-8000-000000000002";
+const museClient = "30000000-0000-4000-8000-000000000003";
 const revokedGemini = { provider: "gemini", status: "revoked", clientId: geminiClient };
 const revokedChatGPT = { provider: "chatgpt", status: "revoked", clientId: chatgptClient };
-const remembered = [{ client: { id: geminiClient } }, { client: { id: chatgptClient } }];
+const revokedMuse = { provider: "muse", status: "revoked", clientId: museClient };
+const remembered = [{ client: { id: geminiClient } }, { client: { id: chatgptClient } }, { client: { id: museClient } }];
 
 Deno.test("only a remembered revoked Gemini grant offers sign-in cleanup", async () => {
   let calls = 0;
@@ -55,7 +58,7 @@ Deno.test("only a remembered revoked Gemini grant offers sign-in cleanup", async
     assert(init?.method === "GET");
     return Promise.resolve(Response.json(remembered));
   };
-  const pending = await pendingGeminiSignIns(config, "apple-owner", [revokedGemini, revokedChatGPT, revokedGemini], fetcher);
+  const pending = await pendingGeminiSignIns(config, "apple-owner", [revokedGemini, revokedChatGPT, revokedMuse, revokedGemini], fetcher);
   assert(pending.length === 1 && pending[0] === geminiClient);
   const activeAgain = [{ ...revokedGemini, status: "active" }, revokedGemini, revokedChatGPT];
   assert(!(await pendingGeminiSignIns(config, "apple-owner", activeAgain, fetcher)).length);
@@ -76,7 +79,7 @@ Deno.test("Gemini sign-in cleanup uses only the owner and exact client, accepts 
     assert(new Headers(init?.headers).get("Authorization") === "Bearer apple-owner");
     if (url.pathname === "/functions/v1/v2/connections") {
       assert(url.searchParams.get("workspaceId") === "owner-workspace");
-      return Promise.resolve(Response.json({ items: [revokedChatGPT, revokedGemini] }));
+      return Promise.resolve(Response.json({ items: [revokedChatGPT, revokedGemini, revokedMuse] }));
     }
     assert(url.pathname === "/auth/v1/user/oauth/grants");
     assert(new Headers(init?.headers).get("apikey") === config.publishableKey);
@@ -102,9 +105,68 @@ Deno.test("cleanup rechecks Next and refuses a reconnected or non-Gemini client"
     reads++;
     return Promise.resolve(Response.json({ items: [revokedGemini, { ...revokedGemini, status: "active" }, revokedChatGPT] }));
   };
-  for (const client of [geminiClient, chatgptClient]) {
+  for (const client of [geminiClient, chatgptClient, museClient]) {
     await finishGeminiRevocation(config, "apple-owner", "owner-workspace", client, fetcher)
       .then(() => assert(false), (error) => assert(error.code === "gemini_connection_changed"));
   }
-  assert(reads === 2);
+  assert(reads === 3);
+});
+
+Deno.test("only a remembered revoked Muse grant offers sign-in cleanup", async () => {
+  let calls = 0;
+  const fetcher: typeof fetch = (input, init) => {
+    calls++;
+    assert(String(input) === config.supabaseUrl + "/auth/v1/user/oauth/grants");
+    assert(init?.method === "GET");
+    return Promise.resolve(Response.json(remembered));
+  };
+  const pending = await pendingAssistantSignIns(config, "apple-owner", [revokedGemini, revokedChatGPT, revokedMuse, revokedMuse], "muse", fetcher);
+  assert(pending.length === 1 && pending[0] === museClient);
+  const activeAgain = [{ ...revokedMuse, status: "active" }, revokedMuse, revokedChatGPT];
+  assert(!(await pendingAssistantSignIns(config, "apple-owner", activeAgain, "muse", fetcher)).length);
+  assert(!(await pendingAssistantSignIns(config, "apple-owner", Array(500).fill(revokedMuse), "muse", fetcher)).length);
+  assert(calls === 1);
+});
+
+Deno.test("Muse sign-in cleanup uses only the owner and exact client, accepts empty 204, and can retry", async () => {
+  let deletes = 0;
+  let grant = true;
+  let fail = true;
+  const fetcher: typeof fetch = (input, init) => {
+    const url = new URL(String(input));
+    assert(init?.credentials === "omit" && init?.redirect === "error");
+    assert(new Headers(init?.headers).get("Authorization") === "Bearer apple-owner");
+    if (url.pathname === "/functions/v1/v2/connections") {
+      assert(url.searchParams.get("workspaceId") === "owner-workspace");
+      return Promise.resolve(Response.json({ items: [revokedChatGPT, revokedGemini, revokedMuse] }));
+    }
+    assert(url.pathname === "/auth/v1/user/oauth/grants");
+    assert(new Headers(init?.headers).get("apikey") === config.publishableKey);
+    if (init?.method === "GET") return Promise.resolve(Response.json(grant ? remembered : [remembered[0], remembered[1]]));
+    assert(init?.method === "DELETE" && url.searchParams.get("client_id") === museClient);
+    deletes++;
+    if (fail) return Promise.resolve(new Response(null, { status: 503 }));
+    grant = false;
+    return Promise.resolve(new Response(null, { status: 204 }));
+  };
+  const finish = () => finishAssistantRevocation(config, "apple-owner", "owner-workspace", museClient, "muse", fetcher);
+  await finish().then(() => assert(false), (error) => assert(error.status === 503));
+  fail = false;
+  await finish();
+  await finish();
+  assert(deletes === 2);
+});
+
+Deno.test("Muse cleanup rechecks Next and refuses a reconnected or non-Muse client", async () => {
+  let reads = 0;
+  const fetcher: typeof fetch = (input, init) => {
+    assert(new URL(String(input)).pathname === "/functions/v1/v2/connections" && init?.method === "GET");
+    reads++;
+    return Promise.resolve(Response.json({ items: [revokedMuse, { ...revokedMuse, status: "active" }, revokedGemini, revokedChatGPT] }));
+  };
+  for (const client of [museClient, geminiClient, chatgptClient]) {
+    await finishAssistantRevocation(config, "apple-owner", "owner-workspace", client, "muse", fetcher)
+      .then(() => assert(false), (error) => assert(error.code === "muse_connection_changed"));
+  }
+  assert(reads === 3);
 });

@@ -37,7 +37,7 @@ def prepare(project_url, output, root=ROOT):
     paths += [root / name for name in (
         "supabase/functions/v2/index.ts", "supabase/functions/deno.json", "supabase/functions/deno.lock",
         "tools/rehearse_next_v2_backup.py")]
-    for directory in (root / "docs/auth", root / "docs/connect", root / "connectors/chatgpt"):
+    for directory in (root / "docs/auth", root / "docs/connect", root / "connectors/chatgpt", root / "connectors/muse"):
         if directory.exists():
             paths += sorted(path for path in directory.rglob("*") if path.is_file() and path.name != "config.json")
     # Copy committed bytes, including files ignored by a local developer configuration.

@@ -25,12 +25,17 @@ const METADATA = "https://gateway.example.invalid/functions/v1/v2/.well-known/oa
 const REDIRECT = "https://chatgpt.example.invalid/oauth/callback", ORIGIN = "https://pages.example.invalid";
 const GEMINI = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", GEMINI_SESSION = "20000000-0000-4000-8000-000000000010";
 const GEMINI_REDIRECT = "https://gemini.example.invalid/oauth/callback";
+const MUSE = "ffffffff-ffff-4fff-8fff-ffffffffffff", MUSE_SESSION = "20000000-0000-4000-8000-000000000011";
+const MUSE_REDIRECT = "https://agent.meta.ai/api/hatch/oauth/callback";
 const providerConfig = { issuer: ISSUER, publishableKey: "sb_publishable_synthetic", siteOrigin: ORIGIN };
 const chatgptRegistration = {
   clientId: CLIENT, provider: "chatgpt", displayName: "ChatGPT", redirectUris: [REDIRECT], enabled: true,
 };
 const geminiRegistration = {
   clientId: GEMINI, provider: "gemini", displayName: "Gemini", redirectUris: [GEMINI_REDIRECT], enabled: true,
+};
+const museRegistration = {
+  clientId: MUSE, provider: "muse", displayName: "Muse", redirectUris: [MUSE_REDIRECT], enabled: true,
 };
 
 Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary", async (t) => {
@@ -435,6 +440,174 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
         (SELECT count(*)::int FROM next_private.mutation_receipts WHERE mutation_id='gemini-create') AS receipts`;
       equal(counts[0], { tasks: 1, receipts: 1 });
     });
+    await t.step("Consumer Muse lists, gets, creates and renames Inbox tasks with clearly labelled writes", async () => {
+      await reset();
+      await admin`INSERT INTO auth.sessions(id,user_id,not_after,oauth_client_id)
+        VALUES (${MUSE_SESSION}::uuid,${A}::uuid,now()+interval '1 hour',${MUSE}::uuid)`;
+      const owner = await token(), chatgpt = await token({ session_id: CONNECTOR, client_id: CLIENT, aud: RESOURCE });
+      const muse = await token({ session_id: MUSE_SESSION, client_id: MUSE, aud: RESOURCE });
+      const museWithNativeAudience = await token({ session_id: MUSE_SESSION, client_id: MUSE });
+      const upstream: typeof fetch = (input, init) => {
+        const path = new URL(new Request(input, init).url).pathname.split("/");
+        const authorizationId = path[5];
+        const museRequest = authorizationId.startsWith("muse");
+        const clientId = museRequest ? MUSE : CLIENT;
+        const redirect = authorizationId === "muse-swapped" ? GEMINI_REDIRECT : museRequest ? MUSE_REDIRECT : REDIRECT;
+        if (path[6] === "consent") {
+          const callback = authorizationId === "muse-swapped" ? GEMINI_REDIRECT : redirect;
+          const denied = JSON.parse(String(init?.body)).action === "deny";
+          const responseQuery = denied ? "?error=access_denied&error_description=Declined&state=synthetic" : "?code=synthetic";
+          return Promise.resolve(Response.json({ redirect_url: callback + responseQuery }));
+        }
+        return Promise.resolve(Response.json({ authorization_id: authorizationId, user: { id: A },
+          client: { id: clientId, name: museRequest ? "Meta Muse" : "ChatGPT" }, redirect_uri: redirect, scope: "openid" }));
+      };
+      const clients = [chatgptRegistration, geminiRegistration, museRegistration];
+      const oauth = new SupabaseOAuthProvider({ ...providerConfig, clients }, upstream);
+      const native = createAuthenticator({ issuer: ISSUER, audiences: ["authenticated"], keyResolver: resolver,
+        allowConnection: (connection) => oauth.allowsNativeConnection(connection) }, store);
+      const mcp = createAuthenticator({ issuer: ISSUER, audiences: [RESOURCE], keyResolver: resolver,
+        allowConnection: (connection) => oauth.allowsMcpConnection(connection) }, store);
+      const router = withBrowserCors(createGatewayRouter(native, undefined, { mcpAuth: mcp,
+        mcp: { resourceUrl: RESOURCE, metadataUrl: METADATA, authorizationServerUrl: ISSUER, allowedOrigins: [ORIGIN] },
+        oauthConsent: createOAuthConsentGateway(native, oauth) }), [ORIGIN]);
+
+      function send(path: string, bearer: string, body?: unknown, method = body ? "POST" : "GET") {
+        return router(new Request("https://local.invalid/v2" + path, { method,
+          headers: { Authorization: "Bearer " + bearer, "Content-Type": "application/json", Origin: ORIGIN },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }) }));
+      }
+      async function requestGrant(requestId: string) {
+        const response = await send("/consent/" + requestId, owner);
+        equal(response.status, 200);
+        const details = await response.json();
+        return { workspaceId: "workspace-a", entityId: requestId, mutationId: "grant-" + requestId, expectedRevision: 0,
+          action: "create_connection", data: { provider: details.provider, clientId: details.clientId,
+            authorizationRequestId: requestId, consentNonce: details.consentNonce,
+            grant: { capabilities: ["read", "routine_write"], projects: { projectIds: [], includeInbox: true } } } };
+      }
+
+      // Swapped callback is rejected
+      equal((await send("/consent/muse-swapped", owner)).status, 503);
+      equal(await state("muse-swapped"), undefined);
+
+      // Approve valid Muse grant
+      const grant = await requestGrant("muse-preview");
+      equal(grant.data.provider, "muse");
+      equal(grant.data.clientId, MUSE);
+      const approve = "/consent/muse-preview/approve";
+      const consent = await send(approve, owner, grant);
+      equal(consent.status, 200);
+      const applied = await consent.json();
+      equal(applied.redirectUrl, MUSE_REDIRECT + "?code=synthetic");
+      equal(await (await send(approve, owner, grant)).json(),
+        { receipt: applied.receipt, replayed: true, reconnectRequired: true });
+
+      const chatGrant = await requestGrant("chat-preview-for-muse-isolation");
+      equal((await send("/consent/chat-preview-for-muse-isolation/approve", owner, chatGrant)).status, 200);
+
+      const rpc = (method: string, params?: unknown) => ({ jsonrpc: "2.0", id: 1, method, params });
+      const invoke = (name: string, args: unknown) => rpc("tools/call", { name, arguments: args });
+      function toolData(value: { result: { content: { text: string }[] } }) {
+        return JSON.parse(value.result.content[0].text);
+      }
+      async function tool(name: string, args: unknown) {
+        const response = await send("/mcp", muse, invoke(name, args));
+        equal(response.status, 200);
+        return toolData(await response.json());
+      }
+
+      // Tool discovery returns the 4 Inbox tools
+      const discovery = rpc("tools/list");
+      const toolsResponse = await (await send("/mcp", muse, discovery)).json();
+      const tools = toolsResponse.result.tools;
+      equal(tools.map((t: { name: string }) => t.name), ["list_tasks", "get_task", "create_task", "update_task"]);
+
+      // Native audience cannot access /me or /mcp
+      equal((await send("/me", museWithNativeAudience)).status, 403);
+
+      // Milestone 1: 1. List Inbox tasks (initially has task-inbox from seed)
+      const listBefore = await tool("list_tasks", {});
+      assert(Array.isArray(listBefore.tasks));
+      equal(listBefore.tasks.length, 1);
+      equal(listBefore.tasks[0].id, "task-inbox");
+
+      // Milestone 1: 2. Create task with clearly labelled title
+      const createPayload = {
+        taskId: "muse-task-roadmap",
+        mutationId: "mut-muse-create-roadmap",
+        title: "[MUSE TEST] Draft project roadmap",
+      };
+      const created = await tool("create_task", createPayload);
+      equal(created.status, "created");
+      equal(created.taskId, "muse-task-roadmap");
+      equal(created.revision, 1);
+      assert(created.receiptId);
+
+      // Idempotency check: identical retry returns identical receipt
+      const createdRetry = await tool("create_task", createPayload);
+      equal(createdRetry, created);
+
+      // Payload mismatch rejected
+      equal((await tool("create_task", { ...createPayload, title: "[MUSE TEST] Altered title" })).error,
+        "idempotency_payload_mismatch");
+
+      // Milestone 1: 3. Get task
+      const fetched = await tool("get_task", { taskId: "muse-task-roadmap" });
+      equal(fetched, {
+        id: "muse-task-roadmap",
+        title: "[MUSE TEST] Draft project roadmap",
+        status: "open",
+        revision: 1,
+      });
+
+      // Milestone 1: 4. Rename task (update_task)
+      const renamePayload = {
+        taskId: "muse-task-roadmap",
+        mutationId: "mut-muse-rename-roadmap",
+        expectedRevision: 1,
+        title: "[MUSE TEST] Finalize project roadmap",
+      };
+      const renamed = await tool("update_task", renamePayload);
+      equal(renamed.status, "updated");
+      equal(renamed.taskId, "muse-task-roadmap");
+      equal(renamed.revision, 2);
+
+      // Stale revision rejected
+      equal((await tool("update_task", { ...renamePayload, mutationId: "mut-muse-stale" })).error, "conflict");
+
+      // Verify renamed title via get_task
+      const fetchedRenamed = await tool("get_task", { taskId: "muse-task-roadmap" });
+      equal(fetchedRenamed.title, "[MUSE TEST] Finalize project roadmap");
+      equal(fetchedRenamed.revision, 2);
+
+      // Verify list_tasks contains the created and renamed task
+      const listAfter = await tool("list_tasks", {});
+      equal(listAfter.count, 2);
+      const found = listAfter.tasks.find((t: { id: string }) => t.id === "muse-task-roadmap");
+      assert(found);
+      equal(found.title, "[MUSE TEST] Finalize project roadmap");
+      equal(found.revision, 2);
+
+      // Disallowed operations: delete_task returns -32601 (unavailable)
+      const deleteAttempt = await (await send("/mcp", muse, invoke("delete_task", { taskId: "muse-task-roadmap" }))).json();
+      equal(deleteAttempt.error.code, -32601);
+
+      // Outside inbox access rejected
+      equal((await send("/mcp", muse, invoke("get_task", { taskId: "task-a" }))).status, 403);
+
+      // Revoke connection by owner
+      const revoke = {
+        workspaceId: "workspace-a", entityId: grant.entityId, expectedRevision: 1,
+        mutationId: "muse-revoke", action: "revoke_connection",
+      };
+      const revoked = await send("/connections/" + grant.entityId, owner, revoke, "DELETE");
+      equal(revoked.status, 200);
+
+      // Post-revocation access denied
+      equal((await send("/mcp", muse, invoke("get_task", { taskId: "muse-task-roadmap" }))).status, 403);
+      equal((await send("/mcp", chatgpt, discovery)).status, 200);
+    });
   } finally { await pool.end(); await admin.end(); }
 });
 
@@ -467,6 +640,10 @@ Deno.test("explicit OAuth registry replaces legacy lists without creating ambigu
   const explicit = configured({ ...legacy, NEXT_OAUTH_CLIENTS: JSON.stringify([geminiRegistration]) });
   assert(!explicit.permitsBinding(CLIENT, REDIRECT, "chatgpt"));
   assert(explicit.permitsBinding(GEMINI, GEMINI_REDIRECT, "gemini"));
+  const museExplicit = configured({ ...legacy, NEXT_OAUTH_CLIENTS: JSON.stringify([museRegistration]) });
+  assert(!museExplicit.permitsBinding(CLIENT, REDIRECT, "chatgpt"));
+  assert(museExplicit.permitsBinding(MUSE, MUSE_REDIRECT, "muse"));
+  assert(!museExplicit.permitsBinding(MUSE, REDIRECT, "muse"));
   for (const config of [
     { ...legacy, NEXT_OAUTH_ALLOWED_CLIENT_IDS: JSON.stringify([CLIENT, GEMINI]) },
     { ...legacy, NEXT_OAUTH_CLIENTS: "[" },
