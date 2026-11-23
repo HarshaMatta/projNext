@@ -1,6 +1,6 @@
 {
-  "source_sha": "dab4c0397c7def360526b114ae8987d57692d9e3",
-  "source_dirty": false,
+  "source_sha": "b2ec9429ace26826eb922b11375c8ed5b170b538",
+  "source_dirty": true,
   "image": "postgres:17.11",
   "hosted_profile": false,
   "bind": "127.0.0.1 ephemeral",
@@ -54,30 +54,30 @@
     },
     {
       "name": "20261120020000_bind_oauth_consent_provider.sql",
-      "sha256": "7285c66798863c907c7bca050cbb3fb1e862743e287e5ae5320dd2f4dbdd1966"
+      "sha256": "9787629649dcf70e54633b4a915e244d98b15d8638dce3775a998248a53de273"
     },
     {
       "name": "20261122180000_bind_oauth_consent_muse_provider.sql",
-      "sha256": "c370c0a1658af4711003a92582567b0640f2a38e1ccf65cc72ce04c02f1cb1c4"
+      "sha256": "9d93deebbb71591d1c3efd061596f8519586d3047c798b44e7333be312747bcd"
     }
   ],
   "populated_forward_upgrade_preserved": true,
-  "preupgrade_snapshot_sha256": "5fa8112976a85d35859ba8af9344832154367d4a1fc681b65403152dfcf24590",
+  "preupgrade_snapshot_sha256": "b0a487ec7a679e0a7abbc9618542650447154eb80f27ff7200b26ba5703d9eca",
   "deno_version": "deno 2.9.8 (stable, release, aarch64-apple-darwin)\nv8 15.0.245.2-rusty\ntypescript 6.0.3",
   "logs": {
     "check": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "lint": "a698d9f8e4931ec9909779458c1ad22d96eb263490bfaed8c1157cb0eb26acb3",
-    "unit": "2bc4ed2f8b8824aa7da013d42ebf7936d67700c509277e9a8de0b4eb66010098",
-    "postgres": "251294cfaa477ef3c460d8bef435b0512c764e678a0bce4751da7800c669497d",
-    "schedule": "039ac1e3f51b2d12efb58ac29b86d90db3a1413a6b2004f0e37a34397abeb15f",
-    "apple_oauth": "bd54557e15429ccab3b81d22c6f57e44f949b9cb275b2a3fe392c08dd9968a2d",
-    "mcp": "736c379f97367efd25341bac61c235797d8049b475968206dededbcf0d93e5a9",
-    "oauth_connection": "de50d903fec4a25ada58d10e4282516e410129f81507cb9ab6ac6cbf70b9eb55",
-    "browser_consent": "596716843d52b41e94017bf6cc526e3a3e85d7d5c31fe5e87b7eea54d2018ab2",
+    "unit": "8d478ef1a63781d877b6cf5b3d2a16a38eaeeb4489ea989b9f77757d4b241f5b",
+    "postgres": "f30a072fb4dd904e81808bd836be6870788340529221f5aebdf36d7fb7819509",
+    "schedule": "98c90e6834a7e4fdfe982dfc8b67c691b69f18a7beca78c077ef2f8662a8e4bf",
+    "apple_oauth": "dc58b53d2570b21f70fa8182baa1bc2548adba12f509ff1cbe4fdf6599637604",
+    "mcp": "3305b8b79ff8096505d1cdd60e24105efe927a20bd9f873ae6c97813c52e4590",
+    "oauth_connection": "2a4143e82456a9b70975f76f7df1b77de02ce476c28a67f22045851801dabeab",
+    "browser_consent": "2a78a52d70313f666e98ef4def9758048b4404ff4dca363ee96447fd910a398f",
     "mutation_check": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "mutation_unit": "981d454c6bba1a383e5ce1c2ef9efd99043c6dd9cd9637dd257bf39c9fca35a4",
-    "mutation_postgres": "109b5e7090c71f13421328689feba467e0c9e2bbd426db7994e1e0ee4c32d7d3",
-    "sync_postgres": "7425ad9a94c64a9ccb2aaa22c8b47264c4fd1f94b2de78bb5d107069c3f52107"
+    "mutation_unit": "a459e202bda2ea96a65d42c0e1da58456d8e02773617189cda40bea261b16b23",
+    "mutation_postgres": "2e9c951fb9ccc0acd07feac8698da211cd13d818f269d237aeb20836f932547b",
+    "sync_postgres": "0294e2ae1768e9e029f142739f75840caba0d10ef9dc1ed40a57540a00b0c277"
   },
   "zero_token_logs_verified": true,
   "local_auth_gateway_tested": true,

@@ -5,3 +5,4 @@ ALTER TABLE next_private.oauth_consents
 ALTER TABLE next_private.oauth_consents
   ADD CONSTRAINT oauth_consents_provider_check
   CHECK (provider IN ('chatgpt', 'gemini', 'muse'));
+COMMIT;
