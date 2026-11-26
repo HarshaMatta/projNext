@@ -1,0 +1,15 @@
+{
+  "id": "bd52b022-f7fa-4a83-a6bb-1a1b2f82c159",
+  "task": "NX-092",
+  "action": "accept",
+  "actor": "HarshaMatta:inbox-consent-integration-20261126",
+  "branch": null,
+  "next_action": "",
+  "note": "Verified independent source review, all five passing PR checks, clean exact-head integration and no product tree changes from tested PR head. Applies to fresh consent only. Live hosted acceptance remains separate.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/ae83ff63e9158f083173534559c83af3059acf5e"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:50:42.296026Z",
+  "revision": 361
+}
