@@ -1,0 +1,13 @@
+{
+  "id": "02dad2fd-90ef-4119-a0cb-5b2fb0e65ed6",
+  "task": "NX-079",
+  "action": "release",
+  "actor": "HarshaMatta:muse-pilot-20261126",
+  "branch": null,
+  "next_action": "Blocked on Muse custom.next credential binding after a fresh read-only discovery probe. Use the supported provider recovery route. Evidence and the unsent support draft are on codex/nx079-muse-pilot at 6262867.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:16:45.422342Z",
+  "revision": 356
+}

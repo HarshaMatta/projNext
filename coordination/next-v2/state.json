@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 355,
+  "revision": 356,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -357,7 +357,8 @@
     "4dfe3f01-a5de-4f47-9a2a-54e4e47e756d",
     "b3830d76-1cac-400d-a00d-d1ec7b048031",
     "28946c37-4116-43cd-8570-cc8060ec7c2a",
-    "c585f491-8dc5-468a-ae4a-c0d2e55ae098"
+    "c585f491-8dc5-468a-ae4a-c0d2e55ae098",
+    "02dad2fd-90ef-4119-a0cb-5b2fb0e65ed6"
   ],
   "tasks": {
     "NX-000": {
@@ -1079,16 +1080,16 @@
       "reviewer": null
     },
     "NX-079": {
-      "status": "blocked",
-      "owner": "HarshaMatta:muse-pilot-20261126",
-      "lease_until": "2026-11-27T03:16:41.467272Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/nx079-muse-pilot",
-      "next_action": "Use the supported Muse credential recovery route; the evidence branch contains an unsent support draft.",
-      "blocker": "Signed-in Muse macOS reproduced missing access_token surrogate for credential custom.next on an ordinary read-only tool discovery at approximately 18:15 EST. Zero tools were discovered. Prior pilot reported token exchange success; new request correlation was unavailable.",
+      "next_action": "Blocked on Muse custom.next credential binding after a fresh read-only discovery probe. Use the supported provider recovery route. Evidence and the unsent support draft are on codex/nx079-muse-pilot at 6262867.",
+      "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/6262867c0e71a80c5281d765cc4f6215cb772b07"
       ],
-      "updated_at": "2026-11-26T23:16:41.467272Z",
+      "updated_at": "2026-11-26T23:16:45.422342Z",
       "reviewer": null
     },
     "NX-080": {
