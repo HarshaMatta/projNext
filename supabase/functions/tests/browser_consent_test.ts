@@ -171,27 +171,43 @@ Deno.test("Muse cleanup rechecks Next and refuses a reconnected or non-Muse clie
   assert(reads === 3);
 });
 
-Deno.test("409 consent_restart_required preserves Apple session and offers manage link; other errors clear session", () => {
+Deno.test("409 consent_restart_required preserves valid Apple session, clears stale approval state, and drops expired sessions", () => {
+  const now = 1_700_000_000_000;
   const tab = storage();
-  tab.setItem(SESSION, JSON.stringify({ accessToken: "apple-owner", expiresAt: Date.now() + 60000 }));
-  tab.setItem(FLOW, JSON.stringify({ id: "req-1", verifier: "v", expiresAt: Date.now() + 60000 }));
-  tab.setItem(OPERATION, JSON.stringify({ id: "req-old", expiresAt: Date.now() + 60000 }));
+  tab.setItem(SESSION, JSON.stringify({ accessToken: "apple-owner", expiresAt: now + 60000 }));
+  tab.setItem(FLOW, JSON.stringify({ id: "req-1", verifier: "v", expiresAt: now + 60000 }));
+  tab.setItem(OPERATION, JSON.stringify({ id: "req-old", expiresAt: now + 60000 }));
 
   const restartError = Object.assign(new Error("Start a new authorization request from your assistant."), {
     status: 409,
     code: "consent_restart_required",
   });
-  const restartOutcome = handleConsentError(restartError, tab);
+  const restartOutcome = handleConsentError(restartError, tab, now);
   assert(restartOutcome.preserveSession === true);
   assert(restartOutcome.showManageLink === true);
   assert(restartOutcome.message === restartError.message);
   assert(tab.getItem(SESSION) !== null);
+  assert(tab.getItem(FLOW) === null);
+  assert(tab.getItem(OPERATION) === null);
 
+  // Expired session must not be retained even on 409 consent_restart_required.
+  tab.setItem(FLOW, JSON.stringify({ id: "req-2", verifier: "v", expiresAt: now + 60000 }));
+  tab.setItem(OPERATION, JSON.stringify({ id: "req-2", expiresAt: now + 60000 }));
+  const expiredOutcome = handleConsentError(restartError, tab, now + 60000);
+  assert(expiredOutcome.preserveSession === false);
+  assert(expiredOutcome.showManageLink === true);
+  assert(tab.getItem(SESSION) === null);
+  assert(tab.getItem(FLOW) === null);
+  assert(tab.getItem(OPERATION) === null);
+
+  tab.setItem(SESSION, JSON.stringify({ accessToken: "apple-owner", expiresAt: now + 60000 }));
+  tab.setItem(FLOW, JSON.stringify({ id: "req-3", verifier: "v", expiresAt: now + 60000 }));
+  tab.setItem(OPERATION, JSON.stringify({ id: "req-3", expiresAt: now + 60000 }));
   const authError = Object.assign(new Error("The request could not be completed."), {
     status: 401,
     code: "unauthenticated",
   });
-  const authOutcome = handleConsentError(authError, tab);
+  const authOutcome = handleConsentError(authError, tab, now);
   assert(authOutcome.preserveSession === false);
   assert(authOutcome.showManageLink === false);
   assert(tab.getItem(SESSION) === null);

@@ -1,6 +1,6 @@
 # Meta Muse → Next Inbox Connector (NX-032 / Muse Preview)
 
-Status: **local backend implementation tested; hosted M2 configured; live Muse M3/M4 verification pending**
+Status: **local backend implementation tested; hosted M2 configured; M3, M4, and M5 live acceptance checks pending**
 
 This connector defines the integration between Consumer Meta Muse (`muse.ai`) and Next V2's shared task gateway. It reuses Next's shared MCP gateway, durable OAuth 2.1 consent, and task mutation pipeline.
 
@@ -50,9 +50,9 @@ All write operations (`create_task`, `update_task`) require:
 2. `taskId`: Task identifier.
 3. `expectedRevision`: Enforces optimistic concurrency on updates; conflicts return structured `revision_conflict`.
 
-## Second-User Onboarding (M5 — Public Client, No Owner Credentials)
+## Second-User Onboarding (M5 — Documented, Live Second-User Test Pending)
 
-Any second Next user can connect their own Meta Muse account to their own isolated Next Inbox workspace without access to owner credentials or administrative secrets.
+Any second Next user can connect their own Meta Muse account to their own isolated Next Inbox workspace without access to owner credentials or administrative secrets. *(This workflow is documented for M5; end-to-end second-user testing remains open until M3/M4 pass and a second-user verification run completes.)*
 
 ### Public Connection Parameters
 
