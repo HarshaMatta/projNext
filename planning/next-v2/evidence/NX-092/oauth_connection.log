@@ -1,0 +1,22 @@
+running 4 tests from ./tests/oauth_connection_test.ts
+NX065 local OAuth connection, transport and canonical Inbox boundary ...
+  metadata ignores request host and CORS rejects foreign origins on owner routes ... ok (58ms)
+  nonce survives restart and is bound to owner session, account, workspace and verified client ... ok (137ms)
+  unexpected provider errors return only the safe unavailable response ... ok (43ms)
+  concurrent approval calls provider once and atomically records connection receipt and event ... ok (133ms)
+  provider uncertainty, expiry, denial and logout cannot enable or retry a grant ... ok (289ms)
+  committed entity collision fails finalize before grant writes and forbids provider replay ... ok (91ms)
+  remembered provider consent never creates or reactivates Next grants ... ok (106ms)
+  MCP resource audience, protocol, notifications and exactly-once Inbox receipts ... ok (297ms)
+  dedicated client hook preserves native claims and maps initial and refreshed client claims ... ok (6ms)
+  NX092 fresh Gemini and Muse consent requires the exact Inbox grant and preserves historical receipts ... ok (1s)
+  Gemini OAuth, narrow Inbox tools and owner revocation leave ChatGPT working ... ok (811ms)
+  Consumer Muse lists, gets, creates and renames Inbox tasks with clearly labelled writes ... ok (440ms)
+NX065 local OAuth connection, transport and canonical Inbox boundary ... ok (3s)
+Supabase provider HTTP uses documented routes, exact metadata and safe redirects ... ok (434µs)
+explicit OAuth registry replaces legacy lists without creating ambiguous bindings ... ok (598µs)
+two ChatGPT clients must use their own exact callbacks and remembered navigation must be unambiguous ... ok (751µs)
+
+ok | 4 passed (12 steps) | 0 failed (3s)
+
+Check tests/oauth_connection_test.ts

@@ -264,6 +264,121 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
         equal(result[0].value.claims.aud, RESOURCE);
       }
     });
+    await t.step("NX092 fresh Gemini and Muse consent requires the exact Inbox grant and preserves historical receipts", async () => {
+      const registrations = [chatgptRegistration, geminiRegistration, museRegistration];
+      const upstream: typeof fetch = (input, init) => {
+        const path = new URL(new Request(input, init).url).pathname.split("/");
+        const authorizationId = path[5];
+        const registration = registrations.find((client) => authorizationId.startsWith(client.provider + "-"));
+        assert(registration, "Synthetic request must identify a registered client");
+        if (path[6] === "consent") {
+          equal(JSON.parse(String(init?.body)).action, "approve");
+          providerCalls++;
+          return Promise.resolve(Response.json({ redirect_url: registration.redirectUris[0] + "?code=synthetic" }));
+        }
+        return Promise.resolve(Response.json({ authorization_id: authorizationId, user: { id: A },
+          client: { id: registration.clientId, name: "Untrusted display label" },
+          redirect_uri: registration.redirectUris[0], scope: "openid" }));
+      };
+      const oauth = new SupabaseOAuthProvider({ ...providerConfig, clients: registrations }, upstream);
+      const consent = createOAuthConsentGateway(auth, oauth);
+      async function send(id: string, body?: unknown, bearer?: string) {
+        return await consent(new Request("https://local.invalid/v2/consent/" + id + (body ? "/approve" : ""), {
+          method: body ? "POST" : "GET", headers: { Authorization: "Bearer " + (bearer ?? await token()), "Content-Type": "application/json" },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        }));
+      }
+      async function requestGrant(id: string) {
+        const response = await send(id); equal(response.status, 200);
+        const details = await response.json();
+        return { workspaceId: "workspace-a", entityId: id, mutationId: "grant-" + id, expectedRevision: 0,
+          action: "create_connection", data: { provider: details.provider, clientId: details.clientId,
+            authorizationRequestId: id, consentNonce: details.consentNonce,
+            grant: { capabilities: ["read", "routine_write"], projects: { projectIds: [] as string[], includeInbox: true } } } };
+      }
+      async function savedGrant(id: string) {
+        const rows = await admin`SELECT capabilities,include_inbox,
+          ARRAY(SELECT project_id FROM next_private.connection_projects WHERE connection_id=${id} ORDER BY project_id) AS project_ids
+          FROM next_private.connections WHERE id=${id}`;
+        equal(rows.length, 1);
+        return { capabilities: rows[0].capabilities, projects: { projectIds: rows[0].project_ids, includeInbox: rows[0].include_inbox } };
+      }
+      async function totals(id: string) {
+        return (await admin`SELECT
+          (SELECT count(*)::int FROM next_private.connections WHERE id=${id}) AS connections,
+          (SELECT count(*)::int FROM next_private.entities WHERE id=${id}) AS entities,
+          (SELECT count(*)::int FROM next_private.mutation_receipts WHERE mutation_id=${"grant-" + id}) AS receipts,
+          (SELECT count(*)::int FROM next_private.change_events WHERE entity_id=${id}) AS events`)[0];
+      }
+      const exact = { capabilities: ["read", "routine_write"], projects: { projectIds: [] as string[], includeInbox: true } };
+      const broad = { capabilities: ["read", "routine_write", "submit_proposals"],
+        projects: { projectIds: ["project-a"], includeInbox: false } };
+      const invalid: [string, typeof exact][] = [
+        ["project", { ...exact, projects: { projectIds: ["project-a"], includeInbox: true } }],
+        ["no-inbox", { ...exact, projects: { projectIds: ["project-a"], includeInbox: false } }],
+        ["read-only", { ...exact, capabilities: ["read"] }],
+        ["proposals", { ...exact, capabilities: ["read", "submit_proposals"] }],
+        ["excessive", { ...exact, capabilities: ["read", "routine_write", "submit_proposals"] }],
+      ];
+      for (const provider of ["gemini", "muse"]) {
+        for (const [variant, grant] of invalid) {
+          await reset(); const id = provider + "-reject-" + variant, body = await requestGrant(id);
+          const attempted = { ...body, data: { ...body.data, grant } };
+          validateSchema(attempted, "CreateConnection");
+          await errorResponse(await send(id, attempted), 403, "forbidden", id);
+          equal(providerCalls, 0, id + " must not approve at provider");
+          equal(await admin`SELECT state,mutation_id,connection_id,payload_sha256 FROM next_private.oauth_consents WHERE authorization_id=${id}`,
+            [{ state: "pending", mutation_id: null, connection_id: null, payload_sha256: null }], id + " stays unstaged");
+          equal(await totals(id), { connections: 0, entities: 0, receipts: 0, events: 0 }, id + " leaves no grant artifacts");
+        }
+        for (const reversed of [false, true]) {
+          await reset(); const id = provider + "-accept-" + reversed, body = await requestGrant(id);
+          if (reversed) body.data.grant.capabilities.reverse();
+          validateSchema(body, "CreateConnection");
+          // A submitted provider cannot turn a bound Inbox-only client into ChatGPT.
+          await errorResponse(await send(id, { ...body, data: { ...body.data, provider: "chatgpt" } }), 403, "forbidden", id + " forged provider");
+          equal(providerCalls, 0);
+          const response = await send(id, body); equal(response.status, 200, id);
+          const applied = await response.json();
+          equal(await savedGrant(id), body.data.grant, id + " persists exact grant");
+          equal(await state(id), "consumed"); equal(providerCalls, 1);
+          equal(await (await send(id, body)).json(), { receipt: applied.receipt, replayed: true, reconnectRequired: true });
+          equal(providerCalls, 1, id + " replay does not approve again");
+          equal(await totals(id), { connections: 1, entities: 1, receipts: 1, events: 1 });
+        }
+      }
+      await reset();
+      const chatId = "chatgpt-broad", chatBody = await requestGrant(chatId);
+      chatBody.data.grant = broad; validateSchema(chatBody, "CreateConnection");
+      equal((await send(chatId, chatBody)).status, 200, "ChatGPT retains broader project and proposal grants");
+      equal(await savedGrant(chatId), broad); equal(providerCalls, 1);
+
+      await reset();
+      const historicalId = "muse-historical", historical = await requestGrant(historicalId);
+      const approved = await send(historicalId, historical); equal(approved.status, 200);
+      const applied = await approved.json();
+      // Model a fully committed historical broad Muse grant without requesting a fresh broad approval.
+      historical.data.grant = broad; validateSchema(historical, "CreateConnection");
+      const hash = await payloadHash(historical);
+      await admin.begin(async (transaction) => {
+        const sql = transaction as TransactionQuery;
+        await sql`UPDATE next_private.connections SET capabilities=${sql.array(broad.capabilities)}::text[],include_inbox=false WHERE id=${historicalId}`;
+        await sql`INSERT INTO next_private.connection_projects(workspace_id,connection_id,project_id) VALUES ('workspace-a',${historicalId},'project-a')`;
+        await sql`UPDATE next_private.oauth_consents SET payload_sha256=${hash},expires_at=now()-interval '1 second' WHERE authorization_id=${historicalId}`;
+        await sql`UPDATE next_private.mutation_receipts SET payload_sha256=${hash} WHERE mutation_id=${historical.mutationId}`;
+        await sql`UPDATE next_private.change_events SET record=jsonb_set(record,'{grant}',${sql.json(broad)}::jsonb) WHERE entity_id=${historicalId}`;
+      });
+      const receipt = { ...applied.receipt, payloadSha256: hash };
+      await errorResponse(await send(historicalId, historical, await token({ session_id: OTHER })), 403, "forbidden", "historical receipt owner session");
+      await errorResponse(await send(historicalId, { ...historical, data: { ...historical.data, grant: exact } }), 409,
+        "idempotency_payload_mismatch", "historical receipt changed grant");
+      equal(await (await send(historicalId, historical)).json(), { receipt, replayed: true, reconnectRequired: true }, "historical consumed broad receipt");
+      equal(providerCalls, 1, "historical replay never contacts provider");
+      equal(await savedGrant(historicalId), broad, "historical grant remains unchanged");
+      equal(await totals(historicalId), { connections: 1, entities: 1, receipts: 1, events: 1 });
+      const event = (await admin`SELECT record FROM next_private.change_events WHERE entity_id=${historicalId}`)[0].record;
+      validateSchema(event, "Connection"); equal(event.grant, broad);
+    });
     await t.step("Gemini OAuth, narrow Inbox tools and owner revocation leave ChatGPT working", async () => {
       await reset();
       await admin`INSERT INTO auth.sessions(id,user_id,not_after,oauth_client_id)
