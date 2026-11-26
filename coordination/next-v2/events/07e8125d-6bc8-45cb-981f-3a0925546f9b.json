@@ -1,0 +1,13 @@
+{
+  "id": "07e8125d-6bc8-45cb-981f-3a0925546f9b",
+  "task": "NX-065",
+  "action": "release",
+  "actor": "HarshaMatta:assistant-launch-20261126",
+  "branch": null,
+  "next_action": "Authenticated ChatGPT Inbox read on gateway v8 still needs a signed-in pilot. Existing proposal, lifecycle and closed-app acceptance remains open.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:07:28.384298Z",
+  "revision": 351
+}
