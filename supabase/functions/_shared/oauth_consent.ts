@@ -11,6 +11,11 @@ function postgresTx(tx: AuthTransaction): PostgresAuthTransaction {
   if (!(tx instanceof PostgresAuthTransaction)) throw new AuthorizationError("authorization_unavailable", 503);
   return tx;
 }
+function permitsNewGrant(provider: string, grant: ConnectionGrant): boolean {
+  if (provider !== "gemini" && provider !== "muse") return true;
+  return grant.includeInbox && grant.projectIds.length === 0 && grant.capabilities.length === 2 &&
+    grant.capabilities.includes("read") && grant.capabilities.includes("routine_write");
+}
 
 /** Provider approval and SQL cannot be one transaction. Ambiguous outcomes fail closed. */
 export function createOAuthConsentGateway(
@@ -113,9 +118,6 @@ export function createOAuthConsentGateway(
           data.consentNonce !== row.nonce || data.provider !== row.provider) {
           reject("forbidden", 403);
         }
-        if (row.provider === "gemini" && (!grant.includeInbox || grant.projectIds.length !== 0 ||
-          grant.capabilities.length !== 2 || !grant.capabilities.includes("read") ||
-          !grant.capabilities.includes("routine_write"))) reject("forbidden", 403);
         if (row.state === "consumed") {
           if (row.mutation_id !== body.mutationId || row.connection_id !== body.entityId || row.payload_sha256 !== hash) {
             reject("idempotency_payload_mismatch");
@@ -123,6 +125,8 @@ export function createOAuthConsentGateway(
           return { receipt: await receiptFor(access, tx), registered: String(row.redirect_uri) };
         }
         if (row.state !== "pending" || row.expires_at <= new Date()) reject();
+        // Apply current policy only to fresh consent; authenticated historical receipts remain replayable.
+        if (!permitsNewGrant(String(row.provider), grant)) reject("forbidden", 403);
         for (const projectId of grant.projectIds) {
           if ((await tx.getResource(projectId))?.entityType !== "project") reject("forbidden", 403);
         }
