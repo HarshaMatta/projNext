@@ -1,0 +1,13 @@
+{
+  "id": "98679303-a34a-4430-b44c-d756a71cc8c5",
+  "task": "NX-076",
+  "action": "claim",
+  "actor": "HarshaMatta:directory-submissions-20261126",
+  "branch": "codex/next-directory-submissions",
+  "next_action": "Prepare the three scoped portal packages, verify account entry points, and record actual approval behavior and blockers.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:51:11.551523Z",
+  "revision": 362
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 361,
+  "revision": 362,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -363,7 +363,8 @@
     "274fbeca-a1b4-466d-a63a-785e9ef327ae",
     "19b723eb-e0ef-4f06-918e-55122b0cb848",
     "beaf036d-67e1-4a8c-a200-3219c74ff38a",
-    "bd52b022-f7fa-4a83-a6bb-1a1b2f82c159"
+    "bd52b022-f7fa-4a83-a6bb-1a1b2f82c159",
+    "98679303-a34a-4430-b44c-d756a71cc8c5"
   ],
   "tasks": {
     "NX-000": {
@@ -1052,14 +1053,14 @@
       "reviewer": null
     },
     "NX-076": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": null,
-      "next_action": "",
+      "status": "claimed",
+      "owner": "HarshaMatta:directory-submissions-20261126",
+      "lease_until": "2026-11-27T03:51:11.551523Z",
+      "branch": "codex/next-directory-submissions",
+      "next_action": "Prepare the three scoped portal packages, verify account entry points, and record actual approval behavior and blockers.",
       "blocker": "",
       "evidence": [],
-      "updated_at": null,
+      "updated_at": "2026-11-26T23:51:11.551523Z",
       "reviewer": null
     },
     "NX-077": {
