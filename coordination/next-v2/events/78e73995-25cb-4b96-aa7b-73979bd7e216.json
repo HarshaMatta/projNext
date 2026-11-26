@@ -1,0 +1,13 @@
+{
+  "id": "78e73995-25cb-4b96-aa7b-73979bd7e216",
+  "task": "NX-092",
+  "action": "claim",
+  "actor": "HarshaMatta:inbox-consent-backend-20261126",
+  "branch": "codex/nx092-inbox-consent",
+  "next_action": "Implement shared bound-provider Inbox grant policy and focused PostgreSQL consent coverage",
+  "note": "role=next_backend; requested_model=gpt-6.1-sol; actual_model=unknown; reason=backend authorization implementation with architect advice",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:18:26.394225Z",
+  "revision": 357
+}
