@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 358,
+  "revision": 359,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -360,7 +360,8 @@
     "c585f491-8dc5-468a-ae4a-c0d2e55ae098",
     "02dad2fd-90ef-4119-a0cb-5b2fb0e65ed6",
     "78e73995-25cb-4b96-aa7b-73979bd7e216",
-    "274fbeca-a1b4-466d-a63a-785e9ef327ae"
+    "274fbeca-a1b4-466d-a63a-785e9ef327ae",
+    "19b723eb-e0ef-4f06-918e-55122b0cb848"
   ],
   "tasks": {
     "NX-000": {
@@ -1229,12 +1230,12 @@
     "NX-092": {
       "status": "in_progress",
       "owner": "HarshaMatta:inbox-consent-backend-20261126",
-      "lease_until": "2026-11-27T03:18:37.828916Z",
+      "lease_until": "2026-11-27T03:21:17.862752Z",
       "branch": "codex/nx092-inbox-consent",
-      "next_action": "Apply architect-reviewed shared Inbox policy and regression tests",
+      "next_action": "Run pinned disposable PostgreSQL authentication harness, then record exact-SHA evidence and submit private PR",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-26T23:18:37.828916Z",
+      "updated_at": "2026-11-26T23:21:17.862752Z",
       "reviewer": null
     }
   }

@@ -1,0 +1,13 @@
+{
+  "id": "19b723eb-e0ef-4f06-918e-55122b0cb848",
+  "task": "NX-092",
+  "action": "note",
+  "actor": "HarshaMatta:inbox-consent-backend-20261126",
+  "branch": null,
+  "next_action": "Run pinned disposable PostgreSQL authentication harness, then record exact-SHA evidence and submit private PR",
+  "note": "Shared authoritative-provider Inbox rule and schema-valid rejection/acceptance/historical-replay tests committed at e7c625ba8793fd3cecd6ec0547be887f49107f8b; focused frozen Deno check and lint pass",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:21:17.862752Z",
+  "revision": 359
+}
