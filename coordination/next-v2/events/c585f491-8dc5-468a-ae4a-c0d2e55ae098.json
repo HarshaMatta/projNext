@@ -1,0 +1,15 @@
+{
+  "id": "c585f491-8dc5-468a-ae4a-c0d2e55ae098",
+  "task": "NX-079",
+  "action": "block",
+  "actor": "HarshaMatta:muse-pilot-20261126",
+  "branch": null,
+  "next_action": "Use the supported Muse credential recovery route; the evidence branch contains an unsent support draft.",
+  "note": "Signed-in Muse macOS reproduced missing access_token surrogate for credential custom.next on an ordinary read-only tool discovery at approximately 18:15 EST. Zero tools were discovered. Prior pilot reported token exchange success; new request correlation was unavailable.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/6262867c0e71a80c5281d765cc4f6215cb772b07"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:16:41.467272Z",
+  "revision": 355
+}
