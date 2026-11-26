@@ -904,3 +904,292 @@ Acceptance checklist:
 - [ ] Recover a post-backup acknowledged write from server backup/logs and separately replay an uncertain write from the restarted native client with its original ID and bytes. Compare identities, payload hashes, revisions, receipts, events and history. Record measured recovery time and gap.
 - [ ] After restore, a client detects the history gap, resyncs to a coherent snapshot, preserves an outstanding draft and cannot resurrect a deletion.
 - [ ] Retain separate observations for recovery, delivery of a test alert through an approved route, and spend controls. Identify costs that can only be monitored.
+
+## NX-075 — Capture the public assistant launch baseline
+
+Phase: **P5** · Lane: **integration**
+Dependencies: NX-030
+Reserved resources: connectors, operations
+PRD package: PUB-00
+
+Implementation steps:
+
+1. Confirm main, live coordination, unpublished work and the hosted handoff. Inspect the deployed gateway, migration selection, OAuth client bindings, consent pages and recovery coverage.
+2. Extend the existing capability matrix with scenario, surface, source and configuration revisions, local and live results, evidence, reviewer and blocker.
+
+Acceptance checklist:
+
+- [ ] Record verified observations and evidence gaps for ChatGPT, Gemini, Muse and Claude. Reuse NX-032, NX-033, NX-050, NX-051, NX-052, NX-053, NX-065 and NX-074 evidence without changing their acceptance.
+- [ ] Record the owner of shared hosted changes and any unresolved handoff before hosted configuration changes.
+
+## NX-076 — Confirm assistant directory requirements and publisher eligibility
+
+Phase: **P5** · Lane: **product**
+Dependencies: none
+Reserved resources: release
+PRD package: PUB-01
+
+Implementation steps:
+
+1. Inspect each provider's official guidance and the account-specific portal. Record access, identity requirements, reviewer requirements, supported onboarding, costs and whether submission can trigger publication.
+
+Acceptance checklist:
+
+- [ ] Record verified eligibility or a concrete blocker for each provider. Keep independent portal and submission status for all four providers.
+
+## NX-077 — Verify the Google domain and endpoint path
+
+Phase: **P5** · Lane: **backend**
+Dependencies: NX-030
+Reserved resources: mcp-core, backend-auth, operations
+PRD package: PUB-02
+
+Implementation steps:
+
+1. Check whether the intended host serves Google's required root verification resource. If it cannot, specify the smallest controlled-domain option and obtain approval before spending.
+
+Acceptance checklist:
+
+- [ ] Record the verification and compatibility decision with evidence for existing discovery, token audiences and grants during any transition.
+
+## NX-078 — Validate independent reviewer access
+
+Phase: **P5** · Lane: **backend**
+Dependencies: NX-076, NX-011
+Reserved resources: backend-auth, connectors
+PRD package: PUB-03
+
+Implementation steps:
+
+1. Confirm acceptable review sign-in per provider. If Apple-only sign-in is insufficient, design and independently review a supported disposable identity that uses the normal authorization pipeline.
+2. Seed review data and document private reviewer instructions, reset, credential rotation and expiry.
+
+Acceptance checklist:
+
+- [ ] Reviewers for all four providers can independently connect, test writes and reset the scenario without access to owner credentials or production data.
+
+## NX-079 — Complete the live Muse Inbox integration
+
+Phase: **P5** · Lane: **connectors**
+Dependencies: NX-032
+Reserved resources: muse-connector, connectors
+PRD package: PUB-04
+
+Implementation steps:
+
+1. Trace the installed connector from fresh consent through token exchange, secure credential binding, MCP initialization and the first Inbox call. Use the existing registered client and one controlled fresh attempt if needed.
+2. Record sanitized timestamps and request correlation. If credential retrieval still fails, record the blocking stage and prepare a platform report for owner review.
+
+Acceptance checklist:
+
+- [ ] Observe real Muse list, get, create, rename and native delivery. Record retry, actual refresh, scoped revocation and fresh reconnect evidence using the live registration.
+- [ ] Keep hosted setup, real invocation, lifecycle and second-user evidence independently traceable.
+
+## NX-080 — Implement and verify the consumer Claude integration
+
+Phase: **P5** · Lane: **connectors**
+Dependencies: NX-030, NX-092
+Reserved resources: mcp-core, backend-auth, backend-schema, connectors
+PRD package: PUB-05
+
+Implementation steps:
+
+1. Verify the consumer client's callback, registration and MCP negotiation. Extend the existing registry, consent gateway, four Inbox tools, constraints, browser flows and deployment packaging where required.
+2. Use additive migrations where needed. Favor supported preregistration for the pilot and choose public registration based on verified directory requirements.
+
+Acceptance checklist:
+
+- [ ] Focused OAuth, MCP, browser and PostgreSQL tests cover Claude and existing providers.
+- [ ] Observe real consumer Claude list, get, create, rename and native delivery, then verify refresh, revoke and reconnect on the actual client.
+
+## NX-081 — Harden assistant access management and lifecycle isolation
+
+Phase: **P5** · Lane: **integration**
+Dependencies: NX-050, NX-092
+Reserved resources: backend-auth, connectors, integration-tests
+PRD package: PUB-06
+
+Implementation steps:
+
+1. Show all provider grants accurately. Handle bounded listings, partial OAuth cleanup, lost responses, stale management pages and fresh approval through the existing consent and revoke flows.
+2. Check scope, client and session binding across the gateway. Verify revocation of old credentials across reconnect, and document handling of requests already in flight.
+
+Acceptance checklist:
+
+- [ ] Exercise isolation for list, get, write, guessed IDs and pagination across two accounts and multiple grants. Verify provider and callback binding, revision conflicts, protected proposals and retry safety.
+- [ ] Verify revoke and reconnect in each available real client, including actual provider refresh, remaining providers staying connected and safe handling of cleanup or session errors. Retain per-provider evidence.
+
+## NX-082 — Verify second-user onboarding and native delivery
+
+Phase: **P5** · Lane: **quality**
+Dependencies: NX-079, NX-080, NX-081, NX-083, NX-063
+Reserved resources: native-app, pilot, integration-tests
+PRD package: PUB-07
+
+Implementation steps:
+
+1. Run written onboarding with at least two non-owner testers per provider. Exercise account provisioning, empty Inbox, web and native Apple identity, and account switching.
+2. Check foreground, reopen, offline recovery, sign-out semantics and cached task and widget isolation through the normal Release app path.
+
+Acceptance checklist:
+
+- [ ] Record real connection, read, create, rename, revision and native delivery for each provider. Capture actual results and any manual native checks allowed by the existing automation waiver.
+- [ ] Record usable recovery and disconnect instructions and verify no tester needs a developer credential or administrator intervention.
+
+## NX-083 — Prepare the public site, connection UX and launch materials
+
+Phase: **P5** · Lane: **product**
+Dependencies: NX-030
+Reserved resources: public-site, connectors
+PRD package: PUB-08
+
+Implementation steps:
+
+1. Update the existing site, connection hub, consent and support surfaces with accurate Next branding, capability descriptions, per-provider status, examples and real screenshots. Preserve useful links and distinguish current App Store behavior from V2 where needed.
+2. Trace account, task, consent, token and log data flows and verify actual retention, export and deletion behavior. Draft accurate privacy and terms copy for Harsha's approval.
+
+Acceptance checklist:
+
+- [ ] Verify 320px and desktop layouts, keyboard access, contrast and clear loading, failure, expired, denied and cleanup states.
+- [ ] Public instructions, screenshots, permission language and policy describe supported behavior, including what disconnect and native sign-out do and how assistant-held copies are handled.
+
+## NX-084 — Verify assistant operations, recovery and performance
+
+Phase: **P5** · Lane: **operations**
+Dependencies: NX-051
+Reserved resources: operations, ci
+PRD package: PUB-09
+
+Implementation steps:
+
+1. Reuse the deployment and recovery path. Verify the populated forward upgrade from the current hosted migration baseline and retain prior gateway and configuration for rollback.
+2. Verify restore coverage, provider disablement, rate and load limits, monitored headroom and sanitized diagnostics. Document support and incident response.
+
+Acceptance checklist:
+
+- [ ] Retain measured recovery evidence and disclose coverage limits for Auth, task data, roles, Storage and Edge configuration. Reuse NX-074 results where applicable.
+- [ ] Capture gateway, assistant and native latency separately, including p95 gateway read and write times and foreground native delivery against the PRD targets. Verify valid existing grants through upgrade.
+
+## NX-085 — Prepare and submit the ChatGPT listing
+
+Phase: **P5** · Lane: **connectors**
+Dependencies: NX-076, NX-031
+Reserved resources: chatgpt-connector
+PRD package: PUB-10
+
+Implementation steps:
+
+1. Use the remote MCP submission path. Verify the production-intended callback, publisher identity, tool scan, reviewer instructions and exact supported surfaces.
+
+Acceptance checklist:
+
+- [ ] Retain final materials, real client evidence and independent reviewer access for ChatGPT. After applicable authorization, record the submission identifier and directory status.
+
+## NX-086 — Prepare and submit the Gemini listing
+
+Phase: **P5** · Lane: **connectors**
+Dependencies: NX-076, NX-077, NX-033
+Reserved resources: gemini-connector
+PRD package: PUB-11
+
+Implementation steps:
+
+1. Use the Connected Console app and its exact callback set. Complete domain verification, seeded reviewer access, eligible testers and the tool snapshot without replacing the personal pilot configuration.
+
+Acceptance checklist:
+
+- [ ] Retain the Console app's real client evidence, frozen tool snapshot and final materials. After applicable authorization, record the submission identifier and directory status.
+
+## NX-087 — Prepare and submit the Muse listing
+
+Phase: **P5** · Lane: **connectors**
+Dependencies: NX-076, NX-079
+Reserved resources: muse-connector
+PRD package: PUB-12
+
+Implementation steps:
+
+1. Confirm whether the reviewed connector's client and runtime differ from the custom pilot. Prepare the required materials, dedicated test account and tool classifications.
+
+Acceptance checklist:
+
+- [ ] Verify the submitted configuration's real tool and native flow, refresh, scoped revocation, reconnect and second-user isolation. After applicable authorization, record the submission identifier and directory status.
+
+## NX-088 — Prepare and submit the Claude listing
+
+Phase: **P5** · Lane: **connectors**
+Dependencies: NX-076, NX-080
+Reserved resources: claude-connector
+PRD package: PUB-13
+
+Implementation steps:
+
+1. Verify publisher eligibility and the directory configuration for one remote MCP connector. Prepare accurate metadata and independent reviewer sign-in without distributing a developer secret to end users.
+
+Acceptance checklist:
+
+- [ ] Retain the reviewed package and real inference-time connector evidence in consumer Claude. After applicable authorization, record the submission identifier and directory status.
+
+## NX-089 — Run independent assistant release review and soak
+
+Phase: **P5** · Lane: **quality**
+Dependencies: NX-075, NX-078, NX-079, NX-080, NX-081, NX-082, NX-083, NX-084
+Reserved resources: integration-tests, release, native-app
+PRD package: PUB-14
+
+Implementation steps:
+
+1. Have a separate reviewer verify the exact candidate source, config, test and native evidence against the launch matrix. Verify authenticated ChatGPT and Gemini regression reads and changed provider behavior after deployment.
+2. Run the final candidate for at least 48 hours and retain evidence of actual provider-initiated refresh for each assistant.
+
+Acceptance checklist:
+
+- [ ] Pass real consumer read, create, rename and native delivery, two consecutive complete reconnects per provider including a fresh browser session, and second-user isolation on the final candidate.
+- [ ] Record no unresolved release-blocking incident and zero observed cross-account disclosures, silent reactivations or duplicate effects in the acceptance matrix.
+
+## NX-090 — Coordinate publication of all four assistant listings
+
+Phase: **P5** · Lane: **product**
+Dependencies: NX-085, NX-086, NX-087, NX-088, NX-089
+Reserved resources: release, public-site
+PRD package: PUB-15
+
+Implementation steps:
+
+1. Confirm all four directory approvals and publication behavior. Prepare the reviewed announcement and seek Harsha's publication authorization. Bring any proposed delay or narrower beta to Harsha for an explicit decision.
+
+Acceptance checklist:
+
+- [ ] Record a working published directory link and real install evidence for each provider, including a second user through the actual listed configuration. Verify public copy against the released tools.
+
+## NX-091 — Monitor the first week of public assistant use
+
+Phase: **P5** · Lane: **operations**
+Dependencies: NX-090
+Reserved resources: operations
+PRD package: PUB-16
+
+Implementation steps:
+
+1. Review connector errors, support cases, rate and spend pressure, and real latency after launch. Record incidents and resolve narrowly scoped regressions.
+
+Acceptance checklist:
+
+- [ ] Retain a seven-day outcome with measured trends, incidents, fixes and outstanding follow-ups.
+
+## NX-092 — Enforce Inbox-only provider grants at consent
+
+Phase: **P5** · Lane: **backend**
+Dependencies: NX-011, NX-030
+Reserved resources: backend-auth, mcp-core
+PRD package: PUB-06
+
+Implementation steps:
+
+1. Use one explicit server-side rule for the exact Inbox read and routine-write grant for applicable providers. Apply it to Gemini and Muse, and reuse it when adding Claude. Preserve ChatGPT's existing consent capabilities.
+2. Review deployed historical grants before applying policy to existing records.
+
+Acceptance checklist:
+
+- [ ] PostgreSQL-backed consent tests verify that project scope, omitted Inbox access and capabilities outside the exact set are rejected before a connection or receipt is created.
+- [ ] Tests retain normal four-tool consent for supported Inbox-only providers and existing ChatGPT behavior.
