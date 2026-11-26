@@ -1,0 +1,13 @@
+{
+  "id": "918efa0a-8fd8-43f9-856b-9508707bbe12",
+  "task": "NX-065",
+  "action": "note",
+  "actor": "HarshaMatta:assistant-launch-20261126",
+  "branch": null,
+  "next_action": "Use a signed-in consumer ChatGPT pilot to verify a real Inbox read on gateway v8.",
+  "note": "Verified the served consent assets match main at PR #111, the gateway reports active v8, and the public MCP descriptor resolves. The consumer ChatGPT browser is signed out; no authenticated regression result was obtained.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:07:25.067027Z",
+  "revision": 350
+}
