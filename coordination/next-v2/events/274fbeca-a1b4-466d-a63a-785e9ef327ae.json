@@ -1,0 +1,13 @@
+{
+  "id": "274fbeca-a1b4-466d-a63a-785e9ef327ae",
+  "task": "NX-092",
+  "action": "start",
+  "actor": "HarshaMatta:inbox-consent-backend-20261126",
+  "branch": null,
+  "next_action": "Apply architect-reviewed shared Inbox policy and regression tests",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-26T23:18:37.828916Z",
+  "revision": 358
+}
