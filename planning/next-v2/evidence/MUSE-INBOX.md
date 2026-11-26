@@ -49,3 +49,12 @@ Status: **local backend implementation and grant cleanup tested; ready for hoste
   - Owner deletes Muse connection via `DELETE /v2/connections/:id`.
   - Subsequent Muse MCP requests return HTTP 403 `forbidden`.
   - ChatGPT and Gemini connections remain active and unaffected.
+
+---
+
+## Migration History Reconciliation (`20261120020000_bind_oauth_consent_provider.sql`)
+
+- **Applied in PR #108 (`9dd09f587a02dc2ca9032558b0b052bb0a5fbf62`):** `supabase/migrations/20261120020000_bind_oauth_consent_provider.sql` was pushed to hosted production (`qccanuremdtywpaelcwm`) without a trailing `COMMIT;` (`sha256: 7285c66798863c907c7bca050cbb3fb1e862743e287e5ae5320dd2f4dbdd1966`).
+- **Amended in PR #110 (`1a43b8a61a6357b430e9ac3c421b6c986a8b7bcd`):** `COMMIT;` was appended in place (`sha256: 9787629649dcf70e54633b4a915e244d98b15d8638dce3775a998248a53de273`) so `tools/check_next_v2_schema.py` passed.
+- **Reconciliation:** Restored the exact PR #108 bytes at `supabase/hosted/migrations/20261120020000_bind_oauth_consent_provider.sql` (`sha256: 7285c66798863c907c7bca050cbb3fb1e862743e287e5ae5320dd2f4dbdd1966`) while keeping the `COMMIT;`-terminated canonical copy in `supabase/migrations/` for CI schema validation. `tools/prepare_next_v2_deployment.py` selects `supabase/hosted/migrations/20261120020000_bind_oauth_consent_provider.sql` for future forward-upgrade bundles and records both hashes in `migration_sources`.
+- **Production rule:** Never re-run `20261120020000_bind_oauth_consent_provider.sql` or repair `supabase_migrations.schema_migrations` on `qccanuremdtywpaelcwm`.

@@ -1,10 +1,42 @@
-import { loadConfig, authorizationId, readStored, startSignIn, gateway, clearSession, SESSION, OPERATION } from "./client.js";
+import { loadConfig, authorizationId, readStored, startSignIn, gateway, clearApprovalState, clearSession, handleConsentError, SESSION, OPERATION } from "./client.js";
 const message = document.getElementById("message");
 const retry = document.getElementById("retry");
+const signin = document.getElementById("signin");
+const review = document.getElementById("review");
 function showSavedConnection(provider) {
   message.textContent = ["gemini", "muse"].includes(provider)
     ? `Next saved your approval. If ${provider === "muse" ? "Muse" : "Gemini"} didn’t finish linking, revoke ${provider === "muse" ? "Muse" : "Gemini"} access in Next, unlink Next in ${provider === "muse" ? "Muse" : "Gemini"}, and connect again.`
     : "Next saved the connection. Start a new request from your assistant to finish linking.";
+}
+function renderManageLink() {
+  if (document.getElementById("manage-link")) return;
+  const wrapper = document.createElement("p");
+  const link = document.createElement("a");
+  link.id = "manage-link";
+  link.href = "manage.html";
+  link.textContent = "Manage assistant access in Next";
+  wrapper.append(link);
+  review.before(wrapper);
+}
+function enableSignIn(config, id) {
+  signin.hidden = false;
+  signin.disabled = false;
+  signin.onclick = async () => {
+    signin.disabled = true;
+    try { location.assign(await startSignIn(config, id, sessionStorage)); }
+    catch { message.textContent = "Sign-in could not start. Reload this connection request."; signin.disabled = false; }
+  };
+}
+function presentConsentFailure(error, config, id) {
+  const outcome = handleConsentError(error, sessionStorage);
+  message.textContent = outcome.message;
+  if (outcome.showManageLink) renderManageLink();
+  if (error?.status === 401 || (error?.code === "consent_restart_required" && !outcome.preserveSession)) {
+    review.hidden = true;
+    retry.hidden = true;
+    if (config && id) enableSignIn(config, id);
+  }
+  return outcome;
 }
 
 function offerRetry(config, session, id, operation) {
@@ -18,23 +50,26 @@ function offerRetry(config, session, id, operation) {
       if (result.redirectUrl) location.replace(result.redirectUrl);
       else showSavedConnection(operation.body.data.provider);
     } catch (error) {
-      message.textContent = error.message;
-      if (error.status && error.status < 500) retry.hidden = true;
-      else retry.disabled = false;
+      if (error.status && error.status < 500) {
+        retry.hidden = true;
+        presentConsentFailure(error, config, id);
+      } else {
+        message.textContent = error.message;
+        retry.disabled = false;
+      }
     }
   };
 }
+let activeConfig = null;
+let activeId = null;
 try {
   const id = authorizationId(location.search), config = await loadConfig();
-  const session = readStored(sessionStorage, SESSION), signin = document.getElementById("signin");
+  activeId = id;
+  activeConfig = config;
+  const session = readStored(sessionStorage, SESSION);
   if (!session) {
     message.textContent = "Sign in with the same account you use in Next.";
-    signin.hidden = false;
-    signin.onclick = async () => {
-      signin.disabled = true;
-      try { location.assign(await startSignIn(config, id, sessionStorage)); }
-      catch { message.textContent = "Sign-in could not start. Reload this connection request."; signin.disabled = false; }
-    };
+    enableSignIn(config, id);
   } else {
     const details = await gateway(config, session.accessToken, "/consent/" + id).catch((error) => {
       const saved = readStored(sessionStorage, OPERATION);
@@ -64,7 +99,7 @@ try {
         approve.textContent = "Connect " + details.clientName;
       }
       document.getElementById("confirm").onchange = (event) => { approve.disabled = !event.target.checked; };
-      async function decide(action) {
+      const decide = async (action) => {
         approve.disabled = true; deny.disabled = true;
         let body;
         if (action === "approve") {
@@ -87,15 +122,22 @@ try {
           else showSavedConnection(details.provider);
         } catch (error) {
           if (["gemini", "muse"].includes(details.provider) && error.code === "connection_already_exists") {
+            clearApprovalState(sessionStorage);
+            review.hidden = true;
             showSavedConnection(details.provider);
-          } else message.textContent = error.message;
-          if (action === "approve" && (!error.status || error.status >= 500)) {
-            document.getElementById("review").hidden = true;
+          } else if (action === "approve" && (!error.status || error.status >= 500)) {
+            message.textContent = error.message;
+            review.hidden = true;
             offerRetry(config, session, id, { body });
+          } else {
+            review.hidden = true;
+            presentConsentFailure(error, config, id);
           }
         }
       }
       approve.onclick = () => decide("approve"); deny.onclick = () => decide("deny");
     }
   }
-} catch (error) { clearSession(sessionStorage); message.textContent = error.message; }
+} catch (error) {
+  presentConsentFailure(error, activeConfig, activeId);
+}

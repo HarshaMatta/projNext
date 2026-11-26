@@ -29,7 +29,25 @@ export function readStored(storage, key, now = Date.now()) {
   if (!item || !Number.isFinite(item.expiresAt) || item.expiresAt <= now) { storage.removeItem(key); return null; }
   return item;
 }
-export function clearSession(storage) { storage.removeItem(SESSION); storage.removeItem(FLOW); storage.removeItem(OPERATION); }
+export function clearApprovalState(storage) { storage.removeItem(FLOW); storage.removeItem(OPERATION); }
+export function clearSession(storage) { storage.removeItem(SESSION); clearApprovalState(storage); }
+export function handleConsentError(error, storage, now = Date.now()) {
+  if (error?.code === "consent_restart_required") {
+    clearApprovalState(storage);
+    const preserveSession = Boolean(readStored(storage, SESSION, now));
+    return {
+      preserveSession,
+      showManageLink: true,
+      message: error.message || "Start a new authorization request from your assistant. If it remembers an earlier authorization, unlink Next there first.",
+    };
+  }
+  clearSession(storage);
+  return {
+    preserveSession: false,
+    showManageLink: false,
+    message: error?.message || "The request could not be completed.",
+  };
+}
 export async function startSignIn(config, id, storage) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const verifier = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");

@@ -65,6 +65,55 @@ class DeploymentTargetTests(unittest.TestCase):
                 deployment.prepare("https://abcdefghijklmnopqrst.supabase.co", Path(directory) / "dirty", root)
             self.assertFalse((Path(directory) / "dirty").exists())
 
+    def test_connection_upgrade_uses_hosted_override_when_canonical_migration_was_amended(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "source"
+            root.mkdir()
+            original = (
+                "-- Existing consent rows were created exclusively by the ChatGPT flow.\n"
+                "ALTER TABLE next_private.oauth_consents\n"
+                "  ADD COLUMN provider text NOT NULL DEFAULT 'chatgpt'\n"
+                "  CHECK (provider IN ('chatgpt', 'gemini'));\n"
+            )
+            paths = [
+                "supabase/migrations/20261120020000_bind_oauth_consent_provider.sql",
+                "supabase/functions/_shared/auth.ts",
+                "supabase/functions/v2/index.ts",
+                "supabase/functions/deno.json",
+                "supabase/functions/deno.lock",
+                "tools/rehearse_next_v2_backup.py",
+            ]
+            for name in paths:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("committed fixture\n")
+            (root / paths[0]).write_text(original)
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "commit", "-qm", "Base applied migration"], cwd=root, check=True)
+            base_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+
+            # Canonical migration amended with COMMIT;, while hosted/migrations keeps exact applied bytes.
+            (root / paths[0]).write_text(original + "COMMIT;\n")
+            hosted_override = root / "supabase/hosted/migrations/20261120020000_bind_oauth_consent_provider.sql"
+            hosted_override.parent.mkdir(parents=True, exist_ok=True)
+            hosted_override.write_text(original)
+            new_migration = root / "supabase/migrations/20261122180000_bind_oauth_consent_muse_provider.sql"
+            new_migration.write_text("SELECT 1;\nCOMMIT;\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "commit", "-qm", "Reconcile hosted migration override"], cwd=root, check=True)
+
+            output = Path(directory) / "upgrade-bundle"
+            manifest = deployment.prepare_connection_upgrade("https://abcdefghijklmnopqrst.supabase.co", output, base_sha, root)
+            self.assertEqual(manifest["new_migrations"], ["20261122180000_bind_oauth_consent_muse_provider.sql"])
+            self.assertEqual((output / paths[0]).read_text(), original)
+            info = manifest["migration_sources"]["20261120020000_bind_oauth_consent_provider.sql"]
+            self.assertEqual(info["source"], "supabase/hosted/migrations/20261120020000_bind_oauth_consent_provider.sql")
+            self.assertEqual(info["sha256"], hashlib.sha256(original.encode()).hexdigest())
+            self.assertEqual(info["canonical_sha256"], hashlib.sha256((original + "COMMIT;\n").encode()).hexdigest())
+
 
 if __name__ == "__main__":
     unittest.main()
