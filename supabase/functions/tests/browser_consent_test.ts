@@ -1,4 +1,4 @@
-import { authorizationId, exchangeCallback, readStored, startSignIn, validateConfig, FLOW, SESSION } from "../../../docs/connect/client.js";
+import { authorizationId, exchangeCallback, handleConsentError, readStored, startSignIn, validateConfig, FLOW, OPERATION, SESSION } from "../../../docs/connect/client.js";
 import { finishGeminiRevocation, pendingGeminiSignIns } from "../../../docs/connect/gemini-access.js";
 import { finishAssistantRevocation, pendingAssistantSignIns } from "../../../docs/connect/assistant-access.js";
 function assert(value: unknown): asserts value { if (!value) throw new Error("Assertion failed"); }
@@ -169,4 +169,32 @@ Deno.test("Muse cleanup rechecks Next and refuses a reconnected or non-Muse clie
       .then(() => assert(false), (error) => assert(error.code === "muse_connection_changed"));
   }
   assert(reads === 3);
+});
+
+Deno.test("409 consent_restart_required preserves Apple session and offers manage link; other errors clear session", () => {
+  const tab = storage();
+  tab.setItem(SESSION, JSON.stringify({ accessToken: "apple-owner", expiresAt: Date.now() + 60000 }));
+  tab.setItem(FLOW, JSON.stringify({ id: "req-1", verifier: "v", expiresAt: Date.now() + 60000 }));
+  tab.setItem(OPERATION, JSON.stringify({ id: "req-old", expiresAt: Date.now() + 60000 }));
+
+  const restartError = Object.assign(new Error("Start a new authorization request from your assistant."), {
+    status: 409,
+    code: "consent_restart_required",
+  });
+  const restartOutcome = handleConsentError(restartError, tab);
+  assert(restartOutcome.preserveSession === true);
+  assert(restartOutcome.showManageLink === true);
+  assert(restartOutcome.message === restartError.message);
+  assert(tab.getItem(SESSION) !== null);
+
+  const authError = Object.assign(new Error("The request could not be completed."), {
+    status: 401,
+    code: "unauthenticated",
+  });
+  const authOutcome = handleConsentError(authError, tab);
+  assert(authOutcome.preserveSession === false);
+  assert(authOutcome.showManageLink === false);
+  assert(tab.getItem(SESSION) === null);
+  assert(tab.getItem(FLOW) === null);
+  assert(tab.getItem(OPERATION) === null);
 });

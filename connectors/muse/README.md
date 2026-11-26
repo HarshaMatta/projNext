@@ -1,6 +1,6 @@
 # Meta Muse → Next Inbox Connector (NX-032 / Muse Preview)
 
-Status: **local backend implementation tested; live Muse connection pending**
+Status: **local backend implementation tested; hosted M2 configured; live Muse M3/M4 verification pending**
 
 This connector defines the integration between Consumer Meta Muse (`muse.ai`) and Next V2's shared task gateway. It reuses Next's shared MCP gateway, durable OAuth 2.1 consent, and task mutation pipeline.
 
@@ -49,3 +49,30 @@ All write operations (`create_task`, `update_task`) require:
 1. `mutationId`: Client-generated UUID. Replaying the identical `mutationId` returns the original cached `MutationReceipt` without creating duplicate tasks or advancing revisions.
 2. `taskId`: Task identifier.
 3. `expectedRevision`: Enforces optimistic concurrency on updates; conflicts return structured `revision_conflict`.
+
+## Second-User Onboarding (M5 — Public Client, No Owner Credentials)
+
+Any second Next user can connect their own Meta Muse account to their own isolated Next Inbox workspace without access to owner credentials or administrative secrets.
+
+### Public Connection Parameters
+
+- **MCP Server URL**: `https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mcp`
+- **Protected Resource Metadata**: `https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/.well-known/oauth-protected-resource`
+- **OAuth Client ID (public, PKCE `S256`, `token_endpoint_auth_method: none`)**: `dad3229c-e1d0-4307-8a39-f1ad0356de52`
+- **OAuth Client Secret**: None (leave empty)
+- **Registered Callback URL**: `https://agent.meta.ai/api/hatch/oauth/callback`
+- **Access Management Page**: `https://harshamatta.github.io/projNext/connect/manage.html`
+
+### Onboarding Steps
+
+1. **Initialize Next account & workspace:** Open the native Next macOS or iOS app and sign in with the user's own Apple ID (`com.matta.Next`). Confirm the user's own Inbox workspace loads cleanly.
+2. **Add Next Inbox in Meta Muse (`https://muse.ai/`):** Configure or open the custom MCP connector using the MCP Server URL and public OAuth Client ID above (`dad3229c-e1d0-4307-8a39-f1ad0356de52`, no client secret).
+3. **Approve Inbox-only consent:** Click **Connect** in Muse. When redirected to `consent.html`, click **Sign in with Apple** using the *same* Apple ID used in the native Next app.
+4. **Verify consent details before approving:** Confirm the page displays client **Muse**, return origin `https://agent.meta.ai`, and Inbox-only permissions (`list_tasks`, `get_task`, `create_task`, `update_task`; projects excluded). Check the confirmation box and click **Connect Muse**.
+5. **Verify workspace isolation & sync:**
+   - Ask Muse to list Inbox tasks (`list_tasks`); confirm only that user's own Inbox tasks appear.
+   - Ask Muse to create and rename a test Inbox task (`create_task`, `update_task`); confirm the task appears and updates in that user's native Next app.
+   - Confirm `delete_task` and non-Inbox project tasks remain unavailable/denied.
+6. **Revoke & reconnect cleanly:**
+   - Open `https://harshamatta.github.io/projNext/connect/manage.html`, sign in with Apple if prompted, and click **Revoke Muse access**. This revokes the active Next connection and clears the remembered OAuth grant in Supabase Auth.
+   - Unlink Next inside Muse if Muse still shows a prior connection, then click **Connect** in Muse again—Next will prompt for explicit approval instead of returning `409 consent_restart_required`.

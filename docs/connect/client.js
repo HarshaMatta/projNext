@@ -30,6 +30,21 @@ export function readStored(storage, key, now = Date.now()) {
   return item;
 }
 export function clearSession(storage) { storage.removeItem(SESSION); storage.removeItem(FLOW); storage.removeItem(OPERATION); }
+export function handleConsentError(error, storage) {
+  if (error?.code === "consent_restart_required") {
+    return {
+      preserveSession: true,
+      showManageLink: true,
+      message: error.message || "Start a new authorization request from your assistant. If it remembers an earlier authorization, unlink Next there first.",
+    };
+  }
+  clearSession(storage);
+  return {
+    preserveSession: false,
+    showManageLink: false,
+    message: error?.message || "The request could not be completed.",
+  };
+}
 export async function startSignIn(config, id, storage) {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const verifier = btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
