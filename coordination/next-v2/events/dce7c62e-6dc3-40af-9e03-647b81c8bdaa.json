@@ -1,0 +1,16 @@
+{
+  "id": "dce7c62e-6dc3-40af-9e03-647b81c8bdaa",
+  "task": "NX-076",
+  "action": "note",
+  "actor": "HarshaMatta:antigravity-dir-20261126",
+  "branch": "gemini/next-directory-submissions",
+  "next_action": "Merge PR #114 for Connect policy/technical URLs; configure custom domain on MCP hostname/parent to serve openai-apps-challenge (YC88IKBlcZEszrkKjncSQnYViJcfeA1Yj2Nv39jmF8k) and google-connected-apps; register ChatGPT provided OAuth client in mcp.json + reviewer credentials + demo_recording_url; review/submit Gemini waitlist in agent-tab-4; approve Muse support draft.",
+  "note": "Verified OpenAI identity (Personal org-YgqwlMNkeGZa9kDFweenG6wZ, Harsha Matta) and uploaded Next-ChatGPT-draft.zip cleanly into private draft plugin_asdk_app_6b08d45ca7b8819184245d8399ce3529 (appsub_6b08d45ca7b881918cdb027810ee3fff). Recorded Metadata findings and Connect drawer challenge token YC88IKBlcZEszrkKjncSQnYViJcfeA1Yj2Nv39jmF8k at 79afacbc2e9b24422668cebd4a1b50fcd1585aa4.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/79afacbc2e9b24422668cebd4a1b50fcd1585aa4",
+    "https://github.com/HarshaMatta/projNext/pull/114"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:54:46.201038Z",
+  "revision": 373
+}

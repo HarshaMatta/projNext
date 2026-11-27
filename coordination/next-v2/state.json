@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 372,
+  "revision": 373,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -374,7 +374,8 @@
     "540bd368-113b-4cec-b1bc-86a322b1589b",
     "b387c6d0-4531-454c-bfe3-769c9b9b2c36",
     "584b5322-d80d-4984-a7be-98532ae58df9",
-    "c447522f-32a5-4dce-a0bc-6bb4f52c9e14"
+    "c447522f-32a5-4dce-a0bc-6bb4f52c9e14",
+    "dce7c62e-6dc3-40af-9e03-647b81c8bdaa"
   ],
   "tasks": {
     "NX-000": {
@@ -1065,17 +1066,18 @@
     "NX-076": {
       "status": "in_progress",
       "owner": "HarshaMatta:antigravity-dir-20261126",
-      "lease_until": "2026-11-27T04:32:22.995780Z",
+      "lease_until": "2026-11-27T04:54:46.201038Z",
       "branch": "gemini/next-directory-submissions",
-      "next_action": "Review pre-filled Gemini preview waitlist in agent-tab-4 (confirm checkboxes and submit or switch Google account), complete OpenAI KYC verification, merge PR #114, decide custom-domain .well-known hosting, and approve Muse support draft.",
+      "next_action": "Merge PR #114 for Connect policy/technical URLs; configure custom domain on MCP hostname/parent to serve openai-apps-challenge (YC88IKBlcZEszrkKjncSQnYViJcfeA1Yj2Nv39jmF8k) and google-connected-apps; register ChatGPT provided OAuth client in mcp.json + reviewer credentials + demo_recording_url; review/submit Gemini waitlist in agent-tab-4; approve Muse support draft.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/179a4a5437c1e8ff086fbba39d4fa8dd3ee5a9fd",
         "https://github.com/HarshaMatta/projNext/pull/114",
         "https://github.com/HarshaMatta/projNext/commit/73928a2a709363e1b8b4b97799ff2df310014512",
-        "https://github.com/HarshaMatta/projNext/commit/74b1180aa785b61f897096c9083175430597d2a0"
+        "https://github.com/HarshaMatta/projNext/commit/74b1180aa785b61f897096c9083175430597d2a0",
+        "https://github.com/HarshaMatta/projNext/commit/79afacbc2e9b24422668cebd4a1b50fcd1585aa4"
       ],
-      "updated_at": "2026-11-27T00:32:22.995780Z",
+      "updated_at": "2026-11-27T00:54:46.201038Z",
       "reviewer": null
     },
     "NX-077": {
