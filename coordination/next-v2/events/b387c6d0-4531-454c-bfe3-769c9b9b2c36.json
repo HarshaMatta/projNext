@@ -1,0 +1,16 @@
+{
+  "id": "b387c6d0-4531-454c-bfe3-769c9b9b2c36",
+  "task": "NX-076",
+  "action": "note",
+  "actor": "HarshaMatta:antigravity-dir-20261126",
+  "branch": "gemini/next-directory-submissions",
+  "next_action": "Review/merge PR #114 for public Connect URLs, complete OpenAI/Google publisher sign-in and custom domain .well-known challenge verification, register portal OAuth clients/callbacks, and approve sending Muse NX-079 support draft.",
+  "note": "Updated ChatGPT plugin.json/review.md + rebuilt validated draft ZIP; verified Gemini Connected Console prerequisites (/console/signup 404 unauth, help/?apply Play eligibility prompt, 6 app-specific callbacks, /.well-known/google-connected-apps); opened NX-083 PR #114 (fd8e108/99a9191); preserved Muse at Review unchecked. Committed durable handoff on gemini/next-directory-submissions (179a4a5437c1e8ff086fbba39d4fa8dd3ee5a9fd).",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/179a4a5437c1e8ff086fbba39d4fa8dd3ee5a9fd",
+    "https://github.com/HarshaMatta/projNext/pull/114"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:20:33.145648Z",
+  "revision": 370
+}
