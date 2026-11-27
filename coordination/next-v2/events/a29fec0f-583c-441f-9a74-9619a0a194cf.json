@@ -1,0 +1,13 @@
+{
+  "id": "a29fec0f-583c-441f-9a74-9619a0a194cf",
+  "task": "NX-076",
+  "action": "claim",
+  "actor": "HarshaMatta:antigravity-dir-20261126",
+  "branch": "gemini/next-directory-submissions",
+  "next_action": "Verify ChatGPT remote MCP route/schema, inspect OpenAI and Gemini portals, preserve Muse at Review, and save durable handoff.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:11:02.379991Z",
+  "revision": 365
+}
