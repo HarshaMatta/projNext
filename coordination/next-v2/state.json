@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 377,
+  "revision": 378,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -379,7 +379,8 @@
     "d82dd57c-ad75-4551-aeb5-f2f55562ed26",
     "69fd051d-47c9-42a5-ab61-c972fee5e0ec",
     "4b5d77f9-cddd-4fcf-9a4d-801196b46dbc",
-    "91473da7-643b-4f2f-bf6c-e3f4ab043256"
+    "91473da7-643b-4f2f-bf6c-e3f4ab043256",
+    "3832e1a9-8f8d-4efb-9438-50b32f1a0759"
   ],
   "tasks": {
     "NX-000": {
@@ -1159,17 +1160,19 @@
       "reviewer": null
     },
     "NX-083": {
-      "status": "in_review",
+      "status": "done",
       "owner": "HarshaMatta:antigravity-nx083-20261126",
       "lease_until": null,
       "branch": "gemini/nx-083-connect-policies",
       "next_action": "Review and merge PR #114 to publish Connect privacy, terms, support, and technical URLs on GitHub Pages",
       "blocker": "",
       "evidence": [
-        "https://github.com/HarshaMatta/projNext/pull/114"
+        "https://github.com/HarshaMatta/projNext/pull/114",
+        "https://github.com/HarshaMatta/projNext/commit/997aeb2",
+        "https://harshamatta.github.io/projNext/connect/privacy/"
       ],
-      "updated_at": "2026-11-27T00:17:45.563395Z",
-      "reviewer": null
+      "updated_at": "2026-11-27T15:39:34.543025Z",
+      "reviewer": "HarshaMatta:antigravity-reviewer-20261127"
     },
     "NX-084": {
       "status": "planned",
