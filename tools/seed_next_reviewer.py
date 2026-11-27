@@ -20,18 +20,18 @@ DEFAULT_GATEWAY_URL = "https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2"
 DEFAULT_PUBLISHABLE_KEY = "sb_publishable_S9A3ka8A7h9Z5qyEamnfAA__c8ul2nV"
 
 REVIEWER_A_FIXTURES = [
-    {"id": "sample-weekly-update", "title": "Sample: draft weekly update", "status": "open"},
-    {"id": "sample-completed-item", "title": "Sample: completed review task", "status": "completed"},
-    {"id": "sample-follow-up-a", "title": "Sample: follow up", "status": "open"},
-    {"id": "sample-follow-up-b", "title": "Sample: follow up", "status": "open"},
+    {"title": "Sample: draft weekly update", "status": "open"},
+    {"title": "Sample: completed review task", "status": "completed"},
+    {"title": "Sample: follow up", "status": "open"},
+    {"title": "Sample: follow up", "status": "open"},
 ]
 
 REVIEWER_B_FIXTURES = [
-    {"id": "sample-account-b-only", "title": "Sample: isolated second account task", "status": "open"},
+    {"title": "Sample: isolated second account task", "status": "open"},
 ]
 
 
-def http_json(url: str, method: str = "GET", headers: dict[str, str] | None = None, body: dict | None = None) -> dict:
+def http_json(url: str, method: str = "GET", headers: dict[str, str] | None = None, body: dict | None = None) -> dict | list:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
     try:
@@ -49,10 +49,9 @@ def sign_in(supabase_url: str, publishable_key: str, email: str, password: str) 
         headers={"apikey": publishable_key, "Content-Type": "application/json"},
         body={"email": email.strip(), "password": password},
     )
-    token = resp.get("access_token")
-    if not isinstance(token, str) or not token:
+    if not isinstance(resp, dict) or not isinstance(resp.get("access_token"), str) or not resp["access_token"]:
         raise RuntimeError("Authentication response missing access token")
-    return token
+    return resp["access_token"]
 
 
 def auth_headers(token: str) -> dict[str, str]:
@@ -70,6 +69,8 @@ def fetch_snapshot_tasks(gateway_url: str, token: str, workspace_id: str) -> lis
             f"{gateway_url.rstrip('/')}/snapshot?{qs}",
             headers=auth_headers(token),
         )
+        if not isinstance(page, dict):
+            raise RuntimeError("Invalid snapshot response")
         records.extend(page.get("records", []))
         page_token = page.get("nextPageToken")
         if not page_token:
@@ -78,94 +79,149 @@ def fetch_snapshot_tasks(gateway_url: str, token: str, workspace_id: str) -> lis
 
 
 def apply_mutation(gateway_url: str, token: str, payload: dict) -> dict:
-    return http_json(
+    res = http_json(
         f"{gateway_url.rstrip('/')}/mutations",
         method="POST",
         headers=auth_headers(token),
         body=payload,
     )
+    return res if isinstance(res, dict) else {}
 
 
 def plan_workspace_sync(
     workspace_id: str, existing_records: list[dict], fixtures: list[dict], reset_extras: bool
 ) -> list[dict]:
-    """Compute idempotent create/update/delete mutations to converge workspace_id to fixtures."""
-    by_id = {r["id"]: r for r in existing_records}
-    fixture_ids = {f["id"] for f in fixtures}
+    """Compute valid, idempotent mutations converging workspace_id Inbox tasks to fixtures.
+
+    Matches by (title, status) in Inbox using fresh unique entityIds so deleted fixtures never
+    trigger 409 entity_id_conflict during the 30-day soft-delete tombstone window.
+    """
+    remaining = list(existing_records)
     mutations: list[dict] = []
+    unmatched_fixtures: list[dict] = []
 
-    if reset_extras:
-        for rec in sorted(existing_records, key=lambda r: r["id"]):
-            if rec["id"] not in fixture_ids:
-                mutations.append({
-                    "mutationId": f"reset-del-{uuid.uuid4()}",
-                    "workspaceId": workspace_id,
-                    "entityId": rec["id"],
-                    "action": "delete_task",
-                    "expectedRevision": int(rec["revision"]),
-                })
-
+    # 1. Exact Inbox (title, status) matches stay untouched.
     for item in fixtures:
-        current = by_id.get(item["id"])
-        if current is None:
-            mutations.append({
-                "mutationId": f"seed-create-{uuid.uuid4()}",
-                "workspaceId": workspace_id,
-                "entityId": item["id"],
-                "action": "create_task",
-                "expectedRevision": 0,
-                "data": {"title": item["title"], "projectId": None},
-            })
-            if item["status"] == "completed":
-                mutations.append({
-                    "mutationId": f"seed-complete-{uuid.uuid4()}",
-                    "workspaceId": workspace_id,
-                    "entityId": item["id"],
-                    "action": "update_task",
-                    "expectedRevision": 1,
-                    "data": {"status": "completed"},
-                })
+        idx = next(
+            (
+                i for i, r in enumerate(remaining)
+                if r.get("projectId") is None and r.get("title") == item["title"] and r.get("status") == item["status"]
+            ),
+            None,
+        )
+        if idx is not None:
+            remaining.pop(idx)
         else:
-            patch: dict[str, object] = {}
-            if current.get("title") != item["title"]:
-                patch["title"] = item["title"]
-            if current.get("status") != item["status"]:
-                patch["status"] = item["status"]
-            if current.get("projectId") is not None:
-                patch["projectId"] = None
-            if patch:
-                mutations.append({
-                    "mutationId": f"seed-upd-{uuid.uuid4()}",
-                    "workspaceId": workspace_id,
-                    "entityId": item["id"],
-                    "action": "update_task",
-                    "expectedRevision": int(current["revision"]),
-                    "data": patch,
-                })
+            unmatched_fixtures.append(item)
+
+    # 2. Inbox same-title matches with drifted status use explicit complete_task / reopen_task.
+    still_needed: list[dict] = []
+    for item in unmatched_fixtures:
+        idx = next(
+            (
+                i for i, r in enumerate(remaining)
+                if r.get("projectId") is None and r.get("title") == item["title"]
+            ),
+            None,
+        )
+        if idx is not None:
+            rec = remaining.pop(idx)
+            mutations.append({
+                "mutationId": f"seed-status-{uuid.uuid4()}",
+                "workspaceId": workspace_id,
+                "entityId": rec["id"],
+                "action": "complete_task" if item["status"] == "completed" else "reopen_task",
+                "expectedRevision": int(rec["revision"]),
+            })
+        else:
+            still_needed.append(item)
+
+    # 3. Create remaining missing fixtures with fresh IDs; mark completed using complete_task.
+    for item in still_needed:
+        entity_id = f"seed-{uuid.uuid4()}"
+        mutations.append({
+            "mutationId": f"seed-create-{uuid.uuid4()}",
+            "workspaceId": workspace_id,
+            "entityId": entity_id,
+            "action": "create_task",
+            "expectedRevision": 0,
+            "data": {"title": item["title"], "projectId": None},
+        })
+        if item["status"] == "completed":
+            mutations.append({
+                "mutationId": f"seed-complete-{uuid.uuid4()}",
+                "workspaceId": workspace_id,
+                "entityId": entity_id,
+                "action": "complete_task",
+                "expectedRevision": 1,
+            })
+
+    # 4. On reset, soft-delete any remaining non-fixture tasks cleanly.
+    if reset_extras:
+        for rec in sorted(remaining, key=lambda r: r["id"]):
+            mutations.append({
+                "mutationId": f"reset-del-{uuid.uuid4()}",
+                "workspaceId": workspace_id,
+                "entityId": rec["id"],
+                "action": "delete_task",
+                "expectedRevision": int(rec["revision"]),
+            })
+
     return mutations
 
 
 def revoke_active_connections(gateway_url: str, token: str, workspace_id: str) -> int:
-    qs = urllib.parse.urlencode({"workspaceId": workspace_id, "limit": 500})
-    res = http_json(f"{gateway_url.rstrip('/')}/connections?{qs}", headers=auth_headers(token))
     revoked = 0
-    for conn in res.get("items", []):
-        if conn.get("status") != "active":
-            continue
-        http_json(
-            f"{gateway_url.rstrip('/')}/connections/{urllib.parse.quote(conn['id'], safe='')}",
-            method="DELETE",
-            headers=auth_headers(token),
-            body={
-                "mutationId": f"reset-conn-{uuid.uuid4()}",
-                "workspaceId": workspace_id,
-                "entityId": conn["id"],
-                "action": "revoke_connection",
-                "expectedRevision": int(conn.get("revision", 1)),
-            },
-        )
-        revoked += 1
+    page_token: str | None = None
+    while True:
+        params = {"workspaceId": workspace_id, "limit": 500}
+        if page_token:
+            params["pageToken"] = page_token
+        qs = urllib.parse.urlencode(params)
+        res = http_json(f"{gateway_url.rstrip('/')}/connections?{qs}", headers=auth_headers(token))
+        if not isinstance(res, dict):
+            break
+        for conn in res.get("items", []):
+            if conn.get("status") != "active":
+                continue
+            http_json(
+                f"{gateway_url.rstrip('/')}/connections/{urllib.parse.quote(conn['id'], safe='')}",
+                method="DELETE",
+                headers=auth_headers(token),
+                body={
+                    "mutationId": f"reset-conn-{uuid.uuid4()}",
+                    "workspaceId": workspace_id,
+                    "entityId": conn["id"],
+                    "action": "revoke_connection",
+                    "expectedRevision": int(conn.get("revision", 1)),
+                },
+            )
+            revoked += 1
+        page_token = res.get("nextPageToken")
+        if not page_token:
+            break
     return revoked
+
+
+def clear_remembered_oauth_grants(supabase_url: str, publishable_key: str, token: str) -> int:
+    headers = {"apikey": publishable_key, "Authorization": f"Bearer {token}"}
+    grants = http_json(f"{supabase_url.rstrip('/')}/auth/v1/user/oauth/grants", headers=headers)
+    if not isinstance(grants, list):
+        return 0
+    cleared = 0
+    seen_clients: set[str] = set()
+    for grant in grants:
+        client_id = grant.get("client", {}).get("id") if isinstance(grant, dict) else None
+        if isinstance(client_id, str) and client_id and client_id not in seen_clients:
+            seen_clients.add(client_id)
+            qs = urllib.parse.urlencode({"client_id": client_id})
+            http_json(
+                f"{supabase_url.rstrip('/')}/auth/v1/user/oauth/grants?{qs}",
+                method="DELETE",
+                headers=headers,
+            )
+            cleared += 1
+    return cleared
 
 
 def process_account(
@@ -179,19 +235,22 @@ def process_account(
 ) -> dict:
     token = sign_in(supabase_url, publishable_key, email, password)
     me = http_json(f"{gateway_url.rstrip('/')}/me", headers=auth_headers(token))
+    if not isinstance(me, dict):
+        raise RuntimeError("Invalid /me response")
     workspace_id = me["workspace"]["id"]
     records = fetch_snapshot_tasks(gateway_url, token, workspace_id)
 
     if mode == "verify":
-        by_id = {r["id"]: r for r in records}
-        missing = [f["id"] for f in fixtures if f["id"] not in by_id]
-        mismatched = [
-            f["id"] for f in fixtures
-            if f["id"] in by_id and (by_id[f["id"]].get("title") != f["title"] or by_id[f["id"]].get("status") != f["status"])
-        ]
-        return {"workspaceId": workspace_id, "taskCount": len(records), "missing": missing, "mismatched": mismatched}
+        pending_ops = plan_workspace_sync(workspace_id, records, fixtures, reset_extras=False)
+        return {
+            "workspaceId": workspace_id,
+            "taskCount": len(records),
+            "ready": len(pending_ops) == 0,
+            "missingOperations": len(pending_ops),
+        }
 
     revoked_count = revoke_active_connections(gateway_url, token, workspace_id) if mode == "reset" else 0
+    cleared_grants = clear_remembered_oauth_grants(supabase_url, publishable_key, token) if mode == "reset" else 0
     mutations = plan_workspace_sync(workspace_id, records, fixtures, reset_extras=(mode == "reset"))
     for mutation in mutations:
         apply_mutation(gateway_url, token, mutation)
@@ -201,6 +260,7 @@ def process_account(
         "workspaceId": workspace_id,
         "appliedMutations": len(mutations),
         "revokedConnections": revoked_count,
+        "clearedOAuthGrants": cleared_grants,
         "tasks": [{"id": r["id"], "title": r["title"], "status": r["status"], "revision": r["revision"]} for r in updated],
     }
 
@@ -219,13 +279,17 @@ def main(argv: list[str] | None = None) -> int:
         print("Set NEXT_REVIEWER_EMAIL and NEXT_REVIEWER_PASSWORD in environment (never commit credentials).", file=sys.stderr)
         return 2
 
+    email_b = os.environ.get("NEXT_REVIEWER_B_EMAIL", "").strip()
+    password_b = os.environ.get("NEXT_REVIEWER_B_PASSWORD", "")
+    if bool(email_b) != bool(password_b):
+        print("Set both NEXT_REVIEWER_B_EMAIL and NEXT_REVIEWER_B_PASSWORD together, or omit both.", file=sys.stderr)
+        return 2
+
     report: dict[str, object] = {
         "mode": args.mode,
         "accountA": process_account(supabase_url, gateway_url, publishable_key, email_a, password_a, REVIEWER_A_FIXTURES, args.mode),
     }
 
-    email_b = os.environ.get("NEXT_REVIEWER_B_EMAIL", "").strip()
-    password_b = os.environ.get("NEXT_REVIEWER_B_PASSWORD", "")
     if email_b and password_b:
         report["accountB"] = process_account(
             supabase_url, gateway_url, publishable_key, email_b, password_b, REVIEWER_B_FIXTURES, args.mode

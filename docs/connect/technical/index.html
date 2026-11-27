@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Next Connect MCP &amp; OAuth Technical Reference — Next</title>
+  <meta name="description" content="Technical reference for Next Connect Streamable HTTP MCP endpoint, OAuth 2.1 PKCE metadata, and tool behavior.">
+  <meta name="theme-color" content="#F4EFEA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E2018" media="(prefers-color-scheme: dark)">
+  <meta name="apple-itunes-app" content="app-id=6781007283">
+  <link rel="canonical" href="https://harshamatta.github.io/projNext/connect/technical/">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../site.css?v=20260928">
+  <style>
+    .content code {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="wordmark" href="../../" aria-label="Next — home">
+        <img class="wordmark-logo" src="../../assets/logo-128.webp" alt="" width="28" height="28">
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Site navigation">
+        <a href="../support/">Connect Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="../privacy/">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="page-hero">
+      <span class="eyebrow">Next Connect Technical Reference</span>
+      <h1>Remote MCP &amp; OAuth specification.</h1>
+      <p class="lede">Protocol, authentication, scope, and tool semantics for Next’s hosted Model Context Protocol (MCP) adapter.</p>
+      <p class="updated">Updated: November 26, 2026</p>
+    </section>
+
+    <article class="content">
+      <div class="callout">
+        <strong>Directory reviewers:</strong> Use this reference alongside your private reviewer workspace credentials. Support inquiries may be sent to <a href="mailto:harsha.v.matta@gmail.com">harsha.v.matta@gmail.com</a>.
+      </div>
+
+      <h2>1. Endpoints &amp; Transport</h2>
+      <ul>
+        <li><strong>Hosted MCP endpoint:</strong> <code>https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mcp</code></li>
+        <li><strong>Transport &amp; protocol:</strong> Streamable HTTP JSON-RPC 2.0 (<code>POST</code>) negotiating MCP protocol <code>2025-06-18</code> (also accepting <code>2025-03-26</code> and <code>2025-11-25</code>).</li>
+        <li><strong>RFC 9728 Protected Resource Metadata:</strong> <code>https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/.well-known/oauth-protected-resource</code></li>
+        <li><strong>OAuth 2.1 Authorization Server Metadata:</strong> <code>https://qccanuremdtywpaelcwm.supabase.co/auth/v1/.well-known/oauth-authorization-server</code></li>
+        <li><strong>Interactive consent &amp; grant management:</strong> <a href="../consent.html">Consent UI</a> and <a href="../manage.html">Connection Management UI</a>.</li>
+      </ul>
+
+      <h2>2. Authentication &amp; Consent</h2>
+      <ul>
+        <li><strong>OAuth flow:</strong> OAuth 2.1 Authorization Code flow with PKCE <code>S256</code> (requested scope: <code>openid</code>), authenticated via Sign in with Apple (or dedicated email/password credentials for isolated directory review accounts) and explicit grant consent.</li>
+        <li><strong>Registered directory clients:</strong> Next uses pre-registered OAuth clients with exact callback URLs rather than open anonymous client registration.</li>
+        <li><strong>Unauthenticated challenge:</strong> Requests without a valid Bearer access token return HTTP <code>401</code> with a <code>WWW-Authenticate</code> Bearer header pointing to the RFC 9728 metadata document.</li>
+      </ul>
+
+      <h2>3. Inbox Directory Tool Set</h2>
+      <p>Inbox-only directory integrations (<code>gemini</code> and <code>muse</code>) expose four task tools bound exclusively to the user’s granted Next Inbox:</p>
+      <ul>
+        <li><code>list_tasks</code> (<code>readOnlyHint: true</code>, <code>destructiveHint: false</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>): Lists open, completed, or all tasks within grant scope (default and maximum <code>limit</code>: <code>50</code> per request).</li>
+        <li><code>get_task</code> (<code>readOnlyHint: true</code>, <code>destructiveHint: false</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>): Reads full details and linked source references for a specific <code>taskId</code> within grant scope.</li>
+        <li><code>create_task</code> (<code>readOnlyHint: false</code>, <code>destructiveHint: false</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>): Creates a task in the approved Inbox using caller-supplied <code>mutationId</code> and <code>taskId</code> for retry deduplication.</li>
+        <li><code>update_task</code> (<code>readOnlyHint: false</code>, <code>destructiveHint: true</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>): Updates title, completion status, scheduled date, priority, notes, or approved project assignment with optimistic <code>expectedRevision</code> checking.</li>
+      </ul>
+
+      <h2>4. Full Adapter Tools &amp; Concurrency</h2>
+      <p>The base server registry (used unless narrowed by client profile) additionally defines:</p>
+      <ul>
+        <li><code>delete_task</code> (<code>readOnlyHint: false</code>, <code>destructiveHint: true</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>): Creates an owner-reviewed <code>EffectPlan</code> / <code>Proposal</code> (<code>proposed_for_review</code>) awaiting explicit confirmation in Next instead of committing immediate deletion.</li>
+        <li><code>attach_source</code> (<code>readOnlyHint: false</code>, <code>destructiveHint: false</code>, <code>idempotentHint: false</code>, <code>openWorldHint: false</code>): Attaches or updates an external source reference (<code>provider</code>, <code>containerId</code>, <code>itemId</code>, optional <code>url</code>) on an approved task.</li>
+        <li><code>record_sync_result</code> (<code>readOnlyHint: false</code>, <code>destructiveHint: false</code>, <code>idempotentHint: true</code>, <code>openWorldHint: false</code>): Records sync execution status and receipt links.</li>
+      </ul>
+      <p>Tool hints describe intended semantics; server-side grant validation, revision checks, and proposal rules remain authoritative.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <div class="footer-brand">
+        <img class="footer-logo" src="../../assets/logo-128.webp" alt="" width="20" height="20">
+        <span>Next Connect</span>
+      </div>
+      <div class="footer-links">
+        <a href="../manage.html">Manage Connections</a>
+        <a href="./">Technical Reference</a>
+        <a href="../support/">Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="../privacy/">Privacy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

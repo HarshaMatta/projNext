@@ -85,10 +85,14 @@ async function loadConsentRequest(config, id) {
     document.getElementById("redirect").textContent = "Returns to: " + new URL(details.registeredRedirectUri).origin;
     document.getElementById("scopes").textContent = "Sign-in scopes: " + details.requestedOAuthScopes.join(", ");
     const approve = document.getElementById("approve"), deny = document.getElementById("deny");
+    const confirmBox = document.getElementById("confirm");
+    confirmBox.checked = false;
+    approve.disabled = true;
+    deny.disabled = false;
     if (["gemini", "chatgpt", "muse"].includes(details.provider)) {
       approve.textContent = "Connect " + details.clientName;
     }
-    document.getElementById("confirm").onchange = (event) => { approve.disabled = !event.target.checked; };
+    confirmBox.onchange = (event) => { approve.disabled = !event.target.checked; };
     const decide = async (action) => {
       approve.disabled = true; deny.disabled = true;
       let body;

@@ -31,14 +31,14 @@ python3 tools/seed_next_reviewer.py verify  # Check expected fixtures without mu
 python3 tools/seed_next_reviewer.py reset   # Revoke active grants + delete extra test tasks + restore fixtures
 ```
 
-Seeded fixtures:
+Seeded fixtures (matched in Inbox by title/status using fresh `seed-<uuid>` IDs so prior soft-deletes never cause `409 entity_id_conflict`):
 - **Account A (Inbox)**:
-  - `sample-weekly-update`: `Sample: draft weekly update` (`open`)
-  - `sample-completed-item`: `Sample: completed review task` (`completed`)
-  - `sample-follow-up-a`: `Sample: follow up` (`open`)
-  - `sample-follow-up-b`: `Sample: follow up` (`open`)
+  - `Sample: draft weekly update` (`open`)
+  - `Sample: completed review task` (`completed`)
+  - `Sample: follow up` (`open`)
+  - `Sample: follow up` (`open`)
 - **Account B (Inbox)**:
-  - `sample-account-b-only`: `Sample: isolated second account task` (`open`)
+  - `Sample: isolated second account task` (`open`)
 
 ## 4. Rotation, Expiry, and Cleanup
 
