@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 365,
+  "revision": 366,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -367,7 +367,8 @@
     "98679303-a34a-4430-b44c-d756a71cc8c5",
     "1a5d4a68-a242-4525-8a79-8d049331f604",
     "9fafd6dd-f46a-4953-bac0-516031129138",
-    "a29fec0f-583c-441f-9a74-9619a0a194cf"
+    "a29fec0f-583c-441f-9a74-9619a0a194cf",
+    "ec7daff6-650c-460d-be75-cb620cfc2b3d"
   ],
   "tasks": {
     "NX-000": {
@@ -1056,14 +1057,14 @@
       "reviewer": null
     },
     "NX-076": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:antigravity-dir-20261126",
-      "lease_until": "2026-11-27T04:11:02.379991Z",
+      "lease_until": "2026-11-27T04:11:05.968474Z",
       "branch": "gemini/next-directory-submissions",
-      "next_action": "Verify ChatGPT remote MCP route/schema, inspect OpenAI and Gemini portals, preserve Muse at Review, and save durable handoff.",
+      "next_action": "Taking over ChatGPT, Gemini, and Muse preparation from Codex handoff.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-27T00:11:02.379991Z",
+      "updated_at": "2026-11-27T00:11:05.968474Z",
       "reviewer": null
     },
     "NX-077": {
