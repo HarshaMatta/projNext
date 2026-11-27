@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "next-inbox",
   "version": "1.0.0",
-  "description": "Read, add and rename tasks in your Next Inbox.",
+  "description": "Read, add, update, link sources, log sync runs, and propose deletions in Next.",
   "author": {
     "name": "Harsha Matta",
     "email": "harsha.v.matta@gmail.com",
@@ -12,14 +12,16 @@
     "com.openai": {
       "interface": {
         "displayName": "Next",
-        "shortDescription": "Manage your Next Inbox",
-        "longDescription": "Use ChatGPT to find, add and rename tasks in your Next Inbox. Connect your Next account and approve access before the connection can read or change a task. Changes follow your Next permissions. Protected changes can require confirmation in Next.",
+        "shortDescription": "Manage tasks, links, and sync runs",
+        "longDescription": "Use ChatGPT to list, read, add, and update tasks in your Next workspace, attach external reference links, log sync run summaries, and submit deletion proposals for owner review. Connect your Next account and approve access before reading or changing tasks. Protected changes and deletion calls create pending proposals for confirmation in Next rather than silent permanent removal.",
         "developerName": "Harsha Matta",
         "category": "Productivity",
         "capabilities": [
-          "Find tasks",
-          "Add tasks",
-          "Rename tasks"
+          "Find and read tasks",
+          "Add and update tasks",
+          "Submit deletion proposals",
+          "Attach external task links",
+          "Record sync run results"
         ],
         "websiteURL": "https://harshamatta.github.io/projNext/",
         "supportURL": "https://harshamatta.github.io/projNext/connect/support/",
@@ -28,7 +30,7 @@
         "defaultPrompt": [
           "What is open in my Next Inbox?",
           "Add Submit my research notes to my Next Inbox",
-          "Rename my research notes task to Send research summary"
+          "Attach this conversation link to my research notes task in Next"
         ],
         "logo": "./assets/next.png",
         "composerIcon": "./assets/next.png"
@@ -65,6 +67,18 @@
               "prompt": "Show the completed tasks in my Next Inbox, up to five.",
               "tools_triggered": "list_tasks",
               "expected_behavior": "Returns the completed Inbox fixtures and excludes open tasks."
+            },
+            {
+              "description": "Attach an external link to a task",
+              "prompt": "Attach the reference URL https://example.com/notes to Sample: draft weekly update in Next.",
+              "tools_triggered": "list_tasks, attach_source",
+              "expected_behavior": "Finds the matching task and attaches the external source reference cleanly within approved scope."
+            },
+            {
+              "description": "Record a sync run summary",
+              "prompt": "Record a succeeded sync run for this Next check.",
+              "tools_triggered": "record_sync_result",
+              "expected_behavior": "Logs the sync run status idempotently and confirms the recorded status."
             }
           ],
           "negative": [
@@ -89,7 +103,7 @@
         "commerce_description": "Next is a personal task workspace and Inbox connector. It does not sell products, offer subscriptions inside ChatGPT, or process payments."
       },
       "publication": {
-        "release_notes": "Initial directory package for the Next Inbox connection."
+        "release_notes": "Initial directory package for the Next MCP connection (7-tool workspace integration)."
       }
     }
   }

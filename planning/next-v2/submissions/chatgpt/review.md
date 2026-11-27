@@ -29,13 +29,13 @@ The hosted endpoint `https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mc
 
 ## Reviewer instructions
 
-Use the dedicated seeded Next workspace and enter reviewer sign-in instructions only in the private portal Review form (OpenAI rejects `test_credentials` and `reviewer_instructions` inside the ZIP). Connect the plugin, approve **Inbox** access on the Next Sign in with Apple consent screen, execute all five positive and three negative prompts imported from `plugin.json`, verify one native Next Inbox create/rename round-trip, and link the accessible synthetic walkthrough video URL before final submission.
+Use the dedicated seeded Next workspace (`tools/seed_next_reviewer.py`, prepared in NX-078 PR #116) and enter reviewer sign-in instructions only in the private portal Review form (OpenAI rejects `test_credentials` and `reviewer_instructions` inside the ZIP). Connect the plugin using the isolated reviewer email/password path on `docs/connect/consent.html?reviewer=1`, approve **Inbox** access, execute the positive and negative prompts imported from `plugin.json` (covering all 7 tools including owner-reviewed deletion proposals, `attach_source`, and `record_sync_result`), verify one truthful native Next Inbox create/rename round-trip, and link the accessible synthetic walkthrough video URL (`Supporting content` / `demo_recording_url`) before final submission.
 
-Seed open tasks in the test account including `Sample: draft weekly update`, a completed task, two separate `Sample: follow up` tasks (to exercise ambiguity handling), and a second isolated account with its own distinct task title. Protected changes may return `proposed_for_review` (`EffectPlan`/`Proposal`) requiring explicit owner confirmation inside Next.
+Seed open tasks in the test account including `Sample: draft weekly update`, `Sample: completed review task` (completed), two separate `Sample: follow up` tasks (to exercise ambiguity handling), and a second isolated account with `Sample: isolated second account task`. Protected changes and deletion calls return `proposed_for_review` (`EffectPlan`/`Proposal`) requiring explicit owner confirmation inside Next.
 
 ## Exposed MCP tools and annotation justifications
 
-The ChatGPT endpoint currently registers all seven tools from `MCP_TOOLS` (`supabase/functions/_shared/mcp.ts`, unlike `gemini`/`muse` which filter to four Inbox tools via `GEMINI_INBOX_TOOLS`). Each descriptor carries server-set hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), though runtime grants and Next's mutation/proposal engine remain authoritative:
+The ChatGPT endpoint preserves all seven working tools from `MCP_TOOLS` (`supabase/functions/_shared/mcp.ts`). Both `plugin.json` and the Connect legal/technical documentation accurately describe all seven capabilities (`list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `attach_source`, `record_sync_result`). Each descriptor carries server-set hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), though runtime grants and Next's mutation/proposal engine remain authoritative:
 
 - `list_tasks` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`): Lists tasks within approved scope (`projectId` or Inbox, `status`, `limit` 1–50). Read-only; no state mutation or external network calls.
 - `get_task` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`): Retrieves one task and linked `source_refs` by `taskId` within approved scope. Read-only.
@@ -45,10 +45,10 @@ The ChatGPT endpoint currently registers all seven tools from `MCP_TOOLS` (`supa
 - `attach_source` (`readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: false`, `openWorldHint: false`): Attaches or updates an external `source_refs` link (`provider`, `containerId`, `itemId`, `url`) on an approved task without altering external systems or deleting task content. (`idempotentHint` is currently `false` in `mcp.ts`.)
 - `record_sync_result` (`readOnlyHint: false`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`): Records run execution metadata (`runId`, `occurrenceKey`, `status`, optional `receiptIds`/`effectPlanId`/`errorCode`/`sourceHealth`) idempotently for assistant sync bookkeeping.
 
-Note before portal scan: launch listing copy (`Next` Inbox read/add/rename) intentionally stays narrower than the 7 tools exposed by `MCP_TOOLS`. Verify whether OpenAI reviewers accept documenting all 7 tools with clear prompt/review coverage or whether a separate post-handoff server release should narrow ChatGPT to the 4 Inbox tools.
+Re-upload updated `Next-ChatGPT-draft.zip` via **Upload new version** on the existing draft (`plugin_asdk_app_6b08d45ca7b8819184245d8399ce3529`) only once `mcp.json` adds `"client": { "mode": "provided", ... }` and the controlled-domain MCP URL (NX-077 PR #115) is deployed.
 
 ## Approval behavior
 
-Select **Submit for review** only after public `connect/{privacy,terms,support}` URLs are live, the domain challenge and OAuth client callback are verified, automated Metadata/MCP scans pass, credentials/test instructions and `demo_recording_url` are populated, and the publisher accepts OpenAI's policy attestations. Approval unlocks a separate **Publish plugin** action.
+Select **Submit for review** only after public `connect/{privacy,terms,support}` URLs are live (PR #114), the controlled-domain challenge (PR #115) and OAuth client callback are verified, automated Metadata/MCP scans pass, independent reviewer credentials (PR #116) and `demo_recording_url` are populated, and the publisher accepts OpenAI's policy attestations. Approval unlocks a separate **Publish plugin** action.
 
 [OpenAI submission guide](https://developers.openai.com/plugins/deploy/submission) · [Remote MCP review requirements](https://developers.openai.com/plugins/deploy/app-review)
