@@ -1,24 +1,28 @@
-import { gateway, loadConfig, readStored, SESSION, startSignIn } from "./client.js";
+import { gateway, loadConfig, readStored, SESSION } from "./client.js";
+import { createAuthControls } from "./auth-ui.js";
 import { assistantConnections, finishAssistantRevocation, pendingAssistantSignIns } from "./assistant-access.js";
 
 const message = document.getElementById("message");
-const signIn = document.getElementById("signin");
 const list = document.getElementById("connections");
 const session = () => readStored(sessionStorage, SESSION);
 
-const SUPPORTED_PROVIDERS = ["gemini", "muse"];
+const SUPPORTED_PROVIDERS = ["chatgpt", "gemini", "muse"];
 function providerTitle(provider) {
+  if (provider === "chatgpt") return "ChatGPT";
   return provider === "muse" ? "Muse" : "Gemini";
 }
+
+let authControls = null;
 
 async function loadConnections(config) {
   list.replaceChildren();
   const currentSession = session();
   if (!currentSession) {
-    message.textContent = "Sign in with the Apple account you use in Next.";
-    signIn.hidden = false;
+    message.textContent = "Sign in with the Apple or reviewer account you use in Next.";
+    authControls.enableSignIn(config);
     return;
   }
+  authControls.setSignedIn(config);
   const owner = currentSession.accessToken;
   const { workspace } = await gateway(config, owner, "/me");
   const items = await assistantConnections(config, owner, workspace.id);
@@ -33,7 +37,8 @@ async function loadConnections(config) {
       if (activeProviders.length === 1) {
         message.textContent = `${providerTitle(activeProviders[0])} has access to your Next Inbox.`;
       } else {
-        message.textContent = "Gemini and Muse have access to your Next Inbox.";
+        const names = activeProviders.map(providerTitle);
+        message.textContent = `${names.join(", ")} have access to your Next Inbox.`;
       }
     }
   }
@@ -102,22 +107,24 @@ async function loadConnections(config) {
   }
 }
 
+let activeConfig = null;
 try {
   const config = await loadConfig();
-  signIn.onclick = async () => {
-    signIn.disabled = true;
-    try {
-      location.assign(await startSignIn(config, null, sessionStorage));
-    } catch {
-      message.textContent = "Sign-in could not start. Try again.";
-      signIn.disabled = false;
-    }
-  };
+  activeConfig = config;
+  authControls = createAuthControls({
+    messageEl: message,
+    onSignedIn: (cfg) => loadConnections(cfg),
+    onSignedOut: (cfg) => {
+      list.replaceChildren();
+      message.textContent = "Signed out of this browser tab. Sign in to view connections.";
+      if (cfg) authControls.enableSignIn(cfg);
+    },
+  });
   await loadConnections(config);
 } catch (error) {
   if (error.status === 401) {
     sessionStorage.removeItem(SESSION);
-    signIn.hidden = false;
+    if (activeConfig && authControls) authControls.enableSignIn(activeConfig);
     message.textContent = "Your Next sign-in expired. Sign in again to see assistant access.";
   } else {
     message.textContent = "Could not load assistant connections. Reload this page to try again.";

@@ -6,6 +6,8 @@
 <body><main><h1>Manage assistant access</h1>
 <p id="message" role="status">Checking your Next connections…</p>
 <button id="signin" hidden>Sign in with Apple</button>
+<details id="reviewer-panel" hidden><summary>Directory reviewer or email sign-in</summary><div class="reviewer-fields"><label for="reviewer-email">Reviewer email <input id="reviewer-email" type="email" autocomplete="username"></label><label for="reviewer-password">Password <input id="reviewer-password" type="password" autocomplete="current-password"></label><button id="reviewer-submit" type="button">Sign in with email</button></div></details>
+<button id="signout" hidden>Sign out</button>
 <ul id="connections"></ul>
 <footer class="legal-links"><a href="privacy/">Privacy Policy</a> · <a href="terms/">Terms of Service</a> · <a href="support/">Support</a></footer>
 </main><script type="module" src="manage.js"></script></body></html>

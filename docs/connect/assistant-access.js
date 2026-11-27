@@ -1,6 +1,7 @@
 import { gateway } from "./client.js";
 
 const PROVIDER_NAMES = {
+  chatgpt: "ChatGPT",
   gemini: "Gemini",
   muse: "Muse",
 };

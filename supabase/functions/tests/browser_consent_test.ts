@@ -1,4 +1,4 @@
-import { authorizationId, exchangeCallback, handleConsentError, readStored, startSignIn, validateConfig, FLOW, OPERATION, SESSION } from "../../../docs/connect/client.js";
+import { authorizationId, exchangeCallback, handleConsentError, readStored, signInWithPassword, startSignIn, validateConfig, FLOW, OPERATION, SESSION } from "../../../docs/connect/client.js";
 import { finishGeminiRevocation, pendingGeminiSignIns } from "../../../docs/connect/gemini-access.js";
 import { finishAssistantRevocation, pendingAssistantSignIns } from "../../../docs/connect/assistant-access.js";
 function assert(value: unknown): asserts value { if (!value) throw new Error("Assertion failed"); }
@@ -213,4 +213,43 @@ Deno.test("409 consent_restart_required preserves valid Apple session, clears st
   assert(tab.getItem(SESSION) === null);
   assert(tab.getItem(FLOW) === null);
   assert(tab.getItem(OPERATION) === null);
+});
+
+Deno.test("reviewer password sign-in posts to password grant, retains no refresh token, and caps session TTL at 10m", async () => {
+  const tab = storage();
+  tab.setItem(FLOW, JSON.stringify({ id: "stale-flow", verifier: "v", expiresAt: Date.now() + 60000 }));
+  tab.setItem(OPERATION, JSON.stringify({ id: "stale-op", expiresAt: Date.now() + 60000 }));
+
+  let capturedUrl = "";
+  let capturedBody = "";
+  const okFetcher: typeof fetch = (input, init) => {
+    capturedUrl = String(input);
+    capturedBody = String(init?.body ?? "");
+    assert(init?.method === "POST" && init?.credentials === "omit" && init?.redirect === "error");
+    assert(new Headers(init?.headers).get("apikey") === config.publishableKey);
+    return Promise.resolve(Response.json({
+      access_token: "reviewer-jwt-access",
+      refresh_token: "must-not-be-stored",
+      expires_in: 3600,
+    }));
+  };
+
+  assert(await signInWithPassword(config, " reviewer@example.invalid ", "synthetic-secret", tab, okFetcher) === true);
+  assert(capturedUrl === config.supabaseUrl + "/auth/v1/token?grant_type=password");
+  assert(JSON.parse(capturedBody).email === "reviewer@example.invalid");
+  assert(tab.getItem(FLOW) === null && tab.getItem(OPERATION) === null);
+  const storedRaw = tab.getItem(SESSION);
+  assert(storedRaw !== null && !storedRaw.includes("must-not-be-stored") && !storedRaw.includes("synthetic-secret"));
+  const parsed = JSON.parse(storedRaw);
+  assert(parsed.accessToken === "reviewer-jwt-access");
+  assert(parsed.expiresAt - Date.now() <= 600_000);
+
+  let badInputErr = "";
+  try { await signInWithPassword(config, "not-an-email", "pw", tab, okFetcher); } catch (e) { badInputErr = (e as Error).message; }
+  assert(badInputErr === "Enter a valid email and password.");
+
+  let badAuthErr = "";
+  const failFetcher: typeof fetch = () => Promise.resolve(Response.json({ error: "invalid_grant" }, { status: 400 }));
+  try { await signInWithPassword(config, "reviewer@example.invalid", "wrong-secret", tab, failFetcher); } catch (e) { badAuthErr = (e as Error).message; }
+  assert(badAuthErr === "Email sign-in failed. Verify reviewer credentials and retry." && !badAuthErr.includes("wrong-secret"));
 });
