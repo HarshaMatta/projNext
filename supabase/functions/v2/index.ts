@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { createAuthenticator } from "../_shared/auth.ts";
 import { createGatewayRouter } from "../_shared/endpoints.ts";
 import { PostgresAuthStore } from "../_shared/postgres_auth.ts";
-import { validateMcpHttpConfig } from "../_shared/mcp_http.ts";
+import { allowedMcpAudiences, parseLegacyResourceUrls, validateMcpHttpConfig } from "../_shared/mcp_http.ts";
 import { loadOAuthClients, SupabaseOAuthProvider } from "../_shared/oauth_provider.ts";
 import { createOAuthConsentGateway } from "../_shared/oauth_consent.ts";
 import { withBrowserCors } from "../_shared/browser_cors.ts";
@@ -20,14 +20,21 @@ if (import.meta.main) {
   const provider = new SupabaseOAuthProvider({ issuer, publishableKey: required("NEXT_SUPABASE_PUBLISHABLE_KEY"),
     siteOrigin: required("NEXT_OAUTH_SITE_ORIGIN"), clients: loadOAuthClients((name) => Deno.env.get(name)) });
   const origins = JSON.parse(required("NEXT_GATEWAY_ALLOWED_ORIGINS"));
-  const mcp = validateMcpHttpConfig({ resourceUrl: required("NEXT_MCP_RESOURCE_URL"),
-    metadataUrl: required("NEXT_MCP_METADATA_URL"), authorizationServerUrl: issuer, allowedOrigins: origins });
+  const mcp = validateMcpHttpConfig({
+    resourceUrl: required("NEXT_MCP_RESOURCE_URL"),
+    metadataUrl: required("NEXT_MCP_METADATA_URL"),
+    authorizationServerUrl: issuer,
+    allowedOrigins: origins,
+    legacyResourceUrls: parseLegacyResourceUrls(Deno.env.get("NEXT_MCP_LEGACY_RESOURCE_URLS")),
+  });
   const auth = createAuthenticator({
     issuer,
     audiences: [required("NEXT_AUTH_AUDIENCE")],
     allowConnection: (connection) => provider.allowsNativeConnection(connection),
   }, store);
-  const mcpAuth = createAuthenticator({ issuer, audiences: [mcp.resourceUrl],
+  const mcpAuth = createAuthenticator({
+    issuer,
+    audiences: allowedMcpAudiences(mcp),
     allowConnection: (connection) => provider.allowsMcpConnection(connection),
   }, store);
   const router = withBrowserCors(createGatewayRouter(auth, undefined,
