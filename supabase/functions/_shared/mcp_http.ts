@@ -8,6 +8,7 @@ export interface McpHttpConfig {
   metadataUrl: string;
   authorizationServerUrl: string;
   allowedOrigins: readonly string[];
+  legacyResourceUrls?: readonly string[];
 }
 
 function httpsUrl(value: string): URL {
@@ -16,6 +17,24 @@ function httpsUrl(value: string): URL {
     throw new TypeError("Expected an absolute HTTPS URL without credentials, query or fragment");
   }
   return url;
+}
+
+export function parseLegacyResourceUrls(raw: string | undefined): readonly string[] {
+  if (raw === undefined || !raw.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new TypeError("Malformed NEXT_MCP_LEGACY_RESOURCE_URLS");
+  }
+  if (!Array.isArray(parsed) || parsed.some((entry) => typeof entry !== "string")) {
+    throw new TypeError("NEXT_MCP_LEGACY_RESOURCE_URLS must be a JSON array of HTTPS /v2/mcp URLs");
+  }
+  return parsed;
+}
+
+export function allowedMcpAudiences(config: McpHttpConfig): readonly string[] {
+  return [...new Set([config.resourceUrl, ...(config.legacyResourceUrls ?? [])])];
 }
 
 export function validateMcpHttpConfig(config: McpHttpConfig): McpHttpConfig {
@@ -28,7 +47,19 @@ export function validateMcpHttpConfig(config: McpHttpConfig): McpHttpConfig {
   for (const origin of config.allowedOrigins) {
     if (httpsUrl(origin).origin !== origin) throw new TypeError("Expected an exact HTTPS origin");
   }
-  return Object.freeze({ ...config, allowedOrigins: Object.freeze([...config.allowedOrigins]) });
+  const legacy: string[] = [];
+  for (const urlText of config.legacyResourceUrls ?? []) {
+    const parsed = httpsUrl(urlText);
+    if (!parsed.pathname.endsWith("/v2/mcp")) {
+      throw new TypeError("Legacy MCP resource URL must end with /v2/mcp");
+    }
+    if (urlText !== config.resourceUrl && !legacy.includes(urlText)) legacy.push(urlText);
+  }
+  return Object.freeze({
+    ...config,
+    allowedOrigins: Object.freeze([...config.allowedOrigins]),
+    legacyResourceUrls: Object.freeze(legacy),
+  });
 }
 
 export function mcpResourceMetadata(config: McpHttpConfig): Response {
