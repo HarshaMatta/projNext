@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 370,
+  "revision": 371,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -372,7 +372,8 @@
     "10fb1291-a74b-432a-b77e-aad848c93090",
     "31fa74b1-e302-46a8-a28b-48c65f8fb3e2",
     "540bd368-113b-4cec-b1bc-86a322b1589b",
-    "b387c6d0-4531-454c-bfe3-769c9b9b2c36"
+    "b387c6d0-4531-454c-bfe3-769c9b9b2c36",
+    "584b5322-d80d-4984-a7be-98532ae58df9"
   ],
   "tasks": {
     "NX-000": {
@@ -1063,15 +1064,16 @@
     "NX-076": {
       "status": "in_progress",
       "owner": "HarshaMatta:antigravity-dir-20261126",
-      "lease_until": "2026-11-27T04:20:33.145648Z",
+      "lease_until": "2026-11-27T04:29:00.591952Z",
       "branch": "gemini/next-directory-submissions",
-      "next_action": "Review/merge PR #114 for public Connect URLs, complete OpenAI/Google publisher sign-in and custom domain .well-known challenge verification, register portal OAuth clients/callbacks, and approve sending Muse NX-079 support draft.",
+      "next_action": "Complete OpenAI individual/business identity verification, confirm Google Connected Apps preview waitlist vs Play Developer account path, merge PR #114, decide custom-domain .well-known hosting, and approve Muse support draft.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/commit/179a4a5437c1e8ff086fbba39d4fa8dd3ee5a9fd",
-        "https://github.com/HarshaMatta/projNext/pull/114"
+        "https://github.com/HarshaMatta/projNext/pull/114",
+        "https://github.com/HarshaMatta/projNext/commit/73928a2a709363e1b8b4b97799ff2df310014512"
       ],
-      "updated_at": "2026-11-27T00:20:33.145648Z",
+      "updated_at": "2026-11-27T00:29:00.591952Z",
       "reviewer": null
     },
     "NX-077": {
