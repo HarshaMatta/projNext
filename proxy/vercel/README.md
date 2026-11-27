@@ -7,7 +7,7 @@ This zero-cost proxy hosts root `.well-known` ownership challenges and forwards 
 - `GET /.well-known/openai-apps-challenge` → `200 text/plain` containing `OPENAI_APPS_CHALLENGE_TOKEN` (no redirects; returns `404` when unset)
 - `GET /.well-known/google-connected-apps` → `200 application/json` containing `{"verification_tokens": [...]}` parsed from `GOOGLE_CONNECTED_APPS_TOKENS` (no redirects; returns `404` when unset)
 - `GET /.well-known/oauth-protected-resource` (and subpaths) → forwards to `${NEXT_UPSTREAM_GATEWAY_ORIGIN}/functions/v1/v2/.well-known/oauth-protected-resource`
-- `/functions/v1/v2/*` & `/v2/*` → forwards `POST`, `GET`, and `OPTIONS` cleanly to `${NEXT_UPSTREAM_GATEWAY_ORIGIN}/functions/v1/v2/*`, preserving `401`, `WWW-Authenticate`, `MCP-Protocol-Version`, and `Origin`
+- `/functions/v1/v2/mcp` & `/v2/mcp` → forwards `POST`, `GET`, and `OPTIONS` cleanly to `${NEXT_UPSTREAM_GATEWAY_ORIGIN}/functions/v1/v2/mcp`, preserving `401`, `WWW-Authenticate`, `MCP-Protocol-Version`, and `Origin` (non-MCP REST paths are rejected with `404` on the proxy domain)
 
 ## Required Environment Variables
 
