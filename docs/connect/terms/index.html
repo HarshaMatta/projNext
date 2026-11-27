@@ -47,18 +47,18 @@
       </div>
 
       <h2>1. Service Scope</h2>
-      <p>Next Connect provides hosted task-workspace synchronization and OAuth-authorized Model Context Protocol (MCP) endpoints so you can view, add, and update tasks in your approved workspace scope (such as your Next Inbox) from compatible AI assistants. Standalone local-only use of the Next Apple app without signing in does not require an assistant connection.</p>
+      <p>Next Connect provides hosted task-workspace synchronization and OAuth-authorized Model Context Protocol (MCP) endpoints so connected AI assistants can act within the scope you grant (including reading, adding, and updating tasks, attaching source references, logging sync status, and submitting owner-reviewed deletion proposals where supported). Standalone local-only use of the Next Apple app without signing in does not require an assistant connection.</p>
 
       <h2>2. Your Account and Access Grants</h2>
       <ul>
-        <li><strong>Account access:</strong> Next Connect requires Sign in with Apple. You are responsible for safeguarding access to your Apple ID and any devices signed in to Next.</li>
+        <li><strong>Account access:</strong> User accounts sign in via Sign in with Apple (dedicated non-Apple test accounts may be provisioned solely for directory review). You are responsible for safeguarding access to your credentials and any devices signed in to Next.</li>
         <li><strong>Consent and scope:</strong> Before an assistant can access your workspace, you must explicitly authorize it on the Next consent screen. Grants are restricted to the client and scope you approve.</li>
-        <li><strong>Revocation:</strong> You may revoke a grant at any time via <a href="../manage.html">Manage Next Connections</a>, which immediately stops future MCP requests using that connection.</li>
+        <li><strong>Signing out and revocation:</strong> Signing out of a device clears your local session there without revoking active assistant grants. You may revoke an assistant grant at any time via <a href="../manage.html">Manage Next Connections</a>, which immediately stops future MCP requests using that connection without erasing copies already retained by third-party assistants.</li>
       </ul>
 
       <h2>3. Assistant Behavior and Protected Actions</h2>
       <ul>
-        <li><strong>Authorized actions:</strong> When you invoke Next through a connected assistant, actions executed within your active grant (such as creating or renaming tasks) modify your Next workspace records.</li>
+        <li><strong>Authorized actions:</strong> When you invoke Next through a connected assistant, supported actions executed within your active grant (such as creating or updating tasks, attaching external source references, or logging sync summaries) update your Next workspace records.</li>
         <li><strong>Reviewable proposals:</strong> Protected actions such as connector deletion requests create an owner-reviewable proposal rather than silent immediate deletion. You remain responsible for reviewing assistant outputs, optimistic revision conflicts, and pending proposals inside Next.</li>
         <li><strong>Third-party assistants:</strong> Assistants such as ChatGPT, Gemini, and Muse are operated by their respective providers under separate terms. Harsha Matta is not responsible for the availability, model outputs, or data-handling practices of third-party assistant platforms.</li>
       </ul>

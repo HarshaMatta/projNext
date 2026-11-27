@@ -70,8 +70,8 @@
       <h3>How do I switch accounts or restart an expired consent screen?</h3>
       <p>The Next consent browser page keeps your sign-in token only in temporary browser <code>sessionStorage</code> (expiring after roughly 10 minutes without persisting a refresh token). If you sign out mid-flow, see <code>consent_restart_required</code>, or refresh an expired consent page, close the tab and start the connection fresh from your assistant.</p>
 
-      <h3>What happens when I revoke an assistant in Manage Connections?</h3>
-      <p>Revoking a connector immediately blocks new MCP requests from that assistant grant. Revocation does not delete your Next tasks or erase conversation history already stored by the third-party assistant provider.</p>
+      <h3>What is the difference between signing out and revoking in Manage Connections?</h3>
+      <p>Signing out of a native Next app or browser session clears local session state on that device without revoking previously approved assistant OAuth grants. Revoking a connector in <a href="../manage.html">Manage Connections</a> immediately blocks new MCP requests from that assistant grant without deleting your Next tasks or erasing conversation history already stored by the third-party assistant provider.</p>
 
       <h3>Why did a task delete create a proposal instead of deleting right away?</h3>
       <p>Connector-initiated deletions create a pending review proposal (<code>proposed_for_review</code>) so destructive changes await owner confirmation in Next. Updates also check the task’s current revision (<code>expectedRevision</code>); if a task changed elsewhere first, ask the assistant to refresh the task list before retrying.</p>
