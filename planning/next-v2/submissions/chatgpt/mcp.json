@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "next": {
+      "type": "streamable-http",
+      "url": "https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "baseScopes": [
+              "openid"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

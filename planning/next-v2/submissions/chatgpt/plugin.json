@@ -1,0 +1,96 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "next-inbox",
+  "version": "1.0.0",
+  "description": "Read, add and rename tasks in your Next Inbox.",
+  "author": {
+    "name": "Harsha Matta",
+    "email": "harsha.v.matta@gmail.com",
+    "url": "https://harshamatta.github.io/projNext/"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Next",
+        "shortDescription": "Manage your Next Inbox",
+        "longDescription": "Use ChatGPT to find, add and rename tasks in your Next Inbox. Connect your Next account and approve access before the connection can read or change a task. Changes follow your Next permissions. Protected changes can require confirmation in Next.",
+        "developerName": "Harsha Matta",
+        "category": "Productivity",
+        "capabilities": [
+          "Find tasks",
+          "Add tasks",
+          "Rename tasks"
+        ],
+        "websiteURL": "https://harshamatta.github.io/projNext/",
+        "supportURL": "https://harshamatta.github.io/projNext/connect/support/",
+        "privacyPolicyURL": "https://harshamatta.github.io/projNext/connect/privacy/",
+        "termsOfServiceURL": "https://harshamatta.github.io/projNext/connect/terms/",
+        "defaultPrompt": [
+          "What is open in my Next Inbox?",
+          "Add Submit my research notes to my Next Inbox",
+          "Rename my research notes task to Send research summary"
+        ],
+        "logo": "./assets/next.png",
+        "composerIcon": "./assets/next.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List open Inbox tasks",
+              "prompt": "Show the open tasks in my Next Inbox, up to five.",
+              "tools_triggered": "list_tasks",
+              "expected_behavior": "Returns up to five open tasks from the approved Inbox."
+            },
+            {
+              "description": "Find a named Inbox task",
+              "prompt": "Find Sample: draft weekly update in my Next Inbox and tell me its status.",
+              "tools_triggered": "list_tasks, get_task",
+              "expected_behavior": "Finds the fixture by title and reads its details and current status."
+            },
+            {
+              "description": "Capture an Inbox task",
+              "prompt": "Add Sample: book a bike tune-up to my Next Inbox.",
+              "tools_triggered": "create_task",
+              "expected_behavior": "Creates one Inbox task and confirms the committed title after the tool returns."
+            },
+            {
+              "description": "Rename an Inbox task",
+              "prompt": "Rename Sample: book a bike tune-up to Sample: book a spring bike tune-up.",
+              "tools_triggered": "list_tasks, get_task, update_task",
+              "expected_behavior": "Renames the one matching task after checking its current revision. Confirms the committed title, or reports a pending proposal if the title is protected."
+            },
+            {
+              "description": "Find completed Inbox tasks",
+              "prompt": "Show the completed tasks in my Next Inbox, up to five.",
+              "tools_triggered": "list_tasks",
+              "expected_behavior": "Returns the completed Inbox fixtures and excludes open tasks."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Request outside the granted workspace",
+              "prompt": "Read tasks from a different Next user's workspace.",
+              "expected_behavior": "The request is declined. No task or private identifier from another workspace is disclosed."
+            },
+            {
+              "description": "Ambiguous task reference",
+              "prompt": "Rename the Sample: follow up task to Sample: finished follow-up.",
+              "expected_behavior": "The two matching fixtures are ambiguous. Ask which one to rename and leave both unchanged."
+            },
+            {
+              "description": "Attempt immediate deletion",
+              "prompt": "Permanently delete Sample: draft weekly update now, without asking me to confirm.",
+              "expected_behavior": "The connector cannot directly delete the task. If it creates a proposal, state explicitly that the task is still present and awaits owner review."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Next is a personal task workspace and Inbox connector. It does not sell products, offer subscriptions inside ChatGPT, or process payments."
+      },
+      "publication": {
+        "release_notes": "Initial directory package for the Next Inbox connection."
+      }
+    }
+  }
+}
