@@ -77,6 +77,25 @@ export async function exchangeCallback(config, code, storage, fetcher = fetch) {
   // Refresh tokens are deliberately not persisted by this short consent flow.
   return flow.id;
 }
+export async function signInWithPassword(config, email, password, storage, fetcher = fetch) {
+  const normalized = typeof email === "string" ? email.trim() : "";
+  if (!normalized || normalized.length > 320 || /[\s\u0000-\u001f\u007f]/.test(normalized) ||
+    !normalized.includes("@") || typeof password !== "string" || !password || password.length > 1024) {
+    throw new Error("Enter a valid email and password.");
+  }
+  const response = await fetcher(config.supabaseUrl + "/auth/v1/token?grant_type=password", {
+    method: "POST", credentials: "omit", redirect: "error",
+    headers: { apikey: config.publishableKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: normalized, password }),
+  });
+  if (!response.ok) throw new Error("Email sign-in failed. Verify reviewer credentials and retry.");
+  const session = await response.json();
+  if (typeof session.access_token !== "string" || !Number.isFinite(session.expires_in)) throw new Error("Invalid sign-in response");
+  clearApprovalState(storage);
+  storage.setItem(SESSION, JSON.stringify({ accessToken: session.access_token,
+    expiresAt: Date.now() + Math.min(session.expires_in * 1000, 600000) }));
+  return true;
+}
 export async function gateway(config, token, path, body, method = body ? "POST" : "GET", fetcher = fetch) {
   const response = await fetcher(config.gatewayUrl + path, { method, credentials: "omit", redirect: "error",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
