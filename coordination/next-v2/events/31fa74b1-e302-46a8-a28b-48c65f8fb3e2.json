@@ -1,0 +1,13 @@
+{
+  "id": "31fa74b1-e302-46a8-a28b-48c65f8fb3e2",
+  "task": "NX-083",
+  "action": "start",
+  "actor": "HarshaMatta:antigravity-nx083-20261126",
+  "branch": null,
+  "next_action": "Drafting docs/connect/{privacy,terms,support,technical}/index.html and cross-links.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:11:13.038253Z",
+  "revision": 368
+}
