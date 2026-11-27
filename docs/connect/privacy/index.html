@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Next Connect Privacy Policy — Next</title>
+  <meta name="description" content="Privacy Policy for Next Connect cloud workspaces and AI assistant connections.">
+  <meta name="theme-color" content="#F4EFEA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E2018" media="(prefers-color-scheme: dark)">
+  <meta name="apple-itunes-app" content="app-id=6781007283">
+  <link rel="canonical" href="https://harshamatta.github.io/projNext/connect/privacy/">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../site.css?v=20260928">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="wordmark" href="../../" aria-label="Next — home">
+        <img class="wordmark-logo" src="../../assets/logo-128.webp" alt="" width="28" height="28">
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Site navigation">
+        <a href="../support/">Connect Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="./" aria-current="page">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="page-hero">
+      <span class="eyebrow">Next Connect Privacy Policy</span>
+      <h1>Account workspaces and assistant access.</h1>
+      <p class="lede">This policy covers Next Connect: account-based cloud workspaces in Next and OAuth connections to external AI assistants such as ChatGPT, Gemini, and Muse.</p>
+      <p class="updated">Effective date: November 26, 2026 · Last updated: November 26, 2026</p>
+    </section>
+
+    <article class="content">
+      <div class="callout">
+        <strong>Two Next modes:</strong> Next Connect stores synced workspaces in a hosted Supabase account database so authorized AI assistants can work with approved tasks. If you use Next solely as a local-first Markdown app without signing in to Next Connect, see the <a href="../../privacy/">local-first Next Privacy Policy</a>.
+      </div>
+
+      <h2>1. Who Operates Next Connect</h2>
+      <p>Next Connect is developed and operated by Harsha Matta. For privacy questions, account requests, or support, contact <a href="mailto:harsha.v.matta@gmail.com">harsha.v.matta@gmail.com</a>.</p>
+
+      <h2>2. Information Next Connect Collects and Stores</h2>
+      <p>When you sign in to Next Connect and approve an assistant connection, the service stores account, workspace, and connection records on hosted Supabase infrastructure (Authentication, PostgreSQL database, and Edge Functions), paired with local SQLite storage in the Next native apps:</p>
+      <ul>
+        <li><strong>Account identity:</strong> Sign in with Apple authenticates your account and stores your internal account record, Apple subject identifier, and email address (including Apple Hide My Email forwarding addresses when used).</li>
+        <li><strong>Workspace and task records:</strong> Workspaces, projects, tasks (titles, statuses, scheduled dates, priorities, notes, and revision numbers), work sessions, recurrence rules, and external source links (provider name, container ID, item ID, and optional link URL) created by you or an authorized assistant.</li>
+        <li><strong>Assistant grants and safety records:</strong> OAuth client identifier, granted scope (such as Inbox-only or selected project access), approval rules, short-lived OAuth consent records, idempotency receipts, pending change proposals, sync run summaries, and task change history events.</li>
+        <li><strong>Browser sign-in state:</strong> The Next Connect browser pages (<a href="../consent.html">consent</a> and <a href="../manage.html">manage connections</a>) store your temporary sign-in access token in browser <code>sessionStorage</code> so you can approve or revoke grants during an active browser session. They do not request or persist a refresh token in browser storage, do not serve ads, and do not embed third-party ad trackers.</li>
+      </ul>
+
+      <h2>3. How Authorized AI Assistants Access Data</h2>
+      <p>AI assistants connect over Next’s remote Model Context Protocol (MCP) endpoint using OAuth 2.1 with PKCE (<code>S256</code>) after you sign in and approve a grant on the Next consent page.</p>
+      <ul>
+        <li><strong>Scoped access:</strong> Assistant directory connections approved for your Next Inbox can only read and modify tasks within that granted scope. Next verifies the active grant and account ownership on each MCP request.</li>
+        <li><strong>Data sent to assistants:</strong> Only task fields and tool outputs requested within your approved scope are returned in response to prompts processed by that assistant.</li>
+        <li><strong>Protected changes:</strong> Connector deletion requests create a pending change proposal requiring explicit owner confirmation inside Next rather than silent immediate deletion.</li>
+        <li><strong>Third-party processing:</strong> Once task content or confirmation summaries are returned to ChatGPT, Gemini, Muse, or another assistant you connected, those providers process and retain conversation history under their own privacy policies and terms.</li>
+      </ul>
+
+      <h2>4. Third-Party Infrastructure and Subprocessors</h2>
+      <ul>
+        <li><strong>Supabase:</strong> Hosts Next Connect authentication, PostgreSQL workspace storage, OAuth token exchange checks, and MCP Edge Functions.</li>
+        <li><strong>Apple:</strong> Provides Sign in with Apple authentication tokens.</li>
+        <li><strong>GitHub Pages:</strong> Serves static web pages for Next, including documentation, policy pages, OAuth consent, and connection management interfaces.</li>
+        <li><strong>Connected AI providers:</strong> Receive only the authorized MCP tool requests and responses initiated from accounts you explicitly connect.</li>
+      </ul>
+
+      <h2>5. Retention and Deletion Boundaries</h2>
+      <p>We aim to describe current system behavior accurately rather than make unimplemented retention or recovery promises:</p>
+      <ul>
+        <li><strong>Short-lived OAuth and browser state:</strong> Consent flow records expire automatically within 10 minutes of creation. Static consent and management browser sessions hold short-lived access tokens in <code>sessionStorage</code> that expire automatically (within approximately 10 minutes) or when cleared by signing out.</li>
+        <li><strong>Soft-delete and history timestamps:</strong> Soft-deleted workspace entities record a 30-day purge marker (<code>purge_after</code>) and change-history rows record a 90-day expiry marker (<code>expires_at</code>) in the database schema, though automated scheduled purge jobs and self-service automated account deletion are not yet active in the current hosted pilot.</li>
+        <li><strong>Backups:</strong> The hosted pilot database environment currently operates without automated downloadable point-in-time recovery backups.</li>
+        <li><strong>Revoking an assistant connection:</strong> You can revoke any assistant connection at any time in <a href="../manage.html">Manage Next Connections</a>. Revocation immediately blocks future MCP calls using that grant, but does not delete your Next workspace tasks or erase messages already stored by the third-party assistant provider.</li>
+        <li><strong>Requesting account or workspace deletion:</strong> To request manual deletion of your hosted Next Connect account and stored workspace records, email <a href="mailto:harsha.v.matta@gmail.com">harsha.v.matta@gmail.com</a> from your account address with your account details.</li>
+      </ul>
+
+      <h2>6. Children</h2>
+      <p>Next Connect is not directed to children under 13 (or the applicable age of digital consent in your jurisdiction), and we do not knowingly collect personal information from children.</p>
+
+      <h2>7. Changes and Contact</h2>
+      <p>We may update this policy as Next Connect evolves and will post updates on this page with an updated effective date. Questions or deletion requests may be sent to <a href="mailto:harsha.v.matta@gmail.com">harsha.v.matta@gmail.com</a>.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <div class="footer-brand">
+        <img class="footer-logo" src="../../assets/logo-128.webp" alt="" width="20" height="20">
+        <span>Next Connect</span>
+      </div>
+      <div class="footer-links">
+        <a href="../manage.html">Manage Connections</a>
+        <a href="../technical/">Technical Reference</a>
+        <a href="../support/">Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="./">Privacy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
