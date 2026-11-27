@@ -1,0 +1,13 @@
+{
+  "id": "2555a726-e310-41a9-95e7-220a4e4431e0",
+  "task": "NX-076",
+  "action": "claim",
+  "actor": "HarshaMatta:antigravity-dir-20261126",
+  "branch": "gemini/next-directory-submissions",
+  "next_action": "Deploy proxy/vercel on zero-cost Vercel Hobby tier, verify gateway v2, provision reviewer accounts A and B, and finish ChatGPT domain/OAuth/test verification.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T15:39:51.468071Z",
+  "revision": 379
+}
