@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 374,
+  "revision": 375,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -376,7 +376,8 @@
     "584b5322-d80d-4984-a7be-98532ae58df9",
     "c447522f-32a5-4dce-a0bc-6bb4f52c9e14",
     "dce7c62e-6dc3-40af-9e03-647b81c8bdaa",
-    "d82dd57c-ad75-4551-aeb5-f2f55562ed26"
+    "d82dd57c-ad75-4551-aeb5-f2f55562ed26",
+    "69fd051d-47c9-42a5-ab61-c972fee5e0ec"
   ],
   "tasks": {
     "NX-000": {
@@ -1082,14 +1083,14 @@
       "reviewer": null
     },
     "NX-077": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:antigravity-nx077-20261126",
-      "lease_until": "2026-11-27T06:32:33.591716Z",
+      "lease_until": "2026-11-27T06:32:37.252306Z",
       "branch": "gemini/nx-077-domain-proxy",
       "next_action": "Implement zero-cost controlled-domain proxy (Vercel) and multi-audience MCP transition compatibility with Deno + Postgres tests",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-27T02:32:33.591716Z",
+      "updated_at": "2026-11-27T02:32:37.252306Z",
       "reviewer": null
     },
     "NX-078": {
