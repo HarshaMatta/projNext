@@ -18,9 +18,9 @@
   - Updated `chatgpt/plugin.json` to add top-level `"author"` (`Harsha Matta`, `harsha.v.matta@gmail.com`, `https://harshamatta.github.io/projNext/`) to prevent `plugin_developer_missing`, plus `review.commerce_description`.
   - Updated `chatgpt/review.md` with route/schema verification, domain-challenge & OAuth `provided`-client requirements, and per-tool annotation justifications for all 7 `MCP_TOOLS` (`list_tasks`, `get_task`, `create_task`, `update_task`, `delete_task`, `attach_source`, `record_sync_result`), flagging the scope mismatch with Inbox-only listing copy.
   - Rebuilt `/private/tmp/next-directory-submissions-20261126/Next-ChatGPT-draft.zip` (`plugin.json`, `mcp.json`, `assets/next.png` verified 1024×1024 PNG matching `docs/assets/app-icon.png`). Verified `plugin.json` passes `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json` strictly (`uv run --no-project --with jsonschema`) and stripped `mcp.json` passes `mcp.schema.json` strictly while `mcp.json`'s OpenAI-documented `extensions.com.openai.auth` triggers the expected `additionalProperties: false` mismatch against upstream `agent-plugins.org` `1.0.0`.
-- **Portal state**: Browser probe to `https://platform.openai.com/plugins` hit login gate `https://platform.openai.com/login?next=%2Fplugins` (not signed in; no existing draft inspected, nothing uploaded/submitted).
+- **Portal state**: Signed in on `https://platform.openai.com/plugins` (Organization `Personal`, Project `Default project` `proj_FH67E17kfc8BSpzrslNTxvUY`; no existing `Next` or `next-inbox` draft exists). Clicking **Upload plugin** immediately opens **`Complete identity verification`**: `"You need a verified developer identity before you can create or upload a plugin."` (`Cancel` / `Continue`), and Organization Settings → General → `Verifications` confirms `"Verify as an individual or business to access protected models and submit ChatGPT apps"` is not yet completed. Nothing was uploaded, verified, or submitted.
 - **Exact blockers**:
-  1. Private publisher sign-in on OpenAI Platform + confirmed verified Developer identity.
+  1. Individual/business developer identity verification on OpenAI (`platform.openai.com/settings/organization/general`) blocks even private ZIP draft upload.
   2. Live public policy URLs (PR #114 must merge to `main` so `/projNext/connect/{privacy,terms,support}/` stop returning 404).
   3. Domain-verification token at `https://qccanuremdtywpaelcwm.supabase.co/.well-known/openai-apps-challenge` (currently HTTP 404; managed `*.supabase.co` origin cannot host arbitrary root `.well-known` files without custom domain/proxy).
   4. Dedicated directory OAuth `provided` client ID in `mcp.json`, registered portal callback URL (`https://chatgpt.com/connector/oauth/{callback_id}`), synthetic walkthrough recording URL (`review.demo_recording_url`), and decision on keeping 7 `MCP_TOOLS` vs narrowing ChatGPT to 4 Inbox tools post-handoff.
@@ -29,15 +29,17 @@
 
 - **Prepared artifacts**:
   - `planning/next-v2/submissions/gemini/listing.md` (18-word description, 3 capabilities, 3 prompts starting `@Next` ×2 + natural ×1, `Next` 512×512 PNG at `/private/tmp/next-directory-submissions-20261126/gemini/Next-512.png`, 4-tool spec, 8-step reviewer runbook).
-  - `planning/next-v2/submissions/gemini/console-verification.md` (verified Connected Console prerequisites, domain file format, OAuth `Pre-registered` fallback, and 6 app-specific redirect URI pattern).
+  - `planning/next-v2/submissions/gemini/console-verification.md` (verified Connected Console prerequisites, Play Developer / preview waitlist state, domain file format, OAuth `Pre-registered` fallback, and 6 app-specific redirect URI pattern).
 - **Portal state**:
-  - `https://connected.google.com/console` redirected unauthenticated browser to `https://connected.google.com/console/signup` rendering an in-app 404 (`Page not found`, `Go to Play Console`).
-  - `https://connected.google.com/console/help/?apply` loaded **"Register your interest to create and manage connected apps"** with `Do you have an existing Play Developer account? *` (`Yes` / `No`).
+  - Signed in as Google Account `harsha.v.matta@gmail.com` (confirmed on `play.google.com/console/signup` and `connected.google.com/console/help/?apply`).
+  - `play.google.com/console` opens `Creating a developer account` (no existing Google Play Developer account on `harsha.v.matta@gmail.com`).
+  - `https://connected.google.com/console` redirects while signed in to `https://connected.google.com/console/signup` rendering an in-app 404 (`Page not found`, `Go to Play Console`); no `Next` draft is accessible yet.
+  - `https://connected.google.com/console/help/?apply` shows the 17-field Connected Apps Platform Public Preview waitlist form (`Register your interest to create and manage connected apps`), unsent awaiting publisher confirmation.
 - **Exact blockers**:
-  1. Publisher Google sign-in + Connected Apps preview enrollment / account eligibility (`connected.google.com/console/help/?apply` and `Create and manage Connected Apps` admin Terms acceptance).
+  1. Account eligibility & preview access: `harsha.v.matta@gmail.com` lacks Connected Apps preview access / Play Developer account; `/console` routes to `/console/signup` (404), and `/console/help/?apply` requires publisher approval to submit the waitlist form (and/or switching to a Google account that holds Play Console / Connected Console access).
   2. Live public policy URLs (merge PR #114).
   3. Domain verification challenge file hosted directly with HTTP 200 (no redirects) at `https://qccanuremdtywpaelcwm.supabase.co/.well-known/google-connected-apps` (currently HTTP 404; custom domain/proxy consideration matches OpenAI).
-  4. Creating the Connected App draft to obtain and register the 6 exact `https://oauth-redirect.googleusercontent.com/{r,a}/<app-id>-...` callback URLs on a `Pre-registered` OAuth client (with optional custom auth/token URL overrides pointing to `/auth/v1`), plus seeded tester `@gmail.com` account and synthetic credentials.
+  4. Creating the Connected App draft once enrolled to obtain and register the 6 exact `https://oauth-redirect.googleusercontent.com/{r,a}/<app-id>-...` callback URLs on a `Pre-registered` OAuth client (with optional custom auth/token URL overrides pointing to `/auth/v1`), plus seeded tester `@gmail.com` account and synthetic credentials.
 
 ## 3. Privacy, Terms, Support, and Technical Docs (`NX-083`)
 
