@@ -34,7 +34,7 @@
   - Signed in as Google Account `harsha.v.matta@gmail.com` (confirmed on `play.google.com/console/signup` and `connected.google.com/console/help/?apply`).
   - `play.google.com/console` opens `Creating a developer account` (no existing Google Play Developer account on `harsha.v.matta@gmail.com`).
   - `https://connected.google.com/console` redirects while signed in to `https://connected.google.com/console/signup` rendering an in-app 404 (`Page not found`, `Go to Play Console`); no `Next` draft is accessible yet.
-  - `https://connected.google.com/console/help/?apply` shows the 17-field Connected Apps Platform Public Preview waitlist form (`Register your interest to create and manage connected apps`), unsent awaiting publisher confirmation.
+  - `https://connected.google.com/console/help/?apply` (`agent-tab-4`) is **pre-filled and left unsent** with `Next (Harsha Matta)`, `Fewer than 100`, `Fewer than 1M`, `USA`, `Productivity`, `Server-Side MCP`, `Gemini app`, `https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mcp`, `Public`, `MCP only (text only)`, `Within 2-4 weeks`, `No` (no live MCP yet), and `Read-only scope requests` / `Write scope requests` / `OAuth 2.1` checked; **`Published privacy policy`** and **`Alignment with the Connected App Platform policy`** remain **unchecked** and **`Submit` was not clicked**.
 - **Exact blockers**:
   1. Account eligibility & preview access: `harsha.v.matta@gmail.com` lacks Connected Apps preview access / Play Developer account; `/console` routes to `/console/signup` (404), and `/console/help/?apply` requires publisher approval to submit the waitlist form (and/or switching to a Google account that holds Play Console / Connected Console access).
   2. Live public policy URLs (merge PR #114).

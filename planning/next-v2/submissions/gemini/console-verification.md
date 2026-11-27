@@ -7,19 +7,21 @@ Verified against official Google documentation (`developers.google.com/connected
 - **Signed-in Google Account**: Confirmed signed in as `harsha.v.matta@gmail.com` (observed via disabled `Contact email address` on `connected.google.com/console/help/?apply` and the `play.google.com/console/signup` account notice).
 - **`https://play.google.com/console` (`Creating a developer account`)**: Confirmed `harsha.v.matta@gmail.com` does **not** currently own an existing Google Play Developer account (shows organization/personal signup chooser; creating one requires Play Developer registration/purchase and identity verification).
 - **`https://connected.google.com/console`**: Redirects even while signed in to `https://connected.google.com/console/signup`, rendering an in-app HTTP 404 screen (`Page not found`, `Go to Play Console`). No existing Connected Console listing for `Next` is accessible or visible on this account.
-- **`https://connected.google.com/console/help/?apply`**: Loaded HTTP 200 without redirect, displaying **"Register your interest to create and manage connected apps"** (Connected Apps Platform Public Preview waitlist; notes strictly limited capacity with no guaranteed access) and `Do you have an existing Play Developer account? *` (`Yes` / `No`, currently showing `No` and the 17-field waitlist form, unsent awaiting publisher approval).
+- **`https://connected.google.com/console/help/?apply`**: Loaded HTTP 200 without redirect, displaying **"Register your interest to create and manage connected apps"** (Connected Apps Platform Public Preview waitlist; notes strictly limited capacity with no guaranteed access) and `Do you have an existing Play Developer account? *` (`No` selected). **Pre-filled in browser (`agent-tab-4`), unsent for owner review.**
 - **Eligibility prerequisites** (`developers.google.com/connected-apps/gpc/prerequisites`):
   - Requires Connected Apps preview enrollment + a registered Connected Console developer account with `View Connected Apps` or `Create and manage Connected Apps` permissions, and Connected Apps Terms of Service accepted by the account administrator.
   - Note: Linking an existing Play Console app bundle is required only for **Android MCP** (Jetpack AppFunctions); Next integrates as a remote **MCP server**, while `/console/signup` currently routes back to `Go to Play Console` unless preview enrollment grants access directly.
 
-### Unsent Waitlist Form Fields Observed (`connected.google.com/console/help/?apply`)
+### Pre-Filled Waitlist Form State (`agent-tab-4`, `connected.google.com/console/help/?apply`, unsent)
 
-Ready for owner confirmation before filling/submitting:
-- **Contact email**: `harsha.v.matta@gmail.com` (locked)
-- **Existing Play Developer account**: `No` (unless registering/switching to a Play Developer Google account first)
-- **Integration path / product / server**: `Server-Side MCP`, `Gemini app`, endpoint `https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mcp`, `Public`, `MCP only (text only)`
-- **Compliance selections**: `Read-only scope requests`, `Write scope requests`, `OAuth 2.1`, `Published privacy policy` (once PR #114 merges), `Alignment with the Connected App Platform policy`
-- **Requires owner decision before submitting**: Whether to apply under `No` Play Developer account vs switch to another Google account with Play Console access, organization/app name (`Harsha Matta` / `Next`), company size/DAU/origin (`Fewer than 100`, `Fewer than 1M`), category dropdown selection, target availability (`Within 2-4 weeks` vs `Ready now`), and live other-LLM status (`No`).
+Filled and left open for owner review without clicking **Submit**:
+- **Existing Play Developer account**: `No` (contact email locked to `harsha.v.matta@gmail.com`)
+- **Organization / connected app name**: `Next (Harsha Matta)`
+- **Company size / DAU / Origin / Audience / Category**: `Fewer than 100`, `Fewer than 1M`, `USA`, `USA`, `Productivity`
+- **Capabilities summary**: Describes Sign in with Apple + OAuth 2.1 PKCE scoped Next Inbox access (`list`/`get`/`create`/`rename` tasks, optimistic revision checks, owner review for protected changes)
+- **Integration path / product / server / UI / availability / live status**: `Server-Side MCP`, `Gemini app`, `https://qccanuremdtywpaelcwm.supabase.co/functions/v1/v2/mcp`, `Public`, `MCP only (text only)`, `Within 2-4 weeks`, `No` (no live MCP on other LLM platforms yet)
+- **Security & privacy compliance checkboxes**: `Read-only scope requests`, `Write scope requests`, and `OAuth 2.1` checked; **`Published privacy policy`**, `External scripts / calls`, and **`Alignment with the Connected App Platform policy`** intentionally left **UNCHECKED** pending owner review and [PR #114](https://github.com/HarshaMatta/projNext/pull/114) merge.
+- **Owner review before clicking `Submit`**: Confirm/adjust `Play Developer account` (`No` vs another account), `USA` origin, `Within 2-4 weeks` estimate, merge PR #114 first if checking `Published privacy policy`, and check `Alignment with the Connected App Platform policy`.
 
 ## 2. Domain Ownership Verification Requirement
 
