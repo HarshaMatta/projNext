@@ -1,0 +1,16 @@
+{
+  "id": "c447522f-32a5-4dce-a0bc-6bb4f52c9e14",
+  "task": "NX-076",
+  "action": "note",
+  "actor": "HarshaMatta:antigravity-dir-20261126",
+  "branch": "gemini/next-directory-submissions",
+  "next_action": "Review pre-filled Gemini preview waitlist in agent-tab-4 (confirm checkboxes and submit or switch Google account), complete OpenAI KYC verification, merge PR #114, decide custom-domain .well-known hosting, and approve Muse support draft.",
+  "note": "Pre-filled Google Connected Apps preview waitlist form in agent-tab-4 (connected.google.com/console/help/?apply) cleanly with Next Inbox metadata and left Published privacy policy, Alignment with the Connected App Platform policy, and Submit unclicked. Updated handoff at 74b1180aa785b61f897096c9083175430597d2a0.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/commit/74b1180aa785b61f897096c9083175430597d2a0",
+    "https://github.com/HarshaMatta/projNext/pull/114"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:32:22.995780Z",
+  "revision": 372
+}
