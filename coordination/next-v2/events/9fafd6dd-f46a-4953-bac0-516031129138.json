@@ -1,0 +1,13 @@
+{
+  "id": "9fafd6dd-f46a-4953-bac0-516031129138",
+  "task": "NX-076",
+  "action": "release",
+  "actor": "HarshaMatta:directory-submissions-20261126",
+  "branch": null,
+  "next_action": "Paused Codex session reached usage limit; handing off NX-076 to Antigravity (gemini/next-directory-submissions).",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:10:58.925639Z",
+  "revision": 364
+}
