@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 379,
+  "revision": 380,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -381,7 +381,8 @@
     "4b5d77f9-cddd-4fcf-9a4d-801196b46dbc",
     "91473da7-643b-4f2f-bf6c-e3f4ab043256",
     "3832e1a9-8f8d-4efb-9438-50b32f1a0759",
-    "2555a726-e310-41a9-95e7-220a4e4431e0"
+    "2555a726-e310-41a9-95e7-220a4e4431e0",
+    "0d5cd7a8-6cf2-41b4-94e4-d8b044e6290c"
   ],
   "tasks": {
     "NX-000": {
@@ -1070,9 +1071,9 @@
       "reviewer": null
     },
     "NX-076": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:antigravity-dir-20261126",
-      "lease_until": "2026-11-27T19:39:51.468071Z",
+      "lease_until": "2026-11-27T19:39:55.280528Z",
       "branch": "gemini/next-directory-submissions",
       "next_action": "Deploy proxy/vercel on zero-cost Vercel Hobby tier, verify gateway v2, provision reviewer accounts A and B, and finish ChatGPT domain/OAuth/test verification.",
       "blocker": "",
@@ -1086,7 +1087,7 @@
         "https://github.com/HarshaMatta/projNext/pull/115",
         "https://github.com/HarshaMatta/projNext/pull/116"
       ],
-      "updated_at": "2026-11-27T15:39:51.468071Z",
+      "updated_at": "2026-11-27T15:39:55.280528Z",
       "reviewer": null
     },
     "NX-077": {
