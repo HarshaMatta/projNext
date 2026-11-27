@@ -1,0 +1,13 @@
+{
+  "id": "10fb1291-a74b-432a-b77e-aad848c93090",
+  "task": "NX-083",
+  "action": "claim",
+  "actor": "HarshaMatta:antigravity-nx083-20261126",
+  "branch": "gemini/nx-083-connect-policies",
+  "next_action": "Create truthful V2 Privacy, Terms, Support, and Technical pages under docs/connect/ and open reviewable PR.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:11:09.405709Z",
+  "revision": 367
+}
