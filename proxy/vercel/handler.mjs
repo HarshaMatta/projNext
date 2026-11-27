@@ -12,6 +12,13 @@ const FORWARD_RESPONSE_HEADERS = [
   "vary",
   "allow",
 ];
+const ALLOWED_MCP_PATHS = new Map([
+  ["/.well-known/oauth-protected-resource", "/functions/v1/v2/.well-known/oauth-protected-resource"],
+  ["/functions/v1/v2/.well-known/oauth-protected-resource", "/functions/v1/v2/.well-known/oauth-protected-resource"],
+  ["/v2/.well-known/oauth-protected-resource", "/functions/v1/v2/.well-known/oauth-protected-resource"],
+  ["/functions/v1/v2/mcp", "/functions/v1/v2/mcp"],
+  ["/v2/mcp", "/functions/v1/v2/mcp"],
+]);
 
 function noStoreText(body, status, contentType) {
   return new Response(body, {
@@ -43,22 +50,31 @@ function normalizeUpstreamOrigin(raw) {
 }
 
 function mapGatewayPath(pathname) {
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
+  // Reject any encoded/control/traversal/multi-slash path smuggling by decoding iteratively
+  // and allowing only exact, explicitly enumerated MCP and protected-resource routes.
+  if (!pathname || /[\u0000-\u001f\u007f\\]/.test(pathname)) return null;
+  let current = pathname;
+  for (let i = 0; i < 4; i++) {
+    let next;
+    try {
+      next = decodeURIComponent(current);
+    } catch {
+      return null;
+    }
+    if (next.includes("..") || next.includes("\\") || /[\u0000-\u001f\u007f]/.test(next)) return null;
+    if (next === current) break;
+    current = next;
+  }
+  if (current.includes("%")) return null;
+  if (current === "/.well-known/oauth-protected-resource" ||
+      current.startsWith("/.well-known/oauth-protected-resource/")) {
+    const suffix = current.slice("/.well-known/oauth-protected-resource".length);
+    if (!suffix || suffix === "/functions/v1/v2/mcp" || suffix === "/v2/mcp") {
+      return "/functions/v1/v2/.well-known/oauth-protected-resource";
+    }
     return null;
   }
-  if (decoded.includes("..") || decoded.includes("\\")) return null;
-  if (
-    pathname === "/.well-known/oauth-protected-resource" ||
-    pathname.startsWith("/.well-known/oauth-protected-resource/")
-  ) {
-    return "/functions/v1/v2/.well-known/oauth-protected-resource";
-  }
-  if (pathname.startsWith("/functions/v1/v2/")) return pathname;
-  if (pathname.startsWith("/v2/")) return "/functions/v1" + pathname;
-  return null;
+  return ALLOWED_MCP_PATHS.get(current) ?? null;
 }
 
 /** Controlled-origin Edge proxy serving root .well-known challenges and forwarding Next v2 MCP traffic. */
@@ -106,6 +122,10 @@ export function createProxyHandler(env = {}, fetcher = fetch) {
     }
 
     const targetUrl = new URL(mappedPath + url.search, upstreamOrigin);
+    if (targetUrl.origin !== upstreamOrigin || !targetUrl.pathname.startsWith("/functions/v1/v2/")) {
+      return noStoreText("Not found", 404, "text/plain; charset=utf-8");
+    }
+
     const headers = new Headers();
     for (const name of FORWARD_REQUEST_HEADERS) {
       const val = request.headers.get(name);
@@ -113,12 +133,17 @@ export function createProxyHandler(env = {}, fetcher = fetch) {
     }
 
     const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.method !== "OPTIONS";
-    const upstreamResponse = await fetcher(targetUrl.href, {
-      method: request.method,
-      headers,
-      body: hasBody ? request.body : undefined,
-      redirect: "manual",
-    });
+    let upstreamResponse;
+    try {
+      upstreamResponse = await fetcher(targetUrl.href, {
+        method: request.method,
+        headers,
+        body: hasBody ? request.body : undefined,
+        redirect: "manual",
+      });
+    } catch {
+      return noStoreText(JSON.stringify({ code: "temporarily_unavailable" }), 502, "application/json; charset=utf-8");
+    }
 
     const outHeaders = new Headers();
     for (const name of FORWARD_RESPONSE_HEADERS) {

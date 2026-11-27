@@ -97,7 +97,27 @@ Deno.test("controlled-domain proxy forwards MCP POST/401/WWW-Authenticate and re
     new Request("https://next-connect.vercel.app/functions/v1/v2/..%2fadmin"),
   );
   assert(traversal.status === 404 || traversal.status === 400);
+  const doubleEncoded = await handler(
+    new Request("https://next-connect.vercel.app/functions/v1/v2/%252e%252e/admin"),
+  );
+  assert(doubleEncoded.status === 404);
+  const nonMcpRest = await handler(
+    new Request("https://next-connect.vercel.app/functions/v1/v2/me"),
+  );
+  assert(nonMcpRest.status === 404);
+  const slashSmuggle = await handler(
+    new Request("https://next-connect.vercel.app/v2///evil.example/mcp"),
+  );
+  assert(slashSmuggle.status === 404);
   assert(seen.length === 0);
+
+  const failingProxy = createProxyHandler({
+    NEXT_UPSTREAM_GATEWAY_ORIGIN: "https://upstream.example.invalid",
+  }, () => Promise.reject(new Error("upstream socket failure")));
+  const outage = await failingProxy(
+    new Request("https://next-connect.vercel.app/functions/v1/v2/mcp", { method: "POST" }),
+  );
+  assert(outage.status === 502 && outage.headers.get("cache-control") === "no-store");
 
   const metadata = await handler(
     new Request("https://next-connect.vercel.app/.well-known/oauth-protected-resource"),
