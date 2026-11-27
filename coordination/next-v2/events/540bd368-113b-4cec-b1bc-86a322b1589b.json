@@ -1,0 +1,15 @@
+{
+  "id": "540bd368-113b-4cec-b1bc-86a322b1589b",
+  "task": "NX-083",
+  "action": "review",
+  "actor": "HarshaMatta:antigravity-nx083-20261126",
+  "branch": "gemini/nx-083-connect-policies",
+  "next_action": "Review and merge PR #114 to publish Connect privacy, terms, support, and technical URLs on GitHub Pages",
+  "note": "Connect privacy/terms/support/technical PR #114 ready; verified commit fd8e108e3a69442d6dc92249c3261a4977c66b5e (evidence 99a9191). Live GitHub Pages URLs 404 until merged.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/114"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T00:17:45.563395Z",
+  "revision": 369
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 368,
+  "revision": 369,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -370,7 +370,8 @@
     "a29fec0f-583c-441f-9a74-9619a0a194cf",
     "ec7daff6-650c-460d-be75-cb620cfc2b3d",
     "10fb1291-a74b-432a-b77e-aad848c93090",
-    "31fa74b1-e302-46a8-a28b-48c65f8fb3e2"
+    "31fa74b1-e302-46a8-a28b-48c65f8fb3e2",
+    "540bd368-113b-4cec-b1bc-86a322b1589b"
   ],
   "tasks": {
     "NX-000": {
@@ -1138,14 +1139,16 @@
       "reviewer": null
     },
     "NX-083": {
-      "status": "in_progress",
+      "status": "in_review",
       "owner": "HarshaMatta:antigravity-nx083-20261126",
-      "lease_until": "2026-11-27T04:11:13.038253Z",
+      "lease_until": null,
       "branch": "gemini/nx-083-connect-policies",
-      "next_action": "Drafting docs/connect/{privacy,terms,support,technical}/index.html and cross-links.",
+      "next_action": "Review and merge PR #114 to publish Connect privacy, terms, support, and technical URLs on GitHub Pages",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-11-27T00:11:13.038253Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/114"
+      ],
+      "updated_at": "2026-11-27T00:17:45.563395Z",
       "reviewer": null
     },
     "NX-084": {
