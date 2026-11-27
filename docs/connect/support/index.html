@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Next Connect Support — Next</title>
+  <meta name="description" content="Help and troubleshooting for connecting ChatGPT, Gemini, or Muse to your Next Inbox.">
+  <meta name="theme-color" content="#F4EFEA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1E2018" media="(prefers-color-scheme: dark)">
+  <meta name="apple-itunes-app" content="app-id=6781007283">
+  <link rel="canonical" href="https://harshamatta.github.io/projNext/connect/support/">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../site.css?v=20260928">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="wordmark" href="../../" aria-label="Next — home">
+        <img class="wordmark-logo" src="../../assets/logo-128.webp" alt="" width="28" height="28">
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Site navigation">
+        <a href="./" aria-current="page">Connect Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="../privacy/">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="page-hero">
+      <span class="eyebrow">Next Connect Support</span>
+      <h1>Connecting Next with AI assistants.</h1>
+      <p class="lede">Setup guidance, connection management, and troubleshooting for Next Connect cloud workspaces and remote MCP connectors.</p>
+      <p class="updated">Updated: November 26, 2026</p>
+    </section>
+
+    <section class="content">
+      <div class="callout">
+        <strong>Direct support:</strong> Contact <a href="mailto:harsha.v.matta@gmail.com">harsha.v.matta@gmail.com</a> for help with Next Connect, assistant connectors, or account deletion requests. Never email access tokens or passwords. For local-first Mac/iOS app help, see <a href="../../support/">Next App Support</a>.
+      </div>
+
+      <div class="support-grid">
+        <div class="support-card">
+          <h3>Approve a connection</h3>
+          <p>Start the connection from ChatGPT, Gemini, or Muse, sign in with Apple on the Next consent screen, and confirm access to your Next Inbox.</p>
+        </div>
+        <div class="support-card">
+          <h3>Manage or revoke access</h3>
+          <p>Visit <a href="../manage.html">Manage Next Connections</a> and sign in with Apple to inspect active assistant grants or revoke a connector immediately.</p>
+        </div>
+        <div class="support-card">
+          <h3>Technical endpoint docs</h3>
+          <p>Developers and platform reviewers can read OAuth 2.1 PKCE, discovery, and MCP tool behavior in the <a href="../technical/">Technical Reference</a>.</p>
+        </div>
+        <div class="support-card">
+          <h3>Legal and privacy</h3>
+          <p>Review how account workspaces and MCP requests work in the <a href="../privacy/">Connect Privacy Policy</a> and <a href="../terms/">Connect Terms of Service</a>.</p>
+        </div>
+      </div>
+
+      <h2>Common Questions &amp; Troubleshooting</h2>
+
+      <h3>How do I switch accounts or restart an expired consent screen?</h3>
+      <p>The Next consent browser page keeps your sign-in token only in temporary browser <code>sessionStorage</code> (expiring after roughly 10 minutes without persisting a refresh token). If you sign out mid-flow, see <code>consent_restart_required</code>, or refresh an expired consent page, close the tab and start the connection fresh from your assistant.</p>
+
+      <h3>What is the difference between signing out and revoking in Manage Connections?</h3>
+      <p>Signing out of a native Next app or browser session clears local session state on that device without revoking previously approved assistant OAuth grants. Revoking a connector in <a href="../manage.html">Manage Connections</a> immediately blocks new MCP requests from that assistant grant without deleting your Next tasks or erasing conversation history already stored by the third-party assistant provider.</p>
+
+      <h3>Why did a task delete create a proposal instead of deleting right away?</h3>
+      <p>Connector-initiated deletions create a pending review proposal (<code>proposed_for_review</code>) so destructive changes await owner confirmation in Next. Updates also check the task’s current revision (<code>expectedRevision</code>); if a task changed elsewhere first, ask the assistant to refresh the task list before retrying.</p>
+
+      <h3>Why did an ambiguous rename stop and ask me to clarify?</h3>
+      <p>If multiple open tasks share similar titles in your Inbox, the assistant is expected to read the candidates first and confirm which task you want changed rather than guessing.</p>
+
+      <h3>How do I request deletion of my Next Connect account?</h3>
+      <p>Self-service automated account deletion is not currently active in Next Connect. Email <a href="mailto:harsha.v.matta@gmail.com">harsha.v.matta@gmail.com</a> from your account email with your request details to arrange manual deletion.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <div class="footer-brand">
+        <img class="footer-logo" src="../../assets/logo-128.webp" alt="" width="20" height="20">
+        <span>Next Connect</span>
+      </div>
+      <div class="footer-links">
+        <a href="../manage.html">Manage Connections</a>
+        <a href="../technical/">Technical Reference</a>
+        <a href="./">Support</a>
+        <a href="../terms/">Terms</a>
+        <a href="../privacy/">Privacy</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
