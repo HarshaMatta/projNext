@@ -63,7 +63,7 @@
 
       <h2>2. Authentication &amp; Consent</h2>
       <ul>
-        <li><strong>OAuth flow:</strong> OAuth 2.1 Authorization Code flow with PKCE <code>S256</code> (requested scope: <code>openid</code>), authenticated via Sign in with Apple and explicit grant consent.</li>
+        <li><strong>OAuth flow:</strong> OAuth 2.1 Authorization Code flow with PKCE <code>S256</code> (requested scope: <code>openid</code>), authenticated via Sign in with Apple (or dedicated email/password credentials for isolated directory review accounts) and explicit grant consent.</li>
         <li><strong>Registered directory clients:</strong> Next uses pre-registered OAuth clients with exact callback URLs rather than open anonymous client registration.</li>
         <li><strong>Unauthenticated challenge:</strong> Requests without a valid Bearer access token return HTTP <code>401</code> with a <code>WWW-Authenticate</code> Bearer header pointing to the RFC 9728 metadata document.</li>
       </ul>

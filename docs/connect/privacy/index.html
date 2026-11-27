@@ -52,7 +52,7 @@
       <h2>2. Information Next Connect Collects and Stores</h2>
       <p>When you sign in to Next Connect and approve an assistant connection, the service stores account, workspace, and connection records on hosted Supabase infrastructure (Authentication, PostgreSQL database, and Edge Functions), paired with local SQLite storage in the Next native apps:</p>
       <ul>
-        <li><strong>Account identity:</strong> User accounts authenticate via Sign in with Apple, storing your internal account record, Apple subject identifier, and email address (including Apple Hide My Email forwarding addresses when used). Isolated demo accounts without personal data may be authenticated via email credentials strictly for platform directory review.</li>
+        <li><strong>Account identity:</strong> User accounts authenticate via Sign in with Apple; Supabase Authentication stores your Apple subject identifier and email address (including Apple Hide My Email forwarding addresses when used), while Next stores your internal account and workspace identifiers. Isolated demo accounts without personal data may authenticate via email credentials strictly for platform directory review.</li>
         <li><strong>Workspace and task records:</strong> Workspaces, projects, tasks (titles, statuses, scheduled dates, priorities, notes, and revision numbers), work sessions, recurrence rules, and external source links (provider name, container ID, item ID, and optional link URL) created by you or an authorized assistant.</li>
         <li><strong>Assistant grants and safety records:</strong> OAuth client identifier, granted scope (such as Inbox-only or selected project access), approval rules, short-lived OAuth consent records, idempotency receipts, pending change proposals, sync run summaries, and task change history events.</li>
         <li><strong>Browser sign-in state:</strong> The Next Connect browser pages (<a href="../consent.html">consent</a> and <a href="../manage.html">manage connections</a>) store your temporary sign-in access token in browser <code>sessionStorage</code> so you can approve or revoke grants during an active browser session. They do not request or persist a refresh token in browser storage, do not serve ads, and do not embed third-party ad trackers.</li>
@@ -72,6 +72,7 @@
         <li><strong>Supabase:</strong> Hosts Next Connect authentication, PostgreSQL workspace storage, OAuth token exchange checks, and MCP Edge Functions.</li>
         <li><strong>Apple:</strong> Provides Sign in with Apple authentication tokens.</li>
         <li><strong>GitHub Pages:</strong> Serves static web pages for Next, including documentation, policy pages, OAuth consent, and connection management interfaces.</li>
+        <li><strong>Vercel:</strong> Routes Next Connect MCP requests and root verification responses to Supabase Edge Functions when proxy routing is enabled, without storing request payloads or access tokens.</li>
         <li><strong>Connected AI providers:</strong> Receive only the authorized MCP tool requests and responses initiated from accounts you explicitly connect.</li>
       </ul>
 
