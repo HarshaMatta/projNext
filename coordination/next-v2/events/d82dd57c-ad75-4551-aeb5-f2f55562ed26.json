@@ -1,0 +1,13 @@
+{
+  "id": "d82dd57c-ad75-4551-aeb5-f2f55562ed26",
+  "task": "NX-077",
+  "action": "claim",
+  "actor": "HarshaMatta:antigravity-nx077-20261126",
+  "branch": "gemini/nx-077-domain-proxy",
+  "next_action": "Implement zero-cost controlled-domain proxy (Vercel) and multi-audience MCP transition compatibility with Deno + Postgres tests",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-11-27T02:32:33.591716Z",
+  "revision": 374
+}
