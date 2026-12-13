@@ -123,3 +123,9 @@ Lists stays the initial quick capture surface. Today and a rolling Week share th
 A new locally pending task can receive a block before sync when the account already has session coverage. With task-only coverage Make Time remains read-only. Confirmed an existing bug with a failing replay test. A rejected create could send a dependent session anyway. Dispatch now holds dependents and continues independent work. Discarding a conflicted creation detaches its sessions for separate review, including when a server task has the same ID. Reopen tests verify preservation of exact queued bytes. Updated agenda zone labels and validated encoded move times, including fractional durations.
 
 Passed 100 storage tests, 42 focused Mac tests and the generic iOS simulator test build. The earlier broader run passed 481 tests before the final conflict and time precision adjustments.
+
+### Last available hour
+
+A focused ticket can take priority by explicit choice. The draft now names approaching deadlines outside the selection and shows how much room would remain if all proposed blocks were accepted. The application-versus-research regression passed with both one and two hours, including an unchanged repository. Passed 43 focused Mac cases.
+
+Clean disposable PostgreSQL 16.2 verification at db86773 passed all 14 groups using the loopback adapter and native clients, including mutation, domain sync, interruption replay, populated upgrade and log token checks. The process stopped and the temporary database was removed.

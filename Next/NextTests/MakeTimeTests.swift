@@ -158,6 +158,27 @@ final class MakeTimeTests: XCTestCase {
         try await reopened.close()
     }
 
+    func testFocusShowsWhatLosesTheLastHourAndRespectsAlternativeCapacity() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let start = try Instant("2099-01-05T10:00:00Z").date
+        let before = try XCTUnwrap(model.snapshot)
+        let focused = model.sessionTaskChoices.filter { $0.id.rawValue == "map" }
+        func compare(_ hours: Double) throws -> MakeTimePlan {
+            try MakeTimePlan(snapshot: before, tasks: focused,
+                windows: [DateInterval(start: start, duration: hours * 3600)], zone: .gmt, now: fixed.date)
+        }
+        let plan = try compare(1)
+        XCTAssertEqual(plan.choices.first?.taskID.rawValue, "map")
+        XCTAssertEqual(plan.shortfall, 0)
+        XCTAssertTrue(plan.tradeoffs.first?.contains("Application needs 60 min. Only 0 min") == true)
+        XCTAssertTrue(try compare(2).tradeoffs.isEmpty)
+        let after = try await repo.snapshot()
+        XCTAssertEqual(before, after)
+    }
+
     func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {
         XCTAssertEqual(TaskEffort.seconds("45"), 2700)
         XCTAssertEqual(TaskEffort.seconds(" 1h 30m "), 5400)

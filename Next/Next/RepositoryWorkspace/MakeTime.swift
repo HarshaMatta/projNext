@@ -84,6 +84,7 @@ struct MakeTimePlan {
     let freeMinutes: Int
     let proposedMinutes: Int
     let shortfall: Int
+    let tradeoffs: [String]
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], start: Date, end: Date,
          zone: TimeZone, now: Date, blockLimit: Int? = nil) throws {
@@ -139,6 +140,7 @@ struct MakeTimePlan {
             }
             proposedMinutes = choices.isEmpty ? 0 : Int(ceil(duration / 60))
             shortfall = 0
+            tradeoffs = []
             unplaced = choices.isEmpty ? ["No opening fits the original duration before the deadline. The saved time is unchanged."] : []
             return
         }
@@ -163,9 +165,7 @@ struct MakeTimePlan {
         var total = 0, deficit = 0
         for (cutoff, minutes) in demand.sorted(by: { $0.0 < $1.0 }) {
             total += min(minutes, Int.max - total)
-            let capacity = gaps.reduce(0) { sum, gap in
-                sum + max(0, Int(min(cutoff, gap.end).timeIntervalSince(gap.start) / 60))
-            }
+            let capacity = Self.minutes(before: cutoff, in: gaps)
             deficit = max(deficit, total - capacity)
         }
         shortfall = deficit
@@ -195,6 +195,36 @@ struct MakeTimePlan {
             }
             return Choice(review: review, start: a.date, end: b.date, reason: reasons.joined(separator: " · "))
         }
+        // Excluding a due task must not make its deadline disappear. Show the
+        // cost of accepting the proposed blocks, without adding it to selected demand.
+        let horizon = days.values.map(\.interval.end).max() ?? end
+        let proposed = choices
+        let outside = snapshot.taskProjections.filter {
+            byID[$0.id] == nil && $0.content.status == .open && $0.content.due != nil
+        }
+        var outsideDemand = 0
+        var warnings: [String] = []
+        for task in SchedulingConstraintSolverV2.prioritizedTasks(outside, on: days.values.max(by: { $0.interval.end < $1.interval.end })) {
+            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
+            guard cutoff > now, cutoff <= horizon else { continue }
+            let remaining = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [],
+                now: now, cutoff: cutoff)
+            guard remaining > 0 else { continue }
+            guard task.content.estimateSeconds != nil else {
+                warnings.append("\(task.content.title) is also due. Its effort is unknown.")
+                continue
+            }
+            let available = Self.minutes(before: cutoff, in: gaps)
+            let used = proposed.reduce(0) { sum, choice in
+                sum + max(0, Int(min(cutoff, choice.end).timeIntervalSince(choice.start) / 60))
+            }
+            let room = max(0, available - used - outsideDemand)
+            if remaining > room {
+                warnings.append("\(task.content.title) needs \(remaining) min. Only \(room) min would remain before its deadline in these hours.")
+            }
+            outsideDemand += min(remaining, Int.max - outsideDemand)
+        }
+        tradeoffs = warnings
         unplaced = try tasks.compactMap { task in
             guard task.content.status == .open else { return nil }
             let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
@@ -210,6 +240,12 @@ struct MakeTimePlan {
             if cutoff <= max(start, now) { return "\(title) · Deadline before this opening" }
             let effort = task.content.estimateSeconds == nil ? "30 min assumed" : "\(minutes) min"
             return "\(title) · No continuous opening for \(effort)" + (cutoff < end ? " before deadline" : "")
+        }
+    }
+
+    private static func minutes(before cutoff: Date, in gaps: [DateInterval]) -> Int {
+        gaps.reduce(0) { sum, gap in
+            sum + max(0, Int(min(cutoff, gap.end).timeIntervalSince(gap.start) / 60))
         }
     }
 }

@@ -642,6 +642,12 @@ struct MakeTimeSheet: View {
                                         Text("At least \(plan.shortfall) min short across these openings and deadlines")
                                             .foregroundStyle(.orange).font(.callout.weight(.medium))
                                     }
+                                    if !plan.tradeoffs.isEmpty {
+                                        Text("Other deadlines if you accept this plan").font(.caption.bold())
+                                        ForEach(plan.tradeoffs.indices, id: \.self) { index in
+                                            Text(plan.tradeoffs[index]).font(.callout).foregroundStyle(.orange)
+                                        }
+                                    }
                                     if plan.freeMinutes > 0 {
                                         ProgressView(value: Double(plan.proposedMinutes), total: Double(plan.freeMinutes))
                                             .accessibilityLabel("Suggested time")
