@@ -117,4 +117,24 @@ struct PlanningDayTests {
         #expect(closed.sessions.isEmpty && closed.deadlines.isEmpty)
         #expect(schedule.agenda(openTaskIDs: [], timeZone: .gmt).sessions.map(\.id.rawValue) == ["z", "a", "b"])
     }
+
+    @Test func splitAcrossDistinctDaysReservesTomorrowBeforeOptionalWork() throws {
+        let next = try DateOnly("2026-11-11")
+        let jobs = try [ticket("optional", priority: .p1), ticket("research", priority: .p4,
+            due: .instant(Instant("2026-11-11T09:30:00Z")), minutes: 105)]
+        let windows = [day: [570..<600, 540..<585, 780..<795], next: [540..<660]]
+        let result = try SchedulingConstraintSolverV2.proposeSchedule(tasks: jobs, existingSessions: [],
+            targetDates: [next, day, day], openings: windows, splitWork: true)
+        #expect(result.map(\.taskTitle) == ["research", "research", "research", "optional"])
+        #expect(result.map { $0.startMinute..<$0.endMinute } == [540..<600, 780..<795, 540..<570, 570..<630])
+    }
+
+    @Test func splitRespectsBookingsUnknownEffortAndDeadline() throws {
+        let jobs = try [ticket("map", due: .instant(Instant("2026-11-10T10:15:00Z")), minutes: 120),
+                        ticket("unknown", minutes: nil)]
+        let fixed = try block("2026-11-10T09:30:00Z", "2026-11-10T10:00:00Z")
+        let result = try SchedulingConstraintSolverV2.proposeSchedule(tasks: jobs, existingSessions: [fixed],
+            targetDates: [day], openings: [day: [540..<720]], splitWork: true)
+        #expect(result.map { $0.startMinute..<$0.endMinute } == [540..<570, 600..<615, 615..<645])
+    }
 }

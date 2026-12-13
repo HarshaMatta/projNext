@@ -49,7 +49,8 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
     /// Computes available unblocked time slots (in minutes since midnight) for a given date.
     public func freeTimeWindows(
         on date: DateOnly,
-        existingSessions: [SessionProjection]
+        existingSessions: [SessionProjection],
+        openings: [Range<Int>]? = nil
     ) -> [(start: Int, end: Int)] {
         guard (0...1440).contains(workStartMinute), (0...1440).contains(workEndMinute),
               workStartMinute < workEndMinute,
@@ -66,6 +67,16 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
             busy.append(window.startMinutes..<window.endMinutes)
         }
 
+        // The complement of the union is protected. Overlapping inputs never add capacity.
+        if let openings {
+            var cursor = work.lowerBound
+            for range in openings.sorted(by: { $0.lowerBound < $1.lowerBound }) where range.overlaps(work) {
+                let clipped = range.clamped(to: work)
+                if clipped.lowerBound > cursor { busy.append(cursor..<clipped.lowerBound) }
+                cursor = max(cursor, clipped.upperBound)
+            }
+            if cursor < work.upperBound { busy.append(cursor..<work.upperBound) }
+        }
         var free: [(start: Int, end: Int)] = []
         var cursor = work.lowerBound
         for range in busy.sorted(by: { $0.lowerBound < $1.lowerBound }) where range.overlaps(work) {
@@ -112,7 +123,9 @@ public enum SchedulingConstraintSolverV2 {
         projectFilter: DomainID? = nil,
         maximumTasks: Int? = nil,
         notBefore: Date? = nil,
-        blockLimit: Int? = nil
+        blockLimit: Int? = nil,
+        openings: [DateOnly: [Range<Int>]]? = nil,
+        splitWork: Bool = false
     ) throws -> [SessionPlacementProposal] {
         guard let zone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) else {
             throw RepositoryError.invalidValue("time zone")
@@ -122,40 +135,55 @@ public enum SchedulingConstraintSolverV2 {
         let now = notBefore ?? first.interval.start
         let limit = max(0, maximumTasks ?? tasks.count)
         let bookings = Dictionary(grouping: existingSessions, by: \.taskId)
-        var remaining = tasks.filter {
+        let candidates = tasks.filter {
             $0.content.status == .open && (projectFilter == nil || $0.content.projectId == projectFilter)
         }
+        // Protect deadlines inside the selected horizon, even if today's time is the
+        // only way to finish tomorrow. Later deadlines still compete on priority.
+        let ordered = prioritizedTasks(candidates, on: days.last)
+        var outstanding: [DomainID: Int] = [:]
+        var cutoffs: [DomainID: Date] = [:]
+        for task in ordered {
+            let cutoff = try deadline(task.content.due, in: zone)
+            cutoffs[task.id] = cutoff
+            let needed = minutesToPlace(task, sessions: bookings[task.id] ?? [], now: now, cutoff: cutoff)
+            outstanding[task.id] = min(needed, blockLimit ?? needed)
+        }
         var proposals: [SessionPlacementProposal] = []
+        var selected = Set<DomainID>()
         let formatter = ISO8601DateFormatter()
-
         for day in days where day.interval.end > now {
             guard availability.activeWeekdayIndexes.contains(day.calendar.component(.weekday, from: day.interval.start)) else { continue }
-            var gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions)
+            var gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions,
+                openings: openings.map { $0[day.date] ?? [] })
             let earliest = day.minute(now, roundUp: true)
-            let ordered = prioritizedTasks(remaining, on: day)
             for task in ordered {
-                if proposals.count == limit { return proposals }
-                let cutoff = try deadline(task.content.due, in: zone)
-                guard cutoff > max(now, day.interval.start) else { continue }
-                let needed = minutesToPlace(task, sessions: bookings[task.id] ?? [], now: now, cutoff: cutoff)
-                let minutes = min(needed, blockLimit ?? needed)
-                guard minutes > 0 else { continue }
+                guard selected.count < limit || selected.contains(task.id),
+                      var needed = outstanding[task.id], needed > 0,
+                      let cutoff = cutoffs[task.id], cutoff > max(now, day.interval.start) else { continue }
+                let latest = day.minute(cutoff)
                 for index in gaps.indices {
                     let start = max(earliest, gaps[index].start)
+                    let room = min(latest, gaps[index].end) - start
+                    guard room > 0 else { continue }
+                    let canSplit = splitWork && task.content.estimateSeconds != nil
+                    let minutes = canSplit ? min(needed, room) : needed
+                    // Avoid tiny fragments unless they finish the work.
+                    guard minutes <= room, minutes >= 15 || minutes == needed else { continue }
                     let end = start + minutes
-                    guard end <= gaps[index].end, let from = day.instant(at: start), let to = day.instant(at: end),
+                    guard let from = day.instant(at: start), let to = day.instant(at: end),
                           from >= now, to <= cutoff, to.timeIntervalSince(from) == Double(minutes * 60) else { continue }
                     let timing = try SessionTiming.resolved(startAt: Instant(formatter.string(from: from)),
                         endAt: Instant(formatter.string(from: to)), timeZoneId: zone.identifier)
                     proposals.append(SessionPlacementProposal(taskId: task.id, taskTitle: task.content.title,
                         date: day.date, startMinute: start, endMinute: end, timing: timing))
                     gaps[index].start = end
-                    break
+                    selected.insert(task.id)
+                    needed -= minutes
+                    if needed == 0 { break }
                 }
+                outstanding[task.id] = needed
             }
-            let placed = Set(proposals.map(\.taskId))
-            remaining.removeAll { placed.contains($0.id) }
-            if remaining.isEmpty { break }
         }
         return proposals
     }

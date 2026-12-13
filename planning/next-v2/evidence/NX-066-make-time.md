@@ -85,3 +85,19 @@ The code under test is `d6a95864dfc61f1c810bc81ccbe961e04df1d895` on `codex/next
 - The first version compares tickets in a single chosen opening against Next bookings. It cannot guarantee a feasible week, read external meetings or automatically move existing commitments. It does not infer completed effort from elapsed time. Concurrent devices can still book the same hour.
 - New tasks awaiting sync and imported records remain subject to the existing session eligibility checks. The broad Shortcut includes unscheduled tasks by default.
 - Next gate is execution on a compatible iOS simulator and the signed-in two-device test, then independent integration review. The broader navigation redesign, weekly replanning and seven-day personal trial remain unverified. NX-067 and NX-068 remain dependency gated.
+
+## Seven-day milestone · December 13
+
+Reclaimed NX-066 at revision 390. All five Mac native window tests passed together at ae18780, including delete confirmation. Xcode first launch check now succeeds. No simulator runtime or device was registered with simctl. Physical-device and independent integration acceptance remain open.
+
+### First-principles review of the active workspace
+
+The job is deciding what fits and recovering after change. Capture should still require only a title. Use a task for the obligation, a due value for the cutoff and sessions for accepted time. An estimate is optional. A second ticket model, persisted plan copies or a new remote planner would each introduce another version of the same commitment to reconcile. Keep the preview disposable and local. Never count a past session as evidence of progress. Carrying a separate remaining-effort ledger needs evidence from actual use.
+
+Keep the existing list and session editor. Put Today and Week within one action and move sync/import/repair tools out of primary navigation without hiding pending changes. Avoid a second calendar grid until the agenda trial demonstrates a need. Preserve existing assistant access without adding integrations. Reuse the local queue for confirmed tasks. Blindly staging dependent writes for unconfirmed offline parents can strand a session if parent sync fails. Prefer a clearly labelled preview there.
+
+Rejected automatic reshuffling and multi-write approval without an atomic contract. Have the person nominate movable work. Everything else stays fixed. The trial should measure time to a credible plan, interruption repair and lost commitments. The evidence base includes the supplied reviews, accessible history, current user direction and an independent inspection of the V2 workspace. It is not an exhaustive transcript archive.
+
+### Scheduling engine
+
+The same solver now unions per-day availability before subtracting bookings, prioritizes cutoffs through the selected horizon, and optionally allocates known effort across gaps. Unknown work gets one continuous starter. Avoid fragments under 15 minutes unless finishing. All 97 NextStorage tests passed, including the case where tomorrow's research needs capacity today.
