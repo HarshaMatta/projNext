@@ -1,4 +1,8 @@
 import Foundation
+#if os(macOS)
+import SwiftUI
+import AppKit
+#endif
 import NextDomain
 import NextStorage
 import XCTest
@@ -62,6 +66,56 @@ final class MakeTimeTests: XCTestCase {
             start: afternoon, end: afternoon.addingTimeInterval(3600), zone: .gmt, now: fixed.date)
         XCTAssertEqual(plan.choices.map(\.id.rawValue), ["map"])
         XCTAssertFalse(plan.unplaced.contains { $0.contains("Application") })
+    }
+
+    #if os(macOS)
+    func testPlanningWindowRendersWithoutWriting() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 600),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentViewController = NSHostingController(rootView: MakeTimeSheet(model: model))
+        window.setContentSize(NSSize(width: 520, height: 600))
+        window.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(350))
+        let view = try XCTUnwrap(window.contentView)
+        view.layoutSubtreeIfNeeded()
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let image = NSImage(size: view.bounds.size)
+        image.addRepresentation(bitmap)
+        let attachment = XCTAttachment(image: image)
+        attachment.name = "Make time on Mac"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
+        XCTAssertLessThanOrEqual(view.fittingSize.width, 520)
+    }
+    #endif
+
+    func testFocusAllowsExplicitSplitAndShowsWhatRemains() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let snapshot = try XCTUnwrap(model.snapshot)
+        let focus = model.sessionTaskChoices.filter { $0.id.rawValue == "map" }
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let end = start.addingTimeInterval(1800)
+        let whole = try MakeTimePlan(snapshot: snapshot, tasks: focus, start: start, end: end, zone: .gmt, now: fixed.date)
+        XCTAssertTrue(whole.choices.isEmpty)
+        XCTAssertEqual(whole.shortfall, 30)
+        let split = try MakeTimePlan(snapshot: snapshot, tasks: focus, start: start, end: end,
+                                     zone: .gmt, now: fixed.date, blockLimit: 30)
+        let choice = try XCTUnwrap(split.choices.first)
+        XCTAssertEqual(choice.end, end)
+        XCTAssertTrue(choice.reason.contains("30 min left"))
+        XCTAssertEqual(split.shortfall, 30)
+        XCTAssertTrue(snapshot.outbox.isEmpty)
     }
 
     func testDraftIsReadOnlyThenOneAdjustedBlockSurvivesReopen() async throws {

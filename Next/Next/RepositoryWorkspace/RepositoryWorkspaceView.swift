@@ -373,26 +373,34 @@ private struct WorkspaceSessionEditor: View {
     }
 }
 
-private struct MakeTimeSheet: View {
+struct MakeTimeSheet: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     @Environment(\.dismiss) private var dismiss
     @State private var start: Date
     @State private var end: Date
     @State private var selectedTask: DomainID?
     @State private var choice: MakeTimePlan.Choice?
+    @State private var blockLimit: Int?
 
     init(model: RepositoryWorkspaceModel) {
         self.model = model
         let next = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
-        let first = Calendar.current.component(.hour, from: next) >= 22
-            ? Calendar.current.nextDate(after: next, matching: DateComponents(hour: 9, minute: 0), matchingPolicy: .nextTime) ?? next : next
+        let hour = Calendar.current.component(.hour, from: next)
+        let first = (9..<22).contains(hour) ? next
+            : Calendar.current.nextDate(after: next, matching: DateComponents(hour: 9, minute: 0), matchingPolicy: .nextTime) ?? next
         _start = State(initialValue: first)
         _end = State(initialValue: first.addingTimeInterval(7200))
     }
 
     var body: some View {
         let tasks = model.sessionTaskChoices.filter { $0.content.status == .open }
-        NavigationStack {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Make time").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Done") { dismiss() }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+            }.padding(.horizontal, 20).padding(.vertical, 12).background(.background)
+            Divider()
             Form {
                 Section("When are you free?") {
                     DatePicker("From", selection: $start)
@@ -401,41 +409,66 @@ private struct MakeTimeSheet: View {
                         }
                     DatePicker("Until", selection: $end)
                     Picker("Focus", selection: $selectedTask) {
-                        Text("All available tasks").tag(DomainID?.none)
+                        Text("All open tasks").tag(DomainID?.none)
                         ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
                     }
-                    Text("Based on these hours and Next bookings in \(TimeZone.current.identifier). Other calendars aren’t included.")
+                    .onChange(of: selectedTask) { _, _ in blockLimit = nil }
+                    if selectedTask != nil {
+                        Picker("Block length", selection: $blockLimit) {
+                            Text("All remaining work").tag(Int?.none)
+                            ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                                Text("Up to \(minutes) min").tag(Optional(minutes))
+                            }
+                        }
+                    }
+                    Text("Next bookings only · \(TimeZone.current.identifier)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let snapshot = model.snapshot {
                     let candidates = tasks.filter { selectedTask == nil || $0.id == selectedTask }
                     let plan = try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
-                        start: start, end: end, zone: .current, now: Date())
+                        start: start, end: end, zone: .current, now: Date(), blockLimit: selectedTask == nil ? nil : blockLimit)
                     if candidates.isEmpty {
                         Text("No confirmed open tasks available. Check the Outbox for pending changes.")
                     } else if let plan {
                         Section("Suggested plan") {
-                            Text("\(plan.proposedMinutes) of \(plan.freeMinutes) free minutes proposed")
-                                .font(.subheadline).monospacedDigit()
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("\(plan.proposedMinutes) min suggested · \(plan.freeMinutes) min available")
+                                    .font(.subheadline).monospacedDigit()
+                                if plan.shortfall > 0 {
+                                    Text("At least \(plan.shortfall) min short in this opening")
+                                        .foregroundStyle(.orange).font(.callout.weight(.medium))
+                                }
+                                if plan.freeMinutes > 0 {
+                                    ProgressView(value: Double(plan.proposedMinutes), total: Double(plan.freeMinutes))
+                                        .accessibilityLabel("Suggested time")
+                                }
+                            }
                             if plan.choices.isEmpty {
-                                Text(plan.unplaced.isEmpty ? "Estimated work already has time booked." : "No new block fits. Try different hours.")
-                            } else {
-                                Text("Review and save one block at a time. The rest will adjust after each save.")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                Text(plan.unplaced.isEmpty ? "Estimated work already has time booked." : "No block fits. Try different hours or focus on one task to book a shorter block.")
                             }
                             ForEach(plan.choices) { item in
                                 Button { choice = item } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(item.review.task.content.title).font(.headline)
-                                        Text(item.start.formatted(date: .omitted, time: .shortened) + " – " +
-                                             item.end.formatted(date: .omitted, time: .shortened))
-                                        Text(item.reason).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }.accessibilityIdentifier("make-time-\(item.id.rawValue)")
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(item.review.task.content.title).font(.headline)
+                                            Text(item.start.formatted(date: .omitted, time: .shortened) + " – " +
+                                                 item.end.formatted(date: .omitted, time: .shortened)).monospacedDigit()
+                                            Text(item.reason).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                                    }.contentShape(Rectangle())
+                                }.buttonStyle(.plain)
+                                .accessibilityHint("Review or adjust this block before saving.")
+                                .accessibilityIdentifier("make-time-\(item.id.rawValue)")
                             }
                         }
                         if !plan.unplaced.isEmpty {
                             Section("Needs a decision") {
+                                if selectedTask == nil {
+                                    Text("Choose a focus to try a shorter block.").font(.caption).foregroundStyle(.secondary)
+                                }
                                 ForEach(plan.unplaced.indices, id: \.self) { Text(plan.unplaced[$0]) }
                             }
                         }
@@ -445,14 +478,12 @@ private struct MakeTimeSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Make time")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
             .sheet(item: $choice) { item in
                 WorkspaceSessionEditor(model: model, draft: WorkspaceSessionDraft(choice: item))
             }
         }
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 480)
+        .frame(minWidth: 460, idealWidth: 520, minHeight: 500, idealHeight: 640)
         #endif
     }
 }

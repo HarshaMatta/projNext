@@ -111,7 +111,8 @@ public enum SchedulingConstraintSolverV2 {
         availability: AvailabilitySchedule = .default,
         projectFilter: DomainID? = nil,
         maximumTasks: Int? = nil,
-        notBefore: Date? = nil
+        notBefore: Date? = nil,
+        blockLimit: Int? = nil
     ) throws -> [SessionPlacementProposal] {
         guard let zone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) else {
             throw RepositoryError.invalidValue("time zone")
@@ -136,7 +137,8 @@ public enum SchedulingConstraintSolverV2 {
                 if proposals.count == limit { return proposals }
                 let cutoff = try deadline(task.content.due, in: zone)
                 guard cutoff > max(now, day.interval.start) else { continue }
-                let minutes = minutesToPlace(task, sessions: bookings[task.id] ?? [], now: now, cutoff: cutoff)
+                let needed = minutesToPlace(task, sessions: bookings[task.id] ?? [], now: now, cutoff: cutoff)
+                let minutes = min(needed, blockLimit ?? needed)
                 guard minutes > 0 else { continue }
                 for index in gaps.indices {
                     let start = max(earliest, gaps[index].start)

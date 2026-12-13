@@ -36,3 +36,9 @@
 
 - Reviewer reproduced two defects at 306ad45. A morning booking was ignored when planning the afternoon, and rejecting one impossible DST placement lost later openings. New tests failed on both cases. Effort now uses the actual clock, while placement uses the requested window. The minute grid conservatively omits missing and repeated labels, then considers valid later hours. The preview reports proposed and available minutes.
 - All 94 storage and 35 focused Mac tests passed. The broader Mac run at 306ad45 passed 472 tests, with the two live model harnesses excluded. NextCore passed all six tests.
+
+### Shorter blocks and Mac layout
+
+- Default suggestions keep a task together. Selecting one focus task allows a 15, 30, 45 or 60 minute limit without changing its estimate. The sheet shows remaining effort and a minimum shortfall based only on known estimates in the selected opening.
+- The Mac window test initially measured a minimum width of 522.5 points at a requested width of 520. Shortened the availability note and made the entire suggested row selectable. After inspecting the rendered window, kept the Done button visible in the sheet and defaulted early morning openings to 9 am. All 7 MakeTimeTests and 94 storage tests passed.
+- The independent reviewer reran both original failure cases and approved the corrections at a8eaa2d. This was a code review of the changes, separate from task acceptance.

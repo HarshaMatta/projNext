@@ -43,9 +43,10 @@ struct MakeTimePlan {
     let unplaced: [String]
     let freeMinutes: Int
     let proposedMinutes: Int
+    let shortfall: Int
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], start: Date, end: Date,
-         zone: TimeZone, now: Date) throws {
+         zone: TimeZone, now: Date, blockLimit: Int? = nil) throws {
         let day = try PlanningDay(containing: start, timeZone: zone)
         guard start < end, end <= day.interval.end, end > now else {
             throw RepositoryError.invalidValue("planning window")
@@ -56,12 +57,24 @@ struct MakeTimePlan {
             defaultTimeZoneIdentifier: zone.identifier)
         let sessions = snapshot.scheduleProjection.sessions
         let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
-            targetDates: [day.date], availability: availability, notBefore: now)
+            targetDates: [day.date], availability: availability, notBefore: now, blockLimit: blockLimit)
         freeMinutes = availability.freeTimeWindows(on: day.date, existingSessions: sessions)
             .reduce(0) { $0 + $1.end - $1.start }
         proposedMinutes = proposals.reduce(0) { $0 + $1.endMinute - $1.startMinute }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         let grouped = Dictionary(grouping: sessions, by: \.taskId)
+        // Count only known estimates. Missing effort and fragmented time can make the true gap larger.
+        var needs: [DomainID: Int] = [:]
+        var knownDemand = 0
+        for task in tasks where task.content.status == .open {
+            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
+            let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
+            needs[task.id] = minutes
+            if task.content.estimateSeconds != nil && cutoff > max(start, now) {
+                knownDemand += min(minutes, Int.max - knownDemand)
+            }
+        }
+        shortfall = max(0, knownDemand - freeMinutes)
         choices = proposals.compactMap { proposal in
             guard let task = byID[proposal.taskId], case let .resolved(a, b, _) = proposal.timing else { return nil }
             let review = MakeTimeReview(task: task, binding: snapshot.binding, window: DateInterval(start: start, end: end),
@@ -75,14 +88,20 @@ struct MakeTimePlan {
             }
             if let priority = task.content.priority { reasons.append(priority.rawValue) }
             let minutes = proposal.endMinute - proposal.startMinute
-            reasons.append(task.content.estimateSeconds == nil ? "30 min assumed" : "\(minutes) min to book")
+            if task.content.estimateSeconds == nil {
+                reasons.append("\(minutes) min assumed")
+            } else if let total = needs[task.id], total > minutes {
+                reasons.append("\(total - minutes) min left to book")
+            } else {
+                reasons.append("\(minutes) min to book")
+            }
             return Choice(review: review, start: a.date, end: b.date, reason: reasons.joined(separator: " · "))
         }
         let placed = Set(choices.map(\.id))
         unplaced = try tasks.compactMap { task in
             guard task.content.status == .open, !placed.contains(task.id) else { return nil }
             let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
-            let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
+            let minutes = needs[task.id] ?? 0
             let title = task.content.title
             if minutes == 0 {
                 return task.content.estimateSeconds == nil ? "\(title) · Already booked, estimate unknown" : nil
