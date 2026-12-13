@@ -164,9 +164,9 @@ struct TaskEditorSheet: View {
                         Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
                     }.accessibilityIdentifier("task-editor-priority")
                     HStack(alignment: .top) {
-                        TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
-                        EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimateSeconds.isEmpty) { draft.values.estimateSeconds = "" }
-                    }.filledEditorCaption("Estimated effort (seconds)", filled: !draft.values.estimateSeconds.isEmpty)
+                        TextField("Minutes or duration (45, 1h 30m)", text: $draft.values.estimate).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
+                        EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimate.isEmpty) { draft.values.estimate = "" }
+                    }.filledEditorCaption("Estimated effort", filled: !draft.values.estimate.isEmpty)
                     HStack(alignment: .top) {
                         TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
                         EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }

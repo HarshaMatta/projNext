@@ -29,6 +29,26 @@ final class MakeTimeTests: XCTestCase {
                                 start: start, end: start.addingTimeInterval(3600 * hours), zone: .gmt, now: fixed.date)
     }
 
+    func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {
+        XCTAssertEqual(TaskEffort.seconds("45"), 2700)
+        XCTAssertEqual(TaskEffort.seconds(" 1h 30m "), 5400)
+        for seconds: Int64 in [1, 59, 60, 1800, 5401, 86_400, 9_007_199_254_740_991] {
+            XCTAssertEqual(TaskEffort.seconds(TaskEffort.label(seconds)), seconds)
+        }
+        for invalid in ["-1", "0", "2h -1m", "1.5", "999999999999999999999h", "1hour", "1 2"] {
+            XCTAssertNil(TaskEffort.seconds(invalid))
+        }
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        var draft = try XCTUnwrap(model.beginTaskEditor(.init(rawValue: "map")))
+        XCTAssertEqual(draft.values.estimate, "1h")
+        draft.values.estimate = "1h 15m"
+        guard case .saved = await model.saveTaskEditor(draft) else { return XCTFail(model.errorMessage ?? "Save failed") }
+        XCTAssertEqual(model.snapshot?.outbox.first?.request.data, ["estimateSeconds": .integer(4500)])
+    }
+
     func testDraftIsReadOnlyThenOneAdjustedBlockSurvivesReopen() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

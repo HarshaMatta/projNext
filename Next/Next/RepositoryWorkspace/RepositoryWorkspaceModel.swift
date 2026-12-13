@@ -415,13 +415,14 @@ extension RepositoryWorkspaceModel {
         return TaskActionInspectionValue(immutablePayload: String(decoding: row.group.payloadBytes, as: UTF8.self), records: records)
     }
     var taskRows: [TaskRowValue] {
-        tasks.map { task in
+        let sessions = Dictionary(grouping: snapshot?.scheduleProjection.sessions ?? [], by: \.taskId)
+        return tasks.map { task in
             let c = task.content
             return TaskRowValue(id: .init(rawValue: task.id.rawValue), projectID: c.projectId.map { .init(rawValue: $0.rawValue) }, parentID: c.parentId.map { .init(rawValue: $0.rawValue) },
                 title: c.title, description: c.descriptionMarkdown, projectTitle: projectTitle(c.projectId), completed: c.status == .completed,
-                deadline: c.due.map(Self.deadlineText), priority: c.priority?.rawValue, effort: c.estimateSeconds.map { "\($0)s estimated" },
+                deadline: c.due.map(Self.deadlineText), priority: c.priority?.rawValue, effort: c.estimateSeconds.map { "\(TaskEffort.label($0)) estimated" },
                 recurrence: c.recurrence.map(Self.recurrenceText),
-                sessions: (snapshot?.scheduleProjection.sessions ?? []).filter { $0.taskId == task.id }.map { Self.sessionText($0.timing) }, blockedReason: blockReason(task))
+                sessions: (sessions[task.id] ?? []).map { Self.sessionText($0.timing) }, blockedReason: blockReason(task))
         }
     }
     var taskGroups: [TaskProjectGroupValue] {
@@ -463,12 +464,12 @@ extension RepositoryWorkspaceModel {
             switch c.due { case let .date(d): value.deadlineKind = "date"; value.deadline = d.rawValue
             case let .instant(d): value.deadlineKind = "instant"; value.deadline = d.rawValue
             case nil: break }
-            value.priority = c.priority?.rawValue ?? ""; value.estimateSeconds = c.estimateSeconds.map(String.init) ?? ""
+            value.priority = c.priority?.rawValue ?? ""; value.estimate = c.estimateSeconds.map(TaskEffort.label) ?? ""
             value.tags = c.tags.joined(separator: "\n"); value.links = c.links.joined(separator: "\n")
             if let revision = entity.confirmedRevision { editorGuards[token] = TaskUIWriteGuard(entityId: task.id, confirmedRevision: revision, localVersion: entity.localVersion) }
             editorOrigins[token] = value
             let row = taskRows.first { $0.id == id }
-            return TaskEditorDraft(id: token, taskID: id, original: value, values: value, readOnlyReason: blockReason(task), recurrence: row?.recurrence, sessions: row?.sessions ?? [], recordedEffort: c.spentSeconds.map { "\($0) seconds recorded" } ?? "Unknown · original value retained")
+            return TaskEditorDraft(id: token, taskID: id, original: value, values: value, readOnlyReason: blockReason(task), recurrence: row?.recurrence, sessions: row?.sessions ?? [], recordedEffort: c.spentSeconds.map { "\(TaskEffort.label($0)) recorded" } ?? "Unknown · original value retained")
         }
         var value = TaskEditorValues(); value.projectID = projectID?.rawValue ?? ""
         editorOrigins[token] = value
@@ -483,9 +484,9 @@ extension RepositoryWorkspaceModel {
             guard value.priority.isEmpty || Priority(rawValue: value.priority) != nil else { throw RepositoryError.invalidValue("priority") }
             fields["priority"] = value.priority.isEmpty ? .null : .string(value.priority)
         }
-        if value.estimateSeconds != original.estimateSeconds {
-            if value.estimateSeconds.isEmpty { fields["estimateSeconds"] = .null }
-            else { guard let seconds = Int64(value.estimateSeconds), seconds > 0 else { throw RepositoryError.invalidValue("estimated effort seconds") }; fields["estimateSeconds"] = .integer(seconds) }
+        if value.estimate != original.estimate {
+            if value.estimate.isEmpty { fields["estimateSeconds"] = .null }
+            else { guard let seconds = TaskEffort.seconds(value.estimate) else { throw RepositoryError.invalidValue("estimated effort") }; fields["estimateSeconds"] = .integer(seconds) }
         }
         if value.tags != original.tags { fields["tags"] = .array(value.tags.components(separatedBy: .newlines).filter { !$0.isEmpty }.map(JSONValue.string)) }
         if value.links != original.links { fields["links"] = .array(value.links.components(separatedBy: .newlines).filter { !$0.isEmpty }.map(JSONValue.string)) }
@@ -719,6 +720,8 @@ extension RepositoryWorkspaceModel {
         case .revisionConflict: return "This record changed while the editor was open. Your draft is preserved; review current data before reopening to save."
         case .pendingMutationRequiresReconciliation: return "Editing is unavailable while related changes await reconciliation. Your draft is preserved; inspect the editor and Local actions."
         case .entityDeleted: return "This record is no longer available for editing. Your draft is preserved."
+        case .invalidValue("estimated effort"):
+            return "Enter a positive number of minutes or a duration like 1h 30m."
         case .invalidValue("planning window"):
             return "Choose a future block inside the selected hours and before the deadline."
         case .invalidValue("occupied"):

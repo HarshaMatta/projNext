@@ -52,7 +52,7 @@ import NextStorage
     func testExplicitClearsAreNullOrEmptyArraysAndNeverSessionOrRecurrenceWrites() async throws {
         for sqlite in [false, true] { try await withModel(sqlite) { model, _ in
             var draft = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:edit")))
-            draft.values.deadlineKind = "none"; draft.values.priority = ""; draft.values.estimateSeconds = ""; draft.values.tags = ""; draft.values.links = ""; draft.values.description = ""
+            draft.values.deadlineKind = "none"; draft.values.priority = ""; draft.values.estimate = ""; draft.values.tags = ""; draft.values.links = ""; draft.values.description = ""
             self.saved(await model.saveTaskEditor(draft))
             let data = try XCTUnwrap(model.snapshot?.outbox.first?.request.data)
             XCTAssertEqual(data["due"], .null); XCTAssertEqual(data["priority"], .null); XCTAssertEqual(data["estimateSeconds"], .null)

@@ -26,3 +26,8 @@
 - Schedule now shows titles. Make time takes one local opening and an optional focus choice. It identifies the priority, deadline, effort and any assumed duration. Existing bookings stay fixed. Changing the opening or focus refreshes the proposed order without writing.
 - Confirming one block uses the existing session editor. A fresh repository read checks the task, related bookings, overlap, deadline and opening before staging. This does not create a server-wide lock across devices.
 - Xcode 27.2 on macOS passed 33 focused tests, including a read-only preview, shortened booking, replan and SQLite reopen, a competing task booking and a stale task change. A test initially compared the entire deadline projection, including the pending sync indicator. It now checks unchanged task IDs and deadline values and explicitly requires the new pending indicator. iOS simulator test targets compiled.
+
+### Effort and task list
+
+- Plain numbers in the editor now mean minutes. Durations like 1h 30m and old values with seconds round-trip without changing the stored unit. The entry parser rejects overflow and malformed values. Group sessions once per task list to avoid rebuilding all projections for each row.
+- All 34 focused macOS tests passed. The added test verifies duration parsing, precision and the exact seconds patch emitted by the editor.
