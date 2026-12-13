@@ -118,6 +118,46 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertTrue(snapshot.outbox.isEmpty)
     }
 
+    func testDisruptedResearchOpeningStillNeedsFifteenMinutesAfterDeferrals() async throws {
+        // Use the review's remaining effort in one window. The meeting consumes one hour.
+        let repo = InMemoryRepository(binding: binding)
+        func ticket(_ name: String, minutes: Int64) throws -> DomainRecord {
+            try .task(TaskRecord(metadata: metadata(name), content: TaskContent(title: name,
+                due: .instant(Instant("2099-01-05T16:00:00Z")), estimateSeconds: minutes * 60)))
+        }
+        let interruption = try SessionTiming.resolved(startAt: Instant("2099-01-05T09:00:00Z"),
+            endAt: Instant("2099-01-05T10:00:00Z"), timeZoneId: "UTC")
+        try await repo.cacheConfirmed([
+            ticket("map", minutes: 60), ticket("summary", minutes: 45),
+            ticket("recruiting", minutes: 30), ticket("admin", minutes: 15),
+            ticket("meeting", minutes: 60),
+            .session(WorkSessionRecord(metadata: metadata("fixed"),
+                content: SessionContent(taskId: DomainID("meeting"), timing: interruption)))
+        ])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let before = try XCTUnwrap(model.snapshot)
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        var selection = PlanningSelection()
+        func preview(minutes: Double) throws -> MakeTimePlan {
+            try MakeTimePlan(snapshot: before, tasks: selection.candidates(in: model.sessionTaskChoices),
+                             start: start, end: start.addingTimeInterval(minutes * 60), zone: .gmt, now: fixed.date)
+        }
+        let disrupted = try preview(minutes: 150)
+        XCTAssertEqual(disrupted.freeMinutes, 90)
+        XCTAssertEqual(disrupted.shortfall, 60)
+        selection.excluded = try [DomainID("recruiting"), DomainID("admin"), DomainID("meeting")]
+        let narrowed = try preview(minutes: 150)
+        XCTAssertEqual(narrowed.shortfall, 15)
+        XCTAssertEqual(narrowed.freeMinutes, 90, "Excluding a task cannot free a confirmed booking")
+        let extended = try preview(minutes: 180)
+        XCTAssertEqual(extended.shortfall, 0)
+        XCTAssertEqual(extended.proposedMinutes, 105)
+        XCTAssertEqual(extended.freeMinutes - extended.proposedMinutes, 15)
+        let after = await repo.snapshot()
+        XCTAssertEqual(after, before)
+    }
+
     func testDraftIsReadOnlyThenOneAdjustedBlockSurvivesReopen() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

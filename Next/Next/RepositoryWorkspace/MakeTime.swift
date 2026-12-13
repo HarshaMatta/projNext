@@ -1,6 +1,17 @@
 import Foundation
 import NextDomain
 
+/// Exclusions affect only this proposed workload, never the occupancy of saved sessions.
+struct PlanningSelection {
+    var focus: DomainID?
+    var excluded: Set<DomainID> = []
+
+    func candidates(in tasks: [TaskProjection]) -> [TaskProjection] {
+        if let focus { return tasks.filter { $0.id == focus } }
+        return tasks.filter { !excluded.contains($0.id) }
+    }
+}
+
 /// A review is local to this sheet. Only the chosen block goes to the existing session command.
 struct MakeTimeReview {
     let task: TaskProjection

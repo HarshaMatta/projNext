@@ -398,13 +398,13 @@ struct MakeTimeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var start: Date
     @State private var end: Date
-    @State private var selectedTask: DomainID?
+    @State private var selection: PlanningSelection
     @State private var choice: MakeTimePlan.Choice?
     @State private var blockLimit: Int?
 
     init(model: RepositoryWorkspaceModel, focus: DomainID? = nil) {
         self.model = model
-        _selectedTask = State(initialValue: focus)
+        _selection = State(initialValue: PlanningSelection(focus: focus))
         let next = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
         let hour = Calendar.current.component(.hour, from: next)
         let first = (9..<22).contains(hour) ? next
@@ -429,13 +429,13 @@ struct MakeTimeSheet: View {
                             end = new.addingTimeInterval(max(900, end.timeIntervalSince(old)))
                         }
                     DatePicker("Until", selection: $end)
-                    Picker("Focus", selection: $selectedTask) {
+                    Picker("Focus", selection: $selection.focus) {
                         Text("All open tasks").tag(DomainID?.none)
                         ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
                     }
                     .accessibilityIdentifier("make-time-focus")
-                    .onChange(of: selectedTask) { _, _ in blockLimit = nil }
-                    if selectedTask != nil {
+                    .onChange(of: selection.focus) { _, _ in blockLimit = nil }
+                    if selection.focus != nil {
                         Picker("Block length", selection: $blockLimit) {
                             Text("All remaining work").tag(Int?.none)
                             ForEach([15, 30, 45, 60], id: \.self) { minutes in
@@ -443,14 +443,35 @@ struct MakeTimeSheet: View {
                             }
                         }
                     }
+                    if selection.focus == nil, !tasks.isEmpty {
+                        let included = selection.candidates(in: tasks).count
+                        DisclosureGroup("\(included) of \(tasks.count) tasks included") {
+                            Text("Changes apply only to this preview. Existing bookings stay in place.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            ForEach(tasks) { task in
+                                Toggle(task.content.title, isOn: Binding(
+                                    get: { !selection.excluded.contains(task.id) },
+                                    set: { include in
+                                        if include { selection.excluded.remove(task.id) }
+                                        else { selection.excluded.insert(task.id) }
+                                    }
+                                )).accessibilityIdentifier("include-\(task.id.rawValue)")
+                            }
+                            if included < tasks.count {
+                                Button("Include all tasks") { selection.excluded.removeAll() }
+                            }
+                        }
+                    }
                     Text("Next bookings only · \(TimeZone.current.identifier)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let snapshot = model.snapshot {
-                    let candidates = tasks.filter { selectedTask == nil || $0.id == selectedTask }
+                    let candidates = selection.candidates(in: tasks)
                     let plan = try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
-                        start: start, end: end, zone: .current, now: Date(), blockLimit: selectedTask == nil ? nil : blockLimit)
-                    if candidates.isEmpty {
+                        start: start, end: end, zone: .current, now: Date(), blockLimit: selection.focus == nil ? nil : blockLimit)
+                    if candidates.isEmpty && selection.focus == nil && !tasks.isEmpty {
+                        Text("Include a task to see suggestions.")
+                    } else if candidates.isEmpty {
                         Text("No confirmed open tasks available. Check the Outbox for pending changes.")
                     } else if let plan {
                         Section("Suggested plan") {
@@ -488,7 +509,7 @@ struct MakeTimeSheet: View {
                         }
                         if !plan.unplaced.isEmpty {
                             Section("Needs a decision") {
-                                if selectedTask == nil {
+                                if selection.focus == nil {
                                     Text("Choose a focus to try a shorter block.").font(.caption).foregroundStyle(.secondary)
                                 }
                                 ForEach(plan.unplaced.indices, id: \.self) { Text(plan.unplaced[$0]) }

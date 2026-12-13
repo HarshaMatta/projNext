@@ -53,3 +53,9 @@
 
 - Added Make time to the task menu and context menu for eligible open tasks. It passes the stable task ID into the same planner used by Schedule. The explicit focus can be cleared to compare the day. Existing pending-write and sync guards remain in effect.
 - Passed 37 focused macOS tests. Built the NextRepository iOS simulator test bundle with a new UI test for the focused entry and dismissal without changes. Execution remains blocked by the simulator service version.
+
+### Rehearse the review's 15-minute shortfall
+
+- Make Time now lets the person choose the tickets to consider. Excluding work only changes the draft. Existing sessions still occupy time and no deadline or estimate changes.
+- Translated the two-day review example into a single opening so the test verifies the arithmetic without claiming automatic multi-day planning. A meeting takes 60 of 150 minutes. The remaining work needs 150 minutes, leaving a 60-minute shortfall. Removing 30 minutes of recruiting and 15 of admin still leaves 15 minutes short. Extending the opening by 30 minutes leaves 15 free. Verified the repository is unchanged throughout.
+- The 38 focused macOS tests passed and the iOS test bundle compiled.
