@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 389,
+  "revision": 390,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -391,7 +391,8 @@
     "409ffdc6-7b19-4f3b-8c66-866942f2665b",
     "26071dcd-5516-4dc7-af45-b4389394eb16",
     "c4a3c623-4ac1-4686-8ef5-49640fdb23c3",
-    "b5d95ea2-0d2b-499f-a1a0-e34147aede01"
+    "b5d95ea2-0d2b-499f-a1a0-e34147aede01",
+    "7461365f-096d-4661-b63c-e9b97b68fefd"
   ],
   "tasks": {
     "NX-000": {
@@ -961,14 +962,14 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:make-time-dec13-01",
-      "lease_until": "2026-12-13T20:44:05.791905Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-make-time",
-      "next_action": "Run native focus suite, compatible simulator and signed-in two-device convergence before independent verification.",
+      "next_action": "Local codex/next-make-time ae18780. Rerun RepositoryTaskWindowTests with foreground focus, execute iOS tests using compatible CoreSimulator and verify signed-in two-device convergence before integration review.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-12-13T16:44:05.791905Z",
+      "updated_at": "2026-12-13T16:44:23.089316Z",
       "reviewer": null
     },
     "NX-067": {
