@@ -1,0 +1,13 @@
+{
+  "id": "9a7457aa-57d0-4351-9b62-53a1e7ee0f58",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:make-time-dec13-01",
+  "branch": null,
+  "next_action": "Verify priority-aware session preview and revalidate proposed bookings before explicit save",
+  "note": "20a3478 clipped overlapping sessions and fixed phantom availability. eea205a unified Today inclusion across Shortcut and widget. Baseline storage 86 passed, two regression tests now pass, native macOS AppIntents tests 30 passed. iOS test targets compiled but CoreSimulator version mismatch blocks execution.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-13T08:51:51.710694Z",
+  "revision": 384
+}

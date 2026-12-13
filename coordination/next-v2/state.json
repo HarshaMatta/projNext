@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 383,
+  "revision": 384,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -385,7 +385,8 @@
     "0d5cd7a8-6cf2-41b4-94e4-d8b044e6290c",
     "da716f5c-bddc-4497-80ef-a6f2f875b895",
     "65df8fe4-17fe-43da-a2e0-fc0ffead6b26",
-    "12b1df99-a85c-4cce-bc78-ff189dc51185"
+    "12b1df99-a85c-4cce-bc78-ff189dc51185",
+    "9a7457aa-57d0-4351-9b62-53a1e7ee0f58"
   ],
   "tasks": {
     "NX-000": {
@@ -957,12 +958,12 @@
     "NX-066": {
       "status": "in_progress",
       "owner": "HarshaMatta:make-time-dec13-01",
-      "lease_until": "2026-12-13T12:47:21.502771Z",
+      "lease_until": "2026-12-13T12:51:51.710694Z",
       "branch": "codex/next-make-time",
-      "next_action": "Reproduce Today and availability defects and run integrated storage and native tests",
+      "next_action": "Verify priority-aware session preview and revalidate proposed bookings before explicit save",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-12-13T08:47:21.502771Z",
+      "updated_at": "2026-12-13T08:51:51.710694Z",
       "reviewer": null
     },
     "NX-067": {
