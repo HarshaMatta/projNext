@@ -1,0 +1,13 @@
+{
+  "id": "4b4f37d7-9670-451f-b7a2-bae44abc029d",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:make-time-dec13-01",
+  "branch": null,
+  "next_action": "Verify final Mac UI, review changes and isolate any sync test blockers",
+  "note": "306ad45 adds preview, one-at-a-time confirmation and checked save. Wider macOS suite 472 passed. e391c88 supports minutes and hours. Independent review found duplicate future booking and DST gap issues. Regression tests failed first and now pass (94 storage, 35 Mac).",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-13T09:00:09.159437Z",
+  "revision": 385
+}
