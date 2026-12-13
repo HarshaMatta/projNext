@@ -1,0 +1,13 @@
+{
+  "id": "daac3982-ea0d-49e4-a5bb-cb90cb5c9db7",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:next-week-dec13-02",
+  "branch": "codex/next-make-time",
+  "next_action": "Verify native windows and extend the local session preview to day and week planning with explicit approval.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-13T16:54:57.313265Z",
+  "revision": 391
+}
