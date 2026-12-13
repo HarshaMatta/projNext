@@ -109,3 +109,7 @@ Added editable openings and daily and seven-day presets with lunch left free. Co
 ### Review a change of plans
 
 Find another time keeps the old opening unavailable and offers alternatives for one explicitly chosen confirmed session. Save preserves duration and identity with one update, checks deadline and competing bookings, and leaves sibling sessions alone. The new test first compared pending indicators too. It now verifies both unchanged deadline values and the expected pending marker. Independent review prompted fixes for work due before the first opening, split-row explanations, expired evening presets and finishing at a spring clock jump. Passed 40 focused Mac and 98 storage tests. Next address the race between a fresh read and a competing local transaction.
+
+### Local concurrency
+
+Reviewed bookings now validate the read model inside the same SQLite write transaction as the mutation and outbox entry. In-memory writes use actor isolation. A concurrent test opens two SQLite connections and approves different tasks in the same gap. Exactly one session and one outbox entry were committed. All 41 focused Mac tests passed. Independent devices still lack distributed locking.

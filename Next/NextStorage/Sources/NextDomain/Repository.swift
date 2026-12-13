@@ -136,6 +136,12 @@ public struct RepositorySnapshot: Equatable, Sendable {
 }
 
 /// No vault URLs, line positions, hashes, UI types, credentials, or network operations.
+public protocol ValidatedWriteRepository: TaskRepository {
+    /// Run the local review check and stage the command in one write transaction.
+    @discardableResult func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant,
+        validating check: @escaping @Sendable (RepositorySnapshot) throws -> Void) async throws -> OutboxItem
+}
+
 public protocol TaskRepository: Sendable {
     func snapshot() async throws -> RepositorySnapshot
     /// Batch cache ingestion, not a snapshot/feed cursor or remote receipt state machine.

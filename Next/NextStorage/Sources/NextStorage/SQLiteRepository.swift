@@ -3,7 +3,7 @@ import GRDB
 import NextDomain
 
 /// A caller-selected, single-account/workspace cache. No default app/vault path or network client.
-public actor SQLiteRepository: CanonicalSyncRepository, TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
+public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository, TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
     private let database: DatabaseQueue
     private let binding: WorkspaceBinding
 
@@ -220,9 +220,20 @@ public actor SQLiteRepository: CanonicalSyncRepository, TaskConflictResolving, T
     }
 
     @discardableResult public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        try stage(request, entryId: entryId, createdAt: createdAt, validating: nil)
+    }
+
+    public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant,
+                      validating check: @escaping @Sendable (RepositorySnapshot) throws -> Void) throws -> OutboxItem {
+        try stage(request, entryId: entryId, createdAt: createdAt, validating: Optional(check))
+    }
+
+    private func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant,
+                       validating check: (@Sendable (RepositorySnapshot) throws -> Void)?) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
             var state = try Self.load(db, binding: binding)
+            if let check { try check(state.snapshot) }
             let item = try state.stage(request, entryId: entryId, createdAt: createdAt)
             try Self.save(state, db: db) // Entity, identity registry and exact outbox payload commit together.
             return item

@@ -286,8 +286,6 @@ import NextStorage
             guard end > start, TimeZone(identifier: timeZoneId) != nil else { throw RepositoryError.invalidValue("session time") }
             if let review {
                 guard id == review.move?.session.id, reviewedRevision == review.move?.revision, review.task.id == taskId else { throw RepositoryError.revisionConflict }
-                let fresh = try await self.repository.snapshot()
-                try review.validate(in: fresh, start: start, end: end, now: Date())
             }
             let formatter = ISO8601DateFormatter()
             let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(formatter.string(from: start)),
@@ -301,7 +299,7 @@ import NextStorage
             } else { data = ["taskId": .string(taskId.rawValue), "timing": .object(timing)] }
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
                 entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
-                expectedRevision: reviewedRevision ?? 0, data: data))
+                expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: start, end: end)
         }
     }
     func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
@@ -314,13 +312,23 @@ import NextStorage
                 entityId: id, action: "delete_session", expectedRevision: reviewedRevision))
         }
     }
-    private func stage(_ request: MutationRequest) async throws {
+    private func stage(_ request: MutationRequest, review: MakeTimeReview? = nil,
+                       start: Date? = nil, end: Date? = nil) async throws {
         guard !isRetired else { throw AccountBindingError.signInRequired }
         if accountWorkspace, request.action.entityKind != .task, snapshot?.syncCoverage.contains(request.action.entityKind) != true {
             throw RepositoryError.unsupportedOperation("Synchronization for this record type is unavailable")
         }
         let now = ISO8601DateFormatter().string(from: Date())
-        try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
+        if let review {
+            guard let start, let end, let writer = repository as? any ValidatedWriteRepository else {
+                throw RepositoryError.unsupportedOperation("This workspace cannot validate the booking")
+            }
+            try await writer.stage(request, entryId: freshID("entry"), createdAt: Instant(now)) { fresh in
+                try review.validate(in: fresh, start: start, end: end, now: Date())
+            }
+        } else {
+            try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
+        }
     }
     private func freshID(_ prefix: String) throws -> DomainID { try DomainID("local:\(prefix):\(UUID().uuidString)") }
     @discardableResult private func perform(_ operation: () async throws -> Void) async -> Bool {

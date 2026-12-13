@@ -99,6 +99,36 @@ final class MakeTimeTests: XCTestCase {
             end: alternative.end, now: fixed.date))
     }
 
+    func testTwoLocalWritersCannotApproveTheSameOpening() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = try SQLiteRepository(databaseURL: url, binding: binding)
+        try await first.cacheConfirmed(records())
+        let second = try SQLiteRepository(databaseURL: url, binding: binding)
+        let a = RepositoryWorkspaceModel(repository: first)
+        let b = RepositoryWorkspaceModel(repository: second)
+        await a.refresh()
+        await b.refresh()
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        func choice(_ model: RepositoryWorkspaceModel, _ name: String) throws -> MakeTimePlan.Choice {
+            let tasks = model.sessionTaskChoices.filter { $0.id.rawValue == name }
+            return try XCTUnwrap(MakeTimePlan(snapshot: XCTUnwrap(model.snapshot), tasks: tasks,
+                start: start, end: start.addingTimeInterval(3600), zone: .gmt, now: fixed.date).choices.first)
+        }
+        let left = try choice(a, "apply"), right = try choice(b, "map")
+        async let one = a.saveWorkSession(id: nil, taskId: left.taskID, start: left.start, end: left.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: left.review)
+        async let two = b.saveWorkSession(id: nil, taskId: right.taskID, start: right.start, end: right.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: right.review)
+        let results = await [one, two]
+        XCTAssertEqual(results.filter { $0 }.count, 1)
+        let final = try await first.snapshot()
+        XCTAssertEqual(final.outbox.count, 1)
+        XCTAssertEqual(final.scheduleProjection.sessions.count, 1)
+        try await second.close()
+        try await first.close()
+    }
+
     func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {
         XCTAssertEqual(TaskEffort.seconds("45"), 2700)
         XCTAssertEqual(TaskEffort.seconds(" 1h 30m "), 5400)

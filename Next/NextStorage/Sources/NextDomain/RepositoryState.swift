@@ -912,3 +912,11 @@ package extension RepositoryState {
         _ = try stage(session, entryId: sessionEntryId, createdAt: createdAt)
     }
 }
+
+extension InMemoryRepository: ValidatedWriteRepository {
+    public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant,
+                      validating check: @escaping @Sendable (RepositorySnapshot) throws -> Void) throws -> OutboxItem {
+        try check(state.snapshot)
+        return try stage(request, entryId: entryId, createdAt: createdAt)
+    }
+}
