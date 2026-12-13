@@ -11,15 +11,10 @@ struct GetTasksForTodayIntent: AppIntent, Sendable {
     @Parameter(title: "Date")
     var targetDate: String?
 
-    private let repositoryProvider: any RepositoryProviding
+    @Parameter(title: "Include unscheduled tasks", default: true)
+    var includeUnscheduled: Bool
 
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter
-    }()
+    private let repositoryProvider: any RepositoryProviding
 
     init() {
         self.repositoryProvider = AppGroupRepositoryProvider.shared
@@ -37,11 +32,12 @@ struct GetTasksForTodayIntent: AppIntent, Sendable {
         let session = try await IntentRepositorySession.open(repositoryProvider)
         let snapshot = session.snapshot
 
-        let effectiveDate: String
-        if let trimmed = targetDate?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty {
-            effectiveDate = trimmed
+        let day: PlanningDay
+        if let input = targetDate?.trimmingCharacters(in: .whitespacesAndNewlines), !input.isEmpty {
+            guard let date = try? DateOnly(input) else { throw TaskIntentError.invalidDate(input) }
+            day = try PlanningDay(date, timeZone: .current)
         } else {
-            effectiveDate = Self.dateFormatter.string(from: Date())
+            day = try PlanningDay(containing: Date(), timeZone: .current)
         }
 
         var projectTitles: [DomainID: String] = [:]
@@ -51,39 +47,19 @@ struct GetTasksForTodayIntent: AppIntent, Sendable {
             }
         }
 
-        var sessionsByTask: [DomainID: [SessionProjection]] = [:]
-        for session in snapshot.scheduleProjection.sessions {
-            sessionsByTask[session.taskId, default: []].append(session)
-        }
-
-        let matchingEntities: [TaskEntity] = snapshot.taskProjections.compactMap { projection in
-            var taskDate: String?
-            if let due = projection.content.due {
-                switch due {
-                case let .date(d):
-                    taskDate = d.rawValue
-                case let .instant(inst):
-                    taskDate = Self.dateFormatter.string(from: inst.date)
-                }
+        let sessions = Dictionary(grouping: snapshot.scheduleProjection.sessions, by: \.taskId)
+        let matchingEntities: [TaskEntity] = snapshot.taskProjections.compactMap { task in
+            let blocks = sessions[task.id] ?? []
+            guard day.includes(task, sessions: blocks, includeUnscheduled: includeUnscheduled) else { return nil }
+            let project = task.content.projectId.flatMap { projectTitles[$0] } ?? "General"
+            var entity = TaskEntity(from: task, projectTitle: project)
+            switch task.content.due {
+            case .date(let date): entity.deadline = date.rawValue
+            case .instant(let instant): entity.deadline = instant.rawValue
+            case nil: break
             }
-
-            if let sessions = sessionsByTask[projection.id], let firstSession = sessions.first {
-                switch firstSession.timing {
-                case let .legacyLocalUnresolved(localDate, _, _, _):
-                    taskDate = localDate.rawValue
-                case let .resolved(startAt, _, _):
-                    taskDate = Self.dateFormatter.string(from: startAt.date)
-                }
-            }
-
-            let isScheduledToday = taskDate == effectiveDate
-            let isUnscheduledOpen = taskDate == nil && projection.content.status == .open
-
-            if isScheduledToday || isUnscheduledOpen {
-                let project = projection.content.projectId.flatMap { projectTitles[$0] } ?? "General"
-                return TaskEntity(from: projection, projectTitle: project)
-            }
-            return nil
+            if blocks.contains(where: { day.overlaps($0.timing) }) { entity.scheduledDate = day.date.rawValue }
+            return entity
         }
 
         try session.validate()

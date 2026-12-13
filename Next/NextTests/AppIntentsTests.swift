@@ -126,13 +126,18 @@ final class AppIntentsTests: XCTestCase {
         XCTAssertFalse(createdEntity.isCompleted)
 
         let snapshot = try await repo.snapshot()
-        XCTAssertEqual(snapshot.outbox.count, 1)
+        XCTAssertEqual(snapshot.outbox.count, 2)
         let outboxItem = snapshot.outbox[0]
         XCTAssertEqual(outboxItem.request.action, .createTask)
         XCTAssertEqual(outboxItem.request.expectedRevision, 0)
         XCTAssertEqual(outboxItem.request.data?["title"], .string("Draft release notes"))
         XCTAssertEqual(outboxItem.request.data?["projectId"], .string("project-work"))
-        XCTAssertEqual(outboxItem.request.data?["due"], .object(["kind": .string("date"), "date": .string("2026-11-20")]))
+        XCTAssertEqual(outboxItem.request.data?["due"], .null)
+        let booking = try XCTUnwrap(snapshot.outbox.first { $0.request.action == .createSession })
+        XCTAssertEqual(booking.request.data?["taskId"], .string(createdEntity.id))
+        XCTAssertEqual(snapshot.scheduleProjection.sessions.count, 1)
+        XCTAssertTrue(snapshot.scheduleProjection.deadlines.isEmpty)
+
     }
 
     func testSetTaskCompletionIntentIdempotency() async throws {
@@ -318,6 +323,49 @@ final class AppIntentsTests: XCTestCase {
         let result3 = try await setValueFalse.perform()
         let entity3 = try XCTUnwrap(result3.value)
         XCTAssertFalse(entity3.isCompleted)
+    }
+
+    func testEveryWorkdayAndDeadlineSurviveReversedSessionIDs() async throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        func local(_ day: Int, _ hour: Int) throws -> Date {
+            try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour)))
+        }
+        func block(_ id: String, _ day: Int, _ hour: Int) throws -> DomainRecord {
+            let formatter = ISO8601DateFormatter()
+            return try .session(WorkSessionRecord(metadata: RecordMetadata(id: DomainID(id),
+                workspaceId: binding.workspaceId, revision: 1, createdAt: now, updatedAt: now),
+                content: SessionContent(taskId: DomainID("research"), timing: .resolved(
+                    startAt: Instant(formatter.string(from: local(day, hour))),
+                    endAt: Instant(formatter.string(from: local(day, hour + 1))), timeZoneId: "UTC"))))
+        }
+        try await repo.cacheConfirmed([
+            makeTask(id: "research", title: "Research", due: .date(DateOnly("2026-11-13"))),
+            makeTask(id: "backlog", title: "Backlog"),
+            makeTask(id: "done", title: "Done", status: .completed, due: .date(DateOnly("2026-11-10"))),
+            block("a", 12, 9), block("z", 10, 10), block("b", 10, 14)
+        ])
+        let snapshot = try await repo.snapshot()
+        for day in 10...13 {
+            let intent = GetTasksForTodayIntent(repository: repo)
+            intent.targetDate = "2026-11-\(day)"
+            intent.includeUnscheduled = false
+            let result = try await intent.perform()
+            let entities = try XCTUnwrap(result.value)
+            let expected = day == 11 ? [] : ["research"]
+            XCTAssertEqual(entities.map(\.id), expected)
+            if day != 11 { XCTAssertEqual(entities.first?.deadline, "2026-11-13") }
+            let widget = RepositoryWidgetSnapshotProjector.makeSnapshot(from: snapshot, now: try local(day, 8), calendar: calendar)
+            XCTAssertEqual(widget.todayTasks.map(\.id), expected)
+            XCTAssertEqual(widget.completionRing.total, 3)
+            XCTAssertEqual(widget.categories.first?.openCount, 2)
+            if day == 10 {
+                XCTAssertEqual(widget.scheduleBlocks.map(\.id), ["z", "b"])
+                XCTAssertEqual(widget.scheduleBlocks.first?.startTime, try local(10, 10))
+                XCTAssertEqual(widget.todayTasks.first?.dueDate, try local(13, 0))
+            }
+            if day == 11 { XCTAssertEqual(widget.scheduleBlocks.map(\.id), ["a"]) }
+        }
     }
 
     func testGetTasksForTodayIntentFiltersCorrectly() async throws {

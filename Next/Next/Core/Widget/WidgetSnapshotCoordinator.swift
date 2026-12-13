@@ -11,99 +11,67 @@ protocol WidgetSnapshotCoordinating: AnyObject {
 }
 
 public struct RepositoryWidgetSnapshotProjector: Sendable {
-    public static func project(
-        snapshot: RepositorySnapshot,
-        now: Date = .now,
-        calendar: Calendar = .current
-    ) -> (categories: [SnapshotCategorySource], tasks: [SnapshotTaskSource]) {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-
-        var categories: [SnapshotCategorySource] = []
-        categories.append(SnapshotCategorySource(id: "general", name: "Inbox", paletteIdentifier: nil))
-        for entity in snapshot.visibleEntities where !entity.isDeleted && entity.kind == .project {
-            if case let .project(content) = entity.visibleContent {
-                categories.append(SnapshotCategorySource(
-                    id: entity.id.rawValue,
-                    name: content.title,
-                    paletteIdentifier: content.palette
-                ))
-            }
-        }
-
-        var sessionsByTask: [DomainID: [SessionProjection]] = [:]
-        for session in snapshot.scheduleProjection.sessions {
-            sessionsByTask[session.taskId, default: []].append(session)
-        }
-
-        var taskSources: [SnapshotTaskSource] = []
-        for task in snapshot.taskProjections {
-            let categoryID = task.content.projectId?.rawValue ?? "general"
-            let isComplete = task.content.status == .completed
-
-            var scheduledDate: String?
-            var startMinute: Int?
-            var endMinute: Int?
-
-            if let due = task.content.due {
-                switch due {
-                case let .date(d):
-                    scheduledDate = d.rawValue
-                case let .instant(inst):
-                    scheduledDate = formatter.string(from: inst.date)
-                }
-            }
-
-            if let sessions = sessionsByTask[task.id], let firstSession = sessions.first {
-                switch firstSession.timing {
-                case let .legacyLocalUnresolved(localDate, sMin, eMin, _):
-                    scheduledDate = localDate.rawValue
-                    startMinute = Int(sMin)
-                    endMinute = Int(eMin)
-                case let .resolved(startAt, endAt, timeZoneId):
-                    let tz = TimeZone(identifier: timeZoneId) ?? calendar.timeZone
-                    var tzCalendar = calendar
-                    tzCalendar.timeZone = tz
-                    var tzFormatter = formatter
-                    tzFormatter.timeZone = tz
-
-                    scheduledDate = tzFormatter.string(from: startAt.date)
-                    let startComps = tzCalendar.dateComponents([.hour, .minute], from: startAt.date)
-                    let endComps = tzCalendar.dateComponents([.hour, .minute], from: endAt.date)
-                    startMinute = (startComps.hour ?? 0) * 60 + (startComps.minute ?? 0)
-                    endMinute = (endComps.hour ?? 0) * 60 + (endComps.minute ?? 0)
-                }
-            }
-
-            taskSources.append(SnapshotTaskSource(
-                id: task.id.rawValue,
-                title: task.content.title,
-                categoryID: categoryID,
-                scheduledDate: scheduledDate,
-                startMinute: startMinute,
-                endMinute: endMinute,
-                isComplete: isComplete
-            ))
-        }
-
-        return (categories, taskSources)
-    }
-
     public static func makeSnapshot(
         from snapshot: RepositorySnapshot,
         now: Date = .now,
         calendar: Calendar = .current
     ) -> WidgetSnapshot {
-        let (categories, tasks) = project(snapshot: snapshot, now: now, calendar: calendar)
-        return WidgetSnapshotBuilder().makeSnapshot(
-            categories: categories,
-            tasks: tasks,
-            now: now,
-            calendar: calendar
-        )
+        guard let today = try? PlanningDay(containing: now, timeZone: calendar.timeZone),
+              let tomorrow = try? PlanningDay(containing: today.interval.end, timeZone: calendar.timeZone)
+        else { return .empty }
+
+        let categories = snapshot.projectProjections.map {
+            SnapshotCategorySource(id: $0.id.rawValue, name: $0.content.title, paletteIdentifier: $0.content.palette)
+        }
+        let tasks = snapshot.taskProjections
+        let sessions = Dictionary(grouping: snapshot.scheduleProjection.sessions, by: \.taskId)
+        // A task contributes once to counts and Today, regardless of its number of bookings.
+        let sources = tasks.map { task in
+            SnapshotTaskSource(id: task.id.rawValue, title: task.content.title,
+                categoryID: task.content.projectId?.rawValue ?? "general",
+                scheduledDate: today.includes(task, sessions: sessions[task.id] ?? []) ? today.date.rawValue : nil,
+                startMinute: nil, endMinute: nil, isComplete: task.content.status == .completed)
+        }
+        let summary = WidgetSnapshotBuilder().makeSnapshot(categories: categories, tasks: sources,
+            now: now, calendar: today.calendar)
+        let deadlines = Dictionary(uniqueKeysWithValues: tasks.compactMap { task -> (String, Date)? in
+            switch task.content.due {
+            case .date(let date):
+                guard let day = try? PlanningDay(date, timeZone: calendar.timeZone) else { return nil }
+                return (task.id.rawValue, day.interval.start)
+            case .instant(let instant): return (task.id.rawValue, instant.date)
+            case nil: return nil
+            }
+        })
+        let todayTasks = summary.todayTasks.map {
+            WidgetTask(id: $0.id, title: $0.title, categoryID: $0.categoryID,
+                       isComplete: $0.isComplete, dueDate: deadlines[$0.id])
+        }
+
+        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.content) })
+        var blocks: [WidgetScheduleBlock] = []
+        for day in [today, tomorrow] {
+            // Unresolved legacy times remain visible in Today without inventing an instant.
+            let slices = sessions.values.joined().compactMap { session -> (SessionProjection, DateInterval)? in
+                guard case let .resolved(start, end, _) = session.timing,
+                      let portion = day.interval.intersection(with: DateInterval(start: start.date, end: end.date)),
+                      portion.duration > 0 else { return nil }
+                return (session, portion)
+            }
+            let total = slices.reduce(0) { $0 + $1.1.duration }
+            for (session, portion) in slices {
+                guard let task = byID[session.taskId] else { continue }
+                let id = portion.start == day.interval.start && day.date == tomorrow.date
+                    ? "\(session.id.rawValue)/\(day.date.rawValue)" : session.id.rawValue
+                blocks.append(WidgetScheduleBlock(id: id, title: task.title,
+                    categoryID: task.projectId?.rawValue ?? "general", dayIdentifier: day.date.rawValue,
+                    startTime: portion.start, endTime: portion.end,
+                    stripFraction: portion.duration / total, isComplete: task.status == .completed))
+            }
+        }
+        blocks.sort { $0.startTime == $1.startTime ? $0.id < $1.id : $0.startTime < $1.startTime }
+        return WidgetSnapshot(generatedAt: now, categories: summary.categories, todayTasks: todayTasks,
+                              scheduleBlocks: blocks, completionRing: summary.completionRing)
     }
 }
 

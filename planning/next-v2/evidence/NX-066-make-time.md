@@ -10,3 +10,8 @@
 
 - Swift 6.4.2 on macOS. The integrated baseline passed 86 tests. Two new PlanningDayTests first produced four failures, including 17:00–18:00 on an otherwise fully booked day and two free windows during a multi-day booking. Both passed after clipping with half-open intervals and rounding partial busy minutes outward.
 - The integrated iOS test build succeeded. CoreSimulator reports installed 1174.9.2 versus required 1174.21.0. The Docker daemon was unavailable. No signed-in acceptance is claimed.
+
+### Today and widgets
+
+- The new macOS test exposed six widget mismatches across Tuesday through Friday. Both workdays and Friday now include the same task once. Two Tuesday sessions appear separately. Widget counts remain per task. The Shortcut keeps unscheduled work enabled by default and offers a switch to omit it.
+- Updated the old Shortcut capture test to require the separate session write and a null task deadline. The previous one-write assertion contradicted the NX-066 contract. The macOS AppIntentsTests passed all 30 cases. OpenAPI validation passed 131 schemas, 64 cases, 5 scenarios and 59 policy vectors.
