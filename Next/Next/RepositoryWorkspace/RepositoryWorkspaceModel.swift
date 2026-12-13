@@ -268,6 +268,9 @@ import NextStorage
                 entityId: id, action: action, expectedRevision: revision, data: data))
         }
     }
+    var canScheduleSessions: Bool {
+        !accountWorkspace || snapshot?.syncCoverage.contains(.workSession) == true
+    }
     var sessionTaskChoices: [TaskProjection] {
         tasks.filter { task in
             guard let snapshot, task.confirmedRevision != nil, task.importProvenance == nil,
@@ -768,12 +771,28 @@ extension RepositoryWorkspaceModel {
         }
     }
     static func deadlineText(_ due: DueValue) -> String {
-        switch due { case let .date(d): "Deadline date: \(d.rawValue) (date only)"; case let .instant(d): "Deadline instant: \(d.rawValue)" }
+        switch due {
+        case .date(let date): return "Due \(date.rawValue)"
+        case .instant(let at): return "Due \(at.date.formatted(date: .abbreviated, time: .shortened))"
+        }
     }
+
     static func sessionText(_ timing: SessionTiming) -> String {
         switch timing {
-        case let .resolved(a,b,zone): "Resolved session: \(a.rawValue) – \(b.rawValue) · \(zone)"
-        case let .legacyLocalUnresolved(date,start,end,zone): "Unresolved local session: \(date.rawValue) · minutes \(start)–\(end) · zone \(zone ?? "unknown"). No instant inferred."
+        case let .resolved(a, b, zone):
+            guard let timeZone = TimeZone(identifier: zone) else { return "\(a.rawValue) – \(b.rawValue) · \(zone)" }
+            var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+            style.timeZone = timeZone
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            var endStyle = Date.FormatStyle(date: .omitted, time: .shortened)
+            endStyle.timeZone = timeZone
+            let start = a.date, end = b.date
+            let finish = end.formatted(calendar.isDate(start, inSameDayAs: end) ? endStyle : style)
+            return "\(start.formatted(style)) – \(finish) · \(zone)"
+        case let .legacyLocalUnresolved(date, start, end, zone):
+            func clock(_ minute: Int64) -> String { String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) }
+            return "\(date.rawValue) · \(clock(start))–\(clock(end)) · \(zone ?? "Unknown time zone"). No instant inferred."
         }
     }
 }

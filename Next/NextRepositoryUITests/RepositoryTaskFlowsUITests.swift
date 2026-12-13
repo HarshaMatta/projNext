@@ -117,7 +117,12 @@ import XCTest
         let label = app.buttons["session-open-ui:session:edit"]
         reveal(label, app: app)
         wait(label, "label CONTAINS %@", value: "Asia/Tokyo")
-        wait(label, "label CONTAINS %@", value: "2026-11-05T14:00:00Z")
+        wait(label, "label CONTAINS %@", value: "Edit candidate")
+        tap(label, app: app)
+        tap(app.buttons["Saved times in UTC"], app: app)
+        wait(app.staticTexts["session-saved-instants"], "label CONTAINS %@", value: "2026-11-05T14:00:00Z")
+        tap(app.buttons["Cancel"], app: app)
+        wait(app.staticTexts["session-editor-heading"], "exists == false")
         let deadline = app.staticTexts["deadline-ui:task:edit"]
         reveal(deadline, app: app, preferTop: true)
         wait(deadline, "label CONTAINS %@", value: "2026-12-01")

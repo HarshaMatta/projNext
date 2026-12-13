@@ -100,4 +100,21 @@ struct PlanningDayTests {
             }
         }
     }
+
+    @Test func agendaKeepsDeadlinesAndSessionsIndependentAndChronological() throws {
+        let map = try DomainID("map")
+        let due = DeadlineProjection(taskId: map, due: .date(day), pendingState: nil, localActionStatus: nil, importProvenance: nil)
+        let schedule = try ScheduleProjection(deadlines: [due], sessions: [
+            block("2026-11-10T15:00:00Z", "2026-11-10T16:00:00Z", id: "a"),
+            block("2026-11-09T23:00:00Z", "2026-11-10T01:00:00Z", id: "z"),
+            block("2026-11-11T00:00:00Z", "2026-11-11T00:30:00Z", id: "b")
+        ])
+        let local = try PlanningDay(day, timeZone: .gmt)
+        let today = schedule.agenda(on: local, openTaskIDs: [map], timeZone: .gmt)
+        #expect(today.sessions.map(\.id.rawValue) == ["z", "a"])
+        #expect(today.deadlines == [due])
+        let closed = schedule.agenda(on: local, openTaskIDs: [], timeZone: .gmt)
+        #expect(closed.sessions.isEmpty && closed.deadlines.isEmpty)
+        #expect(schedule.agenda(openTaskIDs: [], timeZone: .gmt).sessions.map(\.id.rawValue) == ["z", "a", "b"])
+    }
 }

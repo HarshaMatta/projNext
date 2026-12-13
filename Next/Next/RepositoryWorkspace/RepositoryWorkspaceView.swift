@@ -6,6 +6,7 @@ struct RepositoryWorkspaceView: View {
     let isSynthetic: Bool
     let runID: String
     @State private var tab = 0
+    @State private var todayOnly = false
     @State private var approvedImportHash: String?
     @State private var sessionSheet: WorkspaceSessionSheet?
 
@@ -79,27 +80,47 @@ struct RepositoryWorkspaceView: View {
     }
 
     private var schedule: some View {
-        let titles = Dictionary(uniqueKeysWithValues: model.tasks.map { ($0.id, $0.content.title) })
-        let schedule = model.snapshot?.scheduleProjection
+        TimelineView(.everyMinute) { context in
+            agenda(at: context.date)
+        }
+    }
+
+    private func agenda(at now: Date) -> some View {
+        let tasks = model.tasks
+        let titles = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.content.title) })
+        let open = Set(tasks.filter { $0.content.status == .open }.map(\.id))
+        let day = todayOnly ? try? PlanningDay(containing: now, timeZone: .current) : nil
+        let schedule = model.snapshot?.scheduleProjection.agenda(on: day, openTaskIDs: open, timeZone: .current)
         return List {
+            Picker("Show", selection: $todayOnly) {
+                Text("All days").tag(false)
+                Text("Today").tag(true)
+            }.pickerStyle(.segmented).accessibilityIdentifier("schedule-day-filter")
+            if todayOnly, schedule?.sessions.isEmpty == true, schedule?.deadlines.isEmpty == true {
+                Text("No open tasks due or scheduled today.").foregroundStyle(.secondary)
+            }
+            if !model.canScheduleSessions {
+                Text("Work sessions need a full workspace sync before you can schedule tasks.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             Button { sessionSheet = .makeTime } label: {
                 Label("Make time", systemImage: "calendar.badge.plus")
-            }.disabled(model.isBusy || model.requiresReload)
+            }.disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions)
                 .accessibilityIdentifier("make-time")
             Section("Deadlines") {
                 ForEach(schedule?.deadlines ?? []) { deadline in
-                    Text("\(titles[deadline.taskId] ?? "Task") · \(dueText(deadline.due))")
+                    Text("\(titles[deadline.taskId] ?? "Task") · \(RepositoryWorkspaceModel.deadlineText(deadline.due))")
                         .accessibilityIdentifier("deadline-\(deadline.taskId.rawValue)")
                 }
             }
             Section("Work sessions") {
                 Button("Add work session") { sessionSheet = .chooseTask }
-                    .disabled(model.isBusy || model.requiresReload || model.sessionTaskChoices.isEmpty)
+                    .disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions || model.sessionTaskChoices.isEmpty)
                     .accessibilityIdentifier("session-add")
 
                 ForEach(schedule?.sessions ?? []) { session in
                     Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
-                        Text("\(titles[session.taskId] ?? "Task") · \(timingText(session.timing))")
+                        Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing))")
                             .accessibilityIdentifier("session-\(session.id.rawValue)")
                     }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
                 }
@@ -272,22 +293,7 @@ struct RepositoryWorkspaceView: View {
         return (try? String(decoding: encoder.encode(value), as: UTF8.self)) ?? "Unreadable error"
     }
 
-    private func dueText(_ due: DueValue) -> String {
-        switch due {
-        case let .date(date): "Deadline date: \(date.rawValue) (date only)"
-        case let .instant(at): "Deadline instant: \(at.rawValue)"
-        }
-    }
-
-    private func timingText(_ timing: SessionTiming) -> String {
-        switch timing {
-        case let .resolved(start, end, zone): "Resolved session: \(start.rawValue) – \(end.rawValue) · \(zone)"
-        case let .legacyLocalUnresolved(date, start, end, zone):
-            "Unresolved local session: \(date.rawValue) · minutes \(start)–\(end) · zone \(zone ?? "unknown"). No instant inferred."
-        }
-    }
 }
-
 
 private enum WorkspaceSessionSheet: Identifiable {
     case makeTime, chooseTask
@@ -340,6 +346,17 @@ private struct WorkspaceSessionEditor: View {
             Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
             if let task = model.tasks.first(where: { $0.id == draft.taskId }) {
                 Text(task.content.title).font(.title3)
+            }
+            if let id = draft.sessionId, let session = model.snapshot?.scheduleProjection.sessions.first(where: { $0.id == id }) {
+                if case let .resolved(start, end, _) = session.timing {
+                    DisclosureGroup("Saved times in UTC") {
+                        Text("\(start.date.ISO8601Format()) – \(end.date.ISO8601Format())")
+                            .font(.caption).accessibilityIdentifier("session-saved-instants")
+                    }
+                } else {
+                    Text("This imported time has no confirmed instant. Choose both times before saving.")
+                        .foregroundStyle(.orange)
+                }
             }
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)

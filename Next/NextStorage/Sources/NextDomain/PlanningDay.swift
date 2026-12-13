@@ -98,3 +98,33 @@ public struct PlanningDay: Sendable {
         }
     }
 }
+
+public extension ScheduleProjection {
+    /// The all-days view includes history. A selected day shows each open commitment at
+    /// its own time, independent of the display order of the other sessions on its task.
+    func agenda(on day: PlanningDay? = nil, openTaskIDs: Set<DomainID>, timeZone: TimeZone) -> ScheduleProjection {
+        var blocks: [(session: SessionProjection, start: Date)] = []
+        for session in sessions {
+            if let day, !openTaskIDs.contains(session.taskId) || !day.overlaps(session.timing) { continue }
+            switch session.timing {
+            case let .resolved(start, _, _): blocks.append((session, start.date))
+            case .legacyLocalUnresolved: blocks.append((session, .distantFuture))
+            }
+        }
+        blocks.sort { lhs, rhs in
+            if lhs.start == rhs.start { return lhs.session.id < rhs.session.id }
+            return lhs.start < rhs.start
+        }
+        var dueItems: [(deadline: DeadlineProjection, cutoff: Date)] = []
+        for item in deadlines {
+            if let day, !openTaskIDs.contains(item.taskId) || !day.contains(item.due) { continue }
+            let cutoff = try? SchedulingConstraintSolverV2.deadline(item.due, in: day?.calendar.timeZone ?? timeZone)
+            dueItems.append((item, cutoff ?? .distantFuture))
+        }
+        dueItems.sort { lhs, rhs in
+            if lhs.cutoff == rhs.cutoff { return lhs.deadline.taskId < rhs.deadline.taskId }
+            return lhs.cutoff < rhs.cutoff
+        }
+        return ScheduleProjection(deadlines: dueItems.map(\.deadline), sessions: blocks.map(\.session))
+    }
+}

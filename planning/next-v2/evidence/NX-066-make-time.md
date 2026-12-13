@@ -42,3 +42,9 @@
 - Default suggestions keep a task together. Selecting one focus task allows a 15, 30, 45 or 60 minute limit without changing its estimate. The sheet shows remaining effort and a minimum shortfall based only on known estimates in the selected opening.
 - The Mac window test initially measured a minimum width of 522.5 points at a requested width of 520. Shortened the availability note and made the entire suggested row selectable. After inspecting the rendered window, kept the Done button visible in the sheet and defaulted early morning openings to 9 am. All 7 MakeTimeTests and 94 storage tests passed.
 - The independent reviewer reran both original failure cases and approved the corrections at a8eaa2d. This was a code review of the changes, separate from task acceptance.
+
+### Follow-up against the GitHub reviews
+
+- Both supplied reviews match the prior versions byte for byte. Main remains at e0dfe6b. Reclaimed NX-066 from the expired lease on the same branch. Preserved all work through fbdc4a3.
+- Added a Today filter to Schedule using the day and overlap rules already shared by Shortcuts and widgets. All days remains available for reviewing history. Order resolved blocks by time and display human-readable times and titles. Keep exact instants in the editor. Accounts without session coverage get an explanation before attempting to schedule.
+- The first inline sort exceeded Swift's type-checking limit. Moved the agenda into the domain layer and tested reversed IDs, an overnight block, midnight, completion, deadlines and retained history. Passed 95 storage tests and 37 focused Mac tests.
