@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 392,
+  "revision": 393,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -394,7 +394,8 @@
     "b5d95ea2-0d2b-499f-a1a0-e34147aede01",
     "7461365f-096d-4661-b63c-e9b97b68fefd",
     "daac3982-ea0d-49e4-a5bb-cb90cb5c9db7",
-    "e29951d4-7fff-4f79-815b-e697fda4bfdd"
+    "e29951d4-7fff-4f79-815b-e697fda4bfdd",
+    "583757e4-39b3-47d7-b8a7-37f319ae4888"
   ],
   "tasks": {
     "NX-000": {
@@ -966,12 +967,12 @@
     "NX-066": {
       "status": "in_progress",
       "owner": "HarshaMatta:next-week-dec13-02",
-      "lease_until": "2026-12-13T20:55:06.157693Z",
+      "lease_until": "2026-12-13T21:01:39.526816Z",
       "branch": "codex/next-make-time",
-      "next_action": "Rerun native tests and review session model and offline support.",
+      "next_action": "Guard local approval against simultaneous writers, simplify navigation and verify offline previews.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-12-13T16:55:06.157693Z",
+      "updated_at": "2026-12-13T17:01:39.526816Z",
       "reviewer": null
     },
     "NX-067": {

@@ -1,0 +1,13 @@
+{
+  "id": "583757e4-39b3-47d7-b8a7-37f319ae4888",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:next-week-dec13-02",
+  "branch": null,
+  "next_action": "Guard local approval against simultaneous writers, simplify navigation and verify offline previews.",
+  "note": "Five Mac native window tests passed together on ae18780. Multi-day solver, per-cutoff capacity and reviewed single move through e4f3a3f passed 98 storage and 40 focused Mac checks. No installed iOS runtimes.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-13T17:01:39.526816Z",
+  "revision": 393
+}
