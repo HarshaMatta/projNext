@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 385,
+  "revision": 386,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -387,7 +387,8 @@
     "65df8fe4-17fe-43da-a2e0-fc0ffead6b26",
     "12b1df99-a85c-4cce-bc78-ff189dc51185",
     "9a7457aa-57d0-4351-9b62-53a1e7ee0f58",
-    "4b4f37d7-9670-451f-b7a2-bae44abc029d"
+    "4b4f37d7-9670-451f-b7a2-bae44abc029d",
+    "409ffdc6-7b19-4f3b-8c66-866942f2665b"
   ],
   "tasks": {
     "NX-000": {
@@ -957,14 +958,14 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:make-time-dec13-01",
-      "lease_until": "2026-12-13T13:00:09.159437Z",
+      "lease_until": "2026-12-13T20:20:44.077932Z",
       "branch": "codex/next-make-time",
-      "next_action": "Verify final Mac UI, review changes and isolate any sync test blockers",
+      "next_action": "Resume same isolated worktree at fbdc4a3, connect day planning to ordinary scheduling and reverify integrated acceptance",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-12-13T09:00:09.159437Z",
+      "updated_at": "2026-12-13T16:20:44.077932Z",
       "reviewer": null
     },
     "NX-067": {
