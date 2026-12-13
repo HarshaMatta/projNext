@@ -33,6 +33,30 @@ final class MakeTimeTests: XCTestCase {
                                 start: start, end: start.addingTimeInterval(3600 * hours), zone: .gmt, now: fixed.date)
     }
 
+    func testLaterSpaceCannotHideEarlyDeficitOrDuplicateOverlappingAvailability() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let before = try XCTUnwrap(model.snapshot)
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let tomorrow = start.addingTimeInterval(86400)
+        let windows = [DateInterval(start: tomorrow, duration: 10800),
+                       DateInterval(start: start, duration: 1800),
+                       DateInterval(start: start.addingTimeInterval(900), duration: 1800)]
+        let plan = try MakeTimePlan(snapshot: before, tasks: model.sessionTaskChoices, windows: windows,
+                                    zone: .gmt, now: fixed.date)
+        XCTAssertEqual(plan.shortfall, 15)
+        XCTAssertEqual(plan.freeMinutes, 225)
+        XCTAssertEqual(plan.choices.first?.end, start.addingTimeInterval(2700))
+        XCTAssertTrue(plan.unplaced.contains { $0.contains("Application") && $0.contains("15 min") })
+        XCTAssertEqual(plan.choices.last?.review.day.date.rawValue, "2099-01-06")
+        XCTAssertThrowsError(try plan.choices.first?.review.validate(in: before, start: tomorrow,
+            end: tomorrow.addingTimeInterval(900), now: fixed.date))
+        let after = try await repo.snapshot()
+        XCTAssertEqual(before, after)
+    }
+
     func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {
         XCTAssertEqual(TaskEffort.seconds("45"), 2700)
         XCTAssertEqual(TaskEffort.seconds(" 1h 30m "), 5400)
@@ -64,7 +88,7 @@ final class MakeTimeTests: XCTestCase {
         let afternoon = try Instant("2099-01-05T14:00:00Z").date
         let plan = try MakeTimePlan(snapshot: XCTUnwrap(model.snapshot), tasks: model.sessionTaskChoices,
             start: afternoon, end: afternoon.addingTimeInterval(3600), zone: .gmt, now: fixed.date)
-        XCTAssertEqual(plan.choices.map(\.id.rawValue), ["map"])
+        XCTAssertEqual(plan.choices.map(\.taskID.rawValue), ["map"])
         XCTAssertFalse(plan.unplaced.contains { $0.contains("Application") })
     }
 
@@ -169,14 +193,14 @@ final class MakeTimeTests: XCTestCase {
         await model.refresh()
         let before = try await repo.snapshot()
         let plan = try preview(model)
-        XCTAssertEqual(plan.choices.map(\.id.rawValue), ["apply", "map"])
+        XCTAssertEqual(plan.choices.map(\.taskID.rawValue), ["apply", "map"])
         XCTAssertEqual(plan.freeMinutes, 120)
         XCTAssertEqual(plan.proposedMinutes, 120)
         XCTAssertTrue(plan.unplaced.contains { $0.contains("30 min assumed") })
         let afterPreview = try await repo.snapshot()
         XCTAssertEqual(before, afterPreview)
         let choice = try XCTUnwrap(plan.choices.first)
-        let saved = await model.saveWorkSession(id: nil, taskId: choice.id, start: choice.start,
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start,
             end: choice.end.addingTimeInterval(-1800), timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
         XCTAssertTrue(saved, model.errorMessage ?? "")
         let next = try preview(model)
@@ -203,7 +227,7 @@ final class MakeTimeTests: XCTestCase {
                                                 endAt: Instant("2099-01-05T10:30:00Z"), timeZoneId: "UTC")
         try await repo.cacheConfirmed([.session(WorkSessionRecord(metadata: metadata("new"),
             content: SessionContent(taskId: DomainID("misc"), timing: timing)))])
-        let saved = await model.saveWorkSession(id: nil, taskId: choice.id, start: choice.start, end: choice.end,
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start, end: choice.end,
             timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
         XCTAssertFalse(saved)
         XCTAssertTrue(model.errorMessage?.contains("occupies") == true)
@@ -224,7 +248,7 @@ final class MakeTimeTests: XCTestCase {
             end: choice.end, now: choice.start.addingTimeInterval(1)))
         try await repo.cacheConfirmed([.task(TaskRecord(metadata: metadata("apply", revision: 2),
             content: TaskContent(title: "Changed deadline", due: .date(DateOnly("2099-01-04")))))])
-        let saved = await model.saveWorkSession(id: nil, taskId: choice.id, start: choice.start, end: choice.end,
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start, end: choice.end,
             timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
         XCTAssertFalse(saved)
         XCTAssertEqual(model.snapshot?.outbox.count, 0)

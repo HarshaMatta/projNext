@@ -321,7 +321,7 @@ private struct WorkspaceSessionDraft {
     var zone: String
     var review: MakeTimeReview?
     init(choice: MakeTimePlan.Choice) {
-        self.init(taskId: choice.id)
+        self.init(taskId: choice.taskID)
         start = choice.start
         end = choice.end
         review = choice.review
@@ -396,8 +396,13 @@ private struct WorkspaceSessionEditor: View {
 struct MakeTimeSheet: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     @Environment(\.dismiss) private var dismiss
-    @State private var start: Date
-    @State private var end: Date
+    private struct Opening: Identifiable {
+        let id = UUID()
+        var start: Date
+        var end: Date
+    }
+    @State private var openings: [Opening]
+    @State private var splitWork = true
     @State private var selection: PlanningSelection
     @State private var choice: MakeTimePlan.Choice?
     @State private var blockLimit: Int?
@@ -409,8 +414,64 @@ struct MakeTimeSheet: View {
         let hour = Calendar.current.component(.hour, from: next)
         let first = (9..<22).contains(hour) ? next
             : Calendar.current.nextDate(after: next, matching: DateComponents(hour: 9, minute: 0), matchingPolicy: .nextTime) ?? next
-        _start = State(initialValue: first)
-        _end = State(initialValue: first.addingTimeInterval(7200))
+        _openings = State(initialValue: [Opening(start: first, end: first.addingTimeInterval(7200))])
+    }
+
+    private func preset(days: Int) {
+        let calendar = Calendar.current
+        let anchor = openings[0].start
+        openings = (0..<days).flatMap { offset -> [Opening] in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: anchor) else { return [] }
+            return [(9, 12), (13, 17)].compactMap { lower, upper in
+                guard let a = calendar.date(bySettingHour: lower, minute: 0, second: 0, of: date),
+                      let b = calendar.date(bySettingHour: upper, minute: 0, second: 0, of: date) else { return nil }
+                return Opening(start: a, end: b)
+            }
+        }
+    }
+
+    private var availabilityFields: some View {
+        Group {
+            HStack {
+                Button("Full day") { preset(days: 1) }
+                Spacer()
+                Button("Seven days") { preset(days: 7) }
+            }.buttonStyle(.borderless)
+            Text("Presets replace these hours with 9–12 and 1–5, starting on the first date. Remove any time you want to keep free.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach($openings) { $opening in
+                DisclosureGroup {
+                    DatePicker("From", selection: $opening.start)
+                        .onChange(of: opening.start) { old, new in
+                            opening.end = new.addingTimeInterval(max(900, opening.end.timeIntervalSince(old)))
+                        }
+                    DatePicker("Until", selection: $opening.end)
+                    if openings.count > 1 {
+                        Button("Remove opening") {
+                            let id = opening.id
+                            openings.removeAll { $0.id == id }
+                        }.buttonStyle(.borderless)
+                    }
+                } label: {
+                    Text(opening.start.formatted(date: .abbreviated, time: .shortened) + " – " +
+                         opening.end.formatted(date: .omitted, time: .shortened))
+                        .monospacedDigit()
+                }
+            }
+            Button("Add opening") {
+                guard let last = openings.last else { return }
+                let next = last.end.addingTimeInterval(1800)
+                openings.append(Opening(start: next, end: next.addingTimeInterval(3600)))
+            }.buttonStyle(.borderless)
+            Toggle("Split estimated work across openings", isOn: $splitWork)
+        }
+    }
+
+    private func preview(_ snapshot: RepositorySnapshot, _ candidates: [TaskProjection]) -> MakeTimePlan? {
+        guard openings.allSatisfy({ $0.start < $0.end }) else { return nil }
+        return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
+            windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: .current, now: Date(),
+            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork)
     }
 
     var body: some View {
@@ -424,11 +485,7 @@ struct MakeTimeSheet: View {
             Divider()
             Form {
                 Section("When are you free?") {
-                    DatePicker("From", selection: $start)
-                        .onChange(of: start) { old, new in
-                            end = new.addingTimeInterval(max(900, end.timeIntervalSince(old)))
-                        }
-                    DatePicker("Until", selection: $end)
+                    availabilityFields
                     Picker("Focus", selection: $selection.focus) {
                         Text("All open tasks").tag(DomainID?.none)
                         ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
@@ -467,8 +524,7 @@ struct MakeTimeSheet: View {
                 }
                 if let snapshot = model.snapshot {
                     let candidates = selection.candidates(in: tasks)
-                    let plan = try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
-                        start: start, end: end, zone: .current, now: Date(), blockLimit: selection.focus == nil ? nil : blockLimit)
+                    let plan = preview(snapshot, candidates)
                     if candidates.isEmpty && selection.focus == nil && !tasks.isEmpty {
                         Text("Include a task to see suggestions.")
                     } else if candidates.isEmpty {
@@ -479,7 +535,7 @@ struct MakeTimeSheet: View {
                                 Text("\(plan.proposedMinutes) min suggested · \(plan.freeMinutes) min available")
                                     .font(.subheadline).monospacedDigit()
                                 if plan.shortfall > 0 {
-                                    Text("At least \(plan.shortfall) min short in this opening")
+                                    Text("At least \(plan.shortfall) min short across these openings and deadlines")
                                         .foregroundStyle(.orange).font(.callout.weight(.medium))
                                 }
                                 if plan.freeMinutes > 0 {
@@ -495,7 +551,7 @@ struct MakeTimeSheet: View {
                                     HStack {
                                         VStack(alignment: .leading, spacing: 4) {
                                             Text(item.review.task.content.title).font(.headline)
-                                            Text(item.start.formatted(date: .omitted, time: .shortened) + " – " +
+                                            Text(item.start.formatted(date: .abbreviated, time: .shortened) + " – " +
                                                  item.end.formatted(date: .omitted, time: .shortened)).monospacedDigit()
                                             Text(item.reason).font(.caption).foregroundStyle(.secondary)
                                         }
@@ -504,7 +560,7 @@ struct MakeTimeSheet: View {
                                     }.contentShape(Rectangle())
                                 }.buttonStyle(.plain)
                                 .accessibilityHint("Review or adjust this block before saving.")
-                                .accessibilityIdentifier("make-time-\(item.id.rawValue)")
+                                .accessibilityIdentifier("make-time-\(item.taskID.rawValue)-\(Int(item.start.timeIntervalSince1970))")
                             }
                         }
                         if !plan.unplaced.isEmpty {
@@ -516,7 +572,7 @@ struct MakeTimeSheet: View {
                             }
                         }
                     } else {
-                        Text("Choose an opening on one day that ends after the current time.")
+                        Text("Keep each opening within one day and include at least one future minute.")
                     }
                 }
             }

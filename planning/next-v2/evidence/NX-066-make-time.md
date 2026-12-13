@@ -101,3 +101,7 @@ Rejected automatic reshuffling and multi-write approval without an atomic contra
 ### Scheduling engine
 
 The same solver now unions per-day availability before subtracting bookings, prioritizes cutoffs through the selected horizon, and optionally allocates known effort across gaps. Unknown work gets one continuous starter. Avoid fragments under 15 minutes unless finishing. All 97 NextStorage tests passed, including the case where tomorrow's research needs capacity today.
+
+### Make Time across days
+
+Added editable openings and daily and seven-day presets with lunch left free. Count only future capacity. Check cumulative demand at each cutoff, keep split suggestions individually identifiable, and validate within the selected free gap. Passed 39 focused Mac tests including an early 15-minute deficit despite three later hours and overlapping inputs.
