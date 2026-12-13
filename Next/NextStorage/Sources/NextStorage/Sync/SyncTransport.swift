@@ -10,8 +10,10 @@ public protocol SyncTransport: Sendable {
 public final class URLSessionSyncTransport: SyncTransport {
     let baseURL: URL
     let session: URLSession
+    public let entityTypes: Set<EntityKind>
 
-    public init(baseURL: URL, session: URLSession = .shared) {
+    public init(baseURL: URL, session: URLSession = .shared, entityTypes: Set<EntityKind> = [.task]) {
+        self.entityTypes = entityTypes
         self.baseURL = baseURL
         self.session = session
     }
@@ -20,6 +22,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         let endpoint = baseURL.appendingPathComponent("v2/sync/push")
         var urlRequest = URLRequest(url: endpoint)
         urlRequest.httpMethod = "POST"
+        if entityTypes != [.task] { urlRequest.setValue("2", forHTTPHeaderField: "X-Next-Sync-Version") }
         urlRequest.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
@@ -73,6 +76,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         if let limit {
             queryItems.append(URLQueryItem(name: "limit", value: String(limit)))
         }
+        if entityTypes != [.task] { queryItems.append(URLQueryItem(name: "entityTypes", value: entityTypes.map(\.rawValue).sorted().joined(separator: ","))) }
         components.queryItems = queryItems
 
         guard let url = components.url else {
@@ -105,19 +109,9 @@ public final class URLSessionSyncTransport: SyncTransport {
                     return .failure(.invalidPayload("Malformed changes response payload"))
                 }
 
-                var changes: [ChangeEvent] = []
-                for item in rawChanges {
-                    guard let seq = item["sequence"] as? Int64 ?? (item["sequence"] as? Int).map(Int64.init),
-                          let entStr = item["entityId"] as? String,
-                          let entityId = DomainID(rawValue: entStr),
-                          let kindStr = item["kind"] as? String,
-                          let kind = ChangeEventKind(rawValue: kindStr),
-                          let recordDict = item["record"] as? [String: Any] else {
-                        return .failure(.invalidPayload("Malformed change event in feed"))
-                    }
-                    let recordJson = try JSONDecoder().decode(JSONObject.self, from: JSONSerialization.data(withJSONObject: recordDict))
-                    let domainRecord = try DomainRecord(json: recordJson)
-                    changes.append(ChangeEvent(sequence: seq, entityId: entityId, kind: kind, record: domainRecord))
+                let changes = try rawChanges.map { item in
+                    let json = try JSONDecoder().decode(JSONObject.self, from: JSONSerialization.data(withJSONObject: item))
+                    return try ChangeEvent(json: json)
                 }
 
                 return .success(ChangesPage(changes: changes, nextCursor: nextCursor, hasMore: hasMore))
@@ -147,6 +141,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         if let limit {
             queryItems.append(URLQueryItem(name: "limit", value: String(limit)))
         }
+        if entityTypes != [.task] { queryItems.append(URLQueryItem(name: "entityTypes", value: entityTypes.map(\.rawValue).sorted().joined(separator: ","))) }
         components.queryItems = queryItems
 
         guard let url = components.url else {
@@ -176,12 +171,17 @@ public final class URLSessionSyncTransport: SyncTransport {
                       let rawRecords = json["records"] as? [[String: Any]] else {
                     return .failure(.invalidPayload("Malformed snapshot response payload"))
                 }
-                // Earlier task-only snapshot responses omitted the coverage declaration.
-                if let coverage = json["coverage"] {
-                    guard let object = coverage as? [String: Any], object["entityTypes"] as? [String] == ["task"] else {
-                        return .failure(.invalidPayload("Unsupported snapshot coverage"))
+                var coverage: Set<EntityKind> = [.task]
+                if let declaration = json["coverage"] {
+                    guard let object = declaration as? [String: Any], let types = object["entityTypes"] as? [String],
+                          !types.isEmpty, Set(types).count == types.count else {
+                        return .failure(.invalidPayload("Invalid snapshot coverage"))
                     }
+                    let parsed = types.compactMap(EntityKind.init(rawValue:))
+                    guard parsed.count == types.count else { return .failure(.invalidPayload("Unsupported snapshot coverage")) }
+                    coverage = Set(parsed)
                 }
+                guard coverage.isSubset(of: entityTypes) else { return .failure(.invalidPayload("Unrequested snapshot coverage")) }
                 let nextPageToken = json["nextPageToken"] as? String
                 let resumeCursor = json["resumeCursor"] as? String
 
@@ -192,7 +192,7 @@ public final class URLSessionSyncTransport: SyncTransport {
                     records.append(domainRecord)
                 }
 
-                return .success(SnapshotPage(records: records, nextPageToken: nextPageToken, resumeCursor: resumeCursor))
+                return .success(SnapshotPage(records: records, nextPageToken: nextPageToken, resumeCursor: resumeCursor, coverage: coverage, snapshotId: json["snapshotId"] as? String))
             } catch {
                 return .failure(.invalidPayload("Failed to decode snapshot records: \(error)"))
             }

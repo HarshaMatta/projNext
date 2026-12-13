@@ -96,7 +96,7 @@ struct NativeAccountClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpAdditionalHeaders = ["apikey": publishableKey]
         let transport = URLSession(configuration: configuration, delegate: AccountRedirectPolicy(), delegateQueue: nil)
-        return URLSessionSyncTransport(baseURL: project.appending(path: "functions/v1"), session: transport)
+        return URLSessionSyncTransport(baseURL: project.appending(path: "functions/v1"), session: transport, entityTypes: [.task, .project, .workSession])
     }
 
     private struct Tokens: Decodable {

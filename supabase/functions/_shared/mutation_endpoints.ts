@@ -112,7 +112,7 @@ export function createMutationRouter(
         if (plan) return await engine.apply(pathId!, body);
         if (proposal) return await engine.decide(pathId!, body);
         const result = await engine.mutate(body, selector);
-        if (path === "/v2/sync/push" || path === "/v2/mutations") return await engine.canonicalTaskResult(result);
+        if (path === "/v2/sync/push" || path === "/v2/mutations") return request.headers.get("X-Next-Sync-Version") === "2" ? await engine.canonicalDomainResult(result) : await engine.canonicalTaskResult(result);
         return result;
       });
       return Response.json(result.body, { status: result.status, headers });

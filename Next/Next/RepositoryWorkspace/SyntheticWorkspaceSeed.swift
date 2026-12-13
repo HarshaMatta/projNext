@@ -84,6 +84,7 @@ nonisolated enum SyntheticWorkspaceSeed {
         for key in ["move-root", "delete-root", "delete-child", "trash", "inbox", "edit"] {
             extra.append(.session(try copy(sessionRecord, changes: ["id": .string("ui:session:" + key), "taskId": .string("ui:task:" + key)])))
         }
+        extra.append(.session(try copy(sessionRecord, changes: ["id": .string("ui:session:edit-second"), "taskId": .string("ui:task:edit")])))
         return base + extra
     }
     static func open(_ configuration: SyntheticWorkspaceConfiguration) async throws -> SQLiteRepository {

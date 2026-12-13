@@ -31,7 +31,7 @@ jobs:
       - name: Fetch pinned disposable PostgreSQL engine
         run: docker pull postgres:16@sha256:ca0bd484cb98bf4b24eb1010e73fb3fcbd6714d240fbc1a10eea5b7dbecb641d
       - name: Verify atomic mutations and authorization regressions
-        run: python3 -B tools/check_next_v2_auth.py --mutations --output-dir "${{ runner.temp }}/next-v2-mutations"
+        run: python3 -B tools/check_next_v2_auth.py --mutations --domain-sync --output-dir "${{ runner.temp }}/next-v2-mutations"
       - name: Retain synthetic mutation receipts
         if: always()
         uses: actions/upload-artifact@v4

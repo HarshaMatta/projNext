@@ -11,14 +11,14 @@ type Scope = Pick<
 >;
 type KeyRing = { current: string; previous?: string };
 
-export function cursorScope(access: Scope) {
+export function cursorScope(access: Scope, entityTypes: readonly string[] = ["task"]) {
   return {
     w: access.workspaceId,
     subject: access.subjectUserId,
     connection: access.connectionId,
     grant: access.grantVersion,
     filter: JSON.stringify([
-      "task",
+      entityTypes.length === 1 && entityTypes[0] === "task" ? "task" : [...entityTypes].sort(),
       access.projectScope.allOwned,
       access.projectScope.includeInbox,
       [...access.projectScope.projectIds].sort(),

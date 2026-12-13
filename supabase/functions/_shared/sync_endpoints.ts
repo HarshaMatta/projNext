@@ -1,3 +1,4 @@
+import { mixedSnapshot, requestedEntityTypes } from "./domain_sync.ts";
 import { AuthorizationError, type createAuthenticator } from "./auth.ts";
 import {
   createSignedCursor,
@@ -40,6 +41,7 @@ export function createSyncRouter(
       }
 
       const identity = await authenticator.authenticate(request);
+      const entityTypes = requestedEntityTypes(url);
       const requestedWorkspaceId = url.searchParams.get("workspaceId");
       if (
         !requestedWorkspaceId ||
@@ -66,7 +68,7 @@ export function createSyncRouter(
         const result = await authenticator.withAuthorization(
           identity,
           {
-            action: "list",
+            action: entityTypes.some((kind) => kind !== "task") ? "owner" : "list",
             selectedWorkspaceId: requestedWorkspaceId,
           },
           async (access, tx) => {
@@ -74,7 +76,7 @@ export function createSyncRouter(
               throw new AuthorizationError("authorization_unavailable", 503);
             }
 
-            const cursor = await verifySignedCursor(cursorParam, cursorScope(access));
+            const cursor = await verifySignedCursor(cursorParam, cursorScope(access, entityTypes));
             if (cursor.w !== access.workspaceId) {
               throw new AuthorizationError("forbidden", 403);
             }
@@ -107,14 +109,17 @@ export function createSyncRouter(
             }
 
             const rows = await tx.sql`
-              SELECT change_id, workspace_id, sequence, entity_id, revision, kind, record, committed_at
-              FROM next_private.change_events c
+              SELECT c.change_id, c.workspace_id, c.sequence, c.entity_id, c.revision, c.kind, c.record, c.committed_at, e.entity_type
+              FROM next_private.change_events c JOIN next_private.entities e ON e.workspace_id=c.workspace_id AND e.id=c.entity_id
               WHERE c.workspace_id = ${access.workspaceId} AND c.sequence > ${cursor.s}
-                AND EXISTS (SELECT 1 FROM next_private.entities e
-                  WHERE e.workspace_id=c.workspace_id AND e.id=c.entity_id AND e.entity_type='task')
+                AND e.entity_type=ANY(${tx.sql.array(entityTypes)}::text[])
                 AND (${access.projectScope.allOwned}
                   OR (record ? 'projectId' AND record->>'projectId' IS NULL AND ${access.projectScope.includeInbox})
-                  OR record->>'projectId' = ANY(${tx.sql.array([...access.projectScope.projectIds])}::text[]))
+                  OR record->>'projectId' = ANY(${tx.sql.array([...access.projectScope.projectIds])}::text[])
+                  OR (e.entity_type='project' AND e.id=ANY(${tx.sql.array([...access.projectScope.projectIds])}::text[]))
+                  OR (e.entity_type='work_session' AND ((e.scope_inbox AND ${access.projectScope.includeInbox}) OR EXISTS(
+                    SELECT FROM next_private.entity_project_scopes scopes WHERE scopes.workspace_id=e.workspace_id AND scopes.entity_id=e.id
+                      AND scopes.project_id=ANY(${tx.sql.array([...access.projectScope.projectIds])}::text[])))))
               ORDER BY sequence ASC
               LIMIT ${limit + 1}
             `;
@@ -122,7 +127,7 @@ export function createSyncRouter(
             const pageItems = rows.slice(0, limit);
             const nextSeq = pageItems.length ? Number(pageItems[pageItems.length - 1].sequence) : cursor.s;
             const nextCursor = await createSignedCursor(
-              cursorScope(access),
+              cursorScope(access, entityTypes),
               nextSeq,
             );
 
@@ -130,7 +135,7 @@ export function createSyncRouter(
               changeId: String(r.change_id),
               workspaceId: String(r.workspace_id),
               sequence: Number(r.sequence),
-              entityType: "task",
+              entityType: String(r.entity_type),
               entityId: String(r.entity_id),
               revision: Number(r.revision),
               kind: String(r.kind),
@@ -159,12 +164,16 @@ export function createSyncRouter(
         const result = await authenticator.withAuthorization(
           identity,
           {
-            action: "list",
+            action: entityTypes.some((kind) => kind !== "task") ? "owner" : "list",
             selectedWorkspaceId: requestedWorkspaceId,
           },
           async (access, tx) => {
             if (!(tx instanceof PostgresAuthTransaction)) {
               throw new AuthorizationError("authorization_unavailable", 503);
+            }
+
+            if (entityTypes.length !== 1 || entityTypes[0] !== "task") {
+              return { status: 200, body: await mixedSnapshot(tx, access, url, entityTypes) };
             }
 
             let snapshotId: string;
@@ -208,7 +217,7 @@ export function createSyncRouter(
               `;
               cutoffSequence = Number(created.cutoff_sequence);
             } else {
-              const token = await verifySignedPageToken(pageTokenParam, cursorScope(access));
+              const token = await verifySignedPageToken(pageTokenParam, cursorScope(access, entityTypes));
               if (token.w !== access.workspaceId) {
                 throw new AuthorizationError("forbidden", 403);
               }
@@ -263,7 +272,7 @@ export function createSyncRouter(
               );
               nextPageToken = await createSignedPageToken(
                 snapshotId,
-                cursorScope(access),
+                cursorScope(access, entityTypes),
                 nextLastId,
                 cutoffSequence,
               );
@@ -271,7 +280,7 @@ export function createSyncRouter(
             } else {
               nextPageToken = null;
               resumeCursor = await createSignedCursor(
-                cursorScope(access),
+                cursorScope(access, entityTypes),
                 cutoffSequence,
               );
             }

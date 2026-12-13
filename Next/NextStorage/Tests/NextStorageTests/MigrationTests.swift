@@ -31,7 +31,7 @@ private func associations(_ db: Database) throws -> [String] {
     #expect(try snapshot.outbox == JSONDecoder().decode([OutboxItem].self, from: Data(contentsOf: storageFixture("next-storage-v1-outbox", extension: "json"))))
     try await inspector.read { (db: Database) throws -> Void in
         #expect(try rawOutbox(db) == before)
-        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4", "next_storage_v5", "next_storage_v6", "next_storage_v7"])
+        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4", "next_storage_v5", "next_storage_v6", "next_storage_v7", "next_storage_v8"])
         let tables = try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
         #expect(tables.contains("next_sync_state"))
         #expect(try associations(db) == ["entry-legacy:task-legacy", "entry-project:project-local", "entry-session:session-demo", "entry-session:task-demo-1"])

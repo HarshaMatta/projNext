@@ -268,8 +268,48 @@ import NextStorage
                 entityId: id, action: action, expectedRevision: revision, data: data))
         }
     }
+    var sessionTaskChoices: [TaskProjection] {
+        tasks.filter { task in
+            guard let snapshot, task.confirmedRevision != nil, task.importProvenance == nil,
+                  snapshot.entity(task.id)?.draft == nil, task.localActionStatus == nil else { return false }
+            return !snapshot.outbox.contains { $0.request.entityId == task.id }
+        }
+    }
+    func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot, let task = self.sessionTaskChoices.first(where: { $0.id == taskId }),
+                  snapshot.entity(task.id) != nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
+            guard end > start, TimeZone(identifier: timeZoneId) != nil else { throw RepositoryError.invalidValue("session time") }
+            let formatter = ISO8601DateFormatter()
+            let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(formatter.string(from: start)),
+                "endAt": .string(formatter.string(from: end)), "timeZoneId": .string(timeZoneId)]
+            let data: JSONObject
+            if let id {
+                guard let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
+                      self.recordBlockReason(id) == nil, case let .session(session) = entity.visibleContent,
+                      session.taskId == taskId else { throw RepositoryError.revisionConflict }
+                data = ["timing": .object(timing)]
+            } else { data = ["taskId": .string(taskId.rawValue), "timing": .object(timing)] }
+            try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
+                expectedRevision: reviewedRevision ?? 0, data: data))
+        }
+    }
+    func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot, let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
+                  self.recordBlockReason(id) == nil, case let .session(session) = entity.visibleContent,
+                  self.sessionTaskChoices.contains(where: { $0.id == session.taskId })
+            else { throw RepositoryError.revisionConflict }
+            try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                entityId: id, action: "delete_session", expectedRevision: reviewedRevision))
+        }
+    }
     private func stage(_ request: MutationRequest) async throws {
         guard !isRetired else { throw AccountBindingError.signInRequired }
+        if accountWorkspace, request.action.entityKind != .task, snapshot?.syncCoverage.contains(request.action.entityKind) != true {
+            throw RepositoryError.unsupportedOperation("Synchronization for this record type is unavailable")
+        }
         let now = ISO8601DateFormatter().string(from: Date())
         try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
     }
@@ -539,7 +579,7 @@ extension RepositoryWorkspaceModel {
             errorMessage = nil
             let title: String
             switch action { case .moveSubtree: title = "Move task subtree"; case .reorderSiblings: title = "Reorder sibling subtrees"
-            case .deleteTask: title = accountWorkspace ? "Delete Inbox task" : "Delete tasks locally"; case .deleteProject: title = "Delete project locally" }
+            case .deleteTask: title = accountWorkspace ? "Delete Inbox task" : "Delete tasks locally"; case .deleteProject: title = accountWorkspace ? "Delete empty project" : "Delete project locally" }
             let effects = preview.effects.map { effect -> String in
                 let entity = snapshot?.entity(effect.entityId)
                 let name: String
@@ -581,14 +621,29 @@ extension RepositoryWorkspaceModel {
         let success = await perform {
             guard let repo = self.repository as? any TaskUIActionRepository else { throw RepositoryError.unsupportedOperation("local actions unavailable") }
             if self.accountWorkspace {
-                guard case let .deleteTask(taskId, _) = preview.action,
-                      preview.effects.count == 1, preview.sessionCount == 0,
-                      let guardValue = preview.guards.first(where: { $0.entityId == taskId }),
+                guard preview.effects.count == 1, preview.sessionCount == 0,
                       try await repo.preview(preview.action) == preview else {
-                    throw RepositoryError.unsupportedOperation("This pilot supports reviewed deletion of one Inbox task.")
+                    throw RepositoryError.unsupportedOperation("This change requires structural review.")
                 }
+                let target: DomainID, action: String, data: JSONObject?
+                switch preview.action {
+                case let .deleteTask(taskId, _):
+                    target = taskId; action = "delete_task"; data = nil
+                case let .deleteProject(projectId, disposition):
+                    guard preview.taskCount == 0, self.snapshot?.syncCoverage.contains(.project) == true,
+                          let revision = preview.guards.first(where: { $0.entityId == projectId })?.confirmedRevision else {
+                        throw RepositoryError.unsupportedOperation("Only an empty project can be removed here.")
+                    }
+                    let impact: JSONObject = ["projectId": .string(projectId.rawValue), "projectRevision": .integer(revision),
+                        "taskIds": .array([]), "taskRevisions": .object([:]), "sessionIds": .array([])]
+                    target = projectId; action = "delete_project"
+                    data = ["impactHash": .string(ImportEncoding.sha256(try ImportEncoding.canonical(impact))),
+                            "taskDisposition": .string(disposition.rawValue)]
+                default: throw RepositoryError.unsupportedOperation("This change requires structural review.")
+                }
+                guard let guardValue = preview.guards.first(where: { $0.entityId == target }) else { throw RepositoryError.revisionConflict }
                 let request = try MutationRequest(mutationId: operationID.value, workspaceId: preview.binding.workspaceId,
-                    entityId: taskId, action: "delete_task", expectedRevision: guardValue.confirmedRevision)
+                    entityId: target, action: action, expectedRevision: guardValue.confirmedRevision, data: data)
                 try await repo.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant(), guarding: guardValue)
             } else {
                 _ = try await repo.commit(preview, operationId: operationID)

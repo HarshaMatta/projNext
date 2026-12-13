@@ -3,7 +3,7 @@ import GRDB
 import NextDomain
 
 /// A caller-selected, single-account/workspace cache. No default app/vault path or network client.
-public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
+public actor SQLiteRepository: CanonicalSyncRepository, TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
     private let database: DatabaseQueue
     private let binding: WorkspaceBinding
 
@@ -180,6 +180,9 @@ public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImpo
                 )
                 """)
         }
+        migrator.registerMigration("next_storage_v8") { db in
+            try db.execute(sql: "ALTER TABLE next_sync_state ADD COLUMN entity_types TEXT NOT NULL DEFAULT '[\"task\"]'")
+        }
         try migrator.migrate(database)
         try database.write { db in
             if try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM next_binding") == 0 {
@@ -240,6 +243,30 @@ public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImpo
         try database.write { db in
             var candidate = try Self.load(db, binding: binding)
             try candidate.transition(entryId, to: state, error: error); try Self.save(candidate, db: db)
+        }
+    }
+
+    public func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            try state.acknowledgeCanonical(entryId: entryId, receipt: receipt, records: records)
+            try Self.save(state, db: db)
+        }
+    }
+    public func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding); try state.cache(records)
+            state.updateSyncCursor(cursor, acquiredAt: acquiredAt); try Self.save(state, db: db)
+        }
+    }
+    public func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            try state.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt, coverage: coverage)
+            try Self.save(state, db: db)
         }
     }
 
@@ -626,7 +653,8 @@ public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImpo
             let group = LocalTaskActionGroup(operationId: LocalTaskOperationID(try DomainID(id)), preview: preview, payloadBytes: bytes, localConfirmationHash: hash)
             state.uiActions[id] = TaskUIActionJournal(group: group, status: status)
         }
-        if let syncRow = try Row.fetchOne(db, sql: "SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at FROM next_sync_state WHERE singleton=1") {
+        if let syncRow = try Row.fetchOne(db, sql: "SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at, entity_types FROM next_sync_state WHERE singleton=1") {
+            state.syncCoverage = try JSONDecoder().decode(Set<EntityKind>.self, from: Data((syncRow["entity_types"] as String).utf8))
             let cursor: String? = syncRow["cursor"]
             let acquired: String? = syncRow["cursor_acquired_at"]
             let attempt: String? = syncRow["last_sync_attempt_at"]
@@ -728,6 +756,8 @@ public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImpo
                 state.syncState.lastSuccessfulAt?.rawValue
             ]
         )
+        try db.execute(sql: "UPDATE next_sync_state SET entity_types=? WHERE singleton=1",
+            arguments: [String(decoding: try JSONEncoder().encode(state.syncCoverage.map(\.rawValue).sorted()), as: UTF8.self)])
         for row in try Row.fetchAll(db, sql: "SELECT proposal_id FROM next_proposal") {
             let id: String = row["proposal_id"]
             if state.proposals[id] == nil {
@@ -824,6 +854,18 @@ public actor SQLiteRepository: TaskConflictResolving, TaskRepository, LegacyImpo
         return try database.write { db in
             var state = try Self.load(db, binding: binding); let result = try state.rollbackImport(sessionId)
             try Self.save(state, db: db); return result
+        }
+    }
+}
+
+extension SQLiteRepository: TaskSessionCaptureRepository {
+    public func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                            sessionEntryId: DomainID, createdAt: Instant) throws {
+        let binding = binding
+        try database.write { db in
+            var state = try Self.load(db, binding: binding)
+            try state.captureTask(task, taskEntryId: taskEntryId, session: session, sessionEntryId: sessionEntryId, createdAt: createdAt)
+            try Self.save(state, db: db)
         }
     }
 }

@@ -239,6 +239,14 @@ export function validateSchema(value: Json, name: string): ObjectValue {
 }
 
 const actions: Record<string, string> = {
+  create_project: "CreateProject",
+  update_project: "UpdateProject",
+  delete_project: "DeleteProject",
+  restore_project: "RestoreProject",
+  create_session: "CreateSession",
+  update_session: "UpdateSession",
+  delete_session: "DeleteSession",
+  restore_session: "RestoreSession",
   create_task: "CreateTask",
   update_task: "UpdateTask",
   complete_task: "CompleteTask",

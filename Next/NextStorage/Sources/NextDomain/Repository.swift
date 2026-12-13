@@ -33,7 +33,7 @@ public struct MutationRequest: Equatable, Codable, Sendable {
               (action.creates ? expectedRevision == 0 : expectedRevision > 0) else { throw RepositoryError.invalidValue("expected revision") }
         self.mutationId = mutationId; self.workspaceId = workspaceId; self.entityId = entityId
         self.action = action; self.expectedRevision = expectedRevision; self.data = data
-        let noData = action == .completeTask || action == .reopenTask || action == .deleteTask || action == .deleteProject || action == .deleteSession
+        let noData = action == .completeTask || action == .reopenTask || action == .deleteTask || action == .deleteSession
         guard noData ? data == nil : data != nil else { throw RepositoryError.invalidValue("mutation data") }
         // Validate encodability/safe integers now, before a caller can stage any local change.
         _ = try JSONEncoder().encode(data)
@@ -58,6 +58,16 @@ public struct OutboxItem: Equatable, Codable, Sendable {
     public package(set) var attempts: Int64
     /// Opaque server error JSON, not a locally simulated authorization decision.
     public package(set) var lastError: JSONValue?
+
+    public var hasUnavailableSessionTask: Bool {
+        request.action == .createSession && state == .conflict &&
+            lastError == .object(["code": .string("session_task_unavailable")])
+    }
+
+    public var wasRemovedFromSnapshot: Bool {
+        request.action.entityKind != .task && state == .conflict &&
+            lastError == .object(["code": .string("entity_outside_snapshot")])
+    }
 }
 
 public enum TaskConflictDecision: Sendable {
@@ -83,6 +93,7 @@ public struct CachedEntity: Equatable, Codable, Sendable {
 
 public struct RepositorySnapshot: Equatable, Sendable {
     public let binding: WorkspaceBinding
+    public let syncCoverage: Set<EntityKind>
     public let entities: [CachedEntity]
     public let outbox: [OutboxItem]
     public let actionGroups: [TaskUIActionJournal]
@@ -97,10 +108,12 @@ public struct RepositorySnapshot: Equatable, Sendable {
         outbox: [OutboxItem],
         actionGroups: [TaskUIActionJournal],
         proposals: [ProposalRecord] = [],
+        syncCoverage: Set<EntityKind> = [.task],
         refusedProposalDecisions: [DomainID: String] = [:],
         pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:],
         connectionSummaries: [ConnectionSummary] = []
     ) {
+        self.syncCoverage = syncCoverage
         self.binding = binding
         self.entities = entities
         self.outbox = outbox
@@ -116,7 +129,7 @@ public struct RepositorySnapshot: Equatable, Sendable {
         outbox.first { item in
             if item.request.entityId == id { return true }
             if item.request.action == .createSession, item.request.data?["taskId"] == .string(id.rawValue) { return true }
-            if item.request.action == .updateSession, let session = entity(item.request.entityId), case let .session(content) = session.visibleContent { return content.taskId == id }
+            if [.updateSession, .deleteSession].contains(item.request.action), let session = entity(item.request.entityId), case let .session(content) = session.visibleContent { return content.taskId == id }
             return false
         }?.state
     }
@@ -163,4 +176,17 @@ public protocol TaskRepository: Sendable {
     func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) async throws
     @discardableResult
     func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem
+}
+
+/// Atomic canonical application; production sync never substitutes local drafts for server records.
+public protocol CanonicalSyncRepository: TaskRepository {
+    func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) async throws
+    func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) async throws
+    func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) async throws
+}
+
+/// Local atomic capture only; each server mutation retains its own durable identity.
+public protocol TaskSessionCaptureRepository: TaskRepository {
+    func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                     sessionEntryId: DomainID, createdAt: Instant) async throws
 }

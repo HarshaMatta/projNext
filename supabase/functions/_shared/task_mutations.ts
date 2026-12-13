@@ -19,6 +19,8 @@ type Entry = {
   after: ObjectValue;
   fields: string[];
   executionId: string;
+  entityType?: string;
+  operationMutationId?: string;
 };
 type Staged = { entries: Entry[]; scopes: Scope[]; reasons: string[] };
 const FIELDS = [
@@ -105,6 +107,10 @@ export class TaskMutationEngine {
     const rows = await this.sql`SELECT * FROM next_private.entities
       WHERE workspace_id=${this.workspace} AND id=${id}`;
     return rows[0] ?? null;
+  }
+  private async domain(id: string): Promise<ObjectValue | null> {
+    const [row] = await this.sql`SELECT next_private.canonical_record(${id}) AS record`;
+    return row?.record ?? null;
   }
   private async task(id: string): Promise<ObjectValue | null> {
     const rows = await this.sql`SELECT t.*, t.due_date::text AS due_date,
@@ -196,7 +202,14 @@ export class TaskMutationEngine {
   }
   private async currentTaskScope(id: string) {
     const current = await this.entity(id);
-    if (!current || current.entity_type !== "task") return;
+    if (!current) return;
+    if (current.entity_type === "project") { this.projectScope(id); return; }
+    if (current.entity_type === "work_session") {
+      const [session] = await this.sql`SELECT task_id FROM next_private.work_sessions WHERE workspace_id=${this.workspace} AND id=${id}`;
+      if (session) await this.currentTaskScope(String(session.task_id));
+      return;
+    }
+    if (current.entity_type !== "task") return;
     if (current.scope_inbox) this.projectScope(null);
     const projects = await this
       .sql`SELECT project_id FROM next_private.entity_project_scopes
@@ -313,7 +326,7 @@ export class TaskMutationEngine {
     await this
       .sql`INSERT INTO next_private.entities(workspace_id,id,entity_type,created_at,updated_at,scope_inbox)
       VALUES (${this.workspace},${id},${kind},${now},${now},${
-      kind === "task" && scope === null
+      (kind === "task" || kind === "work_session") && scope === null
     })`;
   }
 
@@ -325,6 +338,7 @@ export class TaskMutationEngine {
   ): Promise<Staged> {
     const entries: Entry[] = [], scopes: Scope[] = [], reasons: string[] = [];
     const staged = new Map<string, ObjectValue>();
+    const stagedKinds = new Map<string, string>();
     const load = async (id: string) => staged.get(id) ?? await this.task(id);
     const now = await this.now();
     for (const command of effects) {
@@ -376,10 +390,72 @@ export class TaskMutationEngine {
         }
       }
       const id = String(command.entityId);
-      const before = await load(id);
+      const auxiliaryKind = ["create_project", "update_project", "delete_project", "restore_project"].includes(String(command.action)) ? "project"
+        : ["create_session", "update_session", "delete_session", "restore_session"].includes(String(command.action)) ? "work_session" : null;
+      const before = auxiliaryKind ? (staged.get(id) ?? await this.domain(id)) : await load(id);
       const metadata = await this.entity(id);
       let after: ObjectValue;
       let fields: string[];
+      if (auxiliaryKind) {
+        if (access.actorKind !== "owner") denied();
+        const creating = String(command.action).startsWith("create_");
+        const restoring = String(command.action).startsWith("restore_");
+        const deleting = String(command.action).startsWith("delete_");
+        if (creating && (metadata || staged.has(id))) {
+          throw new DomainError(409, { code: "entity_id_conflict", mutationId: command.mutationId, entityId: id, message: "Identity already reserved", retryable: false });
+        }
+        if (!creating) {
+          if (!metadata || metadata.entity_type !== auxiliaryKind || !before) missing();
+          if (command.expectedRevision !== before.revision) conflict(command, Number(before.revision));
+          if (restoring ? (!before.deletedAt || !before.purgeAfter || Date.parse(String(before.purgeAfter)) <= Date.parse(now)) : !!before.deletedAt) {
+            throw new DomainError(409, { code: "entity_deleted", entityId: id, message: "Lifecycle precondition failed", retryable: false });
+          }
+        }
+        const data = command.data ? object(command.data) : {};
+        const next: ObjectValue = creating ? { id, workspaceId: this.workspace, revision: 1, createdAt: now,
+          updatedAt: now, deletedAt: null, purgeAfter: null } : { ...before!, revision: Number(before!.revision) + 1, updatedAt: now };
+        if (restoring) { next.deletedAt = null; next.purgeAfter = null; }
+        if (deleting) { next.deletedAt = now; next.purgeAfter = new Date(Date.parse(now) + 720 * 3600 * 1000).toISOString(); }
+        if (auxiliaryKind === "project") {
+          this.projectScope(id, access); scopes.push(id);
+          if (creating) Object.assign(next, { title: "", notesMarkdown: "", palette: null });
+          if (!deleting && !restoring) Object.assign(next, data);
+          if (deleting) {
+            const [members] = await this.sql`SELECT count(*)::int AS count FROM next_private.tasks t JOIN next_private.entities e USING(workspace_id,id)
+              WHERE t.workspace_id=${this.workspace} AND t.project_id=${id} AND e.deleted_at IS NULL`;
+            if (members.count > 0) invalid("review_required");
+            const impact = await payloadHash({ projectId: id, projectRevision: before!.revision, taskIds: [], taskRevisions: {}, sessionIds: [] });
+            if (data.impactHash !== impact) conflict(command, Number(before!.revision));
+          }
+          entries.push({ command, before, after: next, fields: Object.keys(data), executionId, entityType: auxiliaryKind });
+          staged.set(id, next); stagedKinds.set(id, auxiliaryKind); continue;
+        }
+        const taskId = creating ? String(data.taskId) : String(before!.taskId);
+        const parent = await load(taskId);
+        const parentKind = stagedKinds.get(taskId) ?? (await this.entity(taskId))?.entity_type;
+        if (!parent || parentKind !== "task" || parent.deletedAt) invalid("invalid_session_parent");
+        this.projectScope(parent.projectId as Scope, access); scopes.push(parent.projectId as Scope);
+        if (creating) next.taskId = taskId;
+        if (!deleting && !restoring) {
+          const timing = object(data.timing);
+          if (timing.kind !== "resolved" || Date.parse(String(timing.endAt)) <= Date.parse(String(timing.startAt))) invalid();
+          try { new Intl.DateTimeFormat("en", { timeZone: String(timing.timeZoneId) }); } catch { invalid(); }
+          next.timing = { ...timing, startAt: new Date(String(timing.startAt)).toISOString(), endAt: new Date(String(timing.endAt)).toISOString() };
+        }
+        const states = (parent.fieldStates as ObjectValue[]).map((v) => ({ ...v }));
+        const old = states.find((v) => v.field === "sessionTiming");
+        const state: ObjectValue = { field: "sessionTiming", lastWriterKind: "owner",
+          lastMutationId: command.mutationId, protected: old?.protected ?? false, protectedAt: old?.protectedAt ?? null };
+        if (access.actorKind === "owner" && old?.lastWriterKind === "assistant") { state.protected = true; state.protectedAt = now; }
+        const parentAfter: ObjectValue = { ...parent, revision: Number(parent.revision) + 1, updatedAt: now,
+          fieldStates: [...states.filter((v) => v.field !== "sessionTiming"), state].sort((a,b) => String(a.field).localeCompare(String(b.field))) };
+        const parentMutation = "effect:" + await payloadHash({ mutation: command.mutationId, task: taskId });
+        entries.push({ command, before, after: next, fields: ["sessionTiming"], executionId, entityType: auxiliaryKind });
+        entries.push({ command: { ...command, mutationId: parentMutation, entityId: taskId, action: "update_task", expectedRevision: parent.revision, data: {} },
+          before: parent, after: parentAfter, fields: ["sessionTiming"], executionId: parentMutation, operationMutationId: executionId });
+        staged.set(id, next); stagedKinds.set(id, auxiliaryKind); staged.set(taskId, parentAfter); stagedKinds.set(taskId, "task");
+        continue;
+      }
       if (command.action === "add_source_reference") {
         const data = object(command.data);
         const targetId = String(data.entityId);
@@ -524,6 +600,12 @@ export class TaskMutationEngine {
         } else if (command.action === "set_field_protection") {
           fields = object(command.data).fields as string[];
         } else if (command.action === "delete_task") {
+          const dependents = await this.sql`SELECT e.id FROM next_private.entities e
+            LEFT JOIN next_private.tasks child ON child.workspace_id=e.workspace_id AND child.id=e.id
+            LEFT JOIN next_private.work_sessions session ON session.workspace_id=e.workspace_id AND session.id=e.id
+            WHERE e.workspace_id=${this.workspace} AND e.deleted_at IS NULL AND e.purged_at IS NULL
+              AND (child.parent_id=${id} OR session.task_id=${id})`;
+          if (dependents.some((row) => !staged.get(String(row.id))?.deletedAt)) invalid("review_required");
           fields = [];
           after.deletedAt = now;
           const purgeDate = new Date(new Date(now).getTime() + 720 * 3600 * 1000).toISOString();
@@ -550,11 +632,10 @@ export class TaskMutationEngine {
       this.projectScope(after.projectId as Scope, access);
       scopes.push(after.projectId as Scope);
       if (after.projectId !== null) {
+        const stagedProject = staged.get(String(after.projectId));
         const project = await this.entity(String(after.projectId));
-        if (
-          !project || project.entity_type !== "project" || project.deleted_at ||
-          project.purged_at
-        ) invalid("invalid_project_reference");
+        if (!(stagedProject && stagedKinds.get(String(after.projectId)) === "project" && !stagedProject.deletedAt) &&
+          (!project || project.entity_type !== "project" || project.deleted_at || project.purged_at)) invalid("invalid_project_reference");
       }
       // Walk the staged graph, including earlier creates and reparents in this group.
       const seen = new Set([id]);
@@ -609,10 +690,11 @@ export class TaskMutationEngine {
         access.actorKind === "connector" && before &&
         after.projectId !== before.projectId
       ) reasons.push("project_change");
-      staged.set(id, after);
+      staged.set(id, after); stagedKinds.set(id, "task");
       entries.push({ command, before, after, fields, executionId });
     }
-    const taskCount = entries.filter((e) => e.command.action !== "add_source_reference").length;
+    const taskCount = new Set(entries.filter((e) => !e.operationMutationId && e.command.action !== "add_source_reference")
+      .map(e => e.entityType === "work_session" ? e.after.taskId : e.command.entityId)).size;
     if (taskCount > 1) reasons.push("multi_task");
     if (
       access.actorKind === "connector" &&
@@ -629,6 +711,34 @@ export class TaskMutationEngine {
     for (const entry of staged.entries) {
       const { command, before, after: a, fields } = entry;
       const id = String(a.id);
+      if (entry.entityType === "project" || entry.entityType === "work_session") {
+        const kind = entry.entityType;
+        const scope = kind === "project" ? id : ((await this.task(String(a.taskId)))?.projectId ?? null) as Scope;
+        if (!before) await this.freshEntity(id, kind, command.mutationId, scope);
+        else if (String(command.action).startsWith("restore_")) {
+          const rows = await this.sql`UPDATE next_private.entities SET revision=revision+1,updated_at=${await this.now()},deleted_at=NULL,purge_after=NULL
+            WHERE workspace_id=${this.workspace} AND id=${id} AND revision=${Number(before.revision)}
+              AND deleted_at IS NOT NULL AND purged_at IS NULL AND clock_timestamp()<purge_after RETURNING id`;
+          if (!rows.length) conflict(command, Number(before.revision));
+        } else await this.revision(id, Number(before.revision), command, scope, a.deletedAt ? String(a.deletedAt) : undefined);
+        if (kind === "project") {
+          if (!before) await this.sql`INSERT INTO next_private.projects(workspace_id,id,title,notes_markdown,palette)
+            VALUES (${this.workspace},${id},${String(a.title)},${String(a.notesMarkdown)},${a.palette as Scope})`;
+          else await this.sql`UPDATE next_private.projects SET title=${String(a.title)},notes_markdown=${String(a.notesMarkdown)},palette=${a.palette as Scope}
+            WHERE workspace_id=${this.workspace} AND id=${id}`;
+        } else {
+          const timing = object(a.timing);
+          if (!before) await this.sql`INSERT INTO next_private.work_sessions(workspace_id,id,task_id,timing_kind,start_at,end_at,time_zone_id)
+            VALUES (${this.workspace},${id},${String(a.taskId)},'resolved',${String(timing.startAt)},${String(timing.endAt)},${String(timing.timeZoneId)})`;
+          else await this.sql`UPDATE next_private.work_sessions SET timing_kind=${String(timing.kind)},start_at=${(timing.startAt ?? null) as Scope},end_at=${(timing.endAt ?? null) as Scope},
+            time_zone_id=${(timing.timeZoneId ?? null) as Scope} WHERE workspace_id=${this.workspace} AND id=${id}`;
+        }
+        await this.sql`DELETE FROM next_private.entity_project_scopes WHERE workspace_id=${this.workspace} AND entity_id=${id}`;
+        if (scope !== null) await this.sql`INSERT INTO next_private.entity_project_scopes(workspace_id,entity_id,project_id) VALUES (${this.workspace},${id},${scope})`;
+        receipts.push(await this.record(entry.executionId, String(command.action), id, kind, Number(before?.revision ?? 0), Number(a.revision),
+          await payloadHash(command), a, staged.scopes, access.actorId, a.deletedAt ? "tombstone" : "upsert"));
+        continue;
+      }
       if (command.action === "add_source_reference") {
         await this.freshEntity(
           id,
@@ -754,7 +864,26 @@ export class TaskMutationEngine {
           ${now},${now}::timestamptz+interval '2160 hours')`;
       receipts.push(receipt);
     }
+    for (const entry of staged.entries) if (entry.operationMutationId) {
+      await this.sql`INSERT INTO next_private.mutation_related_receipts(workspace_id,principal_id,mutation_id,related_mutation_id)
+        VALUES (${this.workspace},${access.actorId},${entry.operationMutationId},${entry.executionId})`;
+    }
     return receipts;
+  }
+
+  async canonicalDomainResult(result: { status: number; body: ObjectValue }) {
+    if (result.status !== 200 || !result.body.changeId) return result;
+    const rows = await this.sql`SELECT c.change_id,c.sequence,c.entity_id,c.revision,c.kind,c.record,r.entity_type
+      FROM next_private.mutation_receipts r JOIN next_private.change_events c ON c.workspace_id=r.workspace_id AND c.change_id=r.change_id
+      WHERE r.workspace_id=${this.workspace} AND r.principal_id=${this.access.actorId}
+        AND (r.mutation_id=${String(result.body.mutationId)} OR r.mutation_id IN
+          (SELECT related_mutation_id FROM next_private.mutation_related_receipts WHERE workspace_id=${this.workspace}
+            AND principal_id=${this.access.actorId} AND mutation_id=${String(result.body.mutationId)})) ORDER BY c.sequence`;
+    const [expected] = await this.sql`SELECT 1 + count(*)::int AS count FROM next_private.mutation_related_receipts
+      WHERE workspace_id=${this.workspace} AND principal_id=${this.access.actorId} AND mutation_id=${String(result.body.mutationId)}`;
+    if (rows.length !== Number(expected.count)) throw new DomainError(410, { code: "change_expired", snapshotRequired: true, message: "Canonical content expired; reconcile snapshot", retryable: false });
+    return { status: 200, body: { ...result.body, canonicalChanges: rows.map((r) => ({ changeId: r.change_id, workspaceId: this.workspace,
+      sequence: Number(r.sequence), entityId: r.entity_id, entityType: r.entity_type, revision: Number(r.revision), kind: r.kind, record: r.record as ObjectValue })) } };
   }
 
   async canonicalTaskResult(result: { status: number; body: ObjectValue }) {

@@ -7,6 +7,7 @@ struct RepositoryWorkspaceView: View {
     let runID: String
     @State private var tab = 0
     @State private var approvedImportHash: String?
+    @State private var sessionSheet: WorkspaceSessionSheet?
 
     init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false) {
         self.model = model
@@ -47,6 +48,21 @@ struct RepositoryWorkspaceView: View {
             }.padding(.horizontal)
             .navigationTitle(tab == 0 ? "To-do" : (tab == 4 ? "Reconciliation" : "Workspace diagnostics"))
         }
+        .sheet(item: $sessionSheet) { sheet in
+            switch sheet {
+            case .chooseTask:
+                NavigationStack {
+                    List(model.sessionTaskChoices) { task in
+                        Button(task.content.title) { sessionSheet = .edit(WorkspaceSessionDraft(taskId: task.id)) }
+                            .accessibilityIdentifier("session-task-\(task.id.rawValue)")
+                    }
+                    .navigationTitle("Choose a task")
+                    .toolbar { Button("Cancel") { sessionSheet = nil } }
+                }
+            case let .edit(draft):
+                WorkspaceSessionEditor(model: model, draft: draft)
+            }
+        }
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 600)
         #endif
@@ -68,10 +84,16 @@ struct RepositoryWorkspaceView: View {
                         .accessibilityIdentifier("deadline-\(deadline.taskId.rawValue)")
                 }
             }
-            Section("Work sessions · read only") {
+            Section("Work sessions") {
+                Button("Add work session") { sessionSheet = .chooseTask }
+                    .disabled(model.isBusy || model.requiresReload || model.sessionTaskChoices.isEmpty)
+                    .accessibilityIdentifier("session-add")
+
                 ForEach(model.snapshot?.scheduleProjection.sessions ?? []) { session in
-                    Text("\(session.taskId.rawValue) · \(timingText(session.timing))")
-                        .accessibilityIdentifier("session-\(session.id.rawValue)")
+                    Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
+                        Text("\(session.taskId.rawValue) · \(timingText(session.timing))")
+                            .accessibilityIdentifier("session-\(session.id.rawValue)")
+                    }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
                 }
             }
         }.listStyle(.plain)
@@ -186,8 +208,11 @@ struct RepositoryWorkspaceView: View {
                 ForEach(model.snapshot?.outbox ?? [], id: \.clientEntryId) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
-                        if item.state == .conflict, case let .task(record) = model.snapshot?.entity(item.request.entityId)?.confirmed {
+                        if item.state == .conflict, let record = model.snapshot?.entity(item.request.entityId)?.confirmed {
                             conflictReview(item, record: record)
+                        } else if item.hasUnavailableSessionTask || item.wasRemovedFromSnapshot {
+                            Text(item.hasUnavailableSessionTask ? "This work session’s task is no longer available." : "This record is no longer available on the server.")
+                            Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: 0, reapply: false) } }
                         }
                         Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
                         Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
@@ -211,7 +236,7 @@ struct RepositoryWorkspaceView: View {
         }.listStyle(.plain)
     }
 
-    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: TaskRecord) -> some View {
+    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: DomainRecord) -> some View {
         let revision = record.metadata.revision
         let deleted = record.metadata.deletedAt != nil
         Text(deleted ? "Deleted on server at revision \(revision)" : "Server revision \(revision)")
@@ -223,11 +248,11 @@ struct RepositoryWorkspaceView: View {
             }
         } else {
             Text("Your draft: \(item.request.action.rawValue)")
-            if !deleted { Text("Current server status: \(record.content.status.rawValue)") }
+            if !deleted, case let .task(task) = record { Text("Current server status: \(task.content.status.rawValue)") }
         }
         Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
         if !deleted, revision > item.request.expectedRevision,
-           [.updateTask, .completeTask, .reopenTask].contains(item.request.action) {
+           [.updateTask, .completeTask, .reopenTask, .updateProject, .updateSession].contains(item.request.action) {
             Button("Reapply against revision \(revision)") {
                 Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: true) }
             }
@@ -251,6 +276,77 @@ struct RepositoryWorkspaceView: View {
         case let .resolved(start, end, zone): "Resolved session: \(start.rawValue) – \(end.rawValue) · \(zone)"
         case let .legacyLocalUnresolved(date, start, end, zone):
             "Unresolved local session: \(date.rawValue) · minutes \(start)–\(end) · zone \(zone ?? "unknown"). No instant inferred."
+        }
+    }
+}
+
+
+private enum WorkspaceSessionSheet: Identifiable {
+    case chooseTask
+    case edit(WorkspaceSessionDraft)
+
+    var id: String {
+        switch self {
+        case .chooseTask: "choose-task"
+        case let .edit(draft): draft.id.uuidString
+        }
+    }
+}
+
+private struct WorkspaceSessionDraft {
+    let id = UUID()
+    let sessionId: DomainID?
+    let taskId: DomainID
+    let revision: Int64?
+    var start: Date
+    var end: Date
+    var zone: String
+    init(taskId: DomainID) {
+        self.taskId = taskId; sessionId = nil; revision = nil
+        start = Date(); end = start.addingTimeInterval(3600); zone = TimeZone.current.identifier
+    }
+    init(record: SessionProjection, revision: Int64?) {
+        sessionId = record.id; taskId = record.taskId; self.revision = revision
+        if case let .resolved(start, end, zone) = record.timing {
+            self.start = start.date; self.end = end.date; self.zone = zone
+        } else {
+            start = Date(); end = start.addingTimeInterval(3600); zone = TimeZone.current.identifier
+        }
+    }
+}
+private struct WorkspaceSessionEditor: View {
+    @ObservedObject var model: RepositoryWorkspaceModel
+    @Environment(\.dismiss) private var dismiss
+    @State var draft: WorkspaceSessionDraft
+    @State private var confirmDeletion = false
+    var body: some View {
+        Form {
+            Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
+            DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
+            DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
+            HStack {
+                TextField("IANA time zone", text: $draft.zone).submitLabel(.done).accessibilityIdentifier("session-editor-zone")
+                if !draft.zone.isEmpty {
+                    Button { draft.zone = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.borderless).accessibilityLabel("Clear time zone").accessibilityIdentifier("session-editor-clear-zone")
+                }
+            }
+            Text("Changing the display zone preserves these instants. Task deadlines are independent.").font(.caption)
+            if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
+            HStack {
+                Button("Cancel") { dismiss() }
+                Button("Save") {
+                    Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
+                        end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision) { dismiss() } }
+                }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
+                if draft.sessionId != nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
+            }.buttonStyle(.borderless)
+        }.padding().frame(minWidth: 360)
+        .confirmationDialog("Delete this work session?", isPresented: $confirmDeletion) {
+            Button("Delete work session", role: .destructive) {
+                Task { if let id = draft.sessionId, let revision = draft.revision,
+                    await model.deleteWorkSession(id: id, reviewedRevision: revision) { dismiss() } }
+            }
         }
     }
 }
