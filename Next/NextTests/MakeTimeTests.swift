@@ -49,6 +49,21 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(model.snapshot?.outbox.first?.request.data, ["estimateSeconds": .integer(4500)])
     }
 
+    func testEarlierFutureBookingStillCountsWhenLookingAtTheAfternoon() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let morning = try SessionTiming.resolved(startAt: Instant("2099-01-05T09:00:00Z"),
+                                                 endAt: Instant("2099-01-05T10:00:00Z"), timeZoneId: "UTC")
+        try await repo.cacheConfirmed(records() + [.session(WorkSessionRecord(metadata: metadata("booked"),
+            content: SessionContent(taskId: DomainID("apply"), timing: morning)))])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let afternoon = try Instant("2099-01-05T14:00:00Z").date
+        let plan = try MakeTimePlan(snapshot: XCTUnwrap(model.snapshot), tasks: model.sessionTaskChoices,
+            start: afternoon, end: afternoon.addingTimeInterval(3600), zone: .gmt, now: fixed.date)
+        XCTAssertEqual(plan.choices.map(\.id.rawValue), ["map"])
+        XCTAssertFalse(plan.unplaced.contains { $0.contains("Application") })
+    }
+
     func testDraftIsReadOnlyThenOneAdjustedBlockSurvivesReopen() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -61,6 +76,8 @@ final class MakeTimeTests: XCTestCase {
         let before = try await repo.snapshot()
         let plan = try preview(model)
         XCTAssertEqual(plan.choices.map(\.id.rawValue), ["apply", "map"])
+        XCTAssertEqual(plan.freeMinutes, 120)
+        XCTAssertEqual(plan.proposedMinutes, 120)
         XCTAssertTrue(plan.unplaced.contains { $0.contains("30 min assumed") })
         let afterPreview = try await repo.snapshot()
         XCTAssertEqual(before, afterPreview)

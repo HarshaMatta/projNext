@@ -86,4 +86,18 @@ struct PlanningDayTests {
             targetDates: [DateOnly("2026-03-08")], availability: schedule)
         #expect(result.isEmpty)
     }
+
+    @Test func aClockChangeDoesNotHideLaterValidTime() throws {
+        for date in ["2026-03-08", "2026-11-01"] {
+            let schedule = AvailabilitySchedule(workStartMinute: 90, workEndMinute: 240, activeWeekdayIndexes: [1],
+                defaultTimeZoneIdentifier: "America/New_York")
+            let result = try SchedulingConstraintSolverV2.proposeSchedule(tasks: [ticket("map")], existingSessions: [],
+                targetDates: [DateOnly(date)], availability: schedule)
+            #expect(result.count == 1)
+            if date == "2026-03-08" { #expect(result.first?.startMinute == 180) }
+            if case let .resolved(start, end, _) = result.first?.timing {
+                #expect(end.date.timeIntervalSince(start.date) == 3600)
+            }
+        }
+    }
 }

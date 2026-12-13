@@ -62,12 +62,22 @@ public struct PlanningDay: Sendable {
         return instant
     }
 
-    func minute(_ value: Date, roundUp: Bool = false) -> Int {
+    public func minute(_ value: Date, roundUp: Bool = false) -> Int {
         if value <= interval.start { return 0 }
         if value >= interval.end { return 1440 }
         let fields = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: value)
         let extra = roundUp && (fields.second != 0 || fields.nanosecond != 0) ? 1 : 0
         return fields.hour! * 60 + fields.minute! + extra
+    }
+
+    /// The minute grid cannot distinguish repeated times. Keep automatic suggestions
+    /// out of ambiguous or missing minutes while preserving usable time on either side.
+    var clockChangeMinutes: Range<Int>? {
+        guard let change = calendar.timeZone.nextDaylightSavingTimeTransition(after: interval.start),
+              change < interval.end else { return nil }
+        let before = minute(change.addingTimeInterval(-1), roundUp: true)
+        let after = minute(change)
+        return before == after ? nil : min(before, after)..<max(before, after)
     }
 
     /// Cover both copies of repeated wall-clock minutes when a booking crosses a fall-back.

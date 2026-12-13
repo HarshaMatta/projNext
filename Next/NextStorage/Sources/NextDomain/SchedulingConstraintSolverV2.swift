@@ -58,6 +58,7 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
 
         let work = workStartMinute..<workEndMinute
         var busy = existingSessions.compactMap { day.busyMinutes($0.timing) }
+        if let change = day.clockChangeMinutes { busy.append(change) }
         if let start = lunchStartMinute, let end = lunchEndMinute, start < end {
             busy.append(start..<end)
         }

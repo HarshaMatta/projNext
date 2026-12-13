@@ -415,6 +415,8 @@ private struct MakeTimeSheet: View {
                         Text("No confirmed open tasks available. Check the Outbox for pending changes.")
                     } else if let plan {
                         Section("Suggested plan") {
+                            Text("\(plan.proposedMinutes) of \(plan.freeMinutes) free minutes proposed")
+                                .font(.subheadline).monospacedDigit()
                             if plan.choices.isEmpty {
                                 Text(plan.unplaced.isEmpty ? "Estimated work already has time booked." : "No new block fits. Try different hours.")
                             } else {

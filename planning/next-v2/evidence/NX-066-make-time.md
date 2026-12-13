@@ -31,3 +31,8 @@
 
 - Plain numbers in the editor now mean minutes. Durations like 1h 30m and old values with seconds round-trip without changing the stored unit. The entry parser rejects overflow and malformed values. Group sessions once per task list to avoid rebuilding all projections for each row.
 - All 34 focused macOS tests passed. The added test verifies duration parsing, precision and the exact seconds patch emitted by the editor.
+
+### Independent review follow-up
+
+- Reviewer reproduced two defects at 306ad45. A morning booking was ignored when planning the afternoon, and rejecting one impossible DST placement lost later openings. New tests failed on both cases. Effort now uses the actual clock, while placement uses the requested window. The minute grid conservatively omits missing and repeated labels, then considers valid later hours. The preview reports proposed and available minutes.
+- All 94 storage and 35 focused Mac tests passed. The broader Mac run at 306ad45 passed 472 tests, with the two live model harnesses excluded. NextCore passed all six tests.

@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 import NextDomain
 
 /// A review is local to this sheet. Only the chosen block goes to the existing session command.
@@ -41,6 +41,8 @@ struct MakeTimePlan {
     }
     let choices: [Choice]
     let unplaced: [String]
+    let freeMinutes: Int
+    let proposedMinutes: Int
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], start: Date, end: Date,
          zone: TimeZone, now: Date) throws {
@@ -48,17 +50,16 @@ struct MakeTimePlan {
         guard start < end, end <= day.interval.end, end > now else {
             throw RepositoryError.invalidValue("planning window")
         }
-        let cal = day.calendar
-        func minute(_ date: Date) -> Int {
-            if date == day.interval.end { return 1440 }
-            return cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date)
-        }
-        let availability = AvailabilitySchedule(workStartMinute: minute(start), workEndMinute: minute(end),
+        let availability = AvailabilitySchedule(workStartMinute: day.minute(max(start, now), roundUp: true),
+            workEndMinute: day.minute(end),
             lunchStartMinute: nil, lunchEndMinute: nil, activeWeekdayIndexes: Set(1...7),
             defaultTimeZoneIdentifier: zone.identifier)
         let sessions = snapshot.scheduleProjection.sessions
         let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
-            targetDates: [day.date], availability: availability, notBefore: max(now, start))
+            targetDates: [day.date], availability: availability, notBefore: now)
+        freeMinutes = availability.freeTimeWindows(on: day.date, existingSessions: sessions)
+            .reduce(0) { $0 + $1.end - $1.start }
+        proposedMinutes = proposals.reduce(0) { $0 + $1.endMinute - $1.startMinute }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         let grouped = Dictionary(grouping: sessions, by: \.taskId)
         choices = proposals.compactMap { proposal in
@@ -83,10 +84,10 @@ struct MakeTimePlan {
             let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
             let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
             let title = task.content.title
-            if cutoff <= max(start, now) { return "\(title) · Deadline before this opening" }
             if minutes == 0 {
                 return task.content.estimateSeconds == nil ? "\(title) · Already booked, estimate unknown" : nil
             }
+            if cutoff <= max(start, now) { return "\(title) · Deadline before this opening" }
             let effort = task.content.estimateSeconds == nil ? "30 min assumed" : "\(minutes) min"
             return "\(title) · No continuous opening for \(effort)" + (cutoff < end ? " before deadline" : "")
         }
