@@ -59,3 +59,29 @@
 - Make Time now lets the person choose the tickets to consider. Excluding work only changes the draft. Existing sessions still occupy time and no deadline or estimate changes.
 - Translated the two-day review example into a single opening so the test verifies the arithmetic without claiming automatic multi-day planning. A meeting takes 60 of 150 minutes. The remaining work needs 150 minutes, leaving a 60-minute shortfall. Removing 30 minutes of recruiting and 15 of admin still leaves 15 minutes short. Extending the opening by 30 minutes leaves 15 free. Verified the repository is unchanged throughout.
 - The 38 focused macOS tests passed and the iOS test bundle compiled.
+
+## Verification and handoff
+
+The code under test is `d6a95864dfc61f1c810bc81ccbe961e04df1d895` on `codex/next-make-time`. No merge to main, deployment or production data changes. The reviewed range starts from GitHub main `e0dfe6b5e658b8840e46f6ea343a58c445a57a2e`.
+
+| Check | Evidence |
+| --- | --- |
+| Mac app | 472 of 477 passed together. Five RepositoryTaskWindowTests timed out awaiting app activation. Across two retries four passed at least once. Delete confirmation still timed out in isolation waiting for native key focus before the test interaction. Rerun all five in a dedicated foreground session. All 38 focused tests passed. Prior commit 7289771 passed all 476 then present. Excluded the live BYOK and Apple model harnesses. The run includes the Make Time window and repository, effort, Today, Shortcut, widget and shortfall cases. |
+| Swift packages | 95 NextStorage and 6 NextCore tests passed. |
+| iOS | NextRepository built for testing on the generic simulator destination. Runtime execution unavailable. Xcode 27.2 requires CoreSimulator 1174.21.0, while 1174.9.2 was installed. |
+| Contract | OpenAPI validation passed 131 schemas, 64 positive and negative cases, 5 scenarios and 59 reference policy vectors. |
+| Local sync | A clean disposable checkout of `7289771653eca51b30f1b5919f3ce1621006bbc6` passed all 14 groups using PostgreSQL 16.2 on loopback and an external adapter for the Docker harness. The seven domain sync steps included two native Swift SQLite clients. Upgrade preservation and token scan passed. No changes to NextStorage or supabase between that SHA and d6a9586. |
+| Independent review | Reviewer approved corrections to DST search and earlier bookings at a8eaa2d. No actionable findings on the Today, task-entry or selection changes through d6a9586. Full NX-066 integration acceptance remains open. |
+
+### Try the workflow
+
+1. From an eligible open task, choose **Make time**. Review the opening and select a shorter block if appropriate. Cancel. The outbox must be unchanged.
+2. From **Schedule → Make time**, include multiple tasks. Leave a task out and check that its existing booking remains occupied. Save one proposed block. The remaining plan should update.
+3. Give the same task a second session and an independent deadline. Move one session, reopen, and check that the other session and deadline did not move. Compare Today, the Shortcut with unscheduled work disabled and the widget.
+4. On two signed-in test devices, repeat the create, edit, time-zone change, removal and relaunch flow. Verify convergence and replay after interruption. Use synthetic accounts only.
+
+### Boundaries
+
+- The first version compares tickets in a single chosen opening against Next bookings. It cannot guarantee a feasible week, read external meetings or automatically move existing commitments. It does not infer completed effort from elapsed time. Concurrent devices can still book the same hour.
+- New tasks awaiting sync and imported records remain subject to the existing session eligibility checks. The broad Shortcut includes unscheduled tasks by default.
+- Next gate is execution on a compatible iOS simulator and the signed-in two-device test, then independent integration review. The broader navigation redesign, weekly replanning and seven-day personal trial remain unverified. NX-067 and NX-068 remain dependency gated.
