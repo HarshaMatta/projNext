@@ -129,3 +129,40 @@ Passed 100 storage tests, 42 focused Mac tests and the generic iOS simulator tes
 A focused ticket can take priority by explicit choice. The draft now names approaching deadlines outside the selection and shows how much room would remain if all proposed blocks were accepted. The application-versus-research regression passed with both one and two hours, including an unchanged repository. Passed 43 focused Mac cases.
 
 Clean disposable PostgreSQL 16.2 verification at db86773 passed all 14 groups using the loopback adapter and native clients, including mutation, domain sync, interruption replay, populated upgrade and log token checks. The process stopped and the temporary database was removed.
+
+## Handoff continuation (Gemini · December 13, 2026)
+
+Continued from Codex's working state on `codex/next-make-time` (`b290879` plus uncommitted progressive task-editor / `DatePicker` changes). Preserved all existing work and committed progress incrementally without touching `main`, deployment, or production data.
+
+### Incremental commits added
+
+| Commit | Summary |
+|---|---|
+| `75a9c72` | Committed Codex's verified uncommitted changes: progressive details toggle and local `DatePicker` deadline handling in `TaskEditorSheet` + `TaskEditorValues.deadlineDate(in:)` / `setDeadline(_:kind:in:)`, with `MakeTimeTests.testLocalDeadlinePickerPreservesCivilDatesAndExplicitInstants` and `RepositoryTaskFlowsUITests` updates. |
+| `f1dda06` | Architectural simplification and precision fix: added `Instant.init(date:fractionalSeconds:)` and `Instant.now(fractionalSeconds:)` in `WireValues.swift` to remove repeated `ISO8601DateFormatter()` allocations across `NextDomain`, `SyncEngine`, `RepositoryWorkspaceModel`, and `CreateTaskIntent`; added `SessionMove.adjustedInterval(from:duration:)` and 1.5ms wire tolerance in `MakeTimeReview.validate` so `DatePicker` sub-millisecond noise preserves exact move durations (`testAdjustedMoveWithSubMillisecondPickerNoisePreservesDuration`). |
+| `af6940e` | Intelligent replanning: updated `SchedulingConstraintSolverV2.proposeSchedule` with per-day EDF slack feasibility (`urgentTasksOnDay`) so distant low-priority deadlines with future slack do not displace higher-priority work early; added `MakeTimePlan.ReplanSuggestion` (`bottleneckSuggestions`) to surface lower-urgency confirmed sessions that can yield to blocked deadline work; added move deadline-crowding warnings (`Choice.warning` + post-deadline non-crowding candidate slots inside the same gap) via a shared `deadlineWarnings` helper. |
+| `2d6bbb0` | UI/UX refinement & simplification: extracted `MakeTimeSheet`, `WorkspaceSessionEditor`, `WorkspaceSessionDraft`, and `WorkspaceSessionSheet` into `MakeTimeViews.swift`; defaulted `"Find another time"` openings across 3–7 days; clamped expired same-day hours and cross-midnight `"Add opening"` additions; rendered bottleneck move suggestions and crowding warnings in `MakeTimeSheet`; made Overdue, Today, and Week deadline rows actionable (`Make time`, `Edit`, unbooked-effort captions, and `"Ended earlier"` indicators) while preserving all existing accessibility identifiers. |
+| `4f37390` | Seven-day trial readiness: added `isSyncing`, `lastSyncedAt`, rich `SyncCycleStatus` surface (offline, conflict, permission required), `"Sync now"` toolbar action, and bottom sync status bar in `AppRepositoryWorkspaceRoot.swift`; added `NSWindow` render coverage for the Today/Week agenda and replanning sheet. |
+
+### Verification at `4f37390`
+
+| Check | Result | Notes |
+|---|---|---|
+| `NextCore` (`swift test`) | Passed (6/6) | Mac target `arm64e-apple-macos14.0`. |
+| `NextStorage` (`swift test`) | Passed (101/101) | Includes new `PlanningDayTests.distantLowPriorityDeadlineDoesNotDisplacePriorityWhenLaterDaysHaveSlack`; 2 live Postgres integration tests skipped (Docker/Postgres not running). |
+| `NextTests` (`xcodebuild` macOS, Debug, `CODE_SIGNING_ALLOWED=NO`) | Passed (477/477) | Excluded `AIOutputValidationHarnessTests` and `NextModelProviderTests`; includes all 19 `MakeTimeTests` and all 5 `RepositoryTaskWindowTests`. |
+| `Next` (`generic/platform=iOS Simulator`, `build-for-testing`) | Passed | Clean derived-data build verified `Next`, `nextWidgetExtension`, and `NextTests` compilation. |
+| `NextRepository` (`generic/platform=iOS Simulator`, `build-for-testing`) | Passed | Clean derived-data build verified compilation of `Next`, `NextStorage`, `NextCore`, `NextRepositoryTests`, and `NextRepositoryUITests`. |
+| `tools/tests` (`python3 -m unittest`, checked at `75a9c72`) | 76 passed, 1 error, 5 skipped | `test_disaster_recovery_rehearsal_records_rto_and_gap` failed because Docker daemon socket is unavailable; `tools/` and `supabase/` are unchanged since `75a9c72`. |
+
+### Environment gaps & next steps for Codex / seven-day trial
+
+- **Unavailable in this session:**
+  - `xcrun simctl list runtimes` is empty, so iOS Simulator runtime execution of `NextRepositoryTests` and `NextRepositoryUITests` remains unrun.
+  - Docker daemon is unavailable, so local Postgres 16.2 / disaster-recovery tests did not re-run.
+  - `GH_TOKEN` / `GITHUB_TOKEN` was not set in the environment, so `python3 tools/next_progress.py status` could not query or update `coordination/next-v2`.
+- **Recommended next steps before / during the seven-day personal usage trial:**
+  1. Run `python3 tools/next_progress.py status` (with `GH_TOKEN`) to refresh lease/heartbeat on `NX-066`.
+  2. Install/select an iOS Simulator runtime and run `NextRepository` tests (`testMakeTimeFromTicketOpensFocusedWithoutStaging`, `testWorkSessionEditsAndQueuedDeletionSurviveRelaunch`, `testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions`, `testPlannerSectionsKeepCaptureAndWeeklyPreviewAccessible`).
+  3. Run a signed-in two-device trial check with synthetic accounts (verify `Sync now`, offline capture + block, bottleneck move, and `Outbox` conflict recovery), then submit `NX-066` for independent integration review.
+  4. During the 7-day personal trial, track: (a) whether `MakeTime` 9–12 / 1–5 presets vs custom evening hours fit daily planning speed, (b) whether bottleneck move suggestions need multi-block preview or custom priority overrides, and (c) whether `Today` / `Week` unbooked-effort indicators accurately guide realistic commitments.
