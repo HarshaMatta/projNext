@@ -33,7 +33,7 @@ struct PresentedTaskRow: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 2) {
                 if childCount > 0 {
-                    Button(action: expand) { Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 28, height: 44) }
+                    Button(action: expand) { Image(systemName: expanded ? "chevron.down" : "chevron.right").foregroundStyle(Color.inkSecondary).frame(width: 28, height: 44) }
                         .buttonStyle(.plain).accessibilityLabel(expanded ? "Collapse subtasks" : "Expand subtasks")
                         .accessibilityValue("\(childCount) subtasks").accessibilityIdentifier("expand-\(value.id.rawValue)")
                 }
@@ -52,7 +52,7 @@ struct PresentedTaskRow: View {
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
                     }.buttonStyle(.plain)
                 } trailing: {
-                    Button(action: edit) { Image(systemName: "pencil").frame(width: 44, height: 44) }
+                    Button(action: edit) { Image(systemName: "pencil").foregroundStyle(Color.inkSecondary).frame(width: 44, height: 44) }
                         .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
                     Menu {
                         if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
@@ -63,7 +63,7 @@ struct PresentedTaskRow: View {
                             Button("Delete task only…", role: .destructive) { delete(false) }
                             Button("Delete with subtasks…", role: .destructive) { delete(true) }
                         }.disabled(value.blockedReason != nil)
-                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
+                    } label: { Image(systemName: "ellipsis").foregroundStyle(Color.inkSecondary).frame(width: 44, height: 44) }
                         .disabled(busy || (value.blockedReason != nil && makeTime == nil)).accessibilityLabel("Actions for \(value.title)").accessibilityIdentifier("task-actions-\(value.id.rawValue)")
                 } updateModelCompletion: { select(); toggle() }
             }
@@ -76,7 +76,7 @@ struct PresentedTaskRow: View {
                 if selected { Text("Selected").accessibilityIdentifier("selection-\(value.id.rawValue)") }
             }.font(.organicMono(10, weight: .medium)).foregroundStyle(Color.inkMuted)
             if let deadline = value.deadline { Text(deadline).font(.caption).foregroundStyle(Color.inkSecondary) }
-            if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption) }
+            if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption).foregroundStyle(Color.inkSecondary) }
             if let reason = value.blockedReason { Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("task-blocked-\(value.id.rawValue)") }
         }
         .padding(.leading, CGFloat(min(depth, 12)) * 18 + 8).padding(.trailing, 8).padding(.vertical, 8)

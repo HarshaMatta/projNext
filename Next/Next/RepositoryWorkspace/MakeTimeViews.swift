@@ -238,7 +238,7 @@ struct MakeTimeSheet: View {
         guard openings.allSatisfy({ $0.start < $0.end }) else { return nil }
         return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
             windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: .current, now: Date(),
-            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, move: move)
+            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, focused: selection.focus != nil, move: move)
     }
 
     var body: some View {
@@ -314,8 +314,20 @@ struct MakeTimeSheet: View {
                                     Text("\(plan.proposedMinutes) min suggested · \(plan.freeMinutes) min available")
                                         .font(.subheadline).monospacedDigit()
                                     if plan.shortfall > 0 {
-                                        Text("At least \(plan.shortfall) min short across these openings and deadlines")
+                                        Text("At least \(plan.shortfall) min short for deadlines in these hours")
                                             .foregroundStyle(.orange).font(.callout.weight(.medium))
+                                    }
+                                    if plan.overdueCount > 0 {
+                                        Text("\(plan.overdueCount) overdue task\(plan.overdueCount == 1 ? " needs" : "s need") a new deadline or catch-up time")
+                                            .font(.caption).foregroundStyle(.orange)
+                                    }
+                                    if plan.backlogMinutes > 0 {
+                                        Text("\(plan.backlogMinutes) min of later or undated work")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if plan.unknownEstimateCount > 0 {
+                                        Text("\(plan.unknownEstimateCount) task\(plan.unknownEstimateCount == 1 ? "" : "s") without an estimate (30 min assumed)")
+                                            .font(.caption).foregroundStyle(.secondary)
                                     }
                                     if !plan.tradeoffs.isEmpty {
                                         Text("Other deadlines if you accept this plan").font(.caption.bold())

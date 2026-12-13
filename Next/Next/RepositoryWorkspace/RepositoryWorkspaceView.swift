@@ -395,10 +395,19 @@ struct RepositoryWorkspaceView: View {
         let deleted = record.metadata.deletedAt != nil
         Text(deleted ? "Deleted on server at revision \(revision)" : "Server revision \(revision)")
         if let fields = item.request.data {
-            let canonical = (try? JSONEncoder().encode(record)).flatMap { try? JSONDecoder().decode(JSONObject.self, from: $0) } ?? [:]
+            let serverValues = RepositoryWorkspaceModel.conflictServerValues(for: record, fields: Array(fields.keys))
             ForEach(fields.keys.sorted(), id: \.self) { field in
                 Text("\(field) · Your draft: \(errorText(fields[field] ?? .null))")
-                if !deleted { Text("Current server value: \(errorText(canonical[field] ?? .null))") }
+                if !deleted {
+                    switch serverValues[field] ?? .unavailable {
+                    case .value(.null):
+                        Text("Current server value: null (not set)")
+                    case let .value(val):
+                        Text("Current server value: \(errorText(val))")
+                    case .unavailable:
+                        Text("Current server value: unavailable")
+                    }
+                }
             }
         } else {
             Text("Your draft: \(item.request.action.rawValue)")

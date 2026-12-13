@@ -108,18 +108,21 @@ struct MakeTimePlan {
     let freeMinutes: Int
     let proposedMinutes: Int
     let shortfall: Int
+    let backlogMinutes: Int
+    let overdueCount: Int
+    let unknownEstimateCount: Int
     let tradeoffs: [String]
     let replanSuggestions: [ReplanSuggestion]
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], start: Date, end: Date,
-         zone: TimeZone, now: Date, blockLimit: Int? = nil) throws {
+         zone: TimeZone, now: Date, blockLimit: Int? = nil, focused: Bool = false) throws {
         guard start < end else { throw RepositoryError.invalidValue("planning window") }
         try self.init(snapshot: snapshot, tasks: tasks, windows: [DateInterval(start: start, end: end)],
-                      zone: zone, now: now, blockLimit: blockLimit, splitWork: false)
+                      zone: zone, now: now, blockLimit: blockLimit, splitWork: false, focused: focused)
     }
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], windows: [DateInterval],
-         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, move: SessionMove? = nil) throws {
+         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, focused: Bool = false, move: SessionMove? = nil) throws {
         var openings: [DateOnly: [Range<Int>]] = [:]
         var days: [DateOnly: PlanningDay] = [:]
         for window in windows where window.end > now {
@@ -207,6 +210,9 @@ struct MakeTimePlan {
             choices = moveChoices
             proposedMinutes = choices.isEmpty ? 0 : Int(ceil(duration / 60))
             shortfall = 0
+            backlogMinutes = 0
+            overdueCount = 0
+            unknownEstimateCount = 0
             tradeoffs = choices.isEmpty || !choices.allSatisfy({ $0.warning != nil })
                 ? []
                 : Array(Set(choices.compactMap(\.warning))).sorted()
@@ -219,17 +225,28 @@ struct MakeTimePlan {
             openings: openings, splitWork: splitWork)
         proposedMinutes = proposals.reduce(0) { $0 + $1.endMinute - $1.startMinute }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
-        // Count only known estimates. Missing effort and fragmented time can make the true gap larger.
+        // Keep overdue work, deadline risk within this horizon, later/undated backlog, and unknown estimates separate.
         var needs: [DomainID: Int] = [:]
         var demand: [(Date, Int)] = []
+        var laterEstimatedIDs: [DomainID] = []
+        var overdue = 0
+        var unknownEstimates = 0
         for task in tasks where task.content.status == .open {
             let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
             let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
             needs[task.id] = minutes
-            if task.content.estimateSeconds != nil && cutoff > now {
+            if cutoff <= now {
+                if task.content.estimateSeconds == nil || minutes > 0 { overdue += 1 }
+            } else if task.content.estimateSeconds == nil {
+                if minutes > 0 { unknownEstimates += 1 }
+            } else if focused || cutoff <= horizon {
                 demand.append((min(cutoff, end), minutes))
+            } else {
+                laterEstimatedIDs.append(task.id)
             }
         }
+        overdueCount = overdue
+        unknownEstimateCount = unknownEstimates
         // A free Wednesday cannot cover a Tuesday deadline. Check each prefix.
         var total = 0, deficit = 0
         for (cutoff, minutes) in demand.sorted(by: { $0.0 < $1.0 }) {
@@ -263,6 +280,9 @@ struct MakeTimePlan {
                 reasons.append("\(minutes) min to book")
             }
             return Choice(review: review, start: a.date, end: b.date, reason: reasons.joined(separator: " · "))
+        }
+        backlogMinutes = laterEstimatedIDs.reduce(0) { sum, id in
+            sum + max(0, (needs[id] ?? 0) - (allocated[id] ?? 0))
         }
         // Excluding a due task must not make its deadline disappear. Show the
         // cost of accepting the proposed blocks, without adding it to selected demand.
@@ -308,6 +328,7 @@ struct MakeTimePlan {
             zone: zone,
             now: now,
             blockLimit: blockLimit,
+            focused: focused,
             lastDay: days.values.max(by: { $0.interval.end < $1.interval.end })
         )
     }
@@ -362,6 +383,7 @@ struct MakeTimePlan {
         zone: TimeZone,
         now: Date,
         blockLimit: Int?,
+        focused: Bool,
         lastDay: PlanningDay?
     ) throws -> [ReplanSuggestion] {
         guard blockLimit == nil else { return [] }
@@ -377,7 +399,6 @@ struct MakeTimePlan {
         guard !moves.isEmpty else { return [] }
         var seenSessions = Set<DomainID>()
         var suggestions: [ReplanSuggestion] = []
-        let focused = tasks.count == 1
         for blocked in blockedTasks {
             let blockedCutoff = try SchedulingConstraintSolverV2.deadline(blocked.content.due, in: zone)
             let lowerBound = max(start, now)

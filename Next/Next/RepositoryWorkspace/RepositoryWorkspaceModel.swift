@@ -733,6 +733,28 @@ extension RepositoryWorkspaceModel {
     func togglePresented(_ id: TaskPresentationID) async {
         do { _ = await toggle(try DomainID(id.rawValue)) } catch { errorMessage = Self.userMessage(error) }
     }
+    enum ConflictServerFieldValue: Equatable {
+        case value(JSONValue)
+        case unavailable
+    }
+
+    /// Decode fields from the unwrapped domain record rather than the DomainRecord enum wrapper.
+    static func conflictServerValues(for record: DomainRecord, fields: [String]) -> [String: ConflictServerFieldValue] {
+        let encoded: Data?
+        switch record {
+        case let .task(task): encoded = try? JSONEncoder().encode(task)
+        case let .project(project): encoded = try? JSONEncoder().encode(project)
+        case let .session(session): encoded = try? JSONEncoder().encode(session)
+        }
+        guard let encoded, let object = try? JSONDecoder().decode(JSONObject.self, from: encoded) else {
+            return Dictionary(uniqueKeysWithValues: fields.map { ($0, .unavailable) })
+        }
+        return Dictionary(uniqueKeysWithValues: fields.map { field in
+            if let value = object[field] { return (field, .value(value)) }
+            return (field, .unavailable)
+        })
+    }
+
     static func userMessage(_ error: Error) -> String {
         switch error as? RepositoryError {
         case .revisionConflict: return "This record changed while the editor was open. Your draft is preserved; review current data before reopening to save."

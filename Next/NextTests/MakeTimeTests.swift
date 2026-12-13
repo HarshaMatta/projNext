@@ -276,7 +276,7 @@ final class MakeTimeTests: XCTestCase {
         let focused = model.sessionTaskChoices.filter { $0.id.rawValue == "map" }
         func compare(_ hours: Double) throws -> MakeTimePlan {
             try MakeTimePlan(snapshot: before, tasks: focused,
-                windows: [DateInterval(start: start, duration: hours * 3600)], zone: .gmt, now: fixed.date)
+                windows: [DateInterval(start: start, duration: hours * 3600)], zone: .gmt, now: fixed.date, focused: true)
         }
         let plan = try compare(1)
         XCTAssertEqual(plan.choices.first?.taskID.rawValue, "map")
@@ -401,11 +401,11 @@ final class MakeTimeTests: XCTestCase {
         let focus = model.sessionTaskChoices.filter { $0.id.rawValue == "map" }
         let start = try Instant("2099-01-05T09:00:00Z").date
         let end = start.addingTimeInterval(1800)
-        let whole = try MakeTimePlan(snapshot: snapshot, tasks: focus, start: start, end: end, zone: .gmt, now: fixed.date)
+        let whole = try MakeTimePlan(snapshot: snapshot, tasks: focus, start: start, end: end, zone: .gmt, now: fixed.date, focused: true)
         XCTAssertTrue(whole.choices.isEmpty)
         XCTAssertEqual(whole.shortfall, 30)
         let split = try MakeTimePlan(snapshot: snapshot, tasks: focus, start: start, end: end,
-                                     zone: .gmt, now: fixed.date, blockLimit: 30)
+                                     zone: .gmt, now: fixed.date, blockLimit: 30, focused: true)
         let choice = try XCTUnwrap(split.choices.first)
         XCTAssertEqual(choice.end, end)
         XCTAssertTrue(choice.reason.contains("30 min left"))
@@ -523,5 +523,49 @@ final class MakeTimeTests: XCTestCase {
             timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
         XCTAssertFalse(saved)
         XCTAssertEqual(model.snapshot?.outbox.count, 0)
+    }
+
+    func testUnfocusedBacklogAndOverdueStaySeparateFromDeadlineShortfall() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let overdue = try TaskRecord(metadata: metadata("overdue"), content: TaskContent(
+            title: "Already due", due: .date(DateOnly("2026-11-30")), estimateSeconds: 1800))
+        let backlog = try TaskRecord(metadata: metadata("backlog"), content: TaskContent(
+            title: "Later backlog", due: .date(DateOnly("2099-01-20")), estimateSeconds: 7200))
+        let unknown = try TaskRecord(metadata: metadata("unknown"), content: TaskContent(
+            title: "No estimate yet", due: .date(DateOnly("2099-01-06")), estimateSeconds: nil))
+        try await repo.cacheConfirmed([.task(overdue), .task(backlog), .task(unknown)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let snapshot = try XCTUnwrap(model.snapshot)
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let window = DateInterval(start: start, duration: 3600)
+
+        let singleBacklog = model.sessionTaskChoices.filter { $0.id.rawValue == "backlog" }
+        let unfocusedSingle = try MakeTimePlan(snapshot: snapshot, tasks: singleBacklog, windows: [window],
+                                               zone: .gmt, now: fixed.date, focused: false)
+        XCTAssertEqual(unfocusedSingle.shortfall, 0, "tasks.count == 1 without focus must not infer a deadline shortfall")
+        XCTAssertEqual(unfocusedSingle.backlogMinutes, 60)
+
+        let focusedSingle = try MakeTimePlan(snapshot: snapshot, tasks: singleBacklog, windows: [window],
+                                             zone: .gmt, now: fixed.date, focused: true)
+        XCTAssertEqual(focusedSingle.shortfall, 60)
+        XCTAssertEqual(focusedSingle.backlogMinutes, 0)
+
+        let all = try MakeTimePlan(snapshot: snapshot, tasks: model.sessionTaskChoices, windows: [window],
+                                   zone: .gmt, now: fixed.date, focused: false)
+        XCTAssertEqual(all.shortfall, 0)
+        XCTAssertEqual(all.overdueCount, 1)
+        XCTAssertEqual(all.unknownEstimateCount, 1)
+        XCTAssertGreaterThan(all.backlogMinutes, 0)
+    }
+
+    func testConflictServerValuesUnwrapsRecordAndDistinguishesNullFromUnavailable() throws {
+        let record = DomainRecord.task(try TaskRecord(metadata: metadata("conflict-task"),
+                                                      content: TaskContent(title: "Server title", due: nil)))
+        let decoded = RepositoryWorkspaceModel.conflictServerValues(for: record,
+                                                                    fields: ["title", "due", "nonexistentKey"])
+        XCTAssertEqual(decoded["title"], .value(.string("Server title")))
+        XCTAssertEqual(decoded["due"], .value(.null))
+        XCTAssertEqual(decoded["nonexistentKey"], .unavailable)
     }
 }

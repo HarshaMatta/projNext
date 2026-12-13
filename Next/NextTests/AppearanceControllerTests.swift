@@ -1,5 +1,8 @@
 import SwiftUI
 import XCTest
+#if os(macOS)
+import AppKit
+#endif
 @testable import Next
 
 @MainActor
@@ -109,6 +112,44 @@ final class AppearanceControllerTests: XCTestCase {
 
         XCTAssertEqual(PaperTheme.tokens, LocationTheme.chapelHill.themeTokens(for: .dark))
     }
+
+    #if os(macOS)
+    func testPaperThemeDynamicColorsFollowLocalAppearanceWithoutGlobalOverride() throws {
+        let (defaults, storageKey) = makeDefaults()
+        let locationKey = "test.locationTheme.dynamic"
+        let controller = AppearanceController(defaults: defaults, storageKey: storageKey, locationStorageKey: locationKey)
+        controller.applyLocationTheme(.cupertino)
+        controller.mode = .light
+
+        let lightAppearance = try XCTUnwrap(NSAppearance(named: .aqua))
+        let darkAppearance = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        let canvas = NSColor(PaperTheme.canvas)
+        let ink = NSColor(PaperTheme.ink)
+
+        var lightCanvasRed: CGFloat = 0
+        var darkCanvasRed: CGFloat = 0
+        var lightInkRed: CGFloat = 0
+        var darkInkRed: CGFloat = 0
+
+        lightAppearance.performAsCurrentDrawingAppearance {
+            let resolvedCanvas = canvas.usingColorSpace(.sRGB)
+            let resolvedInk = ink.usingColorSpace(.sRGB)
+            lightCanvasRed = resolvedCanvas?.redComponent ?? -1
+            lightInkRed = resolvedInk?.redComponent ?? -1
+        }
+        darkAppearance.performAsCurrentDrawingAppearance {
+            let resolvedCanvas = canvas.usingColorSpace(.sRGB)
+            let resolvedInk = ink.usingColorSpace(.sRGB)
+            darkCanvasRed = resolvedCanvas?.redComponent ?? -1
+            darkInkRed = resolvedInk?.redComponent ?? -1
+        }
+
+        XCTAssertGreaterThan(lightCanvasRed, 0.8)
+        XCTAssertLessThan(darkCanvasRed, 0.2)
+        XCTAssertLessThan(lightInkRed, 0.2)
+        XCTAssertGreaterThan(darkInkRed, 0.8)
+    }
+    #endif
 
     private func makeDefaults(file: StaticString = #filePath, line: UInt = #line) -> (UserDefaults, String) {
         let suiteName = "AppearanceControllerTests.\(UUID().uuidString)"
