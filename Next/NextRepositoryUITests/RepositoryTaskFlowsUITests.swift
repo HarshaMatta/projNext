@@ -79,6 +79,19 @@ import XCTest
     private func saveProject(_ app: XCUIApplication) { tap(app.buttons["project-editor-save"], app: app); wait(app.textFields["project-editor-title"], "exists == false") }
     private func section(_ name: String, app: XCUIApplication) { tap(app.segmentedControls.buttons[name], app: app) }
 
+    func testMakeTimeFromTicketOpensFocusedWithoutStaging() {
+        let app = launch("focused-" + UUID().uuidString, reset: true)
+        tap(app.buttons["task-actions-ui:task:edit"], app: app, scroll: true)
+        tap(app.buttons["Make time"], app: app)
+        let focus = app.descendants(matching: .any).matching(identifier: "make-time-focus").firstMatch
+        wait(focus, "label CONTAINS %@ OR value CONTAINS 'Edit candidate'", value: "Edit candidate")
+        tap(app.buttons["make-time-close"], app: app)
+        wait(focus, "exists == false")
+        section("Outbox", app: app)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-")).firstMatch.exists)
+        app.terminate()
+    }
+
     func testWorkSessionEditsAndQueuedDeletionSurviveRelaunch() {
         let run = "sessions-" + UUID().uuidString
         var app = launch(run, reset: true)

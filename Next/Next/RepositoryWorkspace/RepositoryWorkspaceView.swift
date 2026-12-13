@@ -51,8 +51,8 @@ struct RepositoryWorkspaceView: View {
         }
         .sheet(item: $sessionSheet) { sheet in
             switch sheet {
-            case .makeTime:
-                MakeTimeSheet(model: model)
+            case .makeTime(let taskID):
+                MakeTimeSheet(model: model, focus: taskID)
             case .chooseTask:
                 NavigationStack {
                     List(model.sessionTaskChoices) { task in
@@ -76,7 +76,10 @@ struct RepositoryWorkspaceView: View {
     }
 
     private var tasks: some View {
-        RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 })
+        RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 }) { id in
+            guard let taskID = DomainID(rawValue: id.rawValue) else { return }
+            sessionSheet = .makeTime(taskID)
+        }
     }
 
     private var schedule: some View {
@@ -103,7 +106,7 @@ struct RepositoryWorkspaceView: View {
                 Text("Work sessions need a full workspace sync before you can schedule tasks.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Button { sessionSheet = .makeTime } label: {
+            Button { sessionSheet = .makeTime(nil) } label: {
                 Label("Make time", systemImage: "calendar.badge.plus")
             }.disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions)
                 .accessibilityIdentifier("make-time")
@@ -296,12 +299,12 @@ struct RepositoryWorkspaceView: View {
 }
 
 private enum WorkspaceSessionSheet: Identifiable {
-    case makeTime, chooseTask
+    case makeTime(DomainID?), chooseTask
     case edit(WorkspaceSessionDraft)
 
     var id: String {
         switch self {
-        case .makeTime: "make-time"
+        case .makeTime(let taskID): "make-time-" + (taskID?.rawValue ?? "")
         case .chooseTask: "choose-task"
         case let .edit(draft): draft.id.uuidString
         }
@@ -399,8 +402,9 @@ struct MakeTimeSheet: View {
     @State private var choice: MakeTimePlan.Choice?
     @State private var blockLimit: Int?
 
-    init(model: RepositoryWorkspaceModel) {
+    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil) {
         self.model = model
+        _selectedTask = State(initialValue: focus)
         let next = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
         let hour = Calendar.current.component(.hour, from: next)
         let first = (9..<22).contains(hour) ? next
@@ -415,7 +419,7 @@ struct MakeTimeSheet: View {
             HStack {
                 Text("Make time").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Done") { dismiss() }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }.buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityIdentifier("make-time-close")
             }.padding(.horizontal, 20).padding(.vertical, 12).background(.background)
             Divider()
             Form {
@@ -429,6 +433,7 @@ struct MakeTimeSheet: View {
                         Text("All open tasks").tag(DomainID?.none)
                         ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
                     }
+                    .accessibilityIdentifier("make-time-focus")
                     .onChange(of: selectedTask) { _, _ in blockLimit = nil }
                     if selectedTask != nil {
                         Picker("Block length", selection: $blockLimit) {

@@ -4,6 +4,7 @@ import SwiftUI
 struct RepositoryTodoWorkspace: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     let showLocalActions: () -> Void
+    let makeTime: (TaskPresentationID) -> Void
     @State private var expandedGroups: Set<String> = []
     @State private var knownGroups: Set<String> = []
     @State private var collapsedTasks: Set<TaskPresentationID> = []
@@ -125,6 +126,7 @@ struct RepositoryTodoWorkspace: View {
                          busy: model.isBusy, palette: group.palette,
                          select: { selected = item.id; listFocused = true }, edit: { selected = item.id; editor = model.beginTaskEditor(item.id) },
                          toggle: { Task { await model.togglePresented(item.id) } },
+                         makeTime: model.canScheduleSessions && !item.row.completed ? { makeTime(item.id) } : nil,
                          expand: { if !collapsedTasks.insert(item.id).inserted { collapsedTasks.remove(item.id) } },
                          reorder: { offset in selected = item.id; Task { confirmation = await model.prepareReorder(item.id, offset: offset) } },
                          delete: { subtree in selected = item.id; Task { confirmation = await model.prepareTaskDeletion(item.id, subtree: subtree) } })

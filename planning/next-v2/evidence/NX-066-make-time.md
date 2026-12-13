@@ -48,3 +48,8 @@
 - Both supplied reviews match the prior versions byte for byte. Main remains at e0dfe6b. Reclaimed NX-066 from the expired lease on the same branch. Preserved all work through fbdc4a3.
 - Added a Today filter to Schedule using the day and overlap rules already shared by Shortcuts and widgets. All days remains available for reviewing history. Order resolved blocks by time and display human-readable times and titles. Keep exact instants in the editor. Accounts without session coverage get an explanation before attempting to schedule.
 - The first inline sort exceeded Swift's type-checking limit. Moved the agenda into the domain layer and tested reversed IDs, an overnight block, midnight, completion, deadlines and retained history. Passed 95 storage tests and 37 focused Mac tests.
+
+### Start with a ticket
+
+- Added Make time to the task menu and context menu for eligible open tasks. It passes the stable task ID into the same planner used by Schedule. The explicit focus can be cleared to compare the day. Existing pending-write and sync guards remain in effect.
+- Passed 37 focused macOS tests. Built the NextRepository iOS simulator test bundle with a new UI test for the focused entry and dismissal without changes. Execution remains blocked by the simulator service version.

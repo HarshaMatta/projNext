@@ -21,7 +21,9 @@ struct PresentedTaskRow: View {
     let depth: Int, childCount: Int
     let expanded: Bool, selected: Bool, busy: Bool
     let palette: String?
-    let select: () -> Void, edit: () -> Void, toggle: () -> Void, expand: () -> Void
+    let select: () -> Void, edit: () -> Void, toggle: () -> Void
+    let makeTime: (() -> Void)?
+    let expand: () -> Void
     let reorder: (Int) -> Void, delete: (Bool) -> Void
     @Environment(\.colorScheme) private var colorScheme
     @ScaledMetric(relativeTo: .body) private var titleSize = 16.0
@@ -53,6 +55,7 @@ struct PresentedTaskRow: View {
                     Button(action: edit) { Image(systemName: "pencil").frame(width: 44, height: 44) }
                         .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
                     Menu {
+                        if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
                         Button("Move up") { reorder(-1) }
                         Button("Move down") { reorder(1) }
                         Divider()
@@ -85,6 +88,7 @@ struct PresentedTaskRow: View {
         .accessibilityAction(named: "Delete task only") { delete(false) }
         .contextMenu {
             Button("Edit task", action: edit)
+            if let makeTime { Button("Make time", action: makeTime).disabled(busy || value.blockedReason != nil) }
             Button("Move up") { reorder(-1) }.disabled(busy || value.blockedReason != nil)
             Button("Move down") { reorder(1) }.disabled(busy || value.blockedReason != nil)
             Divider()
