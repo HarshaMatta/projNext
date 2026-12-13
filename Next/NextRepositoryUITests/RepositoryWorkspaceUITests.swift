@@ -14,7 +14,14 @@ import XCTest
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
-    private func section(_ name: String, app: XCUIApplication) { app.segmentedControls.buttons[name].tap() }
+    private func section(_ name: String, app: XCUIApplication) {
+        if ["Today", "Week", "Lists"].contains(name) {
+            app.segmentedControls.buttons[name].tap()
+        } else {
+            app.buttons["workspace-more"].tap()
+            app.buttons[name].firstMatch.tap()
+        }
+    }
     private func reveal(_ element: XCUIElement, app: XCUIApplication) {
         for _ in 0..<8 {
             if element.isHittable { return }
@@ -38,6 +45,19 @@ import XCTest
         if closed != .completed { screenshot("save-error"); let a = XCTAttachment(string: app.debugDescription); a.name = "save-error-AX"; a.lifetime = .keepAlways; add(a) }
         XCTAssertEqual(closed, .completed)
     }
+    func testPlannerSectionsKeepCaptureAndWeeklyPreviewAccessible() {
+        let app = launch("ui-week-" + UUID().uuidString, reset: true)
+        for name in ["Today", "Week"] {
+            section(name, app: app)
+            XCTAssertTrue(app.buttons["add-task"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["make-time"].exists)
+        }
+        app.buttons["make-time"].tap()
+        XCTAssertTrue(app.buttons["Seven days"].waitForExistence(timeout: 5))
+        app.buttons["make-time-close"].tap()
+        section("Lists", app: app)
+        XCTAssertTrue(app.staticTexts["task-title-synthetic:task:a"].waitForExistence(timeout: 5))
+    }
     func testTaskScheduleAccessibilityAndAddInboxAndProject() {
         let app = launch("ui-display-" + UUID().uuidString, reset: true)
         let a = app.staticTexts["task-title-synthetic:task:a"], b = app.staticTexts["task-title-synthetic:task:b"]
@@ -47,13 +67,13 @@ import XCTest
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:a"].label, "Synthetic project")
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:b"].label, "Inbox")
         screenshot("synthetic-tasks")
-        section("Schedule", app: app)
+        section("All days", app: app)
         XCTAssertTrue(app.staticTexts["deadline-synthetic:task:a"].label.contains("Synthetic plan · Due 2026-11-06"))
         XCTAssertTrue(app.staticTexts["deadline-synthetic:task:b"].label.contains("Synthetic Inbox task · Due "))
         XCTAssertTrue(app.staticTexts["session-synthetic:session:resolved"].label.contains("America/New_York"))
         XCTAssertTrue(app.staticTexts["session-synthetic:session:unresolved"].label.contains("No instant inferred"))
         screenshot("synthetic-schedule")
-        section("Tasks", app: app)
+        section("Lists", app: app)
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI Inbox addition")
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "UI Inbox addition")
@@ -184,7 +204,7 @@ import XCTest
         waitForLabel("import-reconciliation", "Source unchanged · imported 0/0 · tasks 0/0 · projects 0/0 · sessions 0/0 · exact mapping/provenance matched · preexisting 6 entities and 0 outbox rows preserved", contains: true)
         XCTAssertEqual(app.staticTexts["import-source-hash"].label, sourceHash)
         screenshot("import-rolled-back")
-        section("Tasks", app: app)
+        section("Lists", app: app)
         XCTAssertEqual(app.staticTexts["task-title-synthetic:task:a"].label, "Synthetic plan")
         XCTAssertEqual(app.staticTexts["task-title-synthetic:task:b"].label, "Synthetic Inbox task")
         app.terminate()

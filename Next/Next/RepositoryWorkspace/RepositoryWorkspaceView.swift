@@ -5,8 +5,12 @@ struct RepositoryWorkspaceView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     let isSynthetic: Bool
     let runID: String
-    @State private var tab = 0
-    @State private var todayOnly = false
+    private enum SectionName: String {
+        case today = "Today", week = "Week", lists = "Lists", history = "All days"
+        case outbox = "Outbox", imports = "Import", reconciliation = "Reconciliation"
+    }
+    @State private var tab = SectionName.lists
+    @State private var capture: TaskEditorDraft?
     @State private var approvedImportHash: String?
     @State private var sessionSheet: WorkspaceSessionSheet?
 
@@ -19,20 +23,29 @@ struct RepositoryWorkspaceView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 8) {
-                if runID == "production" || runID.isEmpty {
-                    Text("Next Workspace")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("synthetic-workspace")
-                } else {
-                    Text("Synthetic workspace (\(runID))")
-                        .font(.caption)
-                        .accessibilityIdentifier("synthetic-workspace")
+                if isSynthetic {
+                    Text("Synthetic workspace (\(runID))").font(.caption).accessibilityIdentifier("synthetic-workspace")
                 }
-
-                Picker("Workspace section", selection: $tab) {
-                    Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2); Text("Import").tag(3)
-                    Text("Reconciliation\(model.deadlineConflicts.isEmpty && model.proposals.filter { $0.status == .pending }.isEmpty ? "" : " (\(model.deadlineConflicts.count + model.proposals.filter { $0.status == .pending }.count))")").tag(4)
-                }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
+                HStack {
+                    Picker("Workspace section", selection: $tab) {
+                        Text("Today").tag(SectionName.today)
+                        Text("Week").tag(SectionName.week)
+                        Text("Lists").tag(SectionName.lists)
+                        if ![SectionName.today, .week, .lists].contains(tab) {
+                            Text(tab.rawValue).tag(tab)
+                        }
+                    }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
+                    Menu {
+                        Button("All days") { tab = .history }
+                        Button("Outbox") { tab = .outbox }
+                        Button("Reconciliation") { tab = .reconciliation }
+                        Button("Import") { tab = .imports }
+                    } label: {
+                        let count = (model.snapshot?.outbox.count ?? 0) + model.deadlineConflicts.count
+                            + model.proposals.filter { $0.status == .pending }.count
+                        Label(count == 0 ? "More" : "More (\(count))", systemImage: "ellipsis.circle")
+                    }.accessibilityIdentifier("workspace-more")
+                }
 
                 if let error = model.errorMessage {
                     Text(error).foregroundStyle(.red).accessibilityIdentifier("repository-error")
@@ -41,20 +54,30 @@ struct RepositoryWorkspaceView: View {
                             .disabled(model.isBusy).accessibilityIdentifier("repository-reload")
                     }
                 }
-                if tab == 0 { tasks }
-                else if tab == 1 { schedule }
-                else if tab == 2 { outbox }
-                else if tab == 3 { importSection }
-                else { reconciliation }
+                switch tab {
+                case .lists: tasks
+                case .today, .week, .history:
+                    schedule
+                    BottomQuickCaptureBar { capture = model.beginTaskEditor() }
+                        .disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
+                case .outbox: outbox
+                case .imports: importSection
+                case .reconciliation: reconciliation
+                }
             }.padding(.horizontal)
-            .navigationTitle(tab == 0 ? "To-do" : (tab == 1 ? "Schedule" : (tab == 4 ? "Reconciliation" : "Workspace diagnostics")))
+            .navigationTitle(tab.rawValue)
+        }
+        .sheet(item: $capture) { value in
+            TaskEditorSheet(draft: value, projects: model.projectChoices, parents: model.parentChoices,
+                busy: model.isBusy, error: model.errorMessage, save: model.saveTaskEditor,
+                confirm: model.confirmAction, discardReview: model.discardAction, cancel: model.discardEditor)
         }
         .sheet(item: $sessionSheet) { sheet in
             switch sheet {
             case .makeTime(let taskID):
-                MakeTimeSheet(model: model, focus: taskID)
+                MakeTimeSheet(model: model, focus: taskID, weekly: tab == .week)
             case .move(let move):
-                MakeTimeSheet(model: model, focus: move.session.taskId, move: move)
+                MakeTimeSheet(model: model, focus: move.session.taskId, move: move, weekly: tab == .week)
             case .chooseTask:
                 NavigationStack {
                     List(model.sessionTaskChoices) { task in
@@ -78,7 +101,7 @@ struct RepositoryWorkspaceView: View {
     }
 
     private var tasks: some View {
-        RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 }) { id in
+        RepositoryTodoWorkspace(model: model, showLocalActions: { tab = .outbox }) { id in
             guard let taskID = DomainID(rawValue: id.rawValue) else { return }
             sessionSheet = .makeTime(taskID)
         }
@@ -94,16 +117,13 @@ struct RepositoryWorkspaceView: View {
         let tasks = model.tasks
         let titles = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.content.title) })
         let open = Set(tasks.filter { $0.content.status == .open }.map(\.id))
-        let day = todayOnly ? try? PlanningDay(containing: now, timeZone: .current) : nil
-        let schedule = model.snapshot?.scheduleProjection.agenda(on: day, openTaskIDs: open, timeZone: .current)
+        let projection = model.snapshot?.scheduleProjection
+        let eligible = Set(model.sessionTaskChoices.map(\.id))
+        let days = (0..<(tab == .week ? 7 : 1)).compactMap { offset -> PlanningDay? in
+            guard let date = Calendar.current.date(byAdding: .day, value: offset, to: now) else { return nil }
+            return try? PlanningDay(containing: date, timeZone: .current)
+        }
         return List {
-            Picker("Show", selection: $todayOnly) {
-                Text("All days").tag(false)
-                Text("Today").tag(true)
-            }.pickerStyle(.segmented).accessibilityIdentifier("schedule-day-filter")
-            if todayOnly, schedule?.sessions.isEmpty == true, schedule?.deadlines.isEmpty == true {
-                Text("No open tasks due or scheduled today.").foregroundStyle(.secondary)
-            }
             if !model.canScheduleSessions {
                 Text("Work sessions need a full workspace sync before you can schedule tasks.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -112,33 +132,67 @@ struct RepositoryWorkspaceView: View {
                 Label("Make time", systemImage: "calendar.badge.plus")
             }.disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions)
                 .accessibilityIdentifier("make-time")
-            Section("Deadlines") {
-                ForEach(schedule?.deadlines ?? []) { deadline in
-                    Text("\(titles[deadline.taskId] ?? "Task") · \(RepositoryWorkspaceModel.deadlineText(deadline.due))")
-                        .accessibilityIdentifier("deadline-\(deadline.taskId.rawValue)")
-                }
-            }
-            Section("Work sessions") {
-                Button("Add work session") { sessionSheet = .chooseTask }
-                    .disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions || model.sessionTaskChoices.isEmpty)
-                    .accessibilityIdentifier("session-add")
-
-                ForEach(schedule?.sessions ?? []) { session in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
-                            Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing))")
-                                .accessibilityIdentifier("session-\(session.id.rawValue)")
-                        }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
-                        if let snapshot = model.snapshot, model.canScheduleSessions, open.contains(session.taskId),
-                           let move = SessionMove(session, in: snapshot), model.recordBlockReason(session.id) == nil,
-                           model.sessionTaskChoices.contains(where: { $0.id == session.taskId }) {
-                            Button("Find another time") { sessionSheet = .move(move) }
-                                .font(.caption).accessibilityIdentifier("move-\(session.id.rawValue)")
+            Button("Add work session") { sessionSheet = .chooseTask }
+                .disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions || eligible.isEmpty)
+                .accessibilityIdentifier("session-add")
+            if let projection {
+                if tab == .history {
+                    Section("All days") {
+                        agendaRows(projection.agenda(openTaskIDs: open, timeZone: .current),
+                                   titles: titles, open: open, eligible: eligible)
+                    }
+                } else {
+                    let overdue = projection.deadlines.filter { deadline in
+                        guard open.contains(deadline.taskId),
+                              let cutoff = try? SchedulingConstraintSolverV2.deadline(deadline.due, in: .current)
+                        else { return false }
+                        return cutoff <= now
+                    }
+                    let overdueIDs = Set(overdue.map(\.taskId))
+                    if !overdue.isEmpty {
+                        Section("Overdue") {
+                            ForEach(overdue) { item in
+                                Text("\(titles[item.taskId] ?? "Task") · \(RepositoryWorkspaceModel.deadlineText(item.due))")
+                                    .foregroundStyle(.orange)
+                            }
                         }
-                    }.buttonStyle(.borderless)
+                    }
+                    ForEach(days, id: \.date) { day in
+                        let agenda = projection.agenda(on: day, openTaskIDs: open, timeZone: .current)
+                        Section(day.interval.start.formatted(.dateTime.weekday(.wide).month().day())) {
+                            if agenda.sessions.isEmpty && agenda.deadlines.allSatisfy({ overdueIDs.contains($0.taskId) }) {
+                                Text("No deadlines or work sessions").foregroundStyle(.secondary)
+                            }
+                            agendaRows(agenda, titles: titles, open: open, eligible: eligible, overdue: overdueIDs)
+                        }
+                    }
                 }
             }
         }.listStyle(.plain)
+    }
+
+    @ViewBuilder private func agendaRows(_ schedule: ScheduleProjection, titles: [DomainID: String],
+                                        open: Set<DomainID>, eligible: Set<DomainID>, overdue: Set<DomainID> = []) -> some View {
+        ForEach(schedule.deadlines) { deadline in
+            if !overdue.contains(deadline.taskId) {
+                Text("\(titles[deadline.taskId] ?? "Task") · \(RepositoryWorkspaceModel.deadlineText(deadline.due))")
+                    .accessibilityIdentifier("deadline-\(deadline.taskId.rawValue)")
+            }
+        }
+        ForEach(schedule.sessions) { session in
+            VStack(alignment: .leading, spacing: 6) {
+                Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
+                    Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing))")
+                        .accessibilityIdentifier("session-\(session.id.rawValue)")
+                }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
+                if let snapshot = model.snapshot, model.canScheduleSessions, open.contains(session.taskId),
+                   let move = SessionMove(session, in: snapshot), model.recordBlockReason(session.id) == nil,
+                   eligible.contains(session.taskId) {
+                    Button("Find another time") { sessionSheet = .move(move) }
+                        .font(.caption).accessibilityIdentifier("move-\(session.id.rawValue)")
+                }
+            }.buttonStyle(.borderless)
+        }
     }
 
     private var importSection: some View {
@@ -428,7 +482,7 @@ struct MakeTimeSheet: View {
     @State private var choice: MakeTimePlan.Choice?
     @State private var blockLimit: Int?
 
-    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil, move: SessionMove? = nil) {
+    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil, move: SessionMove? = nil, weekly: Bool = false) {
         self.move = move
         self.model = model
         _selection = State(initialValue: PlanningSelection(focus: focus))
@@ -436,16 +490,17 @@ struct MakeTimeSheet: View {
         let hour = Calendar.current.component(.hour, from: next)
         let first = (9..<22).contains(hour) ? next
             : Calendar.current.nextDate(after: next, matching: DateComponents(hour: 9, minute: 0), matchingPolicy: .nextTime) ?? next
-        _openings = State(initialValue: [Opening(start: first, end: first.addingTimeInterval(7200))])
+        let initial = weekly ? Self.preset(days: 7, starting: Date()) : [Opening(start: first, end: first.addingTimeInterval(7200))]
+        _openings = State(initialValue: initial)
     }
 
-    private func preset(days: Int) {
+    private static func preset(days: Int, starting date: Date) -> [Opening] {
         let calendar = Calendar.current
-        guard var anchor = openings.first?.start else { return }
-        if calendar.isDateInToday(anchor), calendar.component(.hour, from: Date()) >= 17 {
+        var anchor = date
+        if days == 1, calendar.isDateInToday(anchor), calendar.component(.hour, from: Date()) >= 17 {
             anchor = calendar.date(byAdding: .day, value: 1, to: anchor) ?? anchor
         }
-        openings = (0..<days).flatMap { offset -> [Opening] in
+        return (0..<days).flatMap { offset -> [Opening] in
             guard let date = calendar.date(byAdding: .day, value: offset, to: anchor) else { return [] }
             return [(9, 12), (13, 17)].compactMap { lower, upper in
                 guard let a = calendar.date(bySettingHour: lower, minute: 0, second: 0, of: date),
@@ -458,29 +513,36 @@ struct MakeTimeSheet: View {
     private var availabilityFields: some View {
         Group {
             HStack {
-                Button("Full day") { preset(days: 1) }
+                Button("Full day") { openings = Self.preset(days: 1, starting: openings.first?.start ?? Date()) }
                 Spacer()
-                Button("Seven days") { preset(days: 7) }
+                Button("Seven days") { openings = Self.preset(days: 7, starting: openings.first?.start ?? Date()) }
             }.buttonStyle(.borderless)
             Text("Presets replace these hours with 9–12 and 1–5, starting on the first date. Remove any time you want to keep free.")
                 .font(.caption).foregroundStyle(.secondary)
-            ForEach($openings) { $opening in
-                DisclosureGroup {
-                    DatePicker("From", selection: $opening.start)
-                        .onChange(of: opening.start) { old, new in
-                            opening.end = new.addingTimeInterval(max(900, opening.end.timeIntervalSince(old)))
+            if let first = openings.first {
+                Text(first.start.formatted(date: .abbreviated, time: .shortened) + " – " +
+                     (openings.last?.end ?? first.end).formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline)
+            }
+            DisclosureGroup("Edit hours · \(openings.count) openings") {
+                ForEach($openings) { $opening in
+                    DisclosureGroup {
+                        DatePicker("From", selection: $opening.start)
+                            .onChange(of: opening.start) { old, new in
+                                opening.end = new.addingTimeInterval(max(900, opening.end.timeIntervalSince(old)))
+                            }
+                        DatePicker("Until", selection: $opening.end)
+                        if openings.count > 1 {
+                            Button("Remove opening") {
+                                let id = opening.id
+                                openings.removeAll { $0.id == id }
+                            }.buttonStyle(.borderless)
                         }
-                    DatePicker("Until", selection: $opening.end)
-                    if openings.count > 1 {
-                        Button("Remove opening") {
-                            let id = opening.id
-                            openings.removeAll { $0.id == id }
-                        }.buttonStyle(.borderless)
+                    } label: {
+                        Text(opening.start.formatted(date: .abbreviated, time: .shortened) + " – " +
+                             opening.end.formatted(date: .omitted, time: .shortened))
+                            .monospacedDigit()
                     }
-                } label: {
-                    Text(opening.start.formatted(date: .abbreviated, time: .shortened) + " – " +
-                         opening.end.formatted(date: .omitted, time: .shortened))
-                        .monospacedDigit()
                 }
             }
             Button("Add opening") {

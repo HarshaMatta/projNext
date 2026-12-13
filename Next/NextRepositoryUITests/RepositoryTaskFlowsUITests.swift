@@ -77,7 +77,14 @@ import XCTest
         else { wait(app.textFields["task-editor-title"], "exists == false") }
     }
     private func saveProject(_ app: XCUIApplication) { tap(app.buttons["project-editor-save"], app: app); wait(app.textFields["project-editor-title"], "exists == false") }
-    private func section(_ name: String, app: XCUIApplication) { tap(app.segmentedControls.buttons[name], app: app) }
+    private func section(_ name: String, app: XCUIApplication) {
+        if ["Today", "Week", "Lists"].contains(name) {
+            app.segmentedControls.buttons[name].tap()
+        } else {
+            app.buttons["workspace-more"].tap()
+            app.buttons[name].firstMatch.tap()
+        }
+    }
 
     func testMakeTimeFromTicketOpensFocusedWithoutStaging() {
         let app = launch("focused-" + UUID().uuidString, reset: true)
@@ -95,7 +102,7 @@ import XCTest
     func testWorkSessionEditsAndQueuedDeletionSurviveRelaunch() {
         let run = "sessions-" + UUID().uuidString
         var app = launch(run, reset: true)
-        section("Schedule", app: app)
+        section("All days", app: app)
 
         let add = app.buttons["session-add"]
         tap(add, app: app, scroll: true)
@@ -126,7 +133,7 @@ import XCTest
 
         app.terminate()
         app = launch(run, reset: false)
-        section("Schedule", app: app)
+        section("All days", app: app)
         let label = app.buttons["session-open-ui:session:edit"]
         reveal(label, app: app)
         wait(label, "label CONTAINS %@", value: "Asia/Tokyo")
@@ -163,7 +170,7 @@ import XCTest
         tap(cancel, app: app, scroll: true); wait(cancel, "enabled == false")
         let status = app.descendants(matching: .any).matching(identifier: groupID).firstMatch
         reveal(status, app: app); wait(status, "label CONTAINS %@", value: "cancelled")
-        section("Tasks", app: app)
+        section("Lists", app: app)
     }
     private func action(_ id: String, _ label: String, app: XCUIApplication) {
         tap(app.buttons["task-actions-" + id], app: app, scroll: true); tap(app.buttons[label], app: app)
@@ -210,7 +217,7 @@ import XCTest
         wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "1 session"); screenshot("ui-selected-delete-preview"); confirm(app)
         XCTAssertFalse(title("ui:task:delete-root", app: app).exists)
         reveal(title("ui:task:delete-child", app: app), app: app); screenshot("ui-promoted-child")
-        section("Schedule", app: app)
+        section("All days", app: app)
         XCTAssertFalse(app.staticTexts["session-ui:session:delete-root"].exists)
         reveal(app.staticTexts["session-ui:session:delete-child"], app: app); XCTAssertTrue(app.staticTexts["session-ui:session:delete-child"].exists)
         app.terminate(); app = launch(run, reset: false)
@@ -224,7 +231,7 @@ import XCTest
         wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "2 session"); confirm(app)
         XCTAssertFalse(title("ui:task:delete-child", app: app).exists)
         XCTAssertFalse(title("ui:task:delete-grand", app: app).exists); screenshot("ui-subtree-deleted")
-        section("Schedule", app: app)
+        section("All days", app: app)
         XCTAssertFalse(app.staticTexts["session-ui:session:delete-root"].exists); XCTAssertFalse(app.staticTexts["session-ui:session:delete-child"].exists)
         app.terminate(); app = launch(run, reset: false)
         XCTAssertFalse(title("ui:task:delete-root", app: app).exists)
@@ -321,7 +328,7 @@ import XCTest
         replace(input(app, "task-editor-tags"), "", app: app)
         replace(input(app, "task-editor-links"), "", app: app)
         saveTask(app)
-        section("Schedule", app: app)
+        section("All days", app: app)
         XCTAssertFalse(app.staticTexts["deadline-ui:task:edit"].exists)
         reveal(app.staticTexts["session-ui:session:edit"], app: app)
         XCTAssertTrue(app.staticTexts["session-ui:session:edit"].label.contains("America/New_York"))

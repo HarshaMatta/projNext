@@ -113,3 +113,7 @@ Find another time keeps the old opening unavailable and offers alternatives for 
 ### Local concurrency
 
 Reviewed bookings now validate the read model inside the same SQLite write transaction as the mutation and outbox entry. In-memory writes use actor isolation. A concurrent test opens two SQLite connections and approves different tasks in the same gap. Exactly one session and one outbox entry were committed. All 41 focused Mac tests passed. Independent devices still lack distributed locking.
+
+### Daily navigation
+
+Lists stays the initial quick capture surface. Today and a rolling Week share the agenda, overdue items and capture. Week opens a seven-day preview. All days, sync, repair and import are in More. Group task children once instead of scanning the list at every level. Passed the 11 planner and 5 native window cases in one run. The iOS test build passed with updated navigation helpers and a capture/weekly preview case. No simulator runtime is installed.

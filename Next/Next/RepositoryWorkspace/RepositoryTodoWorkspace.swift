@@ -77,9 +77,10 @@ struct RepositoryTodoWorkspace: View {
     }
     private func outline(_ group: TaskProjectGroupValue) -> [TaskOutlineRow] {
         let ids = Set(group.rows.map(\.id)); var result: [TaskOutlineRow] = [], visited = Set<TaskPresentationID>()
+        let childrenByParent = Dictionary(grouping: group.rows, by: \.parentID)
         func visit(_ row: TaskRowValue, depth: Int) {
             guard visited.insert(row.id).inserted else { return }
-            let children = group.rows.filter { $0.parentID == row.id }
+            let children = childrenByParent[row.id] ?? []
             result.append(TaskOutlineRow(row: row, depth: depth, childCount: children.count))
             if !collapsedTasks.contains(row.id) { for child in children { visit(child, depth: depth + 1) } }
         }
