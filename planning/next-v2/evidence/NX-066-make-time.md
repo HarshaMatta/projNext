@@ -166,3 +166,24 @@ Continued from Codex's working state on `codex/next-make-time` (`b290879` plus u
   2. Install/select an iOS Simulator runtime and run `NextRepository` tests (`testMakeTimeFromTicketOpensFocusedWithoutStaging`, `testWorkSessionEditsAndQueuedDeletionSurviveRelaunch`, `testCaptureDetailsAndClearOptionalFieldsWithoutChangingSessions`, `testPlannerSectionsKeepCaptureAndWeeklyPreviewAccessible`).
   3. Run a signed-in two-device trial check with synthetic accounts (verify `Sync now`, offline capture + block, bottleneck move, and `Outbox` conflict recovery), then submit `NX-066` for independent integration review.
   4. During the 7-day personal trial, track: (a) whether `MakeTime` 9–12 / 1–5 presets vs custom evening hours fit daily planning speed, (b) whether bottleneck move suggestions need multi-block preview or custom priority overrides, and (c) whether `Today` / `Week` unbooked-effort indicators accurately guide realistic commitments.
+
+### Stage 1A (P0 Correctness Fixes at `947f8f2`) & Stage 1B Interactive Prototypes
+
+1. **Stage 1A (`947f8f2`) — P0 Fixes Implemented & Verified:**
+   - **Theme & Contrast (`PaperTheme.swift`, `TaskPresentationViews.swift`, `RepositoryTodoWorkspace.swift`):** Replaced uncached/global-only token colors with cached `static let` dynamic `NSColor(name: nil)` (macOS) and `UIColor` (iOS) providers reading the local `NSAppearance` / `UITraitCollection`, while restoring explicit foreground ink contrast on Dark `Lists` buttons and disclosure controls. Updated `MacShortcutSizingTests` helper `renderedWindowBitmap` so `ScrollView` proposal rows render in a real `NSWindow` rather than empty `ImageRenderer` output. Added `AppearanceControllerTests.testPaperThemeDynamicColorsFollowLocalAppearanceWithoutGlobalOverride`.
+   - **Conflict Server Value Decoding (`RepositoryWorkspaceModel.swift`, `RepositoryWorkspaceView.swift`):** Added `ConflictServerFieldValue` (`.value(JSONValue)` vs `.unavailable`) and `conflictServerValues(for:fields:)` decoding the unwrapped inner `TaskRecord` / `ProjectRecord` / `WorkSessionRecord` instead of the `DomainRecord` enum wrapper, distinguishing explicit `.null` server values from `.unavailable` fields. Added `MakeTimeTests.testConflictServerValuesUnwrapsRecordAndDistinguishesNullFromUnavailable`.
+   - **Capacity Focus & Metrics Separation (`MakeTime.swift`, `MakeTimeViews.swift`):** Added explicit `focused: Bool = false` on `MakeTimePlan` rather than inferring user focus from `tasks.count == 1`; kept `shortfall`, `overdueCount`, `backlogMinutes`, and `unknownEstimateCount` conceptually separate with grammatical singular/plural formatting. Added `MakeTimeTests.testUnfocusedBacklogAndOverdueStaySeparateFromDeadlineShortfall` and updated explicit-focus tests to pass `focused: true`.
+   - **Verification at `947f8f2`:**
+     - `NextCore` (`swift test`): Passed (`6/6`).
+     - `NextStorage` (`swift test`): Passed (`101 tests in 4 suites passed`, with 3 Postgres tests skipped because Docker/Postgres is not running).
+     - `NextTests` (`xcodebuild` macOS, Debug, `CODE_SIGNING_ALLOWED=NO`, `-parallel-testing-enabled NO`, skipping `AIOutputValidationHarnessTests` and `NextModelProviderTests`): Passed (`480/480`).
+     - `NextRepository` (`build-for-testing`) and `Next` (`build`) for `generic/platform=iOS Simulator`: Both succeeded.
+     - Visually re-verified rendered screenshots of Light/Dark `Lists`, `MakeTime` populated, and conflict field decoding (`null` vs value vs `unavailable`).
+
+2. **Stage 1B — Interactive Design Comparison Prototypes (Paused Before Stage 2 Review):**
+   - Created self-contained interactive comparison file `/Users/harsha/.gemini/antigravity/brain/37fd965c-36a0-40ac-9c2a-04fb5316ba47/next-v2-design-prototypes.html` comparing three genuinely distinct directions using identical live sample data:
+     - **1. Editorial Paper** (Things 3 × Kinfolk tactile briefing)
+     - **2. Chronos Studio** (Fantastical × Apple Calendar split timeline)
+     - **3. Focus Ledger** (Linear × Apple Reminders keyboard-first workbench)
+   - Verified all 3 directions × all 7 end-to-end workflows (capture, organize project, plan day in Make Time, multi-day Week grid scheduling, interruption + auto-shift, reschedule unfinished work, task completion across views) × both Light & Dark appearances × macOS and representative iPhone layouts (JS headless verification + headless Chrome screenshot inspection).
+   - **Awaiting user selection of visual direction before beginning Stage 2 SwiftUI redesign.**
