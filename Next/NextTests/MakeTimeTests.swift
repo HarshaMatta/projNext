@@ -126,6 +126,73 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(savedEnd.date.timeIntervalSince(savedStart.date), 1800.5)
     }
 
+    func testBottleneckSuggestsMovingLowerUrgencySessionAndReevaluates() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let admin = try TaskRecord(metadata: metadata("admin"), content: TaskContent(title: "Admin", priority: .p4, estimateSeconds: 3600))
+        let meeting = try TaskRecord(metadata: metadata("meeting"), content: TaskContent(title: "Meeting", priority: .p2, estimateSeconds: 5400))
+        let urgent = try TaskRecord(metadata: metadata("urgent"), content: TaskContent(title: "Application",
+            due: .instant(Instant("2099-01-05T12:00:00Z")), priority: .p1, estimateSeconds: 3600))
+        let adminSession = try WorkSessionRecord(metadata: metadata("s-admin"), content: SessionContent(taskId: DomainID("admin"),
+            timing: .resolved(startAt: Instant("2099-01-05T09:00:00Z"), endAt: Instant("2099-01-05T10:00:00Z"), timeZoneId: "UTC")))
+        let meetingSession = try WorkSessionRecord(metadata: metadata("s-meeting"), content: SessionContent(taskId: DomainID("meeting"),
+            timing: .resolved(startAt: Instant("2099-01-05T10:00:00Z"), endAt: Instant("2099-01-05T11:30:00Z"), timeZoneId: "UTC")))
+        try await repo.cacheConfirmed([.task(admin), .task(meeting), .task(urgent), .session(adminSession), .session(meetingSession)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let today = try Instant("2099-01-05T09:00:00Z").date
+        let tomorrow = try Instant("2099-01-06T09:00:00Z").date
+        let windows = [DateInterval(start: today, duration: 10800), DateInterval(start: tomorrow, duration: 10800)]
+        let before = try XCTUnwrap(model.snapshot)
+        let plan = try MakeTimePlan(snapshot: before, tasks: model.sessionTaskChoices, windows: windows, zone: .gmt, now: fixed.date)
+        XCTAssertEqual(plan.shortfall, 30)
+        let suggestion = try XCTUnwrap(plan.replanSuggestions.first)
+        XCTAssertEqual(suggestion.movingTaskTitle, "Admin")
+        XCTAssertEqual(suggestion.blockedTaskTitle, "Application")
+        XCTAssertEqual(suggestion.freedMinutes, 60)
+        let alt = try XCTUnwrap(suggestion.alternative)
+        XCTAssertEqual(alt.start, tomorrow)
+        let current = await repo.snapshot()
+        XCTAssertEqual(current, before)
+        let moved = await model.saveWorkSession(id: suggestion.move.session.id, taskId: suggestion.move.session.taskId,
+            start: alt.start, end: alt.end, timeZoneId: "UTC", reviewedRevision: suggestion.move.revision, review: alt.review)
+        XCTAssertTrue(moved, model.errorMessage ?? "")
+        let replanned = try MakeTimePlan(snapshot: XCTUnwrap(model.snapshot), tasks: model.sessionTaskChoices,
+            windows: windows, zone: .gmt, now: fixed.date)
+        XCTAssertEqual(replanned.shortfall, 0)
+        XCTAssertEqual(replanned.choices.first?.taskID.rawValue, "urgent")
+        XCTAssertEqual(replanned.choices.first?.start, today)
+        XCTAssertEqual(replanned.choices.first?.end, today.addingTimeInterval(3600))
+    }
+
+    func testMoveAlternativeWarnsWhenItCrowdsAnotherDeadline() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let misc = try TaskRecord(metadata: metadata("misc"), content: TaskContent(title: "Supplies", estimateSeconds: 3600))
+        let urgent = try TaskRecord(metadata: metadata("urgent"), content: TaskContent(title: "Application",
+            due: .instant(Instant("2099-01-05T11:00:00Z")), priority: .p1, estimateSeconds: 3600))
+        let booked = try WorkSessionRecord(metadata: metadata("s-misc"), content: SessionContent(taskId: DomainID("misc"),
+            timing: .resolved(startAt: Instant("2099-01-05T09:00:00Z"), endAt: Instant("2099-01-05T10:00:00Z"), timeZoneId: "UTC")))
+        try await repo.cacheConfirmed([.task(misc), .task(urgent), .session(booked)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let snapshot = try XCTUnwrap(model.snapshot)
+        let move = try XCTUnwrap(SessionMove(XCTUnwrap(snapshot.scheduleProjection.sessions.first), in: snapshot))
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let plan = try MakeTimePlan(snapshot: snapshot, tasks: model.sessionTaskChoices,
+            windows: [DateInterval(start: start, duration: 9000)], zone: .gmt, now: fixed.date, move: move)
+        XCTAssertEqual(plan.choices.count, 1)
+        let choice = try XCTUnwrap(plan.choices.first)
+        XCTAssertEqual(choice.start, start.addingTimeInterval(3600))
+        XCTAssertTrue(choice.warning?.contains("Application") == true)
+        XCTAssertTrue(plan.tradeoffs.first?.contains("Application") == true)
+        let extended = try MakeTimePlan(snapshot: snapshot, tasks: model.sessionTaskChoices,
+            windows: [DateInterval(start: start, duration: 10800)], zone: .gmt, now: fixed.date, move: move)
+        XCTAssertTrue(extended.tradeoffs.isEmpty)
+        XCTAssertEqual(extended.choices.count, 2)
+        XCTAssertNotNil(extended.choices.first?.warning)
+        XCTAssertNil(extended.choices.last?.warning)
+        XCTAssertEqual(extended.choices.last?.start, start.addingTimeInterval(7200))
+    }
+
     func testTwoLocalWritersCannotApproveTheSameOpening() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }

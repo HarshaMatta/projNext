@@ -138,12 +138,11 @@ public enum SchedulingConstraintSolverV2 {
         let candidates = tasks.filter {
             $0.content.status == .open && (projectFilter == nil || $0.content.projectId == projectFilter)
         }
-        // Protect deadlines inside the selected horizon, even if today's time is the
-        // only way to finish tomorrow. Later deadlines still compete on priority.
-        let ordered = prioritizedTasks(candidates, on: days.last)
+        // Protect deadlines inside the selected horizon, even if earlier days' time is
+        // needed to finish them. Distant deadlines with plenty of slack wait behind priority.
         var outstanding: [DomainID: Int] = [:]
         var cutoffs: [DomainID: Date] = [:]
-        for task in ordered {
+        for task in candidates {
             let cutoff = try deadline(task.content.due, in: zone)
             cutoffs[task.id] = cutoff
             let needed = minutesToPlace(task, sessions: bookings[task.id] ?? [], now: now, cutoff: cutoff)
@@ -151,11 +150,25 @@ public enum SchedulingConstraintSolverV2 {
         }
         var proposals: [SessionPlacementProposal] = []
         var selected = Set<DomainID>()
+        var dayGaps: [(day: PlanningDay, gaps: [(start: Int, end: Int)])] = []
         for day in days where day.interval.end > now {
             guard availability.activeWeekdayIndexes.contains(day.calendar.component(.weekday, from: day.interval.start)) else { continue }
-            var gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions,
+            let gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions,
                 openings: openings.map { $0[day.date] ?? [] })
+            dayGaps.append((day, gaps))
+        }
+        for index in dayGaps.indices {
+            let day = dayGaps[index].day
+            var gaps = dayGaps[index].gaps
             let earliest = day.minute(now, roundUp: true)
+            let urgentOnDay = urgentTasksOnDay(
+                dayIndex: index,
+                dayGaps: dayGaps,
+                candidates: candidates,
+                outstanding: outstanding,
+                cutoffs: cutoffs
+            )
+            let ordered = prioritizedTasks(candidates, on: day, urgentIDs: urgentOnDay)
             for task in ordered {
                 guard selected.count < limit || selected.contains(task.id),
                       var needed = outstanding[task.id], needed > 0,
@@ -218,11 +231,59 @@ public enum SchedulingConstraintSolverV2 {
         return Int(ceil(max(0, Double(estimate) - booked) / 60))
     }
 
+    /// Protect deadlines on the chosen day and any future deadline whose remaining
+    /// slack cannot cover it without starting earlier.
+    private static func urgentTasksOnDay(
+        dayIndex: Int,
+        dayGaps: [(day: PlanningDay, gaps: [(start: Int, end: Int)])],
+        candidates: [TaskProjection],
+        outstanding: [DomainID: Int],
+        cutoffs: [DomainID: Date]
+    ) -> Set<DomainID> {
+        let day = dayGaps[dayIndex].day
+        let horizonEnd = dayGaps.last?.day.interval.end ?? day.interval.end
+        var urgent = Set<DomainID>()
+        var laterDeadlines: [(id: DomainID, cutoff: Date, needed: Int)] = []
+        for task in candidates {
+            guard let needed = outstanding[task.id], needed > 0,
+                  let cutoff = cutoffs[task.id] else { continue }
+            if cutoff <= day.interval.end {
+                urgent.insert(task.id)
+            } else if cutoff <= horizonEnd {
+                laterDeadlines.append((task.id, cutoff, needed))
+            }
+        }
+        guard !laterDeadlines.isEmpty, dayIndex + 1 < dayGaps.count else { return urgent }
+        laterDeadlines.sort { $0.cutoff < $1.cutoff }
+        var cumulativeAfterDay = 0
+        var seenIDs: [DomainID] = []
+        for item in laterDeadlines {
+            cumulativeAfterDay += item.needed
+            seenIDs.append(item.id)
+            let futureCapacity = dayGaps[(dayIndex + 1)...].reduce(0) { sum, entry in
+                guard item.cutoff > entry.day.interval.start else { return sum }
+                let limit = entry.day.minute(item.cutoff)
+                return sum + entry.gaps.reduce(0) { gapSum, gap in
+                    gapSum + max(0, min(limit, gap.end) - gap.start)
+                }
+            }
+            if cumulativeAfterDay > futureCapacity {
+                urgent.formUnion(seenIDs)
+            }
+        }
+        return urgent
+    }
+
     /// Protect deadlines on the chosen day. For later work, prefer importance over a distant date.
-    public static func prioritizedTasks(_ tasks: [TaskProjection], on day: PlanningDay? = nil) -> [TaskProjection] {
+    public static func prioritizedTasks(
+        _ tasks: [TaskProjection],
+        on day: PlanningDay? = nil,
+        urgentIDs: Set<DomainID>? = nil
+    ) -> [TaskProjection] {
         let ranked = tasks.map { task in
             let due = (try? deadline(task.content.due, in: day?.calendar.timeZone ?? .gmt)) ?? .distantFuture
-            return (task: task, due: due, urgent: due <= (day?.interval.end ?? .distantFuture))
+            let isUrgent = urgentIDs?.contains(task.id) ?? (due <= (day?.interval.end ?? .distantFuture))
+            return (task: task, due: due, urgent: isUrgent)
         }
         return ranked.sorted { lhs, rhs in
             if lhs.urgent != rhs.urgent { return lhs.urgent }

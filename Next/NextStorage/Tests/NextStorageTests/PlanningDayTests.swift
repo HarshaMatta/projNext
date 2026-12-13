@@ -147,4 +147,18 @@ struct PlanningDayTests {
         #expect(b.date.timeIntervalSince(a.date) == 1800)
         #expect(try b.date == Instant("2026-03-08T07:00:00Z").date)
     }
+
+    @Test func distantLowPriorityDeadlineDoesNotDisplacePriorityWhenLaterDaysHaveSlack() throws {
+        let later = try DateOnly("2026-11-13") // Friday (active weekday in default schedule)
+        let jobs = try [
+            ticket("urgentP1", priority: .p1, due: nil, minutes: 60),
+            ticket("errandP4", priority: .p4, due: .date(later), minutes: 30)
+        ]
+        let windows = [day: [540..<600], later: [540..<1020]]
+        let result = try SchedulingConstraintSolverV2.proposeSchedule(
+            tasks: jobs, existingSessions: [], targetDates: [day, later], openings: windows, splitWork: true
+        )
+        #expect(result.map(\.taskTitle) == ["urgentP1", "errandP4"])
+        #expect(result.map(\.date) == [day, later])
+    }
 }
