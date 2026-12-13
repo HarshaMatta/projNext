@@ -193,6 +193,23 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(extended.choices.last?.start, start.addingTimeInterval(7200))
     }
 
+    func testMakeTimeSheetPresetsClampPastHoursAndAvoidCrossingMidnight() throws {
+        let afternoon = try Instant("2026-12-13T14:00:00Z").date
+        let fullDay = MakeTimeSheet.preset(days: 1, starting: afternoon, now: afternoon, zone: .gmt)
+        XCTAssertEqual(fullDay.count, 1)
+        XCTAssertEqual(fullDay.first?.start, try Instant("2026-12-13T14:05:00Z").date)
+        XCTAssertEqual(fullDay.first?.end, try Instant("2026-12-13T17:00:00Z").date)
+
+        let late = try Instant("2026-12-13T23:00:00Z").date
+        let nextDay = MakeTimeSheet.nextOpening(after: MakeTimeSheet.Opening(
+            start: try Instant("2026-12-13T22:00:00Z").date, end: late), zone: .gmt)
+        XCTAssertEqual(nextDay.start, try Instant("2026-12-14T09:00:00Z").date)
+        XCTAssertEqual(nextDay.end, try Instant("2026-12-14T10:00:00Z").date)
+
+        let moveOpenings = MakeTimeSheet.defaultOpenings(weekly: false, hasMove: true, now: afternoon, zone: .gmt)
+        XCTAssertGreaterThan(moveOpenings.count, 1)
+    }
+
     func testTwoLocalWritersCannotApproveTheSameOpening() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }

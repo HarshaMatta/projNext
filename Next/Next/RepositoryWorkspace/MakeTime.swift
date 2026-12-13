@@ -14,7 +14,8 @@ struct PlanningSelection {
 
 /// Only an explicitly selected session can move. Its old slot remains unavailable
 /// during search because it is the time the person can no longer use.
-struct SessionMove {
+struct SessionMove: Identifiable {
+    var id: DomainID { session.id }
     let session: SessionProjection
     let revision: Int64
     let original: DateInterval
