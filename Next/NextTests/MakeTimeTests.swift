@@ -179,6 +179,22 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(before, after)
     }
 
+    func testLocalDeadlinePickerPreservesCivilDatesAndExplicitInstants() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        var values = TaskEditorValues()
+        let early = try Instant("2026-03-08T04:30:35Z").date
+        values.setDeadline(early, kind: "date", in: zone)
+        XCTAssertEqual(values.deadline, "2026-03-07")
+        XCTAssertEqual(values.deadlineDate(in: zone), try Instant("2026-03-07T17:00:00Z").date)
+        values.setDeadline(early, kind: "instant", in: zone)
+        XCTAssertEqual(values.deadline, "2026-03-08T04:30:00Z")
+        values.deadline = "2026-03-07T23:30:35.125-05:00"
+        XCTAssertEqual(values.deadlineDate(in: .gmt), early.addingTimeInterval(0.125))
+        XCTAssertEqual(values.deadline, "2026-03-07T23:30:35.125-05:00")
+        values.setDeadline(early, kind: "none", in: zone)
+        XCTAssertTrue(values.deadline.isEmpty)
+    }
+
     func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {
         XCTAssertEqual(TaskEffort.seconds("45"), 2700)
         XCTAssertEqual(TaskEffort.seconds(" 1h 30m "), 5400)

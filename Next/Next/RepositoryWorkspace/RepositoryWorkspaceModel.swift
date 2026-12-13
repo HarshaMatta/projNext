@@ -813,3 +813,29 @@ extension RepositoryWorkspaceModel {
         }
     }
 }
+
+extension TaskEditorValues {
+    /// Read existing instants without rewriting their offset or precision on display.
+    func deadlineDate(in zone: TimeZone) -> Date? {
+        switch deadlineKind {
+        case "date":
+            guard let day = try? PlanningDay(DateOnly(deadline), timeZone: zone) else { return nil }
+            return day.instant(at: 12 * 60) ?? day.interval.start
+        case "instant": return try? Instant(deadline).date
+        default: return nil
+        }
+    }
+
+    mutating func setDeadline(_ date: Date, kind: String, in zone: TimeZone) {
+        deadlineKind = kind
+        switch kind {
+        case "date": deadline = (try? PlanningDay(containing: date, timeZone: zone).date.rawValue) ?? ""
+        case "instant":
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let minute = calendar.dateInterval(of: .minute, for: date)?.start ?? date
+            deadline = ISO8601DateFormatter().string(from: minute)
+        default: deadline = ""
+        }
+    }
+}

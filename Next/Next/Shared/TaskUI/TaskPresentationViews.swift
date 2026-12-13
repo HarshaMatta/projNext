@@ -136,7 +136,21 @@ struct TaskEditorSheet: View {
     let save: (TaskEditorDraft) async -> TaskEditorSaveResult
     let confirm: (UUID) async -> Bool, discardReview: (UUID) -> Void, cancel: (UUID) -> Void
     @State private var review: TaskActionConfirmation?
-    private enum Input: Hashable { case title, description, deadline, effort, tags, links }
+    @State private var showDetails = false
+    private var expanded: Bool { draft.taskID != nil || showDetails }
+    private var deadlineKind: Binding<String> {
+        Binding(get: { draft.values.deadlineKind }, set: { kind in
+            guard kind != draft.values.deadlineKind else { return }
+            let date = draft.values.deadlineDate(in: .current) ?? Date().addingTimeInterval(kind == "instant" ? 3600 : 0)
+            draft.values.setDeadline(date, kind: kind, in: .current)
+        })
+    }
+    private var deadlineDate: Binding<Date> {
+        Binding(get: { draft.values.deadlineDate(in: .current) ?? Date() }, set: { date in
+            draft.values.setDeadline(date, kind: draft.values.deadlineKind, in: .current)
+        })
+    }
+    private enum Input: Hashable { case title, description, effort, tags, links }
     @FocusState private var focusedInput: Input?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -147,47 +161,62 @@ struct TaskEditorSheet: View {
                         TextField("Title", text: $draft.values.title).focused($focusedInput, equals: .title).accessibilityIdentifier("task-editor-title")
                         EditorFieldClearButton(label: "Clear title", identifier: "task-editor-clear-title", empty: draft.values.title.isEmpty) { draft.values.title = "" }
                     }.filledEditorCaption("Title", filled: !draft.values.title.isEmpty)
-                    HStack(alignment: .top) {
-                        TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
-                        EditorFieldClearButton(label: "Clear Markdown description", identifier: "task-editor-clear-description", empty: draft.values.description.isEmpty) { draft.values.description = "" }
-                    }.filledEditorCaption("Markdown description", filled: !draft.values.description.isEmpty)
                     TaskChoiceMenu(title: "Project", selection: $draft.values.projectID, choices: projects, identifier: "task-editor-project")
-                    TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
-                        .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
-                    if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
-                }.disabled(busy || draft.readOnlyReason != nil)
-                Section("Deadline · independent of work sessions") {
-                    Picker("Deadline kind", selection: $draft.values.deadlineKind) {
-                        Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
-                    }.accessibilityIdentifier("task-editor-deadline-kind")
-                    if draft.values.deadlineKind != "none" {
-                        TextField("Deadline", text: $draft.values.deadline).focused($focusedInput, equals: .deadline).literalTaskInput().accessibilityIdentifier("task-editor-deadline")
-                        Text(draft.values.deadlineKind == "date" ? "Use YYYY-MM-DD. No time zone is inferred." : "Use an ISO instant ending in Z or an explicit offset.").font(.caption).fixedSize(horizontal: false, vertical: true)
+                    if !expanded {
+                        Button("Add deadline, effort or details") { showDetails = true }
+                            .accessibilityIdentifier("task-editor-details")
+                    } else {
+                        HStack(alignment: .top) {
+                            TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
+                            EditorFieldClearButton(label: "Clear Markdown description", identifier: "task-editor-clear-description", empty: draft.values.description.isEmpty) { draft.values.description = "" }
+                        }.filledEditorCaption("Markdown description", filled: !draft.values.description.isEmpty)
+                        TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
+                            .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
+                        if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
                     }
                 }.disabled(busy || draft.readOnlyReason != nil)
-                Section("Details") {
-                    Picker("Priority", selection: $draft.values.priority) {
-                        Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
-                    }.accessibilityIdentifier("task-editor-priority")
-                    HStack(alignment: .top) {
-                        TextField("Minutes or duration (45, 1h 30m)", text: $draft.values.estimate).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
-                        EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimate.isEmpty) { draft.values.estimate = "" }
-                    }.filledEditorCaption("Estimated effort", filled: !draft.values.estimate.isEmpty)
-                    HStack(alignment: .top) {
-                        TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
-                        EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }
-                    }.filledEditorCaption("Tags · one per line", filled: !draft.values.tags.isEmpty)
-                    HStack(alignment: .top) {
-                        TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
-                        EditorFieldClearButton(label: "Clear links", identifier: "task-editor-clear-links", empty: draft.values.links.isEmpty) { draft.values.links = "" }
-                    }.filledEditorCaption("Links · one URL per line", filled: !draft.values.links.isEmpty)
-                }.disabled(busy || draft.readOnlyReason != nil)
-                Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
+                if expanded {
+                    Section("Deadline") {
+                        Picker("Due", selection: deadlineKind) {
+                            Text("No deadline").tag("none")
+                            Text("Date only").tag("date")
+                            Text("Date and time").tag("instant")
+                        }.accessibilityIdentifier("task-editor-deadline-kind")
+                        if draft.values.deadlineKind != "none" {
+                            DatePicker("Deadline", selection: deadlineDate,
+                                displayedComponents: draft.values.deadlineKind == "date" ? [.date] : [.date, .hourAndMinute])
+                                .accessibilityIdentifier("task-editor-deadline")
+                            if draft.values.deadlineKind == "instant" {
+                                Text("Local time · \(TimeZone.current.identifier)").font(.caption)
+                            }
+                        }
+                    }.disabled(busy || draft.readOnlyReason != nil)
+                    Section("Details") {
+                        Picker("Priority", selection: $draft.values.priority) {
+                            Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
+                        }.accessibilityIdentifier("task-editor-priority")
+                        HStack(alignment: .top) {
+                            TextField("Minutes or duration (45, 1h 30m)", text: $draft.values.estimate).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
+                            EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimate.isEmpty) { draft.values.estimate = "" }
+                        }.filledEditorCaption("Estimated effort", filled: !draft.values.estimate.isEmpty)
+                        HStack(alignment: .top) {
+                            TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
+                            EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }
+                        }.filledEditorCaption("Tags · one per line", filled: !draft.values.tags.isEmpty)
+                        HStack(alignment: .top) {
+                            TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
+                            EditorFieldClearButton(label: "Clear links", identifier: "task-editor-clear-links", empty: draft.values.links.isEmpty) { draft.values.links = "" }
+                        }.filledEditorCaption("Links · one URL per line", filled: !draft.values.links.isEmpty)
+                    }.disabled(busy || draft.readOnlyReason != nil)
+                }
+                if draft.taskID != nil {
+                    Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
+                }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
                 if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) } } }
                 if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }
-                Text("Changes stay pending until synchronization. Clear optional values to remove them. Empty descriptions and lists stay empty.").font(.caption)
+                if expanded { Text("Changes are saved locally until sync.").font(.caption) }
             }.formStyle(.grouped).scrollDismissesKeyboard(.interactively).accessibilityIdentifier("task-editor-form")
             .navigationTitle(draft.taskID == nil ? "Add task" : "Edit task")
             .toolbar {
