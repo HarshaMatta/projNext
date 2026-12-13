@@ -125,12 +125,12 @@ struct RepositoryWorkspaceView: View {
         }
         return List {
             if !model.canScheduleSessions {
-                Text("Work sessions need a full workspace sync before you can schedule tasks.")
+                Text("Preview only. Sync this workspace once to enable saved work sessions. Other bookings may be missing.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Button { sessionSheet = .makeTime(nil) } label: {
                 Label("Make time", systemImage: "calendar.badge.plus")
-            }.disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions)
+            }.disabled(model.isBusy || model.requiresReload)
                 .accessibilityIdentifier("make-time")
             Button("Add work session") { sessionSheet = .chooseTask }
                 .disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions || eligible.isEmpty)
@@ -182,7 +182,7 @@ struct RepositoryWorkspaceView: View {
         ForEach(schedule.sessions) { session in
             VStack(alignment: .leading, spacing: 6) {
                 Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
-                    Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing))")
+                    Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing, displayZone: .current))")
                         .accessibilityIdentifier("session-\(session.id.rawValue)")
                 }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
                 if let snapshot = model.snapshot, model.canScheduleSessions, open.contains(session.taskId),
@@ -306,6 +306,11 @@ struct RepositoryWorkspaceView: View {
                         Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
                         if item.state == .conflict, let record = model.snapshot?.entity(item.request.entityId)?.confirmed {
                             conflictReview(item, record: record)
+                        } else if item.state == .conflict, item.request.action == .createTask {
+                            Text("This task could not sync. Discarding the draft leaves its work blocks in the Outbox for review.")
+                            Button("Discard task draft", role: .destructive) {
+                                Task { await model.resolveConflict(item, reviewedRevision: 0, reapply: false) }
+                            }
                         } else if item.hasUnavailableSessionTask || item.wasRemovedFromSnapshot {
                             Text(item.hasUnavailableSessionTask ? "This work session’s task is no longer available." : "This record is no longer available on the server.")
                             Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: 0, reapply: false) } }
@@ -432,7 +437,7 @@ private struct WorkspaceSessionEditor: View {
             }
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             if let move = draft.review?.move {
-                Text("Ends " + draft.end.formatted() + " · Original duration preserved")
+                Text("Ends \(draft.end.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: TimeZone(identifier: draft.zone) ?? .gmt))) · Original duration preserved")
                     .onChange(of: draft.start) { _, start in draft.end = start.addingTimeInterval(move.original.duration) }
             } else {
                 DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
@@ -574,7 +579,7 @@ struct MakeTimeSheet: View {
                 Section("When are you free?") {
                     availabilityFields
                     if let move {
-                        Text("Replace \(RepositoryWorkspaceModel.sessionText(move.session.timing))")
+                        Text("Replace \(RepositoryWorkspaceModel.sessionText(move.session.timing, displayZone: .current))")
                         Text("Choose one alternative. Save moves only this block and keeps its duration.")
                             .font(.caption)
                     } else {
@@ -612,6 +617,11 @@ struct MakeTimeSheet: View {
                             }
                         }
                     }
+                    if !model.canScheduleSessions {
+                        Text("Preview only · Sync required to verify existing bookings and save.").foregroundStyle(.orange)
+                    } else if tasks.contains(where: { $0.confirmedRevision == nil }) {
+                        Text("New tasks and their blocks are saved locally. Tasks sync first.").font(.caption)
+                    }
                     Text("Next bookings only · \(TimeZone.current.identifier)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -621,7 +631,7 @@ struct MakeTimeSheet: View {
                     if candidates.isEmpty && selection.focus == nil && !tasks.isEmpty {
                         Text("Include a task to see suggestions.")
                     } else if candidates.isEmpty {
-                        Text("No confirmed open tasks available. Check the Outbox for pending changes.")
+                        Text("No eligible open tasks. Check More → Outbox for pending changes.")
                     } else if let plan {
                         Section(move == nil ? "Suggested plan" : "Alternatives") {
                             if move == nil {
@@ -654,6 +664,7 @@ struct MakeTimeSheet: View {
                                         Image(systemName: "chevron.right").foregroundStyle(.secondary)
                                     }.contentShape(Rectangle())
                                 }.buttonStyle(.plain)
+                                .disabled(!model.canScheduleSessions || model.isBusy || model.requiresReload)
                                 .accessibilityHint("Review or adjust this block before saving.")
                                 .accessibilityIdentifier("make-time-\(item.taskID.rawValue)-\(Int(item.start.timeIntervalSince1970))")
                             }

@@ -46,7 +46,14 @@ public actor SyncEngine {
         guard !pendingItems.isEmpty else { return (0, nil) }
         let token = try await tokenProvider()
 
+        // A local capture can include work blocks before the task has a server ID
+        // confirmation. Never send those blocks after a rejected or in-flight create.
+        var awaitingTasks = Set(snapshot.outbox.filter { $0.request.action == .createTask }.map(\.request.entityId.rawValue))
         for item in pendingItems {
+            if item.request.action == .createSession,
+               case let .string(parent)? = item.request.data?["taskId"], awaitingTasks.contains(parent) {
+                continue
+            }
             // Transition to inFlight before transmission
             try await repository.transition(item.clientEntryId, to: .inFlight, error: nil)
 
@@ -88,6 +95,7 @@ public actor SyncEngine {
                     try await repository.transition(item.clientEntryId, to: .pending, error: nil)
                     throw error
                 }
+                if item.request.action == .createTask { awaitingTasks.remove(item.request.entityId.rawValue) }
                 pushed += 1
             case let .failure(error):
                 switch error {

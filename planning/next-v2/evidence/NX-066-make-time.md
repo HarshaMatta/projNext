@@ -117,3 +117,9 @@ Reviewed bookings now validate the read model inside the same SQLite write trans
 ### Daily navigation
 
 Lists stays the initial quick capture surface. Today and a rolling Week share the agenda, overdue items and capture. Week opens a seven-day preview. All days, sync, repair and import are in More. Group task children once instead of scanning the list at every level. Passed the 11 planner and 5 native window cases in one run. The iOS test build passed with updated navigation helpers and a capture/weekly preview case. No simulator runtime is installed.
+
+### Offline capture and recovery
+
+A new locally pending task can receive a block before sync when the account already has session coverage. With task-only coverage Make Time remains read-only. Confirmed an existing bug with a failing replay test. A rejected create could send a dependent session anyway. Dispatch now holds dependents and continues independent work. Discarding a conflicted creation detaches its sessions for separate review, including when a server task has the same ID. Reopen tests verify preservation of exact queued bytes. Updated agenda zone labels and validated encoded move times, including fractional durations.
+
+Passed 100 storage tests, 42 focused Mac tests and the generic iOS simulator test build. The earlier broader run passed 481 tests before the final conflict and time precision adjustments.

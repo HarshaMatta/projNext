@@ -169,6 +169,15 @@ package struct RepositoryState: Sendable {
         }
         let request = row.item.request
         let key = request.entityId.rawValue
+        if request.action == .createTask, case .discard = decision,
+           reviewedRevision == 0, let entity = entities[key], entity.confirmed == nil {
+            outbox.removeValue(forKey: entryId.rawValue)
+            entities.removeValue(forKey: key)
+            flagSessionCapturesWithoutParent(discardedTask: request.entityId)
+            try validateReferences()
+            invalidateUIActions()
+            return
+        }
         if row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
            case .discard = decision {
             outbox.removeValue(forKey: entryId.rawValue)
@@ -185,6 +194,10 @@ package struct RepositoryState: Sendable {
         entities[key] = entity
         switch decision {
         case .discard:
+            if request.action == .createTask {
+                // A colliding canonical task does not own the discarded draft's sessions.
+                flagSessionCapturesWithoutParent(discardedTask: request.entityId)
+            }
             try validateReferences()
             invalidateUIActions()
         case let .reapply(mutationId, newEntryId, createdAt):
@@ -362,13 +375,13 @@ package struct RepositoryState: Sendable {
         invalidateUIActions()
     }
 
-    private mutating func flagSessionCapturesWithoutParent() {
+    private mutating func flagSessionCapturesWithoutParent(discardedTask: DomainID? = nil) {
         for entryId in Array(outbox.keys) {
             guard var entry = outbox[entryId], entry.item.request.action == .createSession else { continue }
             let sessionId = entry.item.request.entityId.rawValue
             guard let session = entities[sessionId], session.confirmed == nil,
                   case let .session(content) = session.draft else { continue }
-            if let task = entities[content.taskId.rawValue], task.kind == .task, !task.isDeleted { continue }
+            if content.taskId != discardedTask, let task = entities[content.taskId.rawValue], task.kind == .task, !task.isDeleted { continue }
 
             // Keep the original capture in the outbox for review and remove its invalid projection.
             entities.removeValue(forKey: sessionId)

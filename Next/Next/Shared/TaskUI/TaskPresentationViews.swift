@@ -56,13 +56,15 @@ struct PresentedTaskRow: View {
                         .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
                     Menu {
                         if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
-                        Button("Move up") { reorder(-1) }
-                        Button("Move down") { reorder(1) }
-                        Divider()
-                        Button("Delete task only…", role: .destructive) { delete(false) }
-                        Button("Delete with subtasks…", role: .destructive) { delete(true) }
+                        Group {
+                            Button("Move up") { reorder(-1) }
+                            Button("Move down") { reorder(1) }
+                            Divider()
+                            Button("Delete task only…", role: .destructive) { delete(false) }
+                            Button("Delete with subtasks…", role: .destructive) { delete(true) }
+                        }.disabled(value.blockedReason != nil)
                     } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                        .disabled(busy || value.blockedReason != nil).accessibilityLabel("Actions for \(value.title)").accessibilityIdentifier("task-actions-\(value.id.rawValue)")
+                        .disabled(busy || (value.blockedReason != nil && makeTime == nil)).accessibilityLabel("Actions for \(value.title)").accessibilityIdentifier("task-actions-\(value.id.rawValue)")
                 } updateModelCompletion: { select(); toggle() }
             }
             HStack(spacing: 8) {
@@ -88,7 +90,7 @@ struct PresentedTaskRow: View {
         .accessibilityAction(named: "Delete task only") { delete(false) }
         .contextMenu {
             Button("Edit task", action: edit)
-            if let makeTime { Button("Make time", action: makeTime).disabled(busy || value.blockedReason != nil) }
+            if let makeTime { Button("Make time", action: makeTime).disabled(busy) }
             Button("Move up") { reorder(-1) }.disabled(busy || value.blockedReason != nil)
             Button("Move down") { reorder(1) }.disabled(busy || value.blockedReason != nil)
             Divider()

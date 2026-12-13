@@ -67,8 +67,8 @@ final class MakeTimeTests: XCTestCase {
                 timing: .resolved(startAt: Instant(start), endAt: Instant(end), timeZoneId: "UTC"))))
         }
         try await repo.cacheConfirmed(records() + [
-            booking("flex", "2099-01-05T09:00:00Z", "2099-01-05T09:30:00Z"),
-            booking("fixed", "2099-01-05T09:30:00Z", "2099-01-05T10:30:00Z")])
+            booking("flex", "2099-01-05T09:00:00Z", "2099-01-05T09:30:00.500Z"),
+            booking("fixed", "2099-01-05T09:30:00.500Z", "2099-01-05T10:30:00Z")])
         let model = RepositoryWorkspaceModel(repository: repo)
         await model.refresh()
         let before = try XCTUnwrap(model.snapshot)
@@ -78,7 +78,7 @@ final class MakeTimeTests: XCTestCase {
             windows: [DateInterval(start: move.original.start, duration: 10800)], zone: .gmt, now: fixed.date, move: move)
         let alternative = try XCTUnwrap(plan.choices.first)
         XCTAssertEqual(alternative.start, move.original.start.addingTimeInterval(5400))
-        XCTAssertEqual(alternative.end.timeIntervalSince(alternative.start), 1800)
+        XCTAssertEqual(alternative.end.timeIntervalSince(alternative.start), 1800.5)
         XCTAssertThrowsError(try alternative.review.validate(in: before, start: alternative.start,
             end: alternative.end.addingTimeInterval(60), now: fixed.date))
         let previewed = try await repo.snapshot()
@@ -90,6 +90,9 @@ final class MakeTimeTests: XCTestCase {
         let after = try await repo.snapshot()
         XCTAssertEqual(after.outbox.map(\.request.action), [.updateSession])
         XCTAssertEqual(after.outbox.first?.request.entityId, session.id)
+        guard case let .resolved(savedStart, savedEnd, _)? = after.scheduleProjection.sessions.first(where: { $0.id == session.id })?.timing
+        else { return XCTFail("Missing moved session") }
+        XCTAssertEqual(savedEnd.date.timeIntervalSince(savedStart.date), 1800.5)
         XCTAssertEqual(after.scheduleProjection.sessions.filter { $0.id != session.id },
                        before.scheduleProjection.sessions.filter { $0.id != session.id })
         XCTAssertEqual(after.scheduleProjection.deadlines.map(\.taskId), before.scheduleProjection.deadlines.map(\.taskId))
@@ -127,6 +130,32 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(final.scheduleProjection.sessions.count, 1)
         try await second.close()
         try await first.close()
+    }
+
+    func testNewOfflineTaskAndApprovedBlockSurviveReopen() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let added = await model.add(title: "Offline research", description: "", projectID: nil)
+        XCTAssertTrue(added)
+        let choice = try XCTUnwrap(preview(model).choices.first)
+        XCTAssertNil(choice.review.task.confirmedRevision)
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start,
+            end: choice.end, timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertTrue(saved, model.errorMessage ?? "")
+        try await repo.close()
+        let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+        let snapshot = try await reopened.snapshot()
+        XCTAssertEqual(snapshot.outbox.map(\.request.action), [.createTask, .createSession])
+        XCTAssertEqual(snapshot.scheduleProjection.sessions.first?.taskId, choice.taskID)
+        XCTAssertTrue(snapshot.scheduleProjection.deadlines.isEmpty)
+        let account = RepositoryWorkspaceModel(repository: reopened, accountWorkspace: true)
+        await account.refresh()
+        XCTAssertFalse(account.canScheduleSessions)
+        XCTAssertFalse(account.sessionTaskChoices.isEmpty)
+        try await reopened.close()
     }
 
     func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {

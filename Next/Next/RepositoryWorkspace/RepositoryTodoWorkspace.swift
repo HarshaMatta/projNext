@@ -1,3 +1,4 @@
+import NextDomain
 import SwiftUI
 
 /// Interaction state belongs to this window; repository data/refresh are shared by the App session.
@@ -18,11 +19,12 @@ struct RepositoryTodoWorkspace: View {
     @State private var confirmation: TaskActionConfirmation?
     @FocusState private var listFocused: Bool
     var body: some View {
+        let plannable = Set(model.sessionTaskChoices.map(\.id.rawValue))
         VStack(spacing: 12) {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(model.taskGroups) { group in projectGroup(group) }
+                        ForEach(model.taskGroups) { group in projectGroup(group, plannable: plannable) }
                     }.padding(.vertical, 8)
                 }
                 .accessibilityIdentifier("task-list")
@@ -87,7 +89,7 @@ struct RepositoryTodoWorkspace: View {
         for row in group.rows where row.parentID == nil || !ids.contains(row.parentID!) { visit(row, depth: 0) }
         return result
     }
-    @ViewBuilder private func projectGroup(_ group: TaskProjectGroupValue) -> some View {
+    @ViewBuilder private func projectGroup(_ group: TaskProjectGroupValue, plannable: Set<String>) -> some View {
         VStack(spacing: 8) {
             HStack {
                 Button { if !expandedGroups.insert(group.id).inserted { expandedGroups.remove(group.id) } } label: {
@@ -113,21 +115,21 @@ struct RepositoryTodoWorkspace: View {
             if expandedGroups.contains(group.id) {
                 let rows = outline(group)
                 if group.rows.isEmpty { Text("No tasks yet").font(.editorialSans(13)).foregroundStyle(Color.inkMuted).padding(12) }
-                ForEach(rows.filter { !$0.row.completed }) { row in taskRow(row, group: group) }
+                ForEach(rows.filter { !$0.row.completed }) { row in taskRow(row, group: group, plannable: plannable) }
                 if group.rows.contains(where: \.completed) {
                     DisclosureGroup("Completed (\(group.rows.filter(\.completed).count))", isExpanded: Binding(get: { completedGroups.contains(group.id) }, set: { if $0 { completedGroups.insert(group.id) } else { completedGroups.remove(group.id) } })) {
-                        ForEach(rows.filter { $0.row.completed }) { row in taskRow(row, group: group) }
+                        ForEach(rows.filter { $0.row.completed }) { row in taskRow(row, group: group, plannable: plannable) }
                     }.font(.editorialSans(13)).accessibilityIdentifier("completed-\(group.id)")
                 }
             }
         }.padding(10).paperCardStyle()
     }
-    private func taskRow(_ item: TaskOutlineRow, group: TaskProjectGroupValue) -> some View {
+    private func taskRow(_ item: TaskOutlineRow, group: TaskProjectGroupValue, plannable: Set<String>) -> some View {
         PresentedTaskRow(value: item.row, depth: item.depth, childCount: item.childCount, expanded: !collapsedTasks.contains(item.id), selected: selected == item.id,
                          busy: model.isBusy, palette: group.palette,
                          select: { selected = item.id; listFocused = true }, edit: { selected = item.id; editor = model.beginTaskEditor(item.id) },
                          toggle: { Task { await model.togglePresented(item.id) } },
-                         makeTime: model.canScheduleSessions && !item.row.completed ? { makeTime(item.id) } : nil,
+                         makeTime: plannable.contains(item.id.rawValue) && !item.row.completed ? { makeTime(item.id) } : nil,
                          expand: { if !collapsedTasks.insert(item.id).inserted { collapsedTasks.remove(item.id) } },
                          reorder: { offset in selected = item.id; Task { confirmation = await model.prepareReorder(item.id, offset: offset) } },
                          delete: { subtree in selected = item.id; Task { confirmation = await model.prepareTaskDeletion(item.id, subtree: subtree) } })

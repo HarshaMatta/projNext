@@ -272,10 +272,15 @@ import NextStorage
         !accountWorkspace || snapshot?.syncCoverage.contains(.workSession) == true
     }
     var sessionTaskChoices: [TaskProjection] {
-        tasks.filter { task in
-            guard let snapshot, task.confirmedRevision != nil, task.importProvenance == nil,
-                  snapshot.entity(task.id)?.draft == nil, task.localActionStatus == nil else { return false }
-            return !snapshot.outbox.contains { $0.request.entityId == task.id }
+        guard let snapshot else { return [] }
+        let writes = Dictionary(grouping: snapshot.outbox, by: \.request.entityId)
+        return tasks.filter { task in
+            guard task.importProvenance == nil, task.localActionStatus == nil else { return false }
+            if task.confirmedRevision == nil {
+                guard let items = writes[task.id], items.count == 1, let create = items.first else { return false }
+                return create.request.action == .createTask && create.state == .pending && task.content.status == .open
+            }
+            return snapshot.entity(task.id)?.draft == nil && writes[task.id] == nil
         }
     }
     func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?,
@@ -288,8 +293,11 @@ import NextStorage
                 guard id == review.move?.session.id, reviewedRevision == review.move?.revision, review.task.id == taskId else { throw RepositoryError.revisionConflict }
             }
             let formatter = ISO8601DateFormatter()
-            let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(formatter.string(from: start)),
-                "endAt": .string(formatter.string(from: end)), "timeZoneId": .string(timeZoneId)]
+            if review?.move != nil { formatter.formatOptions.insert(.withFractionalSeconds) }
+            let encodedStart = try Instant(formatter.string(from: start))
+            let encodedEnd = try Instant(formatter.string(from: end))
+            let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(encodedStart.rawValue),
+                "endAt": .string(encodedEnd.rawValue), "timeZoneId": .string(timeZoneId)]
             let data: JSONObject
             if let id {
                 guard let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
@@ -299,7 +307,7 @@ import NextStorage
             } else { data = ["taskId": .string(taskId.rawValue), "timing": .object(timing)] }
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
                 entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
-                expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: start, end: end)
+                expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date)
         }
     }
     func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
@@ -785,10 +793,10 @@ extension RepositoryWorkspaceModel {
         }
     }
 
-    static func sessionText(_ timing: SessionTiming) -> String {
+    static func sessionText(_ timing: SessionTiming, displayZone: TimeZone? = nil) -> String {
         switch timing {
         case let .resolved(a, b, zone):
-            guard let timeZone = TimeZone(identifier: zone) else { return "\(a.rawValue) – \(b.rawValue) · \(zone)" }
+            guard let timeZone = displayZone ?? TimeZone(identifier: zone) else { return "\(a.rawValue) – \(b.rawValue) · \(zone)" }
             var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
             style.timeZone = timeZone
             var calendar = Calendar(identifier: .gregorian)
@@ -797,7 +805,8 @@ extension RepositoryWorkspaceModel {
             endStyle.timeZone = timeZone
             let start = a.date, end = b.date
             let finish = end.formatted(calendar.isDate(start, inSameDayAs: end) ? endStyle : style)
-            return "\(start.formatted(style)) – \(finish) · \(zone)"
+            let label = timeZone.identifier == zone ? zone : "\(timeZone.identifier) · Saved in \(zone)"
+            return "\(start.formatted(style)) – \(finish) · \(label)"
         case let .legacyLocalUnresolved(date, start, end, zone):
             func clock(_ minute: Int64) -> String { String(format: "%02d:%02d", Int(minute / 60), Int(minute % 60)) }
             return "\(date.rawValue) · \(clock(start))–\(clock(end)) · \(zone ?? "Unknown time zone"). No instant inferred."

@@ -17,9 +17,16 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
         }
         let metadata = RecordMetadata(id: request.entityId, workspaceId: request.workspaceId,
                                       revision: request.expectedRevision + 1, createdAt: makeInstant(), updatedAt: makeInstant())
-        guard case let .string(title)? = request.data?["title"] else { throw SyncError.invalidPayload("Expected a title") }
-        let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title))
-        let wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+        let wire: JSONObject
+        if request.action == .createSession, let data = request.data {
+            let content = try JSONDecoder().decode(SessionContent.self, from: JSONEncoder().encode(data))
+            let canonical = WorkSessionRecord(metadata: metadata, content: content)
+            wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+        } else {
+            guard case let .string(title)? = request.data?["title"] else { throw SyncError.invalidPayload("Expected a title") }
+            let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title))
+            wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+        }
         let receipt = MutationReceipt(
             receiptId: try! DomainID("receipt-\(request.mutationId.rawValue)"),
             mutationId: request.mutationId,
@@ -532,4 +539,70 @@ func conflictReviewUsesDisplayedRevisionAndSurvivesReopen(deleted: Bool) async t
         #expect(try await repository.snapshot().outbox.isEmpty)
     }
     try await repository.close()
+}
+
+@Test(arguments: [false, true])
+func offlineSessionWaitsForItsTaskButIndependentTasksProceed(rejected: Bool) async throws {
+    let binding = syncBinding()
+    let repo = InMemoryRepository(binding: binding)
+    let transport = MockSyncTransport()
+    func add(_ id: String) async throws {
+        let request = try MutationRequest(mutationId: makeId("m-" + id), workspaceId: binding.workspaceId,
+            entityId: makeId(id), action: "create_task", expectedRevision: 0, data: ["title": .string(id)])
+        try await repo.stage(request, entryId: makeId("e-" + id), createdAt: makeInstant())
+    }
+    try await add("research")
+    let session = try MutationRequest(mutationId: makeId("m-work"), workspaceId: binding.workspaceId,
+        entityId: makeId("work"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string("research"), "timing": .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T10:00:00Z"), "endAt": .string("2027-01-15T11:00:00Z"),
+            "timeZoneId": .string("UTC")])])
+    try await repo.stage(session, entryId: makeId("e-work"), createdAt: makeInstant())
+    try await add("errand")
+    if rejected {
+        transport.pushResponses[makeId("m-research")] = .failure(.conflict(code: "conflict", message: "Rejected", deletedRevision: nil))
+    }
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    _ = try await engine.drainOutbox()
+    _ = try await engine.drainOutbox()
+    let sent = transport.pushedRequests.map(\.entityId.rawValue)
+    #expect(sent == (rejected ? ["research", "errand"] : ["research", "work", "errand"]))
+    let remaining = await repo.snapshot().outbox
+    #expect(remaining.map(\.state) == (rejected ? [.conflict, .pending] : []))
+}
+
+@Test(arguments: [false, true])
+func discardingRejectedTaskDoesNotSendSessionsToCollidingRecord(collision: Bool) async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("collision.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let task = try MutationRequest(mutationId: makeId("m-create"), workspaceId: binding.workspaceId,
+        entityId: makeId("draft"), action: "create_task", expectedRevision: 0, data: ["title": .string("Local")])
+    let session = try MutationRequest(mutationId: makeId("m-work"), workspaceId: binding.workspaceId,
+        entityId: makeId("work"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string("draft"), "timing": .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T10:00:00Z"), "endAt": .string("2027-01-15T11:00:00Z"),
+            "timeZoneId": .string("UTC")])])
+    try await repo.captureTask(task, taskEntryId: makeId("e-create"), session: session,
+        sessionEntryId: makeId("e-work"), createdAt: makeInstant())
+    let bytes = try await repo.snapshot().outbox.last?.requestBytes
+    try await repo.transition(makeId("e-create"), to: .conflict, error: nil)
+    if collision {
+        let metadata = RecordMetadata(id: task.entityId, workspaceId: binding.workspaceId,
+            revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+        try await repo.cacheConfirmed([.task(TaskRecord(metadata: metadata, content: TaskContent(title: "Other")))])
+    }
+    try await repo.resolveConflict(entryId: makeId("e-create"), reviewedRevision: collision ? 1 : 0, decision: .discard)
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let after = try await reopened.snapshot()
+    #expect(after.taskProjections.map(\.content.title) == (collision ? ["Other"] : []))
+    #expect(after.scheduleProjection.sessions.isEmpty)
+    #expect(after.outbox.count == 1)
+    #expect(after.outbox.first?.requestBytes == bytes)
+    #expect(after.outbox.first?.hasUnavailableSessionTask == true)
+    try await reopened.resolveConflict(entryId: makeId("e-work"), reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+    try await reopened.close()
 }

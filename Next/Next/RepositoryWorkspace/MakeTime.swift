@@ -41,6 +41,11 @@ struct MakeTimeReview {
     func validate(in fresh: RepositorySnapshot, start: Date, end: Date, now: Date) throws {
         guard fresh.binding == binding, fresh.taskProjections.first(where: { $0.id == task.id }) == task,
               task.content.status == .open else { throw RepositoryError.revisionConflict }
+        if task.confirmedRevision == nil {
+            guard fresh.outbox.contains(where: {
+                $0.request.entityId == task.id && $0.request.action == .createTask && $0.state == .pending
+            }) else { throw RepositoryError.revisionConflict }
+        }
         let sessions = fresh.scheduleProjection.sessions
         guard sessions.filter({ $0.taskId == task.id }) == bookings else { throw RepositoryError.revisionConflict }
         let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: day.calendar.timeZone)
