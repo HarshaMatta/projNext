@@ -1,0 +1,12 @@
+# NX-066 Make Time integration log
+
+## December 13, 2026
+
+- Verified GitHub main at e0dfe6b, board revision 380 and NX-066 eligibility. Claimed and started as make-time-dec13-01 on codex/next-make-time. The original launch-video checkout stays untouched.
+- Integrated the local NX-066 work at 6877a09 into the feature branch as dce8991. Preserve the separate NX-067 and NX-068 drafts until dependencies clear. This log supplements NX-066.md, whose test results apply to the older branch.
+- Plan around the person's tickets. Balance importance, deadlines and usable time. Preview changes, keep booked time fixed and require review before writing. Calendar access and automatic batch moves are outside this first pass.
+
+### Day boundaries
+
+- Swift 6.4.2 on macOS. The integrated baseline passed 86 tests. Two new PlanningDayTests first produced four failures, including 17:00–18:00 on an otherwise fully booked day and two free windows during a multi-day booking. Both passed after clipping with half-open intervals and rounding partial busy minutes outward.
+- The integrated iOS test build succeeded. CoreSimulator reports installed 1174.9.2 versus required 1174.21.0. The Docker daemon was unavailable. No signed-in acceptance is claimed.

@@ -51,72 +51,29 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
         on date: DateOnly,
         existingSessions: [SessionProjection]
     ) -> [(start: Int, end: Int)] {
-        let workStart = workStartMinute
-        let workEnd = workEndMinute
-        guard workEnd > workStart else { return [] }
+        guard (0...1440).contains(workStartMinute), (0...1440).contains(workEndMinute),
+              workStartMinute < workEndMinute,
+              let zone = TimeZone(identifier: defaultTimeZoneIdentifier),
+              let day = try? PlanningDay(date, timeZone: zone) else { return [] }
 
-        var busyRanges: [(start: Int, end: Int)] = []
-
-        // Lunch block
-        if let lunchStart = lunchStartMinute, let lunchEnd = lunchEndMinute, lunchEnd > lunchStart {
-            if lunchEnd > workStart && lunchStart < workEnd {
-                busyRanges.append((start: max(workStart, lunchStart), end: min(workEnd, lunchEnd)))
-            }
+        let work = workStartMinute..<workEndMinute
+        var busy = existingSessions.compactMap { day.busyMinutes($0.timing) }
+        if let start = lunchStartMinute, let end = lunchEndMinute, start < end {
+            busy.append(start..<end)
+        }
+        for window in protectedWindows where window.startMinutes < window.endMinutes {
+            busy.append(window.startMinutes..<window.endMinutes)
         }
 
-        // Protected windows
-        for window in protectedWindows where window.endMinutes > window.startMinutes {
-            if window.endMinutes > workStart && window.startMinutes < workEnd {
-                busyRanges.append((start: max(workStart, window.startMinutes), end: min(workEnd, window.endMinutes)))
-            }
+        var free: [(start: Int, end: Int)] = []
+        var cursor = work.lowerBound
+        for range in busy.sorted(by: { $0.lowerBound < $1.lowerBound }) where range.overlaps(work) {
+            let clipped = range.clamped(to: work)
+            if clipped.lowerBound > cursor { free.append((cursor, clipped.lowerBound)) }
+            cursor = max(cursor, clipped.upperBound)
         }
-
-        // Existing sessions on this date
-        let timeZone = TimeZone(identifier: defaultTimeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)!
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-
-        for session in existingSessions {
-            switch session.timing {
-            case let .resolved(startAt, endAt, _):
-                let sessionComps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: startAt.date)
-                let endComps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: endAt.date)
-                let sessionDateStr = String(format: "%04d-%02d-%02d", sessionComps.year ?? 0, sessionComps.month ?? 0, sessionComps.day ?? 0)
-                if sessionDateStr == date.rawValue {
-                    let startMin = (sessionComps.hour ?? 0) * 60 + (sessionComps.minute ?? 0)
-                    let endMin = (endComps.hour ?? 0) * 60 + (endComps.minute ?? 0)
-                    busyRanges.append((start: max(workStart, startMin), end: min(workEnd, endMin)))
-                }
-            case let .legacyLocalUnresolved(localDate, startMinute, endMinute, _):
-                if localDate == date {
-                    busyRanges.append((start: max(workStart, Int(startMinute)), end: min(workEnd, Int(endMinute))))
-                }
-            }
-        }
-
-        busyRanges.sort { $0.start < $1.start }
-        var mergedBusy: [(start: Int, end: Int)] = []
-        for range in busyRanges {
-            if let last = mergedBusy.last, range.start <= last.end {
-                mergedBusy[mergedBusy.count - 1] = (start: last.start, end: max(last.end, range.end))
-            } else {
-                mergedBusy.append(range)
-            }
-        }
-
-        var freeRanges: [(start: Int, end: Int)] = []
-        var current = workStart
-        for busy in mergedBusy {
-            if busy.start > current {
-                freeRanges.append((start: current, end: busy.start))
-            }
-            current = max(current, busy.end)
-        }
-        if current < workEnd {
-            freeRanges.append((start: current, end: workEnd))
-        }
-
-        return freeRanges
+        if cursor < work.upperBound { free.append((cursor, work.upperBound)) }
+        return free
     }
 }
 

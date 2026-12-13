@@ -1,0 +1,77 @@
+import Foundation
+
+/// A written Gregorian day in the display zone. The end is exclusive, including on 23/25-hour days.
+public struct PlanningDay: Sendable {
+    public let date: DateOnly
+    public let interval: DateInterval
+    public let calendar: Calendar
+
+    public init(_ date: DateOnly, timeZone: TimeZone) throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let parts = date.rawValue.split(separator: "-").compactMap { Int($0) }
+        guard let noon = cal.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)),
+              cal.component(.day, from: noon) == parts[2],
+              let bounds = cal.dateInterval(of: .day, for: noon) else {
+            throw RepositoryError.invalidValue("local day")
+        }
+        self.date = date
+        interval = bounds
+        calendar = cal
+    }
+
+    public init(containing instant: Date, timeZone: TimeZone) throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let parts = cal.dateComponents([.year, .month, .day], from: instant)
+        try self.init(DateOnly(String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)), timeZone: timeZone)
+    }
+
+    public func contains(_ due: DueValue?) -> Bool {
+        switch due {
+        case .date(let value): return value == date
+        case .instant(let value): return interval.start <= value.date && value.date < interval.end
+        case nil: return false
+        }
+    }
+
+    /// No assumed zone for migrated wall-clock values. A resolved block can span several days.
+    public func overlaps(_ timing: SessionTiming) -> Bool {
+        switch timing {
+        case .legacyLocalUnresolved(let local, _, _, _): return date == local
+        case .resolved(let start, let end, _): return start.date < interval.end && end.date > interval.start
+        }
+    }
+
+    public func includes(_ task: TaskProjection, sessions: [SessionProjection], includeUnscheduled: Bool = false) -> Bool {
+        guard task.content.status == .open else { return false }
+        return contains(task.content.due) || sessions.contains { overlaps($0.timing) }
+            || (includeUnscheduled && task.content.due == nil && sessions.isEmpty)
+    }
+
+    func minute(_ value: Date, roundUp: Bool = false) -> Int {
+        if value <= interval.start { return 0 }
+        if value >= interval.end { return 1440 }
+        let fields = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: value)
+        let extra = roundUp && (fields.second != 0 || fields.nanosecond != 0) ? 1 : 0
+        return fields.hour! * 60 + fields.minute! + extra
+    }
+
+    /// Cover both copies of repeated wall-clock minutes when a booking crosses a fall-back.
+    func busyMinutes(_ timing: SessionTiming) -> Range<Int>? {
+        guard overlaps(timing) else { return nil }
+        switch timing {
+        case .legacyLocalUnresolved(_, let start, let end, _):
+            return Int(start)..<Int(end)
+        case .resolved(let start, let end, _):
+            var lower = minute(start.date)
+            var upper = minute(end.date, roundUp: true)
+            if let change = calendar.timeZone.nextDaylightSavingTimeTransition(after: interval.start),
+               change < interval.end, start.date < change, end.date >= change {
+                lower = min(lower, minute(change))
+                upper = max(upper, minute(change.addingTimeInterval(-1), roundUp: true))
+            }
+            return lower < upper ? lower..<upper : nil
+        }
+    }
+}
