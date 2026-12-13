@@ -20,3 +20,9 @@
 
 - Five new assertions reproduced placing work in the past, overlooking partially booked work, scheduling through a clock gap and ranking a distant low-priority errand ahead of important work. All 93 storage tests passed after the changes.
 - For a selected day, reserve imminent deadlines first. Then use priority and break ties by actual cutoff and task order. Round required effort up to a minute. Subtract the union of usable future bookings only. Unknown effort gets one assumed 30-minute suggestion. Each suggestion requires a single continuous opening. Choosing a different duration or manually splitting remains the person's decision.
+
+### Collaborative scheduling
+
+- Schedule now shows titles. Make time takes one local opening and an optional focus choice. It identifies the priority, deadline, effort and any assumed duration. Existing bookings stay fixed. Changing the opening or focus refreshes the proposed order without writing.
+- Confirming one block uses the existing session editor. A fresh repository read checks the task, related bookings, overlap, deadline and opening before staging. This does not create a server-wide lock across devices.
+- Xcode 27.2 on macOS passed 33 focused tests, including a read-only preview, shortened booking, replan and SQLite reopen, a competing task booking and a stale task change. A test initially compared the entire deadline projection, including the pending sync indicator. It now checks unchanged task IDs and deadline values and explicitly requires the new pending indicator. iOS simulator test targets compiled.

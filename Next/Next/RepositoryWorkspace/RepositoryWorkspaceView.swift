@@ -46,10 +46,12 @@ struct RepositoryWorkspaceView: View {
                 else if tab == 3 { importSection }
                 else { reconciliation }
             }.padding(.horizontal)
-            .navigationTitle(tab == 0 ? "To-do" : (tab == 4 ? "Reconciliation" : "Workspace diagnostics"))
+            .navigationTitle(tab == 0 ? "To-do" : (tab == 1 ? "Schedule" : (tab == 4 ? "Reconciliation" : "Workspace diagnostics")))
         }
         .sheet(item: $sessionSheet) { sheet in
             switch sheet {
+            case .makeTime:
+                MakeTimeSheet(model: model)
             case .chooseTask:
                 NavigationStack {
                     List(model.sessionTaskChoices) { task in
@@ -77,10 +79,16 @@ struct RepositoryWorkspaceView: View {
     }
 
     private var schedule: some View {
-        List {
-            Section("Deadlines · task facts") {
-                ForEach(model.snapshot?.scheduleProjection.deadlines ?? []) { deadline in
-                    Text("\(deadline.taskId.rawValue) · \(dueText(deadline.due))")
+        let titles = Dictionary(uniqueKeysWithValues: model.tasks.map { ($0.id, $0.content.title) })
+        let schedule = model.snapshot?.scheduleProjection
+        return List {
+            Button { sessionSheet = .makeTime } label: {
+                Label("Make time", systemImage: "calendar.badge.plus")
+            }.disabled(model.isBusy || model.requiresReload)
+                .accessibilityIdentifier("make-time")
+            Section("Deadlines") {
+                ForEach(schedule?.deadlines ?? []) { deadline in
+                    Text("\(titles[deadline.taskId] ?? "Task") · \(dueText(deadline.due))")
                         .accessibilityIdentifier("deadline-\(deadline.taskId.rawValue)")
                 }
             }
@@ -89,9 +97,9 @@ struct RepositoryWorkspaceView: View {
                     .disabled(model.isBusy || model.requiresReload || model.sessionTaskChoices.isEmpty)
                     .accessibilityIdentifier("session-add")
 
-                ForEach(model.snapshot?.scheduleProjection.sessions ?? []) { session in
+                ForEach(schedule?.sessions ?? []) { session in
                     Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
-                        Text("\(session.taskId.rawValue) · \(timingText(session.timing))")
+                        Text("\(titles[session.taskId] ?? "Task") · \(timingText(session.timing))")
                             .accessibilityIdentifier("session-\(session.id.rawValue)")
                     }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
                 }
@@ -282,11 +290,12 @@ struct RepositoryWorkspaceView: View {
 
 
 private enum WorkspaceSessionSheet: Identifiable {
-    case chooseTask
+    case makeTime, chooseTask
     case edit(WorkspaceSessionDraft)
 
     var id: String {
         switch self {
+        case .makeTime: "make-time"
         case .chooseTask: "choose-task"
         case let .edit(draft): draft.id.uuidString
         }
@@ -301,6 +310,13 @@ private struct WorkspaceSessionDraft {
     var start: Date
     var end: Date
     var zone: String
+    var review: MakeTimeReview?
+    init(choice: MakeTimePlan.Choice) {
+        self.init(taskId: choice.id)
+        start = choice.start
+        end = choice.end
+        review = choice.review
+    }
     init(taskId: DomainID) {
         self.taskId = taskId; sessionId = nil; revision = nil
         start = Date(); end = start.addingTimeInterval(3600); zone = TimeZone.current.identifier
@@ -322,6 +338,9 @@ private struct WorkspaceSessionEditor: View {
     var body: some View {
         Form {
             Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
+            if let task = model.tasks.first(where: { $0.id == draft.taskId }) {
+                Text(task.content.title).font(.title3)
+            }
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             HStack {
@@ -337,16 +356,101 @@ private struct WorkspaceSessionEditor: View {
                 Button("Cancel") { dismiss() }
                 Button("Save") {
                     Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
-                        end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision) { dismiss() } }
+                        end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision, review: draft.review) { dismiss() } }
                 }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
                 if draft.sessionId != nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
             }.buttonStyle(.borderless)
-        }.padding().frame(minWidth: 360)
+        }.formStyle(.grouped)
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 400)
+        #endif
         .confirmationDialog("Delete this work session?", isPresented: $confirmDeletion) {
             Button("Delete work session", role: .destructive) {
                 Task { if let id = draft.sessionId, let revision = draft.revision,
                     await model.deleteWorkSession(id: id, reviewedRevision: revision) { dismiss() } }
             }
         }
+    }
+}
+
+private struct MakeTimeSheet: View {
+    @ObservedObject var model: RepositoryWorkspaceModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var start: Date
+    @State private var end: Date
+    @State private var selectedTask: DomainID?
+    @State private var choice: MakeTimePlan.Choice?
+
+    init(model: RepositoryWorkspaceModel) {
+        self.model = model
+        let next = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
+        let first = Calendar.current.component(.hour, from: next) >= 22
+            ? Calendar.current.nextDate(after: next, matching: DateComponents(hour: 9, minute: 0), matchingPolicy: .nextTime) ?? next : next
+        _start = State(initialValue: first)
+        _end = State(initialValue: first.addingTimeInterval(7200))
+    }
+
+    var body: some View {
+        let tasks = model.sessionTaskChoices.filter { $0.content.status == .open }
+        NavigationStack {
+            Form {
+                Section("When are you free?") {
+                    DatePicker("From", selection: $start)
+                        .onChange(of: start) { old, new in
+                            end = new.addingTimeInterval(max(900, end.timeIntervalSince(old)))
+                        }
+                    DatePicker("Until", selection: $end)
+                    Picker("Focus", selection: $selectedTask) {
+                        Text("All available tasks").tag(DomainID?.none)
+                        ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
+                    }
+                    Text("Based on these hours and Next bookings in \(TimeZone.current.identifier). Other calendars aren’t included.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let snapshot = model.snapshot {
+                    let candidates = tasks.filter { selectedTask == nil || $0.id == selectedTask }
+                    let plan = try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
+                        start: start, end: end, zone: .current, now: Date())
+                    if candidates.isEmpty {
+                        Text("No confirmed open tasks available. Check the Outbox for pending changes.")
+                    } else if let plan {
+                        Section("Suggested plan") {
+                            if plan.choices.isEmpty {
+                                Text(plan.unplaced.isEmpty ? "Estimated work already has time booked." : "No new block fits. Try different hours.")
+                            } else {
+                                Text("Review and save one block at a time. The rest will adjust after each save.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            ForEach(plan.choices) { item in
+                                Button { choice = item } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(item.review.task.content.title).font(.headline)
+                                        Text(item.start.formatted(date: .omitted, time: .shortened) + " – " +
+                                             item.end.formatted(date: .omitted, time: .shortened))
+                                        Text(item.reason).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }.accessibilityIdentifier("make-time-\(item.id.rawValue)")
+                            }
+                        }
+                        if !plan.unplaced.isEmpty {
+                            Section("Needs a decision") {
+                                ForEach(plan.unplaced.indices, id: \.self) { Text(plan.unplaced[$0]) }
+                            }
+                        }
+                    } else {
+                        Text("Choose an opening on one day that ends after the current time.")
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Make time")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: $choice) { item in
+                WorkspaceSessionEditor(model: model, draft: WorkspaceSessionDraft(choice: item))
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 480)
+        #endif
     }
 }

@@ -1,0 +1,101 @@
+import Foundation
+import NextDomain
+import NextStorage
+import XCTest
+@testable import Next
+
+@MainActor
+final class MakeTimeTests: XCTestCase {
+    private let binding = WorkspaceBinding(subject: UUID(), workspaceId: try! DomainID("make-time"))
+    private let fixed = try! Instant("2026-12-01T09:00:00Z")
+
+    private func metadata(_ name: String, revision: Int64 = 1) throws -> RecordMetadata {
+        try RecordMetadata(id: DomainID(name), workspaceId: binding.workspaceId, revision: revision, createdAt: fixed, updatedAt: fixed)
+    }
+
+    private func records() throws -> [DomainRecord] {
+        try [
+            .task(TaskRecord(metadata: metadata("map"), content: TaskContent(title: "Map", due: .date(DateOnly("2099-01-09")),
+                priority: .p1, estimateSeconds: 3600))),
+            .task(TaskRecord(metadata: metadata("apply"), content: TaskContent(title: "Application", due: .date(DateOnly("2099-01-05")),
+                priority: .p3, estimateSeconds: 3600))),
+            .task(TaskRecord(metadata: metadata("misc"), content: TaskContent(title: "Supplies")))
+        ]
+    }
+
+    private func preview(_ model: RepositoryWorkspaceModel, hours: Double = 2) throws -> MakeTimePlan {
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        return try MakeTimePlan(snapshot: XCTUnwrap(model.snapshot), tasks: model.sessionTaskChoices,
+                                start: start, end: start.addingTimeInterval(3600 * hours), zone: .gmt, now: fixed.date)
+    }
+
+    func testDraftIsReadOnlyThenOneAdjustedBlockSurvivesReopen() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("test.sqlite")
+        let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let before = try await repo.snapshot()
+        let plan = try preview(model)
+        XCTAssertEqual(plan.choices.map(\.id.rawValue), ["apply", "map"])
+        XCTAssertTrue(plan.unplaced.contains { $0.contains("30 min assumed") })
+        let afterPreview = try await repo.snapshot()
+        XCTAssertEqual(before, afterPreview)
+        let choice = try XCTUnwrap(plan.choices.first)
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.id, start: choice.start,
+            end: choice.end.addingTimeInterval(-1800), timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertTrue(saved, model.errorMessage ?? "")
+        let next = try preview(model)
+        XCTAssertEqual(next.choices.first?.start, choice.start.addingTimeInterval(1800))
+        XCTAssertEqual(next.choices.first?.end, choice.end)
+        try await repo.close()
+        let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+        let stored = try await reopened.snapshot()
+        XCTAssertEqual(stored.outbox.map { $0.request.action }, [.createSession])
+        XCTAssertEqual(stored.scheduleProjection.sessions.count, 1)
+        XCTAssertEqual(stored.scheduleProjection.deadlines.map(\.taskId), before.scheduleProjection.deadlines.map(\.taskId))
+        XCTAssertEqual(stored.scheduleProjection.deadlines.map(\.due), before.scheduleProjection.deadlines.map(\.due))
+        XCTAssertEqual(stored.scheduleProjection.deadlines.first?.pendingState, .pending)
+        try await reopened.close()
+    }
+
+    func testNewBookingOnAnotherTaskInvalidatesReviewWithoutWriting() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let choice = try XCTUnwrap(preview(model).choices.first)
+        let timing = try SessionTiming.resolved(startAt: Instant("2099-01-05T09:30:00Z"),
+                                                endAt: Instant("2099-01-05T10:30:00Z"), timeZoneId: "UTC")
+        try await repo.cacheConfirmed([.session(WorkSessionRecord(metadata: metadata("new"),
+            content: SessionContent(taskId: DomainID("misc"), timing: timing)))])
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.id, start: choice.start, end: choice.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertFalse(saved)
+        XCTAssertTrue(model.errorMessage?.contains("occupies") == true)
+        XCTAssertEqual(model.snapshot?.outbox.count, 0)
+        XCTAssertEqual(model.snapshot?.scheduleProjection.sessions.count, 1)
+    }
+
+    func testLateOrStaleReviewDoesNotWrite() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed(records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let choice = try XCTUnwrap(preview(model, hours: 1).choices.first)
+        let snapshot = try XCTUnwrap(model.snapshot)
+        XCTAssertThrowsError(try choice.review.validate(in: snapshot, start: choice.start,
+            end: choice.end.addingTimeInterval(60), now: fixed.date))
+        XCTAssertThrowsError(try choice.review.validate(in: snapshot, start: choice.start,
+            end: choice.end, now: choice.start.addingTimeInterval(1)))
+        try await repo.cacheConfirmed([.task(TaskRecord(metadata: metadata("apply", revision: 2),
+            content: TaskContent(title: "Changed deadline", due: .date(DateOnly("2099-01-04")))))])
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.id, start: choice.start, end: choice.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertFalse(saved)
+        XCTAssertEqual(model.snapshot?.outbox.count, 0)
+    }
+}

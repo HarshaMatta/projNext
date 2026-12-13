@@ -1,0 +1,94 @@
+import SwiftUI
+import NextDomain
+
+/// A review is local to this sheet. Only the chosen block goes to the existing session command.
+struct MakeTimeReview {
+    let task: TaskProjection
+    let binding: WorkspaceBinding
+    let window: DateInterval
+    let day: PlanningDay
+    let bookings: [SessionProjection]
+
+    func validate(in fresh: RepositorySnapshot, start: Date, end: Date, now: Date) throws {
+        guard fresh.binding == binding, fresh.taskProjections.first(where: { $0.id == task.id }) == task,
+              task.content.status == .open else { throw RepositoryError.revisionConflict }
+        let sessions = fresh.scheduleProjection.sessions
+        guard sessions.filter({ $0.taskId == task.id }) == bookings else { throw RepositoryError.revisionConflict }
+        let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: day.calendar.timeZone)
+        guard start >= max(window.start, now), end > start, end <= min(window.end, cutoff) else {
+            throw RepositoryError.invalidValue("planning window")
+        }
+        for session in sessions {
+            switch session.timing {
+            case .resolved(let a, let b, _):
+                if start < b.date && end > a.date { throw RepositoryError.invalidValue("occupied") }
+            case .legacyLocalUnresolved(let date, let a, let b, _) where date == day.date:
+                guard let from = day.instant(at: Int(a)), let to = day.instant(at: Int(b)),
+                      start >= to || end <= from else { throw RepositoryError.invalidValue("occupied") }
+            default: break
+            }
+        }
+    }
+}
+
+struct MakeTimePlan {
+    struct Choice: Identifiable {
+        var id: DomainID { review.task.id }
+        let review: MakeTimeReview
+        let start: Date
+        let end: Date
+        let reason: String
+    }
+    let choices: [Choice]
+    let unplaced: [String]
+
+    init(snapshot: RepositorySnapshot, tasks: [TaskProjection], start: Date, end: Date,
+         zone: TimeZone, now: Date) throws {
+        let day = try PlanningDay(containing: start, timeZone: zone)
+        guard start < end, end <= day.interval.end, end > now else {
+            throw RepositoryError.invalidValue("planning window")
+        }
+        let cal = day.calendar
+        func minute(_ date: Date) -> Int {
+            if date == day.interval.end { return 1440 }
+            return cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date)
+        }
+        let availability = AvailabilitySchedule(workStartMinute: minute(start), workEndMinute: minute(end),
+            lunchStartMinute: nil, lunchEndMinute: nil, activeWeekdayIndexes: Set(1...7),
+            defaultTimeZoneIdentifier: zone.identifier)
+        let sessions = snapshot.scheduleProjection.sessions
+        let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
+            targetDates: [day.date], availability: availability, notBefore: max(now, start))
+        let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let grouped = Dictionary(grouping: sessions, by: \.taskId)
+        choices = proposals.compactMap { proposal in
+            guard let task = byID[proposal.taskId], case let .resolved(a, b, _) = proposal.timing else { return nil }
+            let review = MakeTimeReview(task: task, binding: snapshot.binding, window: DateInterval(start: start, end: end),
+                                        day: day, bookings: grouped[task.id] ?? [])
+            var reasons: [String] = []
+            if let due = task.content.due {
+                switch due {
+                case .date(let date): reasons.append("Due \(date.rawValue)")
+                case .instant(let at): reasons.append("Due \(at.date.formatted(date: .abbreviated, time: .shortened))")
+                }
+            }
+            if let priority = task.content.priority { reasons.append(priority.rawValue) }
+            let minutes = proposal.endMinute - proposal.startMinute
+            reasons.append(task.content.estimateSeconds == nil ? "30 min assumed" : "\(minutes) min to book")
+            return Choice(review: review, start: a.date, end: b.date, reason: reasons.joined(separator: " · "))
+        }
+        let placed = Set(choices.map(\.id))
+        unplaced = try tasks.compactMap { task in
+            guard task.content.status == .open, !placed.contains(task.id) else { return nil }
+            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
+            let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
+            let title = task.content.title
+            if cutoff <= max(start, now) { return "\(title) · Deadline before this opening" }
+            if minutes == 0 {
+                return task.content.estimateSeconds == nil ? "\(title) · Already booked, estimate unknown" : nil
+            }
+            let effort = task.content.estimateSeconds == nil ? "30 min assumed" : "\(minutes) min"
+            return "\(title) · No continuous opening for \(effort)" + (cutoff < end ? " before deadline" : "")
+        }
+    }
+}

@@ -275,11 +275,17 @@ import NextStorage
             return !snapshot.outbox.contains { $0.request.entityId == task.id }
         }
     }
-    func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?) async -> Bool {
+    func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?,
+                         review: MakeTimeReview? = nil) async -> Bool {
         await perform {
             guard let snapshot = self.snapshot, let task = self.sessionTaskChoices.first(where: { $0.id == taskId }),
                   snapshot.entity(task.id) != nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             guard end > start, TimeZone(identifier: timeZoneId) != nil else { throw RepositoryError.invalidValue("session time") }
+            if let review {
+                guard id == nil, review.task.id == taskId else { throw RepositoryError.revisionConflict }
+                let fresh = try await self.repository.snapshot()
+                try review.validate(in: fresh, start: start, end: end, now: Date())
+            }
             let formatter = ISO8601DateFormatter()
             let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(formatter.string(from: start)),
                 "endAt": .string(formatter.string(from: end)), "timeZoneId": .string(timeZoneId)]
@@ -713,6 +719,10 @@ extension RepositoryWorkspaceModel {
         case .revisionConflict: return "This record changed while the editor was open. Your draft is preserved; review current data before reopening to save."
         case .pendingMutationRequiresReconciliation: return "Editing is unavailable while related changes await reconciliation. Your draft is preserved; inspect the editor and Local actions."
         case .entityDeleted: return "This record is no longer available for editing. Your draft is preserved."
+        case .invalidValue("planning window"):
+            return "Choose a future block inside the selected hours and before the deadline."
+        case .invalidValue("occupied"):
+            return "Another session occupies this time. Choose a different opening."
         case .invalidValue("local action effect limit"):
             return "This action affects more than 100 records. Choose a smaller set; no changes were saved."
         case .invalidValue("date"), .invalidValue("instant"), .invalidValue("deadline kind"):
