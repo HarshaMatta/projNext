@@ -1,0 +1,13 @@
+{
+  "id": "12b1df99-a85c-4cce-bc78-ff189dc51185",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:make-time-dec13-01",
+  "branch": null,
+  "next_action": "Reproduce Today and availability defects and run integrated storage and native tests",
+  "note": "role=next_native, requested model gpt-6.1-sol, actual coordinator model gpt-6.3-astra. Integrated preserved 6877a09 into isolated feature branch on e0dfe6b at dce8991. Architecture review recommends single reviewed session and preserving owner-only access.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-13T08:47:21.502771Z",
+  "revision": 383
+}
