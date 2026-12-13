@@ -49,6 +49,19 @@ public struct PlanningDay: Sendable {
             || (includeUnscheduled && task.content.due == nil && sessions.isEmpty)
     }
 
+    /// Resolve local labels strictly. Foundation otherwise normalizes missing spring hours forward.
+    public func instant(at minute: Int) -> Date? {
+        guard (0...1440).contains(minute) else { return nil }
+        if minute == 1440 { return interval.end }
+        var parts = calendar.dateComponents([.year, .month, .day], from: interval.start)
+        parts.hour = minute / 60
+        parts.minute = minute % 60
+        guard let instant = calendar.date(from: parts),
+              calendar.component(.hour, from: instant) == parts.hour,
+              calendar.component(.minute, from: instant) == parts.minute else { return nil }
+        return instant
+    }
+
     func minute(_ value: Date, roundUp: Bool = false) -> Int {
         if value <= interval.start { return 0 }
         if value >= interval.end { return 1440 }

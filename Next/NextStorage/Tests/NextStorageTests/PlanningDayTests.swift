@@ -28,4 +28,62 @@ struct PlanningDayTests {
         let all = try block("2026-11-09T23:00:00Z", "2026-11-11T10:00:00Z")
         #expect(hours.freeTimeWindows(on: day, existingSessions: [all]).isEmpty)
     }
+
+    func ticket(_ id: String, priority: Priority = .p2, due: DueValue? = nil, minutes: Int64? = 60) throws -> TaskProjection {
+        try TaskProjection(id: DomainID(id), content: TaskContent(title: id, due: due, priority: priority,
+            estimateSeconds: minutes.map { $0 * 60 }), confirmedRevision: 1, localVersion: 1,
+            pendingState: nil, localActionStatus: nil, importProvenance: nil)
+    }
+
+    @Test func usePriorityWhenDeadlinesCanWaitAndLeaveRoomForToday() throws {
+        let tickets = try [ticket("errand", priority: .p4, due: .date(DateOnly("2026-11-12"))),
+                           ticket("map", priority: .p1), ticket("apply", priority: .p3, due: .date(day))]
+        let now = try Instant("2026-11-10T09:00:01Z").date
+        let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tickets, existingSessions: [],
+            targetDates: [day], notBefore: now)
+        #expect(proposals.map(\.taskTitle) == ["apply", "map", "errand"])
+        #expect(proposals.map(\.startMinute) == [541, 601, 780])
+    }
+
+    @Test func onlyUsableFutureBookingsReduceEffort() throws {
+        let task = try ticket("map", due: .instant(Instant("2026-11-10T11:00:00Z")), minutes: 90)
+        let sessions = try [
+            block("2026-11-10T07:00:00Z", "2026-11-10T08:00:00Z"),
+            block("2026-11-10T09:00:00Z", "2026-11-10T09:30:00Z"),
+            block("2026-11-10T09:10:00Z", "2026-11-10T09:20:00Z"),
+            block("2026-11-10T13:00:00Z", "2026-11-10T14:00:00Z")
+        ]
+        let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: [task], existingSessions: sessions,
+            targetDates: [day], notBefore: Instant("2026-11-10T09:00:00Z").date)
+        #expect(proposals.map { $0.startMinute..<$0.endMinute } == [570..<630])
+    }
+
+    @Test func noLateOrPastPlacements() throws {
+        let tasks = try [ticket("old", due: .date(DateOnly("2026-11-09"))),
+                         ticket("soon", due: .instant(Instant("2026-11-10T06:30:00-05:00")))]
+        let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: [],
+            targetDates: [day], notBefore: Instant("2026-11-10T10:30:01Z").date)
+        #expect(proposals.isEmpty)
+    }
+
+    @Test func midnightAndZoneBoundaries() throws {
+        let local = try PlanningDay(day, timeZone: #require(TimeZone(identifier: "America/New_York")))
+        let ending = try block("2026-11-10T04:30:00Z", "2026-11-10T05:00:00Z")
+        let crossing = try block("2026-11-10T04:30:00Z", "2026-11-10T05:00:01Z")
+        #expect(!local.overlaps(ending.timing))
+        #expect(local.overlaps(crossing.timing))
+        #expect(local.contains(.date(day)))
+        #expect(try !local.contains(.instant(Instant("2026-11-10T04:59:59Z"))))
+        #expect(try local.contains(.instant(Instant("2026-11-11T04:59:59Z"))))
+        let unresolved = SessionTiming.legacyLocalUnresolved(localDate: day, startMinute: 20, endMinute: 45, timeZoneId: nil)
+        #expect(local.overlaps(unresolved))
+    }
+
+    @Test func springGapIsNotAWorkHour() throws {
+        let schedule = AvailabilitySchedule(workStartMinute: 120, workEndMinute: 180, activeWeekdayIndexes: [1],
+            defaultTimeZoneIdentifier: "America/New_York")
+        let result = try SchedulingConstraintSolverV2.proposeSchedule(tasks: [ticket("gap")], existingSessions: [],
+            targetDates: [DateOnly("2026-03-08")], availability: schedule)
+        #expect(result.isEmpty)
+    }
 }

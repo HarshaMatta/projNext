@@ -15,3 +15,8 @@
 
 - The new macOS test exposed six widget mismatches across Tuesday through Friday. Both workdays and Friday now include the same task once. Two Tuesday sessions appear separately. Widget counts remain per task. The Shortcut keeps unscheduled work enabled by default and offers a switch to omit it.
 - Updated the old Shortcut capture test to require the separate session write and a null task deadline. The previous one-write assertion contradicted the NX-066 contract. The macOS AppIntentsTests passed all 30 cases. OpenAPI validation passed 131 schemas, 64 cases, 5 scenarios and 59 policy vectors.
+
+### Day suggestions
+
+- Five new assertions reproduced placing work in the past, overlooking partially booked work, scheduling through a clock gap and ranking a distant low-priority errand ahead of important work. All 93 storage tests passed after the changes.
+- For a selected day, reserve imminent deadlines first. Then use priority and break ties by actual cutoff and task order. Round required effort up to a minute. Subtract the union of usable future bookings only. Unknown effort gets one assumed 30-minute suggestion. Each suggestion requires a single continuous opening. Choosing a different duration or manually splitting remains the person's decision.
