@@ -438,7 +438,11 @@ private struct WorkspaceSessionEditor: View {
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             if let move = draft.review?.move {
                 Text("Ends \(draft.end.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: TimeZone(identifier: draft.zone) ?? .gmt))) · Original duration preserved")
-                    .onChange(of: draft.start) { _, start in draft.end = start.addingTimeInterval(move.original.duration) }
+                    .onChange(of: draft.start) { _, start in
+                        let adjusted = SessionMove.adjustedInterval(from: start, duration: move.original.duration)
+                        if draft.start != adjusted.start { draft.start = adjusted.start }
+                        draft.end = adjusted.end
+                    }
             } else {
                 DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             }

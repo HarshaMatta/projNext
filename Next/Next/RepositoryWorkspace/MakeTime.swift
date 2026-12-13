@@ -27,6 +27,12 @@ struct SessionMove {
         self.revision = revision
         original = DateInterval(start: a.date, end: b.date)
     }
+
+    /// Snap a user-edited start to millisecond wire precision before preserving duration.
+    static func adjustedInterval(from start: Date, duration: TimeInterval) -> (start: Date, end: Date) {
+        let snapped = Date(timeIntervalSince1970: (start.timeIntervalSince1970 * 1000).rounded() / 1000)
+        return (snapped, snapped.addingTimeInterval(duration))
+    }
 }
 
 /// A review is local to this sheet. Only the chosen block goes to the existing session command.
@@ -55,7 +61,7 @@ struct MakeTimeReview {
         if let move {
             guard move.session.taskId == task.id, sessions.contains(move.session),
                   fresh.entity(move.session.id)?.confirmedRevision == move.revision,
-                  end.timeIntervalSince(start) == move.original.duration else { throw RepositoryError.revisionConflict }
+                  abs(end.timeIntervalSince(start) - move.original.duration) <= 0.0015 else { throw RepositoryError.revisionConflict }
         }
         for session in sessions {
             switch session.timing {

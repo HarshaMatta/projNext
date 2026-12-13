@@ -86,7 +86,7 @@ struct CreateTaskIntent: AppIntent, Sendable {
         let newTaskId = try DomainID("local:task:\(UUID().uuidString)")
         let mutationId = try DomainID("local:mutation:\(UUID().uuidString)")
         let entryId = try DomainID("local:outbox:\(UUID().uuidString)")
-        let nowInstant = try Instant(ISO8601DateFormatter().string(from: Date()))
+        let nowInstant = Instant.now()
 
         let taskData: JSONObject = [
             "title": .string(trimmedTitle),
@@ -162,9 +162,8 @@ struct CreateTaskIntent: AppIntent, Sendable {
         let range = window.split(separator: "-")
         let start = try instant(range[0]), end = try instant(range[1])
         guard end > start else { throw TaskIntentError.invalidTime(window) }
-        let formatter = ISO8601DateFormatter()
-        return ["kind": .string("resolved"), "startAt": .string(formatter.string(from: start)),
-                "endAt": .string(formatter.string(from: end)), "timeZoneId": .string(timeZone.identifier)]
+        return ["kind": .string("resolved"), "startAt": .string(Instant(date: start).rawValue),
+                "endAt": .string(Instant(date: end).rawValue), "timeZoneId": .string(timeZone.identifier)]
     }
 
 }

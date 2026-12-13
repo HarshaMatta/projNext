@@ -292,10 +292,9 @@ import NextStorage
             if let review {
                 guard id == review.move?.session.id, reviewedRevision == review.move?.revision, review.task.id == taskId else { throw RepositoryError.revisionConflict }
             }
-            let formatter = ISO8601DateFormatter()
-            if review?.move != nil { formatter.formatOptions.insert(.withFractionalSeconds) }
-            let encodedStart = try Instant(formatter.string(from: start))
-            let encodedEnd = try Instant(formatter.string(from: end))
+            let fractional = review?.move != nil
+            let encodedStart = Instant(date: start, fractionalSeconds: fractional)
+            let encodedEnd = Instant(date: end, fractionalSeconds: fractional)
             let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(encodedStart.rawValue),
                 "endAt": .string(encodedEnd.rawValue), "timeZoneId": .string(timeZoneId)]
             let data: JSONObject
@@ -326,16 +325,16 @@ import NextStorage
         if accountWorkspace, request.action.entityKind != .task, snapshot?.syncCoverage.contains(request.action.entityKind) != true {
             throw RepositoryError.unsupportedOperation("Synchronization for this record type is unavailable")
         }
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = Instant.now()
         if let review {
             guard let start, let end, let writer = repository as? any ValidatedWriteRepository else {
                 throw RepositoryError.unsupportedOperation("This workspace cannot validate the booking")
             }
-            try await writer.stage(request, entryId: freshID("entry"), createdAt: Instant(now)) { fresh in
+            try await writer.stage(request, entryId: freshID("entry"), createdAt: now) { fresh in
                 try review.validate(in: fresh, start: start, end: end, now: Date())
             }
         } else {
-            try await repository.stage(request, entryId: freshID("entry"), createdAt: Instant(now))
+            try await repository.stage(request, entryId: freshID("entry"), createdAt: now)
         }
     }
     private func freshID(_ prefix: String) throws -> DomainID { try DomainID("local:\(prefix):\(UUID().uuidString)") }
@@ -585,7 +584,7 @@ extension RepositoryWorkspaceModel {
         }
         if success { discardEditor(draft.id) }; return success
     }
-    private func localInstant() throws -> Instant { try Instant(ISO8601DateFormatter().string(from: Date())) }
+    private func localInstant() -> Instant { Instant.now() }
     func prepareAction(_ action: TaskUIAction, opening: TaskUIWriteGuard? = nil, editor: UUID? = nil) async -> TaskActionConfirmation? {
         guard !isBusy, !requiresReload, !isRetired else { return nil }
         isBusy = true; defer { isBusy = false }
@@ -834,7 +833,7 @@ extension TaskEditorValues {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = zone
             let minute = calendar.dateInterval(of: .minute, for: date)?.start ?? date
-            deadline = ISO8601DateFormatter().string(from: minute)
+            deadline = Instant(date: minute).rawValue
         default: deadline = ""
         }
     }

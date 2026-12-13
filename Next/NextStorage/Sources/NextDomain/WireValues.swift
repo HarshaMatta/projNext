@@ -61,6 +61,12 @@ public struct Instant: Hashable, Codable, Sendable, Comparable {
               Self.parse(value) != nil else { throw RepositoryError.invalidValue("instant") }
         rawValue = value
     }
+    public init(date: Date, fractionalSeconds: Bool = false) {
+        rawValue = date.ISO8601Format(Date.ISO8601FormatStyle(includingFractionalSeconds: fractionalSeconds))
+    }
+    public static func now(fractionalSeconds: Bool = false) -> Instant {
+        Instant(date: Date(), fractionalSeconds: fractionalSeconds)
+    }
     private static func parse(_ value: String) -> Date? {
         let parser = ISO8601DateFormatter(); parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = parser.date(from: value) { return date }

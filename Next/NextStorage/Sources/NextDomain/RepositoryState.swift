@@ -271,7 +271,7 @@ package struct RepositoryState: Sendable {
                 }
                 entity.confirmed = updated
             } else if let draft = entity.draft {
-                let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+                let now = Instant.now()
                 let meta = RecordMetadata(
                     id: receipt.entityId,
                     workspaceId: binding.workspaceId,
@@ -582,8 +582,7 @@ package struct RepositoryState: Sendable {
         }
 
         let newStatus: ProposalStatus = (decision == .accept ? .accepted : .rejected)
-        let nowStr = ISO8601DateFormatter().string(from: Date())
-        let nowInstant = try Instant(nowStr)
+        let nowInstant = Instant.now()
 
         proposal = ProposalRecord(
             id: proposal.id,
@@ -668,7 +667,7 @@ package struct RepositoryState: Sendable {
 
         let chatgptId = try! DomainID("conn:chatgpt")
         let museId = try! DomainID("conn:muse")
-        let now = try! Instant(ISO8601DateFormatter().string(from: Date()))
+        let now = Instant.now()
 
         return [
             ConnectionSummary(

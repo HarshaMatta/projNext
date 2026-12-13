@@ -159,7 +159,7 @@ public actor SyncEngine {
                           ($0.kind == .tombstone) == ($0.record.metadata.deletedAt != nil) }),
                       zip(page.changes, page.changes.dropFirst()).allSatisfy({ $0.sequence < $1.sequence })
                 else { throw SyncError.invalidPayload("Rejected inconsistent task change page") }
-                let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+                let now = Instant.now()
                 try afterApplyingPage()
                 if let atomic = repository as? any CanonicalSyncRepository {
                     try await atomic.applyChangesPage(records: page.changes.map(\.record), cursor: page.nextCursor, acquiredAt: now)
@@ -222,7 +222,7 @@ public actor SyncEngine {
             throw SyncError.invalidPayload("Final snapshot page missing resumeCursor")
         }
 
-        let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+        let now = Instant.now()
         if let atomic = repository as? any CanonicalSyncRepository {
             try await atomic.resetCoveredSnapshot(records: accumulatedRecords, coverage: coverage ?? [.task], resumeCursor: resumeCursor, acquiredAt: now)
         } else {
@@ -250,7 +250,7 @@ public actor SyncEngine {
     }
 
     private func performCycle() async throws -> SyncCycleStatus {
-        let attemptTime = try Instant(ISO8601DateFormatter().string(from: Date()))
+        let attemptTime = Instant.now()
         try await repository.recordSyncAttempt(at: attemptTime, success: false)
 
         let (pushed, blocked) = try await drainOutbox()

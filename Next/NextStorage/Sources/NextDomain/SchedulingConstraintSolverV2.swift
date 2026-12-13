@@ -151,7 +151,6 @@ public enum SchedulingConstraintSolverV2 {
         }
         var proposals: [SessionPlacementProposal] = []
         var selected = Set<DomainID>()
-        let formatter = ISO8601DateFormatter()
         for day in days where day.interval.end > now {
             guard availability.activeWeekdayIndexes.contains(day.calendar.component(.weekday, from: day.interval.start)) else { continue }
             var gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions,
@@ -176,8 +175,8 @@ public enum SchedulingConstraintSolverV2 {
                     guard let from = day.instant(at: start), from >= now else { continue }
                     let to = from.addingTimeInterval(Double(minutes * 60))
                     guard to <= cutoff, to <= day.interval.end else { continue }
-                    let timing = try SessionTiming.resolved(startAt: Instant(formatter.string(from: from)),
-                        endAt: Instant(formatter.string(from: to)), timeZoneId: zone.identifier)
+                    let timing = try SessionTiming.resolved(startAt: Instant(date: from),
+                        endAt: Instant(date: to), timeZoneId: zone.identifier)
                     proposals.append(SessionPlacementProposal(taskId: task.id, taskTitle: task.content.title,
                         date: day.date, startMinute: start, endMinute: end, timing: timing))
                     gaps[index].start = end

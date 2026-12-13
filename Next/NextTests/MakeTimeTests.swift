@@ -102,6 +102,30 @@ final class MakeTimeTests: XCTestCase {
             end: alternative.end, now: fixed.date))
     }
 
+    func testAdjustedMoveWithSubMillisecondPickerNoisePreservesDuration() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let flex = try WorkSessionRecord(metadata: metadata("flex"), content: SessionContent(taskId: DomainID("map"),
+            timing: .resolved(startAt: Instant("2099-01-05T09:00:00Z"), endAt: Instant("2099-01-05T09:30:00.500Z"), timeZoneId: "UTC")))
+        try await repo.cacheConfirmed(records() + [.session(flex)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let snapshot = try XCTUnwrap(model.snapshot)
+        let session = try XCTUnwrap(snapshot.scheduleProjection.sessions.first)
+        let move = try XCTUnwrap(SessionMove(session, in: snapshot))
+        let plan = try MakeTimePlan(snapshot: snapshot, tasks: model.sessionTaskChoices,
+            windows: [DateInterval(start: move.original.start, duration: 10800)], zone: .gmt, now: fixed.date, move: move)
+        let alternative = try XCTUnwrap(plan.choices.first)
+        let noisyStart = alternative.start.addingTimeInterval(0.9994)
+        let adjusted = SessionMove.adjustedInterval(from: noisyStart, duration: move.original.duration)
+        let saved = await model.saveWorkSession(id: session.id, taskId: session.taskId,
+            start: adjusted.start, end: adjusted.end, timeZoneId: "UTC",
+            reviewedRevision: move.revision, review: alternative.review)
+        XCTAssertTrue(saved, model.errorMessage ?? "")
+        guard case let .resolved(savedStart, savedEnd, _)? = model.snapshot?.scheduleProjection.sessions.first?.timing
+        else { return XCTFail("Missing moved session") }
+        XCTAssertEqual(savedEnd.date.timeIntervalSince(savedStart.date), 1800.5)
+    }
+
     func testTwoLocalWritersCannotApproveTheSameOpening() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
