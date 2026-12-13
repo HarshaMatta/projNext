@@ -1,0 +1,13 @@
+{
+  "id": "da716f5c-bddc-4497-80ef-a6f2f875b895",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:make-time-dec13-01",
+  "branch": "codex/next-make-time",
+  "next_action": "Integrate local NX-066 session work on main in isolation, test Today and capacity regressions and verify editable Make Time workflow",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-13T08:45:02.591542Z",
+  "revision": 381
+}

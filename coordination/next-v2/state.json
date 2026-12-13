@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 380,
+  "revision": 381,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -382,7 +382,8 @@
     "91473da7-643b-4f2f-bf6c-e3f4ab043256",
     "3832e1a9-8f8d-4efb-9438-50b32f1a0759",
     "2555a726-e310-41a9-95e7-220a4e4431e0",
-    "0d5cd7a8-6cf2-41b4-94e4-d8b044e6290c"
+    "0d5cd7a8-6cf2-41b4-94e4-d8b044e6290c",
+    "da716f5c-bddc-4497-80ef-a6f2f875b895"
   ],
   "tasks": {
     "NX-000": {
@@ -952,14 +953,14 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": "codex/nx066-finish-project-session-sync",
-      "next_action": "Use local branch codex/nx066-finish-project-session-sync at 6877a09 for independent integration review and combined physical-client acceptance when authorized",
+      "status": "claimed",
+      "owner": "HarshaMatta:make-time-dec13-01",
+      "lease_until": "2026-12-13T12:45:02.591542Z",
+      "branch": "codex/next-make-time",
+      "next_action": "Integrate local NX-066 session work on main in isolation, test Today and capacity regressions and verify editable Make Time workflow",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-11-20T16:12:23.601941Z",
+      "updated_at": "2026-12-13T08:45:02.591542Z",
       "reviewer": null
     },
     "NX-067": {
