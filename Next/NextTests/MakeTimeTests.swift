@@ -365,6 +365,31 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
         XCTAssertLessThanOrEqual(view.fittingSize.width, 520)
     }
+
+    func testWorkspaceAgendaAndReplanSheetRenderWithoutWriting() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let admin = try TaskRecord(metadata: metadata("admin"), content: TaskContent(title: "Admin", priority: .p4, estimateSeconds: 3600))
+        let urgent = try TaskRecord(metadata: metadata("urgent"), content: TaskContent(title: "Application",
+            due: .date(DateOnly("2099-01-05")), priority: .p1, estimateSeconds: 3600))
+        let booked = try WorkSessionRecord(metadata: metadata("s-admin"), content: SessionContent(taskId: DomainID("admin"),
+            timing: .resolved(startAt: Instant("2099-01-05T09:00:00Z"), endAt: Instant("2099-01-05T10:00:00Z"), timeZoneId: "UTC")))
+        try await repo.cacheConfirmed([.task(admin), .task(urgent), .session(booked)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+
+        let workspaceWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 640),
+            styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        workspaceWindow.isReleasedWhenClosed = false
+        defer { workspaceWindow.close() }
+        workspaceWindow.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "trial-render"))
+        workspaceWindow.setContentSize(NSSize(width: 820, height: 640))
+        workspaceWindow.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(250))
+        let workspaceView = try XCTUnwrap(workspaceWindow.contentView)
+        workspaceView.layoutSubtreeIfNeeded()
+        XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
+        XCTAssertLessThanOrEqual(workspaceView.fittingSize.width, 820)
+    }
     #endif
 
     func testFocusAllowsExplicitSplitAndShowsWhatRemains() async throws {

@@ -42,6 +42,8 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     static let shared = AppRepositoryWorkspaceSession()
     @Published private(set) var needsSignIn = false
     @Published private(set) var syncIssue: String?
+    @Published private(set) var isSyncing = false
+    @Published private(set) var lastSyncedAt: Date?
     private var opening = false
     private var generation = UUID()
     private var challenge = AppleSignInChallenge()
@@ -120,6 +122,8 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         model?.retire()
         model = nil
         syncIssue = nil
+        isSyncing = false
+        lastSyncedAt = nil
         needsSignIn = false
         opening = false
         effects.clearBinding()
@@ -136,12 +140,24 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     }
 
     func synchronize() async {
-        guard let model, let engine else { return }
+        guard !isSyncing, let model, let engine else { return }
         let attempt = generation
+        isSyncing = true
+        defer { if generation == attempt { isSyncing = false } }
         do {
-            _ = try await engine.syncCycle()
+            let status = try await engine.syncCycle()
             guard generation == attempt else { return }
-            syncIssue = nil
+            switch status {
+            case .completed, .cursorExpiredRecovered:
+                syncIssue = nil
+                lastSyncedAt = Date()
+            case let .conflictEncountered(_, _, message):
+                syncIssue = "Sync conflict: \(message). Inspect More → Outbox."
+            case let .permissionRequired(_, _, message):
+                syncIssue = "Permission required: \(message)"
+            case let .offline(reason):
+                syncIssue = "Offline · \(reason)"
+            }
         } catch {
             guard generation == attempt else { return }
             syncIssue = error.localizedDescription
@@ -216,9 +232,18 @@ struct AppRepositoryWorkspaceRoot: View {
         Group {
             if let model = session.model {
                 RepositoryWorkspaceView(model: model, runID: "production")
-                    .toolbar { Button("Sign Out") { Task { await session.signOut() } } }
+                    .toolbar {
+                        Button {
+                            Task { await session.synchronize() }
+                        } label: {
+                            Label(session.isSyncing ? "Syncing" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .disabled(session.isSyncing)
+                        .accessibilityIdentifier("workspace-sync-now")
+                        Button("Sign Out") { Task { await session.signOut() } }
+                    }
                     .safeAreaInset(edge: .bottom) {
-                        if let issue = session.syncIssue { Text(issue).font(.caption) }
+                        syncStatusBar(pendingCount: model.snapshot?.outbox.count ?? 0)
                     }
                     .task(id: scenePhase) {
                         guard scenePhase == .active else { return }
@@ -258,6 +283,33 @@ struct AppRepositoryWorkspaceRoot: View {
         }
         .task {
             await session.start()
+        }
+    }
+
+    @ViewBuilder private func syncStatusBar(pendingCount: Int) -> some View {
+        if let issue = session.syncIssue {
+            Text(issue)
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .padding(.horizontal)
+                .padding(.vertical, 4)
+                .accessibilityIdentifier("workspace-sync-status")
+        } else if session.isSyncing || session.lastSyncedAt != nil || pendingCount > 0 {
+            HStack(spacing: 8) {
+                if session.isSyncing {
+                    Text("Syncing…")
+                } else if let last = session.lastSyncedAt {
+                    Text("Synced \(last.formatted(date: .omitted, time: .shortened))")
+                }
+                if pendingCount > 0 {
+                    Text("· \(pendingCount) pending")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal)
+            .padding(.vertical, 4)
+            .accessibilityIdentifier("workspace-sync-status")
         }
     }
 }
