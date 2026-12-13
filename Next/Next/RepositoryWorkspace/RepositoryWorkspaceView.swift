@@ -53,6 +53,8 @@ struct RepositoryWorkspaceView: View {
             switch sheet {
             case .makeTime(let taskID):
                 MakeTimeSheet(model: model, focus: taskID)
+            case .move(let move):
+                MakeTimeSheet(model: model, focus: move.session.taskId, move: move)
             case .chooseTask:
                 NavigationStack {
                     List(model.sessionTaskChoices) { task in
@@ -122,10 +124,18 @@ struct RepositoryWorkspaceView: View {
                     .accessibilityIdentifier("session-add")
 
                 ForEach(schedule?.sessions ?? []) { session in
-                    Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
-                        Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing))")
-                            .accessibilityIdentifier("session-\(session.id.rawValue)")
-                    }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
+                            Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing))")
+                                .accessibilityIdentifier("session-\(session.id.rawValue)")
+                        }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
+                        if let snapshot = model.snapshot, model.canScheduleSessions, open.contains(session.taskId),
+                           let move = SessionMove(session, in: snapshot), model.recordBlockReason(session.id) == nil,
+                           model.sessionTaskChoices.contains(where: { $0.id == session.taskId }) {
+                            Button("Find another time") { sessionSheet = .move(move) }
+                                .font(.caption).accessibilityIdentifier("move-\(session.id.rawValue)")
+                        }
+                    }.buttonStyle(.borderless)
                 }
             }
         }.listStyle(.plain)
@@ -301,10 +311,12 @@ struct RepositoryWorkspaceView: View {
 private enum WorkspaceSessionSheet: Identifiable {
     case makeTime(DomainID?), chooseTask
     case edit(WorkspaceSessionDraft)
+    case move(SessionMove)
 
     var id: String {
         switch self {
         case .makeTime(let taskID): "make-time-" + (taskID?.rawValue ?? "")
+        case .move(let move): "move-" + move.session.id.rawValue
         case .chooseTask: "choose-task"
         case let .edit(draft): draft.id.uuidString
         }
@@ -321,7 +333,10 @@ private struct WorkspaceSessionDraft {
     var zone: String
     var review: MakeTimeReview?
     init(choice: MakeTimePlan.Choice) {
-        self.init(taskId: choice.taskID)
+        taskId = choice.taskID
+        sessionId = choice.review.move?.session.id
+        revision = choice.review.move?.revision
+        zone = choice.review.day.calendar.timeZone.identifier
         start = choice.start
         end = choice.end
         review = choice.review
@@ -362,7 +377,12 @@ private struct WorkspaceSessionEditor: View {
                 }
             }
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
-            DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
+            if let move = draft.review?.move {
+                Text("Ends " + draft.end.formatted() + " · Original duration preserved")
+                    .onChange(of: draft.start) { _, start in draft.end = start.addingTimeInterval(move.original.duration) }
+            } else {
+                DatePicker("End", selection: $draft.end).accessibilityIdentifier("session-editor-end").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
+            }
             HStack {
                 TextField("IANA time zone", text: $draft.zone).submitLabel(.done).accessibilityIdentifier("session-editor-zone")
                 if !draft.zone.isEmpty {
@@ -378,7 +398,7 @@ private struct WorkspaceSessionEditor: View {
                     Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
                         end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision, review: draft.review) { dismiss() } }
                 }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
-                if draft.sessionId != nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
+                if draft.sessionId != nil && draft.review == nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
             }.buttonStyle(.borderless)
         }.formStyle(.grouped)
         #if os(macOS)
@@ -403,11 +423,13 @@ struct MakeTimeSheet: View {
     }
     @State private var openings: [Opening]
     @State private var splitWork = true
+    let move: SessionMove?
     @State private var selection: PlanningSelection
     @State private var choice: MakeTimePlan.Choice?
     @State private var blockLimit: Int?
 
-    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil) {
+    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil, move: SessionMove? = nil) {
+        self.move = move
         self.model = model
         _selection = State(initialValue: PlanningSelection(focus: focus))
         let next = Date(timeIntervalSince1970: (Date().timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
@@ -419,7 +441,10 @@ struct MakeTimeSheet: View {
 
     private func preset(days: Int) {
         let calendar = Calendar.current
-        let anchor = openings[0].start
+        guard var anchor = openings.first?.start else { return }
+        if calendar.isDateInToday(anchor), calendar.component(.hour, from: Date()) >= 17 {
+            anchor = calendar.date(byAdding: .day, value: 1, to: anchor) ?? anchor
+        }
         openings = (0..<days).flatMap { offset -> [Opening] in
             guard let date = calendar.date(byAdding: .day, value: offset, to: anchor) else { return [] }
             return [(9, 12), (13, 17)].compactMap { lower, upper in
@@ -463,7 +488,7 @@ struct MakeTimeSheet: View {
                 let next = last.end.addingTimeInterval(1800)
                 openings.append(Opening(start: next, end: next.addingTimeInterval(3600)))
             }.buttonStyle(.borderless)
-            Toggle("Split estimated work across openings", isOn: $splitWork)
+            if move == nil { Toggle("Split estimated work across openings", isOn: $splitWork) }
         }
     }
 
@@ -471,14 +496,14 @@ struct MakeTimeSheet: View {
         guard openings.allSatisfy({ $0.start < $0.end }) else { return nil }
         return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
             windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: .current, now: Date(),
-            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork)
+            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, move: move)
     }
 
     var body: some View {
         let tasks = model.sessionTaskChoices.filter { $0.content.status == .open }
         VStack(spacing: 0) {
             HStack {
-                Text("Make time").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Text(move == nil ? "Make time" : "Find another time").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Done") { dismiss() }.buttonStyle(.plain).keyboardShortcut(.cancelAction).accessibilityIdentifier("make-time-close")
             }.padding(.horizontal, 20).padding(.vertical, 12).background(.background)
@@ -486,36 +511,42 @@ struct MakeTimeSheet: View {
             Form {
                 Section("When are you free?") {
                     availabilityFields
-                    Picker("Focus", selection: $selection.focus) {
-                        Text("All open tasks").tag(DomainID?.none)
-                        ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
-                    }
-                    .accessibilityIdentifier("make-time-focus")
-                    .onChange(of: selection.focus) { _, _ in blockLimit = nil }
-                    if selection.focus != nil {
-                        Picker("Block length", selection: $blockLimit) {
-                            Text("All remaining work").tag(Int?.none)
-                            ForEach([15, 30, 45, 60], id: \.self) { minutes in
-                                Text("Up to \(minutes) min").tag(Optional(minutes))
+                    if let move {
+                        Text("Replace \(RepositoryWorkspaceModel.sessionText(move.session.timing))")
+                        Text("Choose one alternative. Save moves only this block and keeps its duration.")
+                            .font(.caption)
+                    } else {
+                        Picker("Focus", selection: $selection.focus) {
+                            Text("All open tasks").tag(DomainID?.none)
+                            ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
+                        }
+                        .accessibilityIdentifier("make-time-focus")
+                        .onChange(of: selection.focus) { _, _ in blockLimit = nil }
+                        if selection.focus != nil {
+                            Picker("Block length", selection: $blockLimit) {
+                                Text("All remaining work").tag(Int?.none)
+                                ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                                    Text("Up to \(minutes) min").tag(Optional(minutes))
+                                }
                             }
                         }
-                    }
-                    if selection.focus == nil, !tasks.isEmpty {
-                        let included = selection.candidates(in: tasks).count
-                        DisclosureGroup("\(included) of \(tasks.count) tasks included") {
-                            Text("Changes apply only to this preview. Existing bookings stay in place.")
-                                .font(.caption).foregroundStyle(.secondary)
-                            ForEach(tasks) { task in
-                                Toggle(task.content.title, isOn: Binding(
-                                    get: { !selection.excluded.contains(task.id) },
-                                    set: { include in
-                                        if include { selection.excluded.remove(task.id) }
-                                        else { selection.excluded.insert(task.id) }
-                                    }
-                                )).accessibilityIdentifier("include-\(task.id.rawValue)")
-                            }
-                            if included < tasks.count {
-                                Button("Include all tasks") { selection.excluded.removeAll() }
+                        if selection.focus == nil, !tasks.isEmpty {
+                            let included = selection.candidates(in: tasks).count
+                            DisclosureGroup("\(included) of \(tasks.count) tasks included") {
+                                Text("Changes apply only to this preview. Existing bookings stay in place.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                ForEach(tasks) { task in
+                                    Toggle(task.content.title, isOn: Binding(
+                                        get: { !selection.excluded.contains(task.id) },
+                                        set: { include in
+                                            if include { selection.excluded.remove(task.id) }
+                                            else { selection.excluded.insert(task.id) }
+                                        }
+                                    )).accessibilityIdentifier("include-\(task.id.rawValue)")
+                                }
+                                if included < tasks.count {
+                                    Button("Include all tasks") { selection.excluded.removeAll() }
+                                }
                             }
                         }
                     }
@@ -530,21 +561,23 @@ struct MakeTimeSheet: View {
                     } else if candidates.isEmpty {
                         Text("No confirmed open tasks available. Check the Outbox for pending changes.")
                     } else if let plan {
-                        Section("Suggested plan") {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("\(plan.proposedMinutes) min suggested · \(plan.freeMinutes) min available")
-                                    .font(.subheadline).monospacedDigit()
-                                if plan.shortfall > 0 {
-                                    Text("At least \(plan.shortfall) min short across these openings and deadlines")
-                                        .foregroundStyle(.orange).font(.callout.weight(.medium))
+                        Section(move == nil ? "Suggested plan" : "Alternatives") {
+                            if move == nil {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("\(plan.proposedMinutes) min suggested · \(plan.freeMinutes) min available")
+                                        .font(.subheadline).monospacedDigit()
+                                    if plan.shortfall > 0 {
+                                        Text("At least \(plan.shortfall) min short across these openings and deadlines")
+                                            .foregroundStyle(.orange).font(.callout.weight(.medium))
+                                    }
+                                    if plan.freeMinutes > 0 {
+                                        ProgressView(value: Double(plan.proposedMinutes), total: Double(plan.freeMinutes))
+                                            .accessibilityLabel("Suggested time")
+                                    }
                                 }
-                                if plan.freeMinutes > 0 {
-                                    ProgressView(value: Double(plan.proposedMinutes), total: Double(plan.freeMinutes))
-                                        .accessibilityLabel("Suggested time")
+                                if plan.choices.isEmpty {
+                                    Text(plan.unplaced.isEmpty ? "Estimated work already has time booked." : "No block fits. Try different hours or focus on one task to book a shorter block.")
                                 }
-                            }
-                            if plan.choices.isEmpty {
-                                Text(plan.unplaced.isEmpty ? "Estimated work already has time booked." : "No block fits. Try different hours or focus on one task to book a shorter block.")
                             }
                             ForEach(plan.choices) { item in
                                 Button { choice = item } label: {
@@ -577,6 +610,9 @@ struct MakeTimeSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .onChange(of: model.snapshot?.scheduleProjection.sessions) { _, sessions in
+                if let move, let sessions, !sessions.contains(move.session) { dismiss() }
+            }
             .sheet(item: $choice) { item in
                 WorkspaceSessionEditor(model: model, draft: WorkspaceSessionDraft(choice: item))
             }

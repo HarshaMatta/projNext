@@ -105,3 +105,7 @@ The same solver now unions per-day availability before subtracting bookings, pri
 ### Make Time across days
 
 Added editable openings and daily and seven-day presets with lunch left free. Count only future capacity. Check cumulative demand at each cutoff, keep split suggestions individually identifiable, and validate within the selected free gap. Passed 39 focused Mac tests including an early 15-minute deficit despite three later hours and overlapping inputs.
+
+### Review a change of plans
+
+Find another time keeps the old opening unavailable and offers alternatives for one explicitly chosen confirmed session. Save preserves duration and identity with one update, checks deadline and competing bookings, and leaves sibling sessions alone. The new test first compared pending indicators too. It now verifies both unchanged deadline values and the expected pending marker. Independent review prompted fixes for work due before the first opening, split-row explanations, expired evening presets and finishing at a spring clock jump. Passed 40 focused Mac and 98 storage tests. Next address the race between a fresh read and a competing local transaction.

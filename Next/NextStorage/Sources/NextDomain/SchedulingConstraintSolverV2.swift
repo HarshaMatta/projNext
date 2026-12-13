@@ -171,8 +171,11 @@ public enum SchedulingConstraintSolverV2 {
                     // Avoid tiny fragments unless they finish the work.
                     guard minutes <= room, minutes >= 15 || minutes == needed else { continue }
                     let end = start + minutes
-                    guard let from = day.instant(at: start), let to = day.instant(at: end),
-                          from >= now, to <= cutoff, to.timeIntervalSince(from) == Double(minutes * 60) else { continue }
+                    // A gap may end exactly at a missing spring label. Its duration is
+                    // still valid because freeTimeWindows removed transition minutes.
+                    guard let from = day.instant(at: start), from >= now else { continue }
+                    let to = from.addingTimeInterval(Double(minutes * 60))
+                    guard to <= cutoff, to <= day.interval.end else { continue }
                     let timing = try SessionTiming.resolved(startAt: Instant(formatter.string(from: from)),
                         endAt: Instant(formatter.string(from: to)), timeZoneId: zone.identifier)
                     proposals.append(SessionPlacementProposal(taskId: task.id, taskTitle: task.content.title,

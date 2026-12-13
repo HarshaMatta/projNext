@@ -47,6 +47,9 @@ final class MakeTimeTests: XCTestCase {
         let plan = try MakeTimePlan(snapshot: before, tasks: model.sessionTaskChoices, windows: windows,
                                     zone: .gmt, now: fixed.date)
         XCTAssertEqual(plan.shortfall, 15)
+        let late = try MakeTimePlan(snapshot: before, tasks: model.sessionTaskChoices,
+            windows: [windows[0]], zone: .gmt, now: fixed.date)
+        XCTAssertEqual(late.shortfall, 60)
         XCTAssertEqual(plan.freeMinutes, 225)
         XCTAssertEqual(plan.choices.first?.end, start.addingTimeInterval(2700))
         XCTAssertTrue(plan.unplaced.contains { $0.contains("Application") && $0.contains("15 min") })
@@ -55,6 +58,45 @@ final class MakeTimeTests: XCTestCase {
             end: tomorrow.addingTimeInterval(900), now: fixed.date))
         let after = try await repo.snapshot()
         XCTAssertEqual(before, after)
+    }
+
+    func testApprovedMovePreservesIdentitySiblingAndDeadline() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        func booking(_ id: String, _ start: String, _ end: String) throws -> DomainRecord {
+            try .session(WorkSessionRecord(metadata: metadata(id), content: SessionContent(taskId: DomainID("map"),
+                timing: .resolved(startAt: Instant(start), endAt: Instant(end), timeZoneId: "UTC"))))
+        }
+        try await repo.cacheConfirmed(records() + [
+            booking("flex", "2099-01-05T09:00:00Z", "2099-01-05T09:30:00Z"),
+            booking("fixed", "2099-01-05T09:30:00Z", "2099-01-05T10:30:00Z")])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let before = try XCTUnwrap(model.snapshot)
+        let session = try XCTUnwrap(before.scheduleProjection.sessions.first { $0.id.rawValue == "flex" })
+        let move = try XCTUnwrap(SessionMove(session, in: before))
+        let plan = try MakeTimePlan(snapshot: before, tasks: model.sessionTaskChoices,
+            windows: [DateInterval(start: move.original.start, duration: 10800)], zone: .gmt, now: fixed.date, move: move)
+        let alternative = try XCTUnwrap(plan.choices.first)
+        XCTAssertEqual(alternative.start, move.original.start.addingTimeInterval(5400))
+        XCTAssertEqual(alternative.end.timeIntervalSince(alternative.start), 1800)
+        XCTAssertThrowsError(try alternative.review.validate(in: before, start: alternative.start,
+            end: alternative.end.addingTimeInterval(60), now: fixed.date))
+        let previewed = try await repo.snapshot()
+        XCTAssertEqual(previewed, before)
+        let saved = await model.saveWorkSession(id: session.id, taskId: session.taskId,
+            start: alternative.start, end: alternative.end, timeZoneId: "UTC",
+            reviewedRevision: move.revision, review: alternative.review)
+        XCTAssertTrue(saved, model.errorMessage ?? "")
+        let after = try await repo.snapshot()
+        XCTAssertEqual(after.outbox.map(\.request.action), [.updateSession])
+        XCTAssertEqual(after.outbox.first?.request.entityId, session.id)
+        XCTAssertEqual(after.scheduleProjection.sessions.filter { $0.id != session.id },
+                       before.scheduleProjection.sessions.filter { $0.id != session.id })
+        XCTAssertEqual(after.scheduleProjection.deadlines.map(\.taskId), before.scheduleProjection.deadlines.map(\.taskId))
+        XCTAssertEqual(after.scheduleProjection.deadlines.map(\.due), before.scheduleProjection.deadlines.map(\.due))
+        XCTAssertEqual(after.scheduleProjection.deadlines.first { $0.taskId == session.taskId }?.pendingState, .pending)
+        XCTAssertThrowsError(try alternative.review.validate(in: after, start: alternative.start,
+            end: alternative.end, now: fixed.date))
     }
 
     func testEditorAcceptsMinutesAndHoursWithoutRoundingOlderValues() async throws {

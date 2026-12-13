@@ -137,4 +137,14 @@ struct PlanningDayTests {
             targetDates: [day], openings: [day: [540..<720]], splitWork: true)
         #expect(result.map { $0.startMinute..<$0.endMinute } == [540..<570, 600..<615, 615..<645])
     }
+    @Test func springWindowCanFinishAtClockJump() throws {
+        let schedule = AvailabilitySchedule(workStartMinute: 90, workEndMinute: 180,
+            activeWeekdayIndexes: [1], defaultTimeZoneIdentifier: "America/New_York")
+        let result = try SchedulingConstraintSolverV2.proposeSchedule(tasks: [ticket("map", minutes: 30)],
+            existingSessions: [], targetDates: [DateOnly("2026-03-08")], availability: schedule)
+        let first = try #require(result.first)
+        guard case let .resolved(a, b, _) = first.timing else { Issue.record("Missing resolved timing"); return }
+        #expect(b.date.timeIntervalSince(a.date) == 1800)
+        #expect(try b.date == Instant("2026-03-08T07:00:00Z").date)
+    }
 }

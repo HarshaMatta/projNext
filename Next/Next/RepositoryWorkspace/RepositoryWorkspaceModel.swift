@@ -285,7 +285,7 @@ import NextStorage
                   snapshot.entity(task.id) != nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             guard end > start, TimeZone(identifier: timeZoneId) != nil else { throw RepositoryError.invalidValue("session time") }
             if let review {
-                guard id == nil, review.task.id == taskId else { throw RepositoryError.revisionConflict }
+                guard id == review.move?.session.id, reviewedRevision == review.move?.revision, review.task.id == taskId else { throw RepositoryError.revisionConflict }
                 let fresh = try await self.repository.snapshot()
                 try review.validate(in: fresh, start: start, end: end, now: Date())
             }

@@ -12,6 +12,23 @@ struct PlanningSelection {
     }
 }
 
+/// Only an explicitly selected session can move. Its old slot remains unavailable
+/// during search because it is the time the person can no longer use.
+struct SessionMove {
+    let session: SessionProjection
+    let revision: Int64
+    let original: DateInterval
+
+    init?(_ session: SessionProjection, in snapshot: RepositorySnapshot) {
+        guard let revision = snapshot.entity(session.id)?.confirmedRevision,
+              session.pendingState == nil, session.localActionStatus == nil, session.importProvenance == nil,
+              case let .resolved(a, b, _) = session.timing, a.date < b.date else { return nil }
+        self.session = session
+        self.revision = revision
+        original = DateInterval(start: a.date, end: b.date)
+    }
+}
+
 /// A review is local to this sheet. Only the chosen block goes to the existing session command.
 struct MakeTimeReview {
     let task: TaskProjection
@@ -19,6 +36,7 @@ struct MakeTimeReview {
     let window: DateInterval
     let day: PlanningDay
     let bookings: [SessionProjection]
+    var move: SessionMove? = nil
 
     func validate(in fresh: RepositorySnapshot, start: Date, end: Date, now: Date) throws {
         guard fresh.binding == binding, fresh.taskProjections.first(where: { $0.id == task.id }) == task,
@@ -28,6 +46,11 @@ struct MakeTimeReview {
         let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: day.calendar.timeZone)
         guard start >= max(window.start, now), end > start, end <= min(window.end, cutoff) else {
             throw RepositoryError.invalidValue("planning window")
+        }
+        if let move {
+            guard move.session.taskId == task.id, sessions.contains(move.session),
+                  fresh.entity(move.session.id)?.confirmedRevision == move.revision,
+                  end.timeIntervalSince(start) == move.original.duration else { throw RepositoryError.revisionConflict }
         }
         for session in sessions {
             switch session.timing {
@@ -65,7 +88,7 @@ struct MakeTimePlan {
     }
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], windows: [DateInterval],
-         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true) throws {
+         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, move: SessionMove? = nil) throws {
         var openings: [DateOnly: [Range<Int>]] = [:]
         var days: [DateOnly: PlanningDay] = [:]
         for window in windows where window.end > now {
@@ -84,9 +107,6 @@ struct MakeTimePlan {
             lunchStartMinute: nil, lunchEndMinute: nil, activeWeekdayIndexes: Set(1...7),
             defaultTimeZoneIdentifier: zone.identifier)
         let sessions = snapshot.scheduleProjection.sessions
-        let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
-            targetDates: Array(days.keys), availability: availability, notBefore: now, blockLimit: blockLimit,
-            openings: openings, splitWork: splitWork)
         var gaps: [DateInterval] = []
         for day in days.values {
             for gap in availability.freeTimeWindows(on: day.date, existingSessions: sessions, openings: openings[day.date]) {
@@ -95,6 +115,31 @@ struct MakeTimePlan {
             }
         }
         freeMinutes = gaps.reduce(0) { $0 + Int($1.duration / 60) }
+        if let move {
+            guard let task = tasks.first(where: { $0.id == move.session.taskId && $0.content.status == .open }),
+                  sessions.contains(move.session), snapshot.entity(move.session.id)?.confirmedRevision == move.revision
+            else { throw RepositoryError.revisionConflict }
+            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
+            let duration = move.original.duration
+            let booked = sessions.filter { $0.taskId == task.id }
+            choices = try gaps.sorted { $0.start < $1.start }.compactMap { gap in
+                let finish = gap.start.addingTimeInterval(duration)
+                guard finish <= min(gap.end, cutoff) else { return nil }
+                let day = try PlanningDay(containing: gap.start, timeZone: zone)
+                let review = MakeTimeReview(task: task, binding: snapshot.binding, window: gap,
+                    day: day, bookings: booked, move: move)
+                let direction = gap.start < move.original.start ? "Earlier" : "Later"
+                let reason = "\(direction) · Keeps \(Int(ceil(duration / 60))) min · Other bookings stay fixed"
+                return Choice(review: review, start: gap.start, end: finish, reason: reason)
+            }
+            proposedMinutes = choices.isEmpty ? 0 : Int(ceil(duration / 60))
+            shortfall = 0
+            unplaced = choices.isEmpty ? ["No opening fits the original duration before the deadline. The saved time is unchanged."] : []
+            return
+        }
+        let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
+            targetDates: Array(days.keys), availability: availability, notBefore: now, blockLimit: blockLimit,
+            openings: openings, splitWork: splitWork)
         proposedMinutes = proposals.reduce(0) { $0 + $1.endMinute - $1.startMinute }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         let grouped = Dictionary(grouping: sessions, by: \.taskId)
@@ -105,7 +150,7 @@ struct MakeTimePlan {
             let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
             let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
             needs[task.id] = minutes
-            if task.content.estimateSeconds != nil && cutoff > max(start, now) {
+            if task.content.estimateSeconds != nil && cutoff > now {
                 demand.append((min(cutoff, end), minutes))
             }
         }
@@ -138,8 +183,8 @@ struct MakeTimePlan {
             allocated[task.id, default: 0] += minutes
             if task.content.estimateSeconds == nil {
                 reasons.append("\(minutes) min assumed")
-            } else if let total = needs[task.id], total > allocated[task.id, default: 0] {
-                reasons.append("\(total - allocated[task.id, default: 0]) min left to book")
+            } else if let total = needs[task.id], total > minutes {
+                reasons.append("\(minutes) min · \(total - minutes) min left if only this block is saved")
             } else {
                 reasons.append("\(minutes) min to book")
             }
