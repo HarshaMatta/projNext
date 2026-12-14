@@ -1,0 +1,13 @@
+{
+  "id": "8aa0a88f-97b5-446d-82d4-3c99382f5400",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:mvp-project-01a272c5",
+  "branch": null,
+  "next_action": "Reproduce and repair DATA-07 and REL-01, then add compatible versioned project/session support.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T16:28:39.792821Z",
+  "revision": 404
+}

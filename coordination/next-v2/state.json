@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 403,
+  "revision": 404,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -405,7 +405,8 @@
     "2f453165-8ecc-470c-9039-26137d4eb703",
     "39b34974-4e49-48d0-ad20-d0272abc5ff0",
     "5e42d6b5-a66a-454a-be26-a6bc1d5cb924",
-    "414e2188-75a1-4f1b-9ac0-a886f1d899e1"
+    "414e2188-75a1-4f1b-9ac0-a886f1d899e1",
+    "8aa0a88f-97b5-446d-82d4-3c99382f5400"
   ],
   "tasks": {
     "NX-000": {
@@ -975,16 +976,16 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:mvp-project-01a272c5",
-      "lease_until": "2026-12-14T20:28:25.838713Z",
+      "lease_until": "2026-12-14T20:28:39.792821Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Fix restored cursor validation, permission boundaries and independently test versioned project fields and views.",
+      "next_action": "Reproduce and repair DATA-07 and REL-01, then add compatible versioned project/session support.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118"
       ],
-      "updated_at": "2026-12-14T16:28:25.838713Z",
+      "updated_at": "2026-12-14T16:28:39.792821Z",
       "reviewer": null
     },
     "NX-067": {
