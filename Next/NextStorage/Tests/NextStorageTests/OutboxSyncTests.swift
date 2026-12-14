@@ -606,3 +606,48 @@ func discardingRejectedTaskDoesNotSendSessionsToCollidingRecord(collision: Bool)
     #expect(try await reopened.snapshot().outbox.isEmpty)
     try await reopened.close()
 }
+
+@Test(arguments: [false, true])
+func offlineProjectHoldsTicketAndSessionAcrossRelaunch(permissionDenied: Bool) async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("offline-project.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let transport = MockSyncTransport()
+    func request(_ id: String, _ action: String, _ fields: JSONObject) throws -> MutationRequest {
+        try MutationRequest(mutationId: makeId("m-" + id), workspaceId: binding.workspaceId,
+            entityId: makeId(id), action: action, expectedRevision: 0, data: fields)
+    }
+    let project = try request("research", "create_project", ["title": .string("Research")])
+    let ticket = try request("map", "create_task", ["title": .string("Map"), "projectId": .string("research")])
+    let block = try request("block", "create_session", ["taskId": .string("map"), "timing": .object([
+        "kind": .string("resolved"), "startAt": .string("2027-01-15T10:00:00Z"),
+        "endAt": .string("2027-01-15T11:00:00Z"), "timeZoneId": .string("UTC")])])
+    let errand = try request("errand", "create_task", ["title": .string("Errand")])
+    try await repo.stage(project, entryId: makeId("e-project"), createdAt: makeInstant())
+    try await repo.captureTask(ticket, taskEntryId: makeId("e-map"), session: block,
+        sessionEntryId: makeId("e-block"), createdAt: makeInstant())
+    try await repo.stage(errand, entryId: makeId("e-errand"), createdAt: makeInstant())
+    let original = try await repo.snapshot().outbox
+    transport.pushResponses[project.mutationId] = .failure(permissionDenied
+        ? .permissionRequired(code: "denied", message: "Access required")
+        : .conflict(code: "conflict", message: "Rejected", deletedRevision: nil))
+    func engine(_ store: SQLiteRepository) -> SyncEngine {
+        SyncEngine(repository: store, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    }
+    let first = try await engine(repo).drainOutbox()
+    #expect(first.pushedCount == 1 && first.blockedReason != nil)
+    #expect(transport.pushedRequests == [project, errand])
+    try await repo.close()
+
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let sync = engine(reopened)
+    _ = try await sync.drainOutbox()
+    #expect(transport.pushedRequests == [project, errand])
+    let held = try await reopened.snapshot()
+    #expect(held.outbox.map(\.state) == [permissionDenied ? .permissionRequired : .conflict, .pending, .pending])
+    #expect(held.outbox.map(\.attempts) == [1, 0, 0])
+    #expect(held.outbox.map(\.requestBytes) == original.prefix(3).map(\.requestBytes))
+    #expect(held.scheduleProjection.sessions.count == 1)
+    try await reopened.close()
+}
