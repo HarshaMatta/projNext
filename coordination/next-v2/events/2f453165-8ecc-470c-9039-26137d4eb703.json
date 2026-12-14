@@ -1,0 +1,13 @@
+{
+  "id": "2f453165-8ecc-470c-9039-26137d4eb703",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": null,
+  "next_action": "Verify direct session overlap guard, rerun candidate checks and publish draft handoff.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T15:58:24.100970Z",
+  "revision": 400
+}
