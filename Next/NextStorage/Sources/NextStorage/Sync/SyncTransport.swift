@@ -58,19 +58,19 @@ public final class URLSessionSyncTransport: SyncTransport {
         case 401:
             return .failure(.unauthorized)
         case 403:
-            let msg = String(data: data, encoding: .utf8) ?? "Permission required"
-            return .failure(.permissionRequired(code: "permission_denied", message: msg))
+            // Gateway diagnostics can contain private data. Only persist local copy.
+            return .failure(.permissionRequired(code: "permission_denied", message: "Check access before retrying."))
         case 409:
             let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-            let code = json["code"] as? String ?? "conflict"
-            let message = json["message"] as? String ?? "Revision or idempotency conflict"
+            let known = ["revision_conflict", "idempotency_conflict", "entity_deleted", "identity_collision"]
+            let code = (json["code"] as? String).flatMap { known.contains($0) ? $0 : nil } ?? "conflict"
+            let message = "A saved change needs review."
             let deletedRevision = json["deletedRevision"] as? Int64
             return .failure(.conflict(code: code, message: message, deletedRevision: deletedRevision))
         case 429:
             return .failure(.rateLimited)
         default:
-            let message = String(data: data, encoding: .utf8) ?? "HTTP \(httpResponse.statusCode)"
-            return .failure(.serverError(statusCode: httpResponse.statusCode, message: message))
+            return .failure(.serverError(statusCode: httpResponse.statusCode, message: "HTTP \(httpResponse.statusCode)"))
         }
     }
 
@@ -134,8 +134,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         case 429:
             return .failure(.rateLimited)
         default:
-            let message = String(data: data, encoding: .utf8) ?? "HTTP \(httpResponse.statusCode)"
-            return .failure(.serverError(statusCode: httpResponse.statusCode, message: message))
+            return .failure(.serverError(statusCode: httpResponse.statusCode, message: "HTTP \(httpResponse.statusCode)"))
         }
     }
 
@@ -210,8 +209,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         case 429:
             return .failure(.rateLimited)
         default:
-            let message = String(data: data, encoding: .utf8) ?? "HTTP \(httpResponse.statusCode)"
-            return .failure(.serverError(statusCode: httpResponse.statusCode, message: message))
+            return .failure(.serverError(statusCode: httpResponse.statusCode, message: "HTTP \(httpResponse.statusCode)"))
         }
     }
 }

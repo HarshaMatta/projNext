@@ -181,6 +181,16 @@ import NextStorage
         }
         return await mutate(id, action: task.content.status == .open ? "complete_task" : "reopen_task", data: nil)
     }
+    func retryAfterPermission(_ item: OutboxItem) async {
+        await perform {
+            guard let repository = self.repository as? any TaskConflictResolving else {
+                throw RepositoryError.unsupportedOperation("Retry is unavailable.")
+            }
+            try await repository.resolveConflict(entryId: item.clientEntryId, reviewedRevision: item.request.expectedRevision,
+                                                 decision: .retryAfterPermission)
+        }
+    }
+
     func retryProjectCreation(_ item: OutboxItem) async {
         await perform {
             guard let repository = self.repository as? any TaskConflictResolving else {

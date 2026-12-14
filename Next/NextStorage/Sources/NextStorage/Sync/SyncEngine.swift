@@ -316,6 +316,18 @@ public actor SyncEngine {
                 await onSyncDidApplyChanges?()
             }
             if let blocked { return blocked }
+            // Pull can itself create a conflict. A later successful poll does
+            // not resolve a previously rejected write, even after a restart.
+            if let unresolved = try await repository.snapshot().outbox.first(where: {
+                $0.state == .permissionRequired || $0.state == .conflict
+            }) {
+                if unresolved.state == .permissionRequired {
+                    return .permissionRequired(entryId: unresolved.clientEntryId, code: "permission_denied",
+                                               message: "Check access before retrying.")
+                }
+                return .conflictEncountered(entryId: unresolved.clientEntryId, code: "conflict",
+                                            message: "A saved change needs review.")
+            }
             if snapshotRecovered {
                 return .cursorExpiredRecovered(pushedCount: pushed, snapshotCount: pulled)
             }

@@ -78,8 +78,10 @@ public struct OutboxItem: Equatable, Codable, Sendable {
     }
 
     public var wasRemovedFromSnapshot: Bool {
-        request.action.entityKind != .task && state == .conflict &&
-            lastError == .object(["code": .string("entity_outside_snapshot")])
+        if request.action.entityKind == .task {
+            return state == .permissionRequired && lastError == .object(["code": .string("task_outside_snapshot")])
+        }
+        return state == .conflict && lastError == .object(["code": .string("entity_outside_snapshot")])
     }
 }
 

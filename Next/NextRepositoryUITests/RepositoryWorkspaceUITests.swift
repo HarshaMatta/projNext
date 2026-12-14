@@ -71,8 +71,12 @@ import XCTest
         section("All days", app: app)
         XCTAssertTrue(app.staticTexts["deadline-synthetic:task:a"].label.contains("Synthetic plan · Due 2026-11-06"))
         XCTAssertTrue(app.staticTexts["deadline-synthetic:task:b"].label.contains("Synthetic Inbox task · Due "))
-        XCTAssertTrue(app.staticTexts["session-synthetic:session:resolved"].label.contains("America/New_York"))
-        XCTAssertTrue(app.staticTexts["session-synthetic:session:unresolved"].label.contains("No instant inferred"))
+        let resolved = app.buttons["session-open-synthetic:session:resolved"]
+        let unresolved = app.buttons["session-open-synthetic:session:unresolved"]
+        reveal(resolved, app: app)
+        XCTAssertTrue(resolved.label.contains("America/New_York"))
+        reveal(unresolved, app: app)
+        XCTAssertTrue(unresolved.label.contains("No instant inferred"))
         screenshot("synthetic-schedule")
         section("Lists", app: app)
         app.buttons["add-task"].tap()

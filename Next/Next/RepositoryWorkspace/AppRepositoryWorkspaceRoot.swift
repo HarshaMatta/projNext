@@ -154,16 +154,16 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             case .completed, .cursorExpiredRecovered:
                 syncIssue = nil
                 lastSyncedAt = Date()
-            case let .conflictEncountered(_, _, message):
-                syncIssue = "Sync conflict: \(message). Inspect More → Outbox."
-            case let .permissionRequired(_, _, message):
-                syncIssue = "Permission required: \(message)"
-            case let .offline(reason):
-                syncIssue = "Offline · \(reason)"
+            case .conflictEncountered:
+                syncIssue = "Change needs review in More → Outbox."
+            case .permissionRequired:
+                syncIssue = "Access required. Retry in More → Outbox."
+            case .offline:
+                syncIssue = "Offline. Saved changes will sync when connected."
             }
         } catch {
             guard generation == attempt else { return }
-            syncIssue = error.localizedDescription
+            syncIssue = "Sync failed. Try again."
         }
         await model.refresh()
         if generation == attempt, let snapshot = model.snapshot {
@@ -300,7 +300,7 @@ struct AppRepositoryWorkspaceRoot: View {
 
     @ViewBuilder private func syncStatusBar(pendingCount: Int) -> some View {
         if let issue = session.syncIssue {
-            Text(issue)
+            Text(pendingCount > 0 ? "\(issue) · \(pendingCount) pending" : issue)
                 .font(.caption)
                 .foregroundStyle(.orange)
                 .padding(.horizontal)

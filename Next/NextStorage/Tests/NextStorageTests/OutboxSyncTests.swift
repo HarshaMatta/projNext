@@ -903,3 +903,38 @@ func permissionRecoveryAfterRestartRequiresExplicitRetry(edit: Bool) async throw
     #expect(result.outbox.first?.requestBytes == before.requestBytes)
     #expect(result.outbox.first?.hasUnavailableSessionTask == true)
 }
+
+private final class DeniedMutationProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "denied.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let url = request.url!
+        let status = url.path.hasPrefix("/403/") ? 403 : 409
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let body = #"{"code":"private-diagnostic","message":"private-diagnostic","deletedRevision":3}"#
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@Test(arguments: [403, 409])
+func rejectedMutationDoesNotCacheGatewayDiagnostics(status: Int) async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let binding = syncBinding(), repo = InMemoryRepository(binding: binding)
+    let request = try MutationRequest(mutationId: makeId("test"), workspaceId: binding.workspaceId, entityId: makeId("test-task"),
+        action: "create_task", expectedRevision: 0, data: ["title": .string("Saved")])
+    try await repo.stage(request, entryId: makeId("entry"), createdAt: makeInstant())
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/\(status)")!, session: session)
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    let result = try #require(try await engine.drainOutbox().blockedReason)
+    let row = try #require(try await repo.snapshot().outbox.first)
+    #expect(row.state == (status == 403 ? OutboxState.permissionRequired : .conflict))
+    #expect(!String(describing: result).contains("private-diagnostic"))
+    let stored = try #require(row.lastError)
+    #expect(!String(describing: stored).contains("private-diagnostic"))
+}

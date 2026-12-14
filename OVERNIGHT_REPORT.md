@@ -11,7 +11,8 @@
 - [x] Reproduced AD-02 and R1 failures with synthetic records. Ran four focused regression functions after the fixes.
 - [x] Verified two SQLite clients through a disposable PostgreSQL gateway, migrated a populated test schema and restored a synthetic backup.
 - [ ] Complete native, compatibility and signed-device regression. See the release register.
-- [ ] Resolve independent review findings. Publish draft PR with commit evidence and record handoff.
+- [x] Published [draft PR #118](https://github.com/HarshaMatta/projNext/pull/118) against main. Seven GitHub checks passed on 63b3c09aef45e237dd35ec77052b3b51268ca631.
+- [ ] Recheck permission recovery and direct session saves after the second review, then record handoff.
 - [ ] Complete signed device acceptance, structural work, recurrence, and Project View under the dependency gates.
 
 ## Preserved branches and commits
@@ -46,6 +47,13 @@ All new commits below are on codex/next-mvp-sync. Native builds use macOS 27.2.1
 
 - **af937b41ead05deeec63c5c5b8381db14ee7c838** implements normal signed-out entry and cancellation, a device landing preference under More, Today by default, and a three-day morning preview above the editable hours. Splitting defaults off. The iPhone 16e simulator passed the 60 repository tests, including account retirement, credential removal failure, widget isolation, project capture and migration. The iPad Air 11-inch simulator passed ordinary signed-out entry and focused Make Time with no writes.
 - **9ca072e4d223eea74fa2cfc0b9b734312a4756c3** replaces the fixed sleeps with checks for exactly one and then two writes and verifies both canonical tokens. Five consecutive repetitions passed. The expanded Mac run passed 493 tests, excluding only the two live model harness methods. NextStorage passed 107 tests with generated feed fixtures. The PostgreSQL harness separately ran both live Swift replays on loopback and all 14 groups passed. NextCore passed 6 tests on the same package sources. Independent static review of c4dedbd through 9ca072e found no remaining blocking code findings. This does not grant integration acceptance.
+
+### Second review and native checks
+
+- R1, R2, R5 · iOS 27.2 runtime installed with Xcode. Disposable iPhone 16e and iPad Air 11-inch M4 simulators use synthetic fixtures. Three of four initial iPhone UI checks passed, including relaunch after session edit and deletion. Creating a project worked but the relaunch check searched by ambiguous project text. **c5b2e6b63ec482ae5c7c191849346080ddb517db** passed with an assertion on the reopened ticket ID, title and project field.
+- R2 · On iPad, the partial import, terminate, resume, reconcile and roll back journey passed. So did invalid launch and exact request preservation through a conflict and two relaunches. An additional schedule test looked for static text after the row became an interactive button. Under investigation.
+- AD-02/04, R1 · **4ee94281ac53a571cfb9aed3a2beef6f54ad085f** reproduced five failures. Denied creates and edits lost their warning on the next poll. Explicit retries and discard failed with invalidTransition. The first fix passed four focused storage functions. The native stale-review test passed on iPad after extracting the Outbox row to fix a Swift type-check failure.
+- IS-01 · Read-only review of NX-065 found prior scoped Inbox and local isolated test evidence. Two authorized hosted identities, separate grants, revocation, proposal replay and a real closed-app trigger remain unverified. No hosted requests were made by the test harness.
 
 ## Release register
 

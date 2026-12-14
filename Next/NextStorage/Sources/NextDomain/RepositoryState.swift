@@ -179,14 +179,33 @@ package struct RepositoryState: Sendable {
             outbox[entryId.rawValue] = row
             return
         }
-        guard row.item.state == .conflict else { throw RepositoryError.invalidTransition }
         let request = row.item.request
         let key = request.entityId.rawValue
-        if request.action == .createTask, case .discard = decision,
+        if case .retryAfterPermission = decision {
+            // Never turn a permission retry into a rebase. The server checks
+            // access again using the same mutation ID, bytes and precondition.
+            guard row.item.state == .permissionRequired,
+                  reviewedRevision == request.expectedRevision,
+                  let entity = entities[key], !entity.isDeleted,
+                  entity.kind == request.action.entityKind,
+                  (entity.confirmedRevision ?? 0) == reviewedRevision,
+                  !request.action.creates || entity.draft != nil else {
+                throw RepositoryError.invalidTransition
+            }
+            row.item.state = .pending
+            row.item.lastError = nil
+            outbox[entryId.rawValue] = row
+            return
+        }
+        if row.item.state == .permissionRequired {
+            guard case .discard = decision else { throw RepositoryError.invalidTransition }
+        } else if row.item.state != .conflict { throw RepositoryError.invalidTransition }
+        if request.action.creates, case .discard = decision,
            reviewedRevision == 0, let entity = entities[key], entity.confirmed == nil {
             outbox.removeValue(forKey: entryId.rawValue)
             entities.removeValue(forKey: key)
-            flagSessionCapturesWithoutParent(discardedTask: request.entityId)
+            if request.action == .createProject { flagTaskCapturesWithoutProject(discardedProject: request.entityId) }
+            flagSessionCapturesWithoutParent(discardedTask: request.action == .createTask ? request.entityId : nil)
             try validateReferences()
             invalidateUIActions()
             return

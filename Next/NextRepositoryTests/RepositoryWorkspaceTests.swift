@@ -184,6 +184,26 @@ import NextStorage
         XCTAssertEqual(model.snapshot?.outbox.count, 1)
     }
 
+    func testPermissionRetryPreservesIdentityAndRejectsStaleReview() async throws {
+        let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        try await repo.cacheConfirmed(SyntheticWorkspaceSeed.records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        _ = await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Local title", description: "")
+        let item = try XCTUnwrap(model.snapshot?.outbox.first)
+        try await repo.transition(item.clientEntryId, to: .permissionRequired, error: nil)
+        await model.refresh()
+        let denied = try XCTUnwrap(model.snapshot?.outbox.first)
+        await model.retryAfterPermission(denied)
+        XCTAssertEqual(model.snapshot?.outbox.first?.state, .pending)
+        XCTAssertEqual(model.snapshot?.outbox.first?.requestBytes, item.requestBytes)
+        await model.ingestSyntheticConflict()
+        await model.retryAfterPermission(denied)
+        XCTAssertEqual(model.snapshot?.outbox.first?.state, .conflict)
+        XCTAssertEqual(model.snapshot?.outbox.first?.requestBytes, item.requestBytes)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
     func testAllOutboxStatesArePreservedAndBlockEdits() async throws {
         for state in [OutboxState.pending, .inFlight, .conflict, .permissionRequired] {
             let repository = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)

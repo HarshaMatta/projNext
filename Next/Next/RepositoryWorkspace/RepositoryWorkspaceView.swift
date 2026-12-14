@@ -12,6 +12,7 @@ struct RepositoryWorkspaceView: View {
     @AppStorage("next.workspace.landing") private var landing = SectionName.today
     @State private var tab: SectionName
     @State private var capture: TaskEditorDraft?
+    @State private var discardRequest: (item: OutboxItem, revision: Int64)?
     @State private var approvedImportHash: String?
     @State private var sessionSheet: WorkspaceSessionSheet?
 
@@ -363,30 +364,7 @@ struct RepositoryWorkspaceView: View {
                 Text("States: pending, in_flight, conflict, permission_required")
                     .accessibilityIdentifier("outbox-states")
                 ForEach(model.snapshot?.outbox ?? [], id: \.clientEntryId) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
-                        if item.state == .conflict, let record = model.snapshot?.entity(item.request.entityId)?.confirmed {
-                            conflictReview(item, record: record)
-                        } else if item.isRejectedProjectCreation, model.snapshot?.entity(item.request.entityId)?.confirmed == nil {
-                            Text("This project couldn’t sync. Its new tasks and work sessions are saved on this device.")
-                            Button("Retry project sync") { Task { await model.retryProjectCreation(item) } }
-                                .disabled(model.isBusy || model.requiresReload)
-                        } else if item.state == .conflict, item.request.action == .createTask {
-                            Text("This task could not sync. Discarding the draft leaves its work blocks in the Outbox for review.")
-                            Button("Discard task draft", role: .destructive) {
-                                Task { await model.resolveConflict(item, reviewedRevision: 0, reapply: false) }
-                            }
-                        } else if item.hasUnavailableSessionTask || item.wasRemovedFromSnapshot {
-                            Text(item.hasUnavailableSessionTask ? "This work session’s task is no longer available." : "This record is no longer available on the server.")
-                            Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: 0, reapply: false) } }
-                        }
-                        Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
-                        Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
-                        Text(String(decoding: item.requestBytes, as: UTF8.self))
-                            .accessibilityIdentifier("outbox-bytes-\(item.request.entityId.rawValue)")
-                        Text(item.lastError.map(errorText) ?? "No error")
-                            .accessibilityIdentifier("outbox-error-\(item.request.entityId.rawValue)")
-                    }.font(.caption).textSelection(.enabled)
+                    outboxRow(item)
                 }
             }
             #if DEBUG
@@ -400,6 +378,53 @@ struct RepositoryWorkspaceView: View {
             }
             #endif
         }.listStyle(.plain)
+        .confirmationDialog("Discard this saved change?", isPresented: Binding(
+            get: { discardRequest != nil }, set: { if !$0 { discardRequest = nil } }
+        ), titleVisibility: .visible, presenting: discardRequest) { request in
+            Button("Discard draft", role: .destructive) {
+                Task { await model.resolveConflict(request.item, reviewedRevision: request.revision, reapply: false) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This removes the local draft. Dependent changes stay in the Outbox for review.")
+        }
+    }
+
+    private func outboxRow(_ item: OutboxItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
+            if item.state == .conflict, let record = model.snapshot?.entity(item.request.entityId)?.confirmed {
+                conflictReview(item, record: record)
+            } else if item.state == .permissionRequired, let entity = model.snapshot?.entity(item.request.entityId) {
+                Text("Access is required. Your change is saved on this device. Retry after access returns.")
+                Button("Retry sync") { Task { await model.retryAfterPermission(item) } }
+                    .accessibilityIdentifier("retry-permission-\(item.request.entityId.rawValue)")
+                    .disabled(model.isBusy || model.requiresReload || (entity.confirmedRevision ?? 0) != item.request.expectedRevision)
+                discardButton(item, revision: entity.confirmedRevision ?? 0)
+            } else if item.isRejectedProjectCreation, model.snapshot?.entity(item.request.entityId)?.confirmed == nil {
+                Text("This project couldn’t sync. Its new tasks and work sessions are saved on this device.")
+                Button("Retry project sync") { Task { await model.retryProjectCreation(item) } }
+                    .disabled(model.isBusy || model.requiresReload)
+                discardButton(item, revision: 0)
+            } else if item.state == .conflict, [MutationAction.createTask, .createSession].contains(item.request.action), !item.hasUnavailableSessionTask {
+                Text("This change couldn’t sync. Its draft is saved for review.")
+                discardButton(item, revision: 0)
+            } else if item.hasUnavailableSessionTask || item.wasRemovedFromSnapshot {
+                Text(item.hasUnavailableSessionTask ? "This work session’s task is no longer available." : "This record is no longer available on the server.")
+                discardButton(item, revision: 0)
+            }
+            Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
+            Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
+            Text(String(decoding: item.requestBytes, as: UTF8.self))
+                .accessibilityIdentifier("outbox-bytes-\(item.request.entityId.rawValue)")
+            Text(isSynthetic ? (item.lastError.map(errorText) ?? "No error") : (item.lastError == nil ? "" : "Change needs review"))
+                .accessibilityIdentifier("outbox-error-\(item.request.entityId.rawValue)")
+        }.font(.caption).textSelection(.enabled).buttonStyle(.borderless)
+    }
+
+    private func discardButton(_ item: OutboxItem, revision: Int64) -> some View {
+        Button("Discard draft…", role: .destructive) { discardRequest = (item, revision) }
+            .disabled(model.isBusy || model.requiresReload)
     }
 
     @ViewBuilder private func conflictReview(_ item: OutboxItem, record: DomainRecord) -> some View {
@@ -428,7 +453,7 @@ struct RepositoryWorkspaceView: View {
         if item.request.action == .createProject {
             Text("Discarding this draft keeps its new tasks and work sessions in the Outbox for review.")
         }
-        Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
+        discardButton(item, revision: revision)
         if !deleted, revision > item.request.expectedRevision,
            [.updateTask, .completeTask, .reopenTask, .updateProject, .updateSession].contains(item.request.action) {
             Button("Reapply against revision \(revision)") {
