@@ -56,7 +56,7 @@ package struct RepositoryState: Sendable {
                     "entityId": .string(key), "currentRevision": .integer(meta.revision)])
             }
         }
-        flagTaskCapturesWithoutProject()
+        reconcileTaskReferences()
         flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
@@ -392,10 +392,26 @@ package struct RepositoryState: Sendable {
             lastAttemptedAt: syncState.lastAttemptedAt,
             lastSuccessfulAt: acquiredAt
         )
-        flagTaskCapturesWithoutProject()
+        reconcileTaskReferences()
         flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
+    }
+
+    private mutating func reconcileTaskReferences() {
+        // A draft includes the old membership even for a title-only edit. If
+        // the server moved the task, show its canonical location. The original
+        // request stays in conflict for explicit review, never applied silently.
+        for row in outbox.values where row.item.state == .conflict {
+            let key = row.item.request.entityId.rawValue
+            guard var entity = entities[key], case let .task(draft)? = entity.draft,
+                  case let .task(current)? = entity.confirmed,
+                  draft.projectId != current.content.projectId || draft.parentId != current.content.parentId else { continue }
+            entity.draft = nil
+            entity.localVersion += 1
+            entities[key] = entity
+        }
+        flagTaskCapturesWithoutProject()
     }
 
     private mutating func flagTaskCapturesWithoutProject(discardedProject: DomainID? = nil) {

@@ -753,7 +753,6 @@ func repeatedChangePositionCannotRewindCursor(repeatedSequence: Bool) async thro
     #expect(await repo.snapshot().entity(makeId("task"))?.confirmedRevision == 1)
 }
 
-
 @Test(arguments: [false, true])
 func deletedProjectPreservesConflictingTaskEditAcrossReopen(snapshotReset: Bool) async throws {
     let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
@@ -802,5 +801,47 @@ func deletedProjectPreservesConflictingTaskEditAcrossReopen(snapshotReset: Bool)
     #expect(reviewed.taskProjections.first?.content.title == "My draft")
     #expect(reviewed.taskProjections.first?.content.projectId == nil)
     #expect(reviewed.outbox.first?.request.expectedRevision == 2)
+    try await reopened.close()
+}
+
+@Test func collidingProjectNeverInheritsLocalTicketsOrSessions() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding(), url = root.appendingPathComponent("collision.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let project = try MutationRequest(mutationId: makeId("m-p"), workspaceId: binding.workspaceId,
+        entityId: makeId("p"), action: "create_project", expectedRevision: 0, data: ["title": .string("Local")])
+    let ticket = try MutationRequest(mutationId: makeId("m-t"), workspaceId: binding.workspaceId,
+        entityId: makeId("t"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Private draft"), "projectId": .string("p")])
+    let block = try MutationRequest(mutationId: makeId("m-s"), workspaceId: binding.workspaceId,
+        entityId: makeId("s"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string("t"), "timing": .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T10:00:00Z"), "endAt": .string("2027-01-15T11:00:00Z"),
+            "timeZoneId": .string("UTC")])])
+    try await repo.stage(project, entryId: makeId("p-entry"), createdAt: makeInstant())
+    try await repo.captureTask(ticket, taskEntryId: makeId("t-entry"), session: block, sessionEntryId: makeId("s-entry"), createdAt: makeInstant())
+    let originals = try await repo.snapshot().outbox.dropFirst().map(\.requestBytes)
+    let metadata = RecordMetadata(id: makeId("p"), workspaceId: binding.workspaceId, revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+    try await repo.cacheConfirmed([.project(ProjectRecord(metadata: metadata, content: ProjectContent(title: "Unrelated")))])
+    await #expect(throws: RepositoryError.invalidTransition) {
+        try await repo.resolveConflict(entryId: makeId("p-entry"), reviewedRevision: 0, decision: .retryProjectCreation)
+    }
+    try await repo.resolveConflict(entryId: makeId("p-entry"), reviewedRevision: 1, decision: .discard)
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let transport = MockSyncTransport()
+    let sync = SyncEngine(repository: reopened, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    _ = try await sync.drainOutbox()
+    #expect(transport.pushedRequests.isEmpty)
+    let saved = try await reopened.snapshot()
+    #expect(saved.taskProjections.isEmpty)
+    #expect(saved.scheduleProjection.sessions.isEmpty)
+    #expect(saved.outbox.map(\.requestBytes) == originals)
+    #expect(saved.outbox.first?.hasUnavailableProject == true)
+    #expect(saved.outbox.last?.hasUnavailableSessionTask == true)
+    for item in saved.outbox {
+        try await reopened.resolveConflict(entryId: item.clientEntryId, reviewedRevision: 0, decision: .discard)
+    }
+    #expect(try await reopened.snapshot().outbox.isEmpty)
     try await reopened.close()
 }
