@@ -60,6 +60,37 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(before, after)
     }
 
+    func testManualBookingAndResizeCheckFreshIntervalsWithoutBlockingAdjacentSessions() async throws {
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let repo = InMemoryRepository(binding: binding)
+        func booked(_ id: String, task: String, offset: TimeInterval) throws -> DomainRecord {
+            .session(try WorkSessionRecord(metadata: metadata(id), content: SessionContent(taskId: DomainID(task),
+                timing: .resolved(startAt: Instant(date: start.addingTimeInterval(offset)),
+                                  endAt: Instant(date: start.addingTimeInterval(offset + 3600)), timeZoneId: "UTC"))))
+        }
+        try await repo.cacheConfirmed(records() + [booked("mine", task: "map", offset: 0)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        // Another writer takes a slot while the ordinary editor is open.
+        try await repo.cacheConfirmed([booked("other", task: "apply", offset: 5400)])
+        let before = try await repo.snapshot()
+        let task = try DomainID("map"), mine = try DomainID("mine")
+        let added = await model.saveWorkSession(id: nil, taskId: task, start: start.addingTimeInterval(5400),
+            end: start.addingTimeInterval(7200), timeZoneId: "Asia/Tokyo", reviewedRevision: nil)
+        XCTAssertFalse(added)
+        XCTAssertTrue(model.errorMessage?.contains("occupies") == true)
+        let resized = await model.saveWorkSession(id: mine, taskId: task, start: start,
+            end: start.addingTimeInterval(5401), timeZoneId: "UTC", reviewedRevision: 1)
+        XCTAssertFalse(resized)
+        let unchanged = try await repo.snapshot()
+        XCTAssertEqual(unchanged.outbox, before.outbox)
+        XCTAssertEqual(unchanged.entities, before.entities)
+        let adjacent = await model.saveWorkSession(id: mine, taskId: task, start: start,
+            end: start.addingTimeInterval(5400), timeZoneId: "UTC", reviewedRevision: 1)
+        XCTAssertTrue(adjacent, model.errorMessage ?? "")
+        XCTAssertEqual(model.snapshot?.outbox.map(\.request.entityId), [mine])
+    }
+
     func testApprovedMovePreservesIdentitySiblingAndDeadline() async throws {
         let repo = InMemoryRepository(binding: binding)
         func booking(_ id: String, _ start: String, _ end: String) throws -> DomainRecord {
