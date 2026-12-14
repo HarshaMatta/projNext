@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 400,
+  "revision": 401,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -402,7 +402,8 @@
     "830d9aef-11b1-457a-9aa2-ea12207348c6",
     "5811b49f-35c5-4417-8033-3445cbd14a04",
     "64c0c329-8b2e-45e8-91b4-751ca2d465b6",
-    "2f453165-8ecc-470c-9039-26137d4eb703"
+    "2f453165-8ecc-470c-9039-26137d4eb703",
+    "39b34974-4e49-48d0-ad20-d0272abc5ff0"
   ],
   "tasks": {
     "NX-000": {
@@ -974,14 +975,14 @@
     "NX-066": {
       "status": "in_progress",
       "owner": "HarshaMatta:mvp-sync-01a272c5",
-      "lease_until": "2026-12-14T19:58:24.100970Z",
+      "lease_until": "2026-12-14T20:03:15.659736Z",
       "branch": "codex/next-mvp-sync",
-      "next_action": "Verify direct session overlap guard, rerun candidate checks and publish draft handoff.",
+      "next_action": "Finish final iPhone conflict replay and evidence handoff, keep signed acceptance open.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118"
       ],
-      "updated_at": "2026-12-14T15:58:24.100970Z",
+      "updated_at": "2026-12-14T16:03:15.659736Z",
       "reviewer": null
     },
     "NX-067": {

@@ -1,0 +1,15 @@
+{
+  "id": "39b34974-4e49-48d0-ad20-d0272abc5ff0",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": null,
+  "next_action": "Finish final iPhone conflict replay and evidence handoff, keep signed acceptance open.",
+  "note": "Draft 118 code f0fe0a8 pushed. Fixed reviewed permission retry, sanitized diagnostics and guarded manual overlap in transaction. 495 Mac, 110 storage, 6 Core, 61 iPhone simulator repository tests, 4 iPad UI tests, 14 local PostgreSQL groups, exact restore passed. Independent review cleared deltas, signed devices still unverified.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/118"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T16:03:15.659736Z",
+  "revision": 401
+}
