@@ -9,7 +9,8 @@
 - [x] Read all 290 lines at 6726d58. Verified main and PR head again after the session interruption.
 - [x] Inspected all 34 worktree entries, including nine missing temporary paths. Left prior branches, modified files, index contents and receipts in place. Isolated NX-066 in codex/next-mvp-sync with owner mvp-sync-01a272c5. The prior claim expired at board revision 393.
 - [x] Reproduced AD-02 and R1 failures with synthetic records. Ran four focused regression functions after the fixes.
-- [ ] Verify two SQLite clients with the PostgreSQL gateway, native regression, compatibility, and restore.
+- [x] Verified two SQLite clients through a disposable PostgreSQL gateway, migrated a populated test schema and restored a synthetic backup.
+- [ ] Complete native, compatibility and signed-device regression. See the release register.
 - [ ] Resolve independent review findings. Publish draft PR with commit evidence and record handoff.
 - [ ] Complete signed device acceptance, structural work, recurrence, and Project View under the dependency gates.
 
@@ -34,6 +35,51 @@ All new commits below are on codex/next-mvp-sync. Native builds use macOS 27.2.1
 | 5c312d049911b9bf30bd8c0c0c1302405c8245de | Repeated offlineProjectHolds | Both cases passed. New-task picker allows a queued project. Existing guarded moves stay disabled. User retries in the existing Outbox. Mac tests interrupted after 466 passing cases. |
 | 6f30348ff713c95b16f4d3bb5220493a1f68c220 | Three recovery regressions | Reproduced wrong cursor scope on upgrade, missingReference on split deletion and acceptance of repeated cursors or sequences. |
 | a37544c1df2a6dffae9ec457d5eea68b49810424 | swift test --package-path Next/NextStorage --filter 'expandedCoverage\|deletionSplit\|repeatedChangePosition\|offlineProjectHolds' | All four functions passed. The tests cover an interrupted delete, incomplete snapshot, repeated request position and unchanged pending bytes. |
+
+## Review and regression log
+
+- **c03b78430632baa2dd75b876740b33a84f2fcc2a** passed all 14 local gateway groups on PostgreSQL 16.15. The test server injected one project permission denial. The exact request sequence was project, unrelated errand, identical project retry, ticket, session. A second SQLite client saw the errand alone before retry and all four records afterward. The same run exercised a lost session response, stale revisions, independent task dates, time zone changes, deletion, cursor expiry, signed test identities and revoked access. Live Apple and provider services were excluded.
+- **c03b784** also passed the offline PostgreSQL dump/restore comparison and the contract validator with 131 schemas, 64 cases, 5 scenarios and 59 policy vectors. System Python lacked jsonschema. The existing isolated validator environment worked. The Mac rerun passed 480 tests with the two historical AI suite exclusions. The generic iOS build for testing passed.
+- **545993a88fe452e1c2e3903ce2f42741f58648b0** reproduced the independent reviewer's P1. Deleting a project while a second device held a title edit stalled both snapshot and incremental sync with missingReference.
+- **f90255eff606946c142323ca2a26e531dba4c783** passed both deletion paths, including SQLite reopen and explicit reapplication. The canonical membership is visible while the exact local change remains in the Outbox for a decision. A project ID collision test also passed. Discarding the project keeps its tasks and sessions available for review without sending them.
+- **5cad603c18de6730f67e94586e3af91fa866c26c** reproduced incorrect signed-out failure messages at startup and sign-out. A Monday morning planner regression got one opening instead of six across three days. Both focused tests passed after the fixes. An expanded Mac run then exposed a pre-existing test that sampled a background mutation after a fixed 250 ms. It failed once under concurrent simulator startup. Further checks follow below.
+
+## Release register
+
+Engineering owner **mvp-sync-01a272c5** owns the following investigation and handoff. Product acceptance belongs to Harsha and a separate reviewer. Unless otherwise noted, the source baseline is c4dedbd on codex/next-make-time. A missing test is a gap in evidence. P0 and P1 items block public release until the recorded closure criteria are met.
+
+| Gate and severity | Evidence and state | Next check and closure |
+| --- | --- | --- |
+| R1 · P0 offline integrity · AD-02/04 | Reproduced on 2142fa6 and 545993a. Local fixes and two-client evidence above. | Repeat conflict, retry, interrupted replay, deletion and zone change on signed Mac and iPhone. Require one identity, no orphan and no lost edit after relaunch. |
+| R2 · P1 native coverage · IS-04 | Mac tests and iOS build passed at c03b784. Signing and physical devices unverified. | Verify two supported OS generations, compact phone, iPad multitasking, widgets, menu capture, Spotlight, Siri, Shortcuts and Live Activities. Exercise deep links and writes. |
+| R3 · P1 compatibility · TP-01/02, PV-01–18 | Source at a37544c. Models.swift and Records.swift enforce exact fields. SQL permits open/completed. The current sync header selects receipts, not workflow capability. Project dates, remaining and credited effort, four states and both views are missing. | Get field mapping reviewed. Verify versioned readers, unchanged legacy writes, old stores, rollback and mixed versions before enabling writes. Integrate structural and recurrence drafts only after dependencies clear. Run fixtures A and B, both views and scoped planning before freeze. |
+| R4 · P0 privacy gate · AD-04/05, IS-01/05 | Source review at f90255e found account partitions and widget retirement. Local gateway tests passed. Per-assistant grant controls, deletion and verified recovery have no demonstrated native route. No production inspection. | Test switched accounts, Inbox-to-private moves, revocation, cross-account links, consent, private logs, 30-day Trash, deletion recovery and purge with a simulated clock. Compare analytics and disclosures. |
+| R5 · P1 usability · AD-01/03, TP-03–06, IS-03 | Incorrect sign-out and morning defaults reproduced. The V2 root lacks full Settings, notification onboarding and complete migration/export. The planner uses Next bookings. | Demonstrate sign-in, optional migration, export, planning with denied or stale calendar permission, interruptions and accessible edits. Check light/dark, keyboard, VoiceOver and large text on each platform. |
+| R6 · P1 reliability | No final timeline or signed-device performance data. | Measure cold launch, typing, scrolling, repeated edits, memory and stalls on normal and large stores. Resolve reproducible stalls. |
+| R7 · P1 operations and cost | c03b784 restored exact synthetic state on local PostgreSQL. Hosted recovery, capacity, registration controls, monitoring and support unverified. | Rehearse disposable recovery with measured gap and duration. Measure existing free capacity. Prove registration closes before limits and existing accounts and reviewers retain access. Keep new spend at $0. |
+| R8 · P1 distribution | Debug 1.0 (1) only. No signed archives or personal trial. | Verify profiles, endpoints, entitlements, upgrades, reviewer access, metadata and support. Record three baseline mornings and the seven-day trial. Require candidate review before distribution. |
+
+### Antigravity findings
+
+The linked Next V2 visual usability review in the Stage 1A handoff has nine prioritized rows. It does not identify itself as the full 37-item report. The other report remains unavailable. Findings below use its original severity.
+
+| Priority | Observed issue | Disposition and closure |
+| --- | --- | --- |
+| P0 | Theme inversion and invisible controls | 947f8f2 changed dynamic colors. Repeat light and dark visual checks on the candidate. |
+| P0 | False null in server comparison | 947f8f2 plus MakeTimeTests verifies a value, explicit null and unavailable. Repeat through Outbox. |
+| P0 | Unrelated backlog inflated deadline risk | 947f8f2 plus MakeTimeTests separates backlog, overdue and unknown effort. Check focused and aggregate numbers against fixture B. |
+| P0 | Availability pushed suggestions below the fold | Original MakeTimeViews.swift placed controls first. Verify proposal order on narrow layouts. |
+| P1 | V1 Settings in V2 | Confirm hours, zone, account, permissions and data actions on Mac and iOS. |
+| P1 | Inconsistent Today and Week actions | Verify direct completion and accessible task and deadline details without duplicate credit. |
+| P1 | Noisy reconciliation and structural previews | Verify readable comparisons, deduplication, cancel and preserved drafts. |
+| P2 | Editor affordances and copy | Check chevrons, singular opening, palette names, keyboard and button contrast. |
+| P3 | Visual redesign and capacity bar | Deferred. Preserve existing navigation and visual identity. |
+
+### Product decisions and compatibility
+
+The package B review recommends keeping legacy status, estimates and spent seconds intact. Version explicit workflow state, original versus remaining effort, completion credit and optional civil project dates. Readers must negotiate fields for snapshots, changes, conflicts and receipts, and bind cursors and leases to the contract. Roll back by disabling new writes while retaining expanded records. Never downgrade a database over newer writes.
+
+Harsha and the integration reviewer need to accept the historical-credit rule before migration. Current estimates are the only available proxy for past completion credit. The proposed default preserves explicit remaining effort and manual corrections across reopen while suppressing credit for open tickets.
 
 ## Open gates and next steps
 
