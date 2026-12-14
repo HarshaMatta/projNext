@@ -1,3 +1,4 @@
+import { sha256Hex } from "../_shared/mcp_tools.ts";
 import { payloadHash } from "../_shared/mutation_json.ts";
 import postgres from "postgres";
 import {
@@ -197,6 +198,32 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         "record_sync_result",
         "update_task",
       ]);
+    });
+
+    await t.step("legacy project receipts replay metadata without reapplying or emitting malformed changes", async () => {
+      await resetDb();
+      const args = { mutationId: "legacy-mcp", taskId: "task-a", projectId: "project-a", title: "Synthetic A" };
+      const hash = await sha256Hex(JSON.stringify(args));
+      const owner = await token(), connector = await connectorToken();
+      const snapshot = await (await router(new Request("https://local.example.invalid/v2/snapshot?workspaceId=workspace-a",
+        { headers: { authorization: "Bearer " + owner } }))).json();
+      await admin`INSERT INTO next_private.mutation_receipts
+        (workspace_id,principal_id,mutation_id,receipt_id,actor_id,action,entity_id,entity_type,before_revision,after_revision,change_id,sequence,payload_sha256)
+        VALUES ('workspace-a','connector:connection-a','legacy-mcp','old-receipt','connector:connection-a','create_task','task-a','task',0,1,'old-event',1,${hash})`;
+      await admin`INSERT INTO next_private.change_events(workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)
+        VALUES ('workspace-a','old-event',1,'task-a',1,'upsert','{"id":"task-a","projectId":"project-a","notes":""}',now(),now()+interval '2160 hours')`;
+      await admin`UPDATE next_private.workspaces SET last_sequence=1 WHERE id='workspace-a'`;
+      const res = await router(new Request("https://local.example.invalid/v2/mcp", {
+        method: "POST", headers: { authorization: "Bearer " + connector, "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "create_task", arguments: args } }),
+      }));
+      const replay = JSON.parse((await res.json()).result.content[0].text);
+      equal(replay.status, "idempotent_replayed");
+      equal(replay.receiptId, "old-receipt");
+      const feed = await router(new Request("https://local.example.invalid/v2/changes?workspaceId=workspace-a&cursor=" +
+        encodeURIComponent(snapshot.resumeCursor), { headers: { authorization: "Bearer " + owner } }));
+      equal(feed.status, 410);
+      equal((await feed.json()).snapshotRequired, true);
     });
 
     // 5. tools/call create_task in granted project with receipt and events

@@ -6,6 +6,13 @@
 
 **Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The Project View contract and both project views are incomplete. Existing screens and the separate UI checkout were preserved.
 
+## Follow-up on codex/next-project-contract
+
+- [x] Reconciled all 69 source IDs, including the requested findings, against the implementation. See [the detailed ledger](planning/next-v2/evidence/MVP_AUDIT_RECONCILIATION.md).
+- [x] 323b029 added the database reproductions. The original route rejected all proposal submissions with 400. 18b877b verifies ownership and replays source-free proposals with current grant checks. Both invalid cursors returned 200 before 2f3a99c. Both now require a snapshot. The Swift 400 and 422 regressions failed before the fix and passed after it.
+- [x] caa43a8 replaced noncanonical project writes in the MCP adapter. Two new assertions reproduced incomplete change events and unsealed deletion proposals. The initial type check and a switched-scope replay failed during repair. The full 14-group disposable gateway run passed at caa43a8d114de0cfd27f15fa297cfe463305bec6. Review flagged older receipt compatibility for follow-up.
+- [ ] Test the versioned project contract, both views and planning against PRD fixtures A and B.
+
 ## Work log and checklist
 
 - [x] Read all 290 lines at 6726d58. Verified main and PR head again after the session interruption.
@@ -101,7 +108,7 @@ Engineering owner **mvp-sync-01a272c5** owns the following investigation and han
 
 ### Antigravity findings
 
-The linked Next V2 visual usability review in the Stage 1A handoff has nine prioritized rows. It does not identify itself as the full 37-item report. The other report remains unavailable. Findings below use its original severity.
+The linked Next V2 visual usability review in the Stage 1A handoff has nine prioritized rows. It does not identify itself as the full 37-item report. The full audit has since been located and is tracked separately. Findings below use its original severity.
 
 | Priority | Observed issue | Disposition and closure |
 | --- | --- | --- |
@@ -119,15 +126,15 @@ The linked Next V2 visual usability review in the Stage 1A handoff has nine prio
 
 The package B review recommends keeping legacy status, estimates and spent seconds intact. Version explicit workflow state, original versus remaining effort, completion credit and optional civil project dates. Readers must negotiate fields for snapshots, changes, conflicts and receipts, and bind cursors and leases to the contract. Roll back by disabling new writes while retaining expanded records. Never downgrade a database over newer writes.
 
-Harsha and the integration reviewer need to accept the historical-credit rule before migration. Current estimates are the only available proxy for past completion credit. The proposed default preserves explicit remaining effort and manual corrections across reopen while suppressing credit for open tickets.
+Harsha approved the historical completion rule. Use the existing estimate for historical completed tickets unless corrected. Preserve manual credit and remaining effort across reopen. An open ticket contributes zero credit. Independent implementation review remains required.
 
 ## Handoff and remaining decisions
 
 1. **R1 and R2** · Use an authorized disposable account with a signed Mac and physical iPhone. Create a project offline, capture a ticket, add two sessions and terminate. Reconnect with one interrupted send. Verify exactly one project, one ticket and two session IDs. Move one session, change only its display zone and delete the other. Check both clients after relaunch and cursor replacement, including the untouched deadline and Shortcuts inputs. Repeat with permission revoked and restored.
 2. **NX-065 and R4** · Use two isolated hosted test identities with distinct grants. Check Inbox visibility after a private move, revocation, proposal replay and a closed-app ChatGPT trigger. Repeat after sign-out and an account switch. Retain synthetic evidence separately from hosted results.
-3. **Contract approval** · Confirm how historical estimates become completion credit. Require version negotiation and upgrade and rollback tests before introducing the new fields. The project views, workflow states, remaining effort, scoped planning and fixtures A and B depend on that contract. The original 37-item report, if available, would allow full triage.
+3. **Contract approval** · Historical credit is approved. Require version negotiation and upgrade and rollback tests before introducing the new fields. The project views, workflow states, remaining effort, scoped planning and fixtures A and B depend on that contract. The complete audit is now mapped by finding ID.
 4. **P1 scope** · Complete onboarding and notification controls, both exports, Settings, calendar availability, structural dispatch, recurrence, both project views, and the other unverified flows in the register. Verify on both supported OS generations, then run the personal trial. No scope reduction has been assumed.
 
 ## Open gates and next steps
 
-NX-066 requires a signed two-device run. NX-067 waits for acceptance, NX-068 waits for NX-067 and NX-070 waits for NX-068 and NX-069. The original 37-item Antigravity report was not identified in the V2 planning files. Do not infer closure from a missing source. No public distribution, merge or deployment is authorized.
+NX-066 requires a signed two-device run. NX-067 waits for acceptance, NX-068 waits for NX-067 and NX-070 waits for NX-068 and NX-069. The audit has since been located in the feature checkout. See the reconciliation above. No public distribution, merge or deployment is authorized.

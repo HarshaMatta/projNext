@@ -134,6 +134,12 @@ export function createSyncRouter(
               nextSeq,
             );
 
+            // Historical project MCP events predate canonical task records.
+            // They cannot be safely decoded or reconstructed from current data.
+            if (pageItems.some((r) => r.entity_type === "task" && !Array.isArray(r.record?.fieldStates))) {
+              throw new DomainError(410, { code: "cursor_expired", snapshotRequired: true,
+                message: "A legacy event requires a fresh snapshot" });
+            }
             const changes = pageItems.map((r) => ({
               changeId: String(r.change_id),
               workspaceId: String(r.workspace_id),

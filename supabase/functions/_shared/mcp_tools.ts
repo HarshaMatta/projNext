@@ -483,8 +483,23 @@ async function canonicalMutation(
     return await tx.sql.savepoint(async (sql) => {
       const child = new PostgresAuthTransaction(sql as TransactionQuery);
       const engine = new TaskMutationEngine(child, access);
-      const [prior] = await child.sql`SELECT payload_sha256 FROM next_private.mutation_receipts
-        WHERE workspace_id=${workspaceId} AND principal_id=${access.actorId} AND mutation_id=${mutationId}`;
+      const [prior] = await child.sql`SELECT r.*, c.record AS original, t.project_id AS current_project
+        FROM next_private.mutation_receipts r LEFT JOIN next_private.change_events c USING(workspace_id,change_id)
+        LEFT JOIN next_private.tasks t ON t.workspace_id=r.workspace_id AND t.id=r.entity_id
+        WHERE r.workspace_id=${workspaceId} AND r.principal_id=${access.actorId} AND r.mutation_id=${mutationId}`;
+      // Pre-canonical MCP receipts hashed the original tool arguments. Only
+      // return minimal metadata when both project scopes are still provable.
+      if (prior && prior.payload_sha256 === await sha256Hex(JSON.stringify(args)) &&
+          prior.entity_type === "task" && prior.entity_id === taskId && prior.actor_id === access.actorId &&
+          prior.action === (expectedRevision > 0 && action !== "delete_task" ? "update_task" : action) &&
+          Number(prior.before_revision) === expectedRevision && prior.original?.id === taskId &&
+          typeof prior.original.projectId === "string" && !Object.hasOwn(prior.original, "fieldStates")) {
+        const allowed = (project: string | null) => access.projectScope.allOwned ||
+          (project == null ? access.projectScope.includeInbox : access.projectScope.projectIds.includes(project));
+        if (!allowed(prior.original.projectId) || !allowed(prior.current_project)) return toolError("forbidden", "Access changed");
+        return toolSuccess({ status: "idempotent_replayed", receiptId: prior.receipt_id, mutationId,
+          sequence: Number(prior.sequence), afterRevision: Number(prior.after_revision), taskId });
+      }
       if (prior && args.projectId != null && prior.payload_sha256 !== await payloadHash(command)) {
         return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to another request");
       }
