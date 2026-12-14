@@ -1,0 +1,13 @@
+{
+  "id": "21d7d49f-2d97-4f81-bfb9-87975b73a274",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": null,
+  "next_action": "Verify dependent send ordering, reviewed retry, upgrade coverage and stale cursors.",
+  "note": "role=next_native requested_model=gpt-6.1-sol actual_model=unknown. Baseline e0dfe6b is ancestor of c4dedbd. Preserved divergent dc75227 and 4433cfb and dirty UI checkout. SQLite regression 2142fa6 fails both rejection cases during capture with pendingMutationRequiresReconciliation.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T04:25:35.428151Z",
+  "revision": 396
+}

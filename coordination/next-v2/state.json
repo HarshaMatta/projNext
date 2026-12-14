@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 395,
+  "revision": 396,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -397,7 +397,8 @@
     "e29951d4-7fff-4f79-815b-e697fda4bfdd",
     "583757e4-39b3-47d7-b8a7-37f319ae4888",
     "439232b9-fcc9-46d2-8c1a-eb66ada4053a",
-    "392fc8c7-90d3-484e-a756-f68453311ac2"
+    "392fc8c7-90d3-484e-a756-f68453311ac2",
+    "21d7d49f-2d97-4f81-bfb9-87975b73a274"
   ],
   "tasks": {
     "NX-000": {
@@ -969,12 +970,12 @@
     "NX-066": {
       "status": "in_progress",
       "owner": "HarshaMatta:mvp-sync-01a272c5",
-      "lease_until": "2026-12-14T08:22:15.986287Z",
+      "lease_until": "2026-12-14T08:25:35.428151Z",
       "branch": "codex/next-mvp-sync",
-      "next_action": "Run synthetic SQLite regression on c4dedbd then test native builds and snapshot recovery.",
+      "next_action": "Verify dependent send ordering, reviewed retry, upgrade coverage and stale cursors.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-12-14T04:22:15.986287Z",
+      "updated_at": "2026-12-14T04:25:35.428151Z",
       "reviewer": null
     },
     "NX-067": {
