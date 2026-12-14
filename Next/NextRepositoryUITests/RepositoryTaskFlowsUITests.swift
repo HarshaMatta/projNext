@@ -286,8 +286,13 @@ import XCTest
         saveTask(app)
         app.terminate(); app = launch(run, reset: false)
         reveal(app.staticTexts["Renamed palette studio"], app: app)
-        reveal(app.staticTexts["New local project"], app: app)
-        reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Offline ticket")).firstMatch, app: app)
+        // The project heading and the ticket subtitle share a label. Resolve the
+        // reopened ticket first, then check the membership on that exact row.
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-' AND label == %@", "Edit Offline ticket")).firstMatch
+        reveal(edit, app: app, preferTop: true)
+        let id = String(edit.identifier.dropFirst("edit-".count))
+        XCTAssertEqual(self.title(id, app: app).label, "Offline ticket")
+        XCTAssertEqual(app.staticTexts["task-project-" + id].label, "New local project")
         app.terminate()
     }
     func testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase() {
