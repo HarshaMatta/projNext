@@ -545,6 +545,7 @@ Deno.test("transactional mutation HTTP gateway against real PostgreSQL", async (
       equal(await counts(), before);
     });
     await step("source-free proposals replay with effect scopes and reject a second submission", async () => {
+      await admin`UPDATE next_private.connections SET capabilities=ARRAY['read','routine_write','submit_proposals'],grant_version=grant_version+1 WHERE id='connection-a'`;
       equal((await prepare("propose-plan", [create("proposed-task")], "connector")).status, 200);
       const request = submit("first-proposal");
       const first = await send(request, "/v2/proposals", "connector");

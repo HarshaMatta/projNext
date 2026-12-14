@@ -1456,8 +1456,7 @@ export class TaskMutationEngine {
     if (request.expectedRevision !== 0) invalid();
     if (
       this.access.actorKind === "connector" &&
-      !this.access.capabilities.includes("submit_proposals") &&
-      !this.access.capabilities.includes("routine_write")
+      !this.access.capabilities.includes("submit_proposals")
     ) {
       denied();
     }
@@ -1485,18 +1484,21 @@ export class TaskMutationEngine {
     }
     const planId = String(request.planId);
     const plan = await this.loadPlan(planId);
+    if (plan.principal_id !== this.access.actorId || plan.connection_id !== this.access.connectionId) denied();
+    const origin = await this.origin(plan, String(request.mutationId));
     if (Number(plan.revision) !== Number(request.expectedPlanRevision)) {
       conflict(
         { ...request, entityId: planId, expectedRevision: request.expectedPlanRevision },
         Number(plan.revision),
       );
     }
-    if (plan.status !== "prepared" && plan.status !== "awaiting_review") {
-      invalid("invalid_effect_plan");
+    if (plan.status === "awaiting_review") {
+      throw new DomainError(409, { code: "proposal_exists", message: "Plan already submitted", retryable: false });
     }
+    if (plan.status !== "prepared") invalid("invalid_effect_plan");
 
     const sourceIds = (request.sourceReferenceIds as string[]) ?? [];
-    const scopes: Scope[] = [];
+    const { scopes } = await this.stage(plan.effects as ObjectValue[], origin, planId);
     for (const srcId of sourceIds) {
       const srcRows = await this.sql`
         SELECT s.*, e.deleted_at FROM next_private.source_refs s
@@ -1513,13 +1515,18 @@ export class TaskMutationEngine {
         });
       }
       const src = srcRows[0];
-      if (src.target_entity_type === "task") {
-        const task = await this.task(String(src.target_entity_id));
-        if (task) {
-          this.projectScope(task.projectId as Scope, this.access);
-          scopes.push(task.projectId as Scope);
-        }
+      const target = await this.domain(String(src.target_entity_id));
+      if (!target || target.deletedAt) denied();
+      let project: Scope;
+      if (src.target_entity_type === "project") {
+        project = String(src.target_entity_id);
+      } else {
+        const task = src.target_entity_type === "task" ? target : await this.task(String(target.taskId));
+        if (!task || task.deletedAt || !Object.hasOwn(task, "projectId")) denied();
+        project = task.projectId as Scope;
       }
+      this.projectScope(project);
+      scopes.push(project);
     }
 
     await this.freshEntity(proposalId, "proposal", request.mutationId);
@@ -1536,15 +1543,14 @@ export class TaskMutationEngine {
       `;
     }
 
-    if (plan.status === "prepared") {
-      await this.setPlanStatus(planId, "awaiting_review");
-      await this.sql`UPDATE next_private.effect_plans SET requires_review = true WHERE workspace_id=${this.workspace} AND id=${planId}`;
-    }
-
-    await this.sql`
+    // Voluntary review changes status, never the sealed policy decision.
+    await this.setPlanStatus(planId, "awaiting_review");
+    const linked = await this.sql`
       UPDATE next_private.mutation_plan_seals SET proposal_id = ${proposalId}
       WHERE workspace_id = ${this.workspace} AND plan_id = ${planId} AND proposal_id IS NULL
+        AND principal_id = ${this.access.actorId} RETURNING plan_id
     `;
+    if (linked.length !== 1) invalid("invalid_effect_plan");
 
     const record = await this.proposalRecord(proposalId);
     const receipt = await this.record(

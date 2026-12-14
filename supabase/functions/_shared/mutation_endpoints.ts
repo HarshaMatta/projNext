@@ -85,9 +85,9 @@ export function createMutationRouter(
         !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/.test(selector)
       ) invalid("invalid_effect_plan");
 
-      const actionName = (proposal || protection)
-        ? "owner"
-        : (path === "/v2/proposals" ? "submit_proposals" : "list");
+      // A sealed plan can include new identities. As for apply, the engine
+      // checks capability, origin and all scopes under the mutation lock.
+      const actionName = (proposal || protection) ? "owner" : "list";
       const resourceIds = taskSources ? [taskSources[1]] : undefined;
 
       const result = await authenticator.withAuthorization(identity, {
