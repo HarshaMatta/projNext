@@ -56,6 +56,7 @@ package struct RepositoryState: Sendable {
                     "entityId": .string(key), "currentRevision": .integer(meta.revision)])
             }
         }
+        flagTaskCapturesWithoutProject()
         flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
@@ -164,9 +165,21 @@ package struct RepositoryState: Sendable {
     }
 
     package mutating func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
-        guard let row = outbox[entryId.rawValue], row.item.state == .conflict else {
-            throw RepositoryError.invalidTransition
+        guard var row = outbox[entryId.rawValue] else { throw RepositoryError.invalidTransition }
+        if case .retryProjectCreation = decision {
+            // Recheck the reviewed state in the write transaction. A colliding
+            // server identity must never inherit a local project's tickets.
+            guard reviewedRevision == 0, row.item.isRejectedProjectCreation,
+                  let entity = entities[row.item.request.entityId.rawValue],
+                  entity.confirmed == nil, case .project? = entity.draft else {
+                throw RepositoryError.invalidTransition
+            }
+            row.item.state = .pending
+            row.item.lastError = nil
+            outbox[entryId.rawValue] = row
+            return
         }
+        guard row.item.state == .conflict else { throw RepositoryError.invalidTransition }
         let request = row.item.request
         let key = request.entityId.rawValue
         if request.action == .createTask, case .discard = decision,
@@ -178,7 +191,7 @@ package struct RepositoryState: Sendable {
             invalidateUIActions()
             return
         }
-        if row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
+        if row.item.hasUnavailableProject || row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
            case .discard = decision {
             outbox.removeValue(forKey: entryId.rawValue)
             invalidateUIActions()
@@ -193,7 +206,15 @@ package struct RepositoryState: Sendable {
         entity.localVersion += 1
         entities[key] = entity
         switch decision {
+        case .retryProjectCreation:
+            throw RepositoryError.invalidTransition
         case .discard:
+            if request.action == .createProject {
+                // Keep the dependent bytes for review instead of sending them
+                // to the unrelated server project after a collision.
+                flagTaskCapturesWithoutProject(discardedProject: request.entityId)
+                flagSessionCapturesWithoutParent()
+            }
             if request.action == .createTask {
                 // A colliding canonical task does not own the discarded draft's sessions.
                 flagSessionCapturesWithoutParent(discardedTask: request.entityId)
@@ -308,6 +329,7 @@ package struct RepositoryState: Sendable {
               receipt.afterRevision == receipt.beforeRevision + 1,
               let target = records.first(where: { $0.metadata.id == receipt.entityId }),
               target.kind == item.request.action.entityKind, target.metadata.revision == receipt.afterRevision,
+              !item.request.action.creates || target.metadata.deletedAt == nil,
               Set(records.map { $0.metadata.id }).count == records.count else { throw RepositoryError.payloadMismatch }
         outbox.removeValue(forKey: entryId.rawValue)
         if var entity = entities[receipt.entityId.rawValue] { entity.draft = nil; entities[receipt.entityId.rawValue] = entity }
@@ -370,9 +392,24 @@ package struct RepositoryState: Sendable {
             lastAttemptedAt: syncState.lastAttemptedAt,
             lastSuccessfulAt: acquiredAt
         )
+        flagTaskCapturesWithoutProject()
         flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
+    }
+
+    private mutating func flagTaskCapturesWithoutProject(discardedProject: DomainID? = nil) {
+        for entryId in Array(outbox.keys) {
+            guard var entry = outbox[entryId], entry.item.request.action == .createTask else { continue }
+            let id = entry.item.request.entityId.rawValue
+            guard let task = entities[id], task.confirmed == nil,
+                  case let .task(content) = task.draft, let project = content.projectId else { continue }
+            if project != discardedProject, let parent = entities[project.rawValue], !parent.isDeleted { continue }
+            entities.removeValue(forKey: id)
+            entry.item.state = .conflict
+            entry.item.lastError = .object(["code": .string("task_project_unavailable")])
+            outbox[entryId] = entry
+        }
     }
 
     private mutating func flagSessionCapturesWithoutParent(discardedTask: DomainID? = nil) {

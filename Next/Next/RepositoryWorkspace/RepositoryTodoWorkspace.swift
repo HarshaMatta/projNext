@@ -54,7 +54,7 @@ struct RepositoryTodoWorkspace: View {
             #endif
         }
         .sheet(item: $editor, onDismiss: { listFocused = true }) { value in
-            TaskEditorSheet(draft: value, projects: model.projectChoices, parents: model.parentChoices, busy: model.isBusy, error: model.errorMessage,
+            TaskEditorSheet(draft: value, projects: model.projectChoices(forCapture: value.taskID == nil), parents: model.parentChoices, busy: model.isBusy, error: model.errorMessage,
                             save: model.saveTaskEditor, confirm: model.confirmAction, discardReview: model.discardAction, cancel: model.discardEditor)
         }
         .sheet(item: $projectEditor, onDismiss: { listFocused = true }) { value in

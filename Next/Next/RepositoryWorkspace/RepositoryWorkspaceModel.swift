@@ -181,6 +181,15 @@ import NextStorage
         }
         return await mutate(id, action: task.content.status == .open ? "complete_task" : "reopen_task", data: nil)
     }
+    func retryProjectCreation(_ item: OutboxItem) async {
+        await perform {
+            guard let repository = self.repository as? any TaskConflictResolving else {
+                throw RepositoryError.unsupportedOperation("Project retry is unavailable.")
+            }
+            try await repository.resolveConflict(entryId: item.clientEntryId, reviewedRevision: 0, decision: .retryProjectCreation)
+        }
+    }
+
     func resolveConflict(_ item: OutboxItem, reviewedRevision: Int64, reapply: Bool) async {
         await perform {
             guard let repository = self.repository as? any TaskConflictResolving else {
@@ -452,9 +461,14 @@ extension RepositoryWorkspaceModel {
         }
         return groups
     }
-    var projectChoices: [TaskChoiceValue] {
-        [TaskChoiceValue(id: "", title: "Inbox", enabled: !requiresReload)] + (snapshot?.projectProjections ?? []).map {
-            TaskChoiceValue(id: $0.id.rawValue, title: $0.content.title + (recordBlockReason($0.id, reference: true) == nil ? "" : " · unavailable"), enabled: recordBlockReason($0.id, reference: true) == nil)
+    var projectChoices: [TaskChoiceValue] { projectChoices(forCapture: false) }
+
+    func projectChoices(forCapture: Bool) -> [TaskChoiceValue] {
+        let queued = Set((snapshot?.outbox ?? []).filter(\.isAwaitingProjectCreation).map(\.request.entityId))
+        return [TaskChoiceValue(id: "", title: "Inbox", enabled: !requiresReload)] + (snapshot?.projectProjections ?? []).map {
+            let localCapture = forCapture && !requiresReload && $0.confirmedRevision == nil && queued.contains($0.id)
+            let enabled = localCapture || recordBlockReason($0.id, reference: true) == nil
+            return TaskChoiceValue(id: $0.id.rawValue, title: $0.content.title + (enabled ? "" : " · unavailable"), enabled: enabled)
         }
     }
     func parentChoices(_ draft: TaskEditorDraft) -> [TaskChoiceValue] {

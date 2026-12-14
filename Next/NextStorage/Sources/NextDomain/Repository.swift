@@ -59,6 +59,19 @@ public struct OutboxItem: Equatable, Codable, Sendable {
     /// Opaque server error JSON, not a locally simulated authorization decision.
     public package(set) var lastError: JSONValue?
 
+    public var isAwaitingProjectCreation: Bool {
+        request.action == .createProject && (state == .pending || state == .inFlight)
+    }
+
+    public var isRejectedProjectCreation: Bool {
+        request.action == .createProject && (state == .conflict || state == .permissionRequired)
+    }
+
+    public var hasUnavailableProject: Bool {
+        request.action == .createTask && state == .conflict &&
+            lastError == .object(["code": .string("task_project_unavailable")])
+    }
+
     public var hasUnavailableSessionTask: Bool {
         request.action == .createSession && state == .conflict &&
             lastError == .object(["code": .string("session_task_unavailable")])
@@ -71,6 +84,7 @@ public struct OutboxItem: Equatable, Codable, Sendable {
 }
 
 public enum TaskConflictDecision: Sendable {
+    case retryProjectCreation
     case discard
     case reapply(mutationId: DomainID, entryId: DomainID, createdAt: Instant)
 }

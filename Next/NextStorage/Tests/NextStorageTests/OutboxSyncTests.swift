@@ -6,12 +6,14 @@ import NextDomain
 private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     var pushResponses: [DomainID: Result<MutationReceipt, SyncError>] = [:]
     var pushedRequests: [MutationRequest] = []
+    var pushedBytes: [Data] = []
     var changesResponses: [String: Result<ChangesPage, SyncError>] = [:]
     var snapshotResponses: [String?: Result<SnapshotPage, SyncError>] = [:]
 
     func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
         let request = try JSONDecoder().decode(MutationRequest.self, from: requestBytes)
         pushedRequests.append(request)
+        pushedBytes.append(requestBytes)
         if let response = pushResponses[request.mutationId] {
             return response
         }
@@ -24,8 +26,15 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
             wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
         } else {
             guard case let .string(title)? = request.data?["title"] else { throw SyncError.invalidPayload("Expected a title") }
-            let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title))
-            wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+            if request.action == .createProject {
+                let record = ProjectRecord(metadata: metadata, content: ProjectContent(title: title))
+                wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(record))
+            } else {
+                var project: DomainID?
+                if case let .string(id)? = request.data?["projectId"] { project = try DomainID(id) }
+                let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title, projectId: project))
+                wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+            }
         }
         let receipt = MutationReceipt(
             receiptId: try! DomainID("receipt-\(request.mutationId.rawValue)"),
@@ -649,5 +658,18 @@ func offlineProjectHoldsTicketAndSessionAcrossRelaunch(permissionDenied: Bool) a
     #expect(held.outbox.map(\.attempts) == [1, 0, 0])
     #expect(held.outbox.map(\.requestBytes) == original.prefix(3).map(\.requestBytes))
     #expect(held.scheduleProjection.sessions.count == 1)
+
+    transport.pushResponses[project.mutationId] = nil
+    try await reopened.resolveConflict(entryId: makeId("e-project"), reviewedRevision: 0, decision: .retryProjectCreation)
+    #expect(try await sync.drainOutbox().pushedCount == 3)
+    #expect(try await sync.drainOutbox().pushedCount == 0)
+    #expect(transport.pushedRequests == [project, errand, project, ticket, block])
+    #expect(Array(transport.pushedBytes.suffix(3)) == original.prefix(3).map(\.requestBytes))
+    let done = try await reopened.snapshot()
+    #expect(done.outbox.isEmpty)
+    #expect(done.entities.count == 4)
+    #expect(done.entities.allSatisfy { $0.confirmedRevision == 1 && $0.draft == nil })
+    #expect(done.taskProjections.first { $0.id == ticket.entityId }?.content.projectId == project.entityId)
+    #expect(done.scheduleProjection.sessions.map(\.taskId) == [ticket.entityId])
     try await reopened.close()
 }

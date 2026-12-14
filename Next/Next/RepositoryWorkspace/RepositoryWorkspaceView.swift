@@ -68,7 +68,7 @@ struct RepositoryWorkspaceView: View {
             .navigationTitle(tab.rawValue)
         }
         .sheet(item: $capture) { value in
-            TaskEditorSheet(draft: value, projects: model.projectChoices, parents: model.parentChoices,
+            TaskEditorSheet(draft: value, projects: model.projectChoices(forCapture: value.taskID == nil), parents: model.parentChoices,
                 busy: model.isBusy, error: model.errorMessage, save: model.saveTaskEditor,
                 confirm: model.confirmAction, discardReview: model.discardAction, cancel: model.discardEditor)
         }
@@ -359,6 +359,10 @@ struct RepositoryWorkspaceView: View {
                         Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
                         if item.state == .conflict, let record = model.snapshot?.entity(item.request.entityId)?.confirmed {
                             conflictReview(item, record: record)
+                        } else if item.isRejectedProjectCreation, model.snapshot?.entity(item.request.entityId)?.confirmed == nil {
+                            Text("This project couldn’t sync. Its new tasks and work sessions are saved on this device.")
+                            Button("Retry project sync") { Task { await model.retryProjectCreation(item) } }
+                                .disabled(model.isBusy || model.requiresReload)
                         } else if item.state == .conflict, item.request.action == .createTask {
                             Text("This task could not sync. Discarding the draft leaves its work blocks in the Outbox for review.")
                             Button("Discard task draft", role: .destructive) {
@@ -412,6 +416,9 @@ struct RepositoryWorkspaceView: View {
         } else {
             Text("Your draft: \(item.request.action.rawValue)")
             if !deleted, case let .task(task) = record { Text("Current server status: \(task.content.status.rawValue)") }
+        }
+        if item.request.action == .createProject {
+            Text("Discarding this draft keeps its new tasks and work sessions in the Outbox for review.")
         }
         Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
         if !deleted, revision > item.request.expectedRevision,

@@ -309,7 +309,16 @@ package extension RepositoryState {
             if request.action == .updateTask, let fields = request.data, !Set(fields.keys).isDisjoint(with: ["projectId", "parentId", "sortKey"]) {
                 throw RepositoryError.unsupportedOperation("structural edits require a local action group")
             }
-            if let project = task.projectId { _ = try eligible(project, kind: .project, context: true) }
+            if let project = task.projectId {
+                // Only new tickets may depend on a queued project create. Moves,
+                // imports, rejected creates and edits retain the normal guards.
+                let localCapture = request.action == .createTask && task.parentId == nil &&
+                    entities[project.rawValue]?.confirmed == nil &&
+                    outbox.values.contains { row in
+                        row.item.request.entityId == project && row.item.isAwaitingProjectCreation
+                    }
+                if !localCapture { _ = try eligible(project, kind: .project, context: true) }
+            }
             if let parent = task.parentId {
                 let entity = try eligible(parent, kind: .task, context: true)
                 guard case let .task(value) = entity.visibleContent, value.projectId == task.projectId else { throw RepositoryError.invalidValue("parent project") }
