@@ -752,3 +752,55 @@ func repeatedChangePositionCannotRewindCursor(repeatedSequence: Bool) async thro
     #expect(await repo.fetchSyncState().cursor == "b")
     #expect(await repo.snapshot().entity(makeId("task"))?.confirmedRevision == 1)
 }
+
+
+@Test(arguments: [false, true])
+func deletedProjectPreservesConflictingTaskEditAcrossReopen(snapshotReset: Bool) async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding(), url = root.appendingPathComponent("deleted-project.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func metadata(_ id: String, revision: Int64, deleted: Bool = false) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: revision,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+    }
+    let project = DomainRecord.project(ProjectRecord(metadata: metadata("p", revision: 1), content: ProjectContent(title: "Project")))
+    let ticket = DomainRecord.task(TaskRecord(metadata: metadata("t", revision: 1), content: TaskContent(title: "Original", projectId: makeId("p"))))
+    let coverage: Set<EntityKind> = [.task, .project, .workSession]
+    try await repo.resetCoveredSnapshot(records: [project, ticket], coverage: coverage, resumeCursor: "old", acquiredAt: makeInstant())
+    let request = try MutationRequest(mutationId: makeId("m-edit"), workspaceId: binding.workspaceId,
+        entityId: makeId("t"), action: "update_task", expectedRevision: 1, data: ["title": .string("My draft")])
+    let edit = try await repo.stage(request, entryId: makeId("e-edit"), createdAt: makeInstant())
+    let removed = DomainRecord.project(ProjectRecord(metadata: metadata("p", revision: 2, deleted: true), content: ProjectContent(title: "Project")))
+    let moved = DomainRecord.task(TaskRecord(metadata: metadata("t", revision: 2), content: TaskContent(title: "Remote")))
+    let transport = MockSyncTransport()
+    if snapshotReset {
+        transport.changesResponses["old"] = .failure(.cursorExpired)
+        transport.snapshotResponses[nil] = .success(SnapshotPage(records: [moved], nextPageToken: nil,
+            resumeCursor: "new", coverage: coverage))
+    } else {
+        transport.changesResponses["old"] = .success(ChangesPage(changes: [
+            ChangeEvent(sequence: 2, entityId: makeId("p"), kind: .tombstone, record: removed)
+        ], nextCursor: "between", hasMore: true))
+        transport.changesResponses["between"] = .success(ChangesPage(changes: [
+            ChangeEvent(sequence: 3, entityId: makeId("t"), kind: .upsert, record: moved)
+        ], nextCursor: "new", hasMore: false))
+    }
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    _ = try await sync.pullChanges()
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let saved = try await reopened.snapshot()
+    #expect(try await reopened.fetchSyncState().cursor == "new")
+    #expect(saved.entity(makeId("t"))?.confirmed == moved)
+    #expect(saved.taskProjections.first?.content.projectId == nil)
+    #expect(saved.outbox.count == 1)
+    #expect(saved.outbox.first?.state == .conflict)
+    #expect(saved.outbox.first?.requestBytes == edit.requestBytes)
+    try await reopened.resolveConflict(entryId: edit.clientEntryId, reviewedRevision: 2,
+        decision: .reapply(mutationId: makeId("reviewed"), entryId: makeId("reviewed-entry"), createdAt: makeInstant()))
+    let reviewed = try await reopened.snapshot()
+    #expect(reviewed.taskProjections.first?.content.title == "My draft")
+    #expect(reviewed.taskProjections.first?.content.projectId == nil)
+    #expect(reviewed.outbox.first?.request.expectedRevision == 2)
+    try await reopened.close()
+}
