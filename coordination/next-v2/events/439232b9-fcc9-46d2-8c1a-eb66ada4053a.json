@@ -1,0 +1,13 @@
+{
+  "id": "439232b9-fcc9-46d2-8c1a-eb66ada4053a",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": "codex/next-mvp-sync",
+  "next_action": "Preserve c4dedbd in isolated worktree and reproduce rejected offline project with task and session across restart per PR 117.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T04:22:06.920338Z",
+  "revision": 394
+}
