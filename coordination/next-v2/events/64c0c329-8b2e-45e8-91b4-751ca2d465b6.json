@@ -1,0 +1,13 @@
+{
+  "id": "64c0c329-8b2e-45e8-91b4-751ca2d465b6",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": "codex/next-mvp-sync",
+  "next_action": "Verify access recovery and direct session save integrity on the isolated checkout.",
+  "note": "Resuming my expired claim after approval service credit interruption. Inspected revision 398 event, PR 118 and branch. Preserved local commits through f43c183. role=next_native, actual_model=unknown.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T15:58:13.682728Z",
+  "revision": 399
+}

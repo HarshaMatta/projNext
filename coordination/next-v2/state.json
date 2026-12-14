@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 398,
+  "revision": 399,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -400,7 +400,8 @@
     "392fc8c7-90d3-484e-a756-f68453311ac2",
     "21d7d49f-2d97-4f81-bfb9-87975b73a274",
     "830d9aef-11b1-457a-9aa2-ea12207348c6",
-    "5811b49f-35c5-4417-8033-3445cbd14a04"
+    "5811b49f-35c5-4417-8033-3445cbd14a04",
+    "64c0c329-8b2e-45e8-91b4-751ca2d465b6"
   ],
   "tasks": {
     "NX-000": {
@@ -970,16 +971,16 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:mvp-sync-01a272c5",
-      "lease_until": "2026-12-14T10:46:06.572390Z",
+      "lease_until": "2026-12-14T19:58:13.682728Z",
       "branch": "codex/next-mvp-sync",
-      "next_action": "Reproduce phone UI failure, review remaining sync integrity cases and retain signed two-device gate.",
+      "next_action": "Verify access recovery and direct session save integrity on the isolated checkout.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118"
       ],
-      "updated_at": "2026-12-14T06:46:06.572390Z",
+      "updated_at": "2026-12-14T15:58:13.682728Z",
       "reviewer": null
     },
     "NX-067": {
