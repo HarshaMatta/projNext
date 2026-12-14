@@ -9,6 +9,28 @@ import NextStorage
 /// Native keys target only test-owned windows. SwiftUI's virtual AX identifiers are
 /// verified by XCUI on iOS; in-process Mac AX traversal is not a reliable test API.
 @MainActor final class RepositoryTaskWindowTests: XCTestCase {
+    func testSignedOutStartupAndSuccessfulSignOutAreNormalStates() async throws {
+        let effects = AccountRuntimeEffects(loadCredentials: { nil }, clearCredentials: {},
+            clearBinding: {}, clearProjection: {}, reloadWidgets: {}, invalidateEngine: { _ in })
+        let session = AppRepositoryWorkspaceSession(open: {
+            XCTFail("A signed-out user cannot open cached account data")
+            return InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        }, effects: effects, usesAccount: true)
+        await session.start()
+        XCTAssertTrue(session.needsSignIn)
+        XCTAssertNil(session.failure)
+        XCTAssertNil(session.model)
+        let active = AppRepositoryWorkspaceSession(open: {
+            InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        }, effects: effects)
+        await active.start()
+        XCTAssertNotNil(active.model)
+        await active.signOut()
+        XCTAssertTrue(active.needsSignIn)
+        XCTAssertNil(active.failure)
+        XCTAssertNil(active.model)
+    }
+
     private var observedModel: RepositoryWorkspaceModel?
     private var focusReceipt: [String: Any]?
     private static var interactiveFocusReleased = false

@@ -193,6 +193,15 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(extended.choices.last?.start, start.addingTimeInterval(7200))
     }
 
+    func testMorningPlanDefaultsToThreeDaysAndProtectsLunch() throws {
+        let morning = try Instant("2026-12-14T08:00:00Z").date
+        let openings = MakeTimeSheet.defaultOpenings(weekly: false, hasMove: false, now: morning, zone: .gmt)
+        XCTAssertEqual(openings.count, 6)
+        XCTAssertEqual(openings.first?.start, try Instant("2026-12-14T09:00:00Z").date)
+        XCTAssertEqual(openings.first?.end, try Instant("2026-12-14T12:00:00Z").date)
+        XCTAssertEqual(openings.last?.end, try Instant("2026-12-16T17:00:00Z").date)
+    }
+
     func testMakeTimeSheetPresetsClampPastHoursAndAvoidCrossingMidnight() throws {
         let afternoon = try Instant("2026-12-13T14:00:00Z").date
         let fullDay = MakeTimeSheet.preset(days: 1, starting: afternoon, now: afternoon, zone: .gmt)
