@@ -474,6 +474,24 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
       },
     );
 
+    await t.step("restore and fully pruned feeds demand a new snapshot outside the retained range", async () => {
+      await resetDatabase();
+      equal((await postMutation(create("restore", "restore-write"))).status, 200);
+      async function page(at: number) {
+        const token = await createSignedCursor(ownerScope, at);
+        return getSync("/v2/changes?workspaceId=workspace-a&cursor=" + encodeURIComponent(token));
+      }
+      const future = await page(2);
+      await admin`DELETE FROM next_private.change_events WHERE workspace_id = 'workspace-a'`;
+      const behind = await page(0);
+      equal((await page(1)).status, 200);
+      equal([future.status, behind.status], [410, 410]);
+      for (const result of [future, behind]) {
+        equal(result.body.code, "cursor_expired");
+        equal(result.body.snapshotRequired, true);
+      }
+    });
+
     await t.step("connector pages consume only visible rows across interleaved Inbox changes", async () => {
       await resetDatabase();
       const start = await getSync("/v2/snapshot?workspaceId=workspace-a", "connector");

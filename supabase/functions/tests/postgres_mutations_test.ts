@@ -534,6 +534,28 @@ Deno.test("transactional mutation HTTP gateway against real PostgreSQL", async (
         equal(await counts(), before);
       },
     );
+    const submit = (id: string) => ({
+      planId: "propose-plan", mutationId: "submit-" + id, proposalId: id,
+      expectedRevision: 0, expectedPlanRevision: 1, sourceReferenceIds: [],
+    });
+    await step("only the preparing principal can submit a proposal", async () => {
+      equal((await prepare("propose-plan", [create("owned-task")], "connector")).status, 200);
+      const before = await counts();
+      equal((await send(submit("wrong-origin"), "/v2/proposals", "owner")).status, 403);
+      equal(await counts(), before);
+    });
+    await step("source-free proposals replay with effect scopes and reject a second submission", async () => {
+      equal((await prepare("propose-plan", [create("proposed-task")], "connector")).status, 200);
+      const request = submit("first-proposal");
+      const first = await send(request, "/v2/proposals", "connector");
+      equal(first.status, 200);
+      const after = await counts();
+      const replayed = await send(request, "/v2/proposals", "connector");
+      const duplicate = await send({ ...submit("second-proposal"), expectedPlanRevision: 2 }, "/v2/proposals", "connector");
+      equal([replayed.status, duplicate.status], [200, 409]);
+      equal(replayed.body.receipt, first.body.receipt);
+      equal(await counts(), after);
+    });
     await step(
       "eligible plan applies through BatchReceipt and survives plaintext effects purge on replay",
       async () => {
