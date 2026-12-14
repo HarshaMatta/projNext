@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 404,
+  "revision": 405,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -406,7 +406,8 @@
     "39b34974-4e49-48d0-ad20-d0272abc5ff0",
     "5e42d6b5-a66a-454a-be26-a6bc1d5cb924",
     "414e2188-75a1-4f1b-9ac0-a886f1d899e1",
-    "8aa0a88f-97b5-446d-82d4-3c99382f5400"
+    "8aa0a88f-97b5-446d-82d4-3c99382f5400",
+    "9e770390-a59f-41c7-b877-a3843865b77c"
   ],
   "tasks": {
     "NX-000": {
@@ -978,14 +979,14 @@
     "NX-066": {
       "status": "in_progress",
       "owner": "HarshaMatta:mvp-project-01a272c5",
-      "lease_until": "2026-12-14T20:28:39.792821Z",
+      "lease_until": "2026-12-14T20:41:08.920971Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Reproduce and repair DATA-07 and REL-01, then add compatible versioned project/session support.",
+      "next_action": "Verify legacy compatibility, project views and cross-client planning sync.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118"
       ],
-      "updated_at": "2026-12-14T16:28:39.792821Z",
+      "updated_at": "2026-12-14T16:41:08.920971Z",
       "reviewer": null
     },
     "NX-067": {
