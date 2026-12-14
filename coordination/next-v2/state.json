@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 394,
+  "revision": 395,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -396,7 +396,8 @@
     "daac3982-ea0d-49e4-a5bb-cb90cb5c9db7",
     "e29951d4-7fff-4f79-815b-e697fda4bfdd",
     "583757e4-39b3-47d7-b8a7-37f319ae4888",
-    "439232b9-fcc9-46d2-8c1a-eb66ada4053a"
+    "439232b9-fcc9-46d2-8c1a-eb66ada4053a",
+    "392fc8c7-90d3-484e-a756-f68453311ac2"
   ],
   "tasks": {
     "NX-000": {
@@ -966,14 +967,14 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:mvp-sync-01a272c5",
-      "lease_until": "2026-12-14T08:22:06.920338Z",
+      "lease_until": "2026-12-14T08:22:15.986287Z",
       "branch": "codex/next-mvp-sync",
-      "next_action": "Preserve c4dedbd in isolated worktree and reproduce rejected offline project with task and session across restart per PR 117.",
+      "next_action": "Run synthetic SQLite regression on c4dedbd then test native builds and snapshot recovery.",
       "blocker": "",
       "evidence": [],
-      "updated_at": "2026-12-14T04:22:06.920338Z",
+      "updated_at": "2026-12-14T04:22:15.986287Z",
       "reviewer": null
     },
     "NX-067": {

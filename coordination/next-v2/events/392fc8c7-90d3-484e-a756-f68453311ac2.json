@@ -1,0 +1,13 @@
+{
+  "id": "392fc8c7-90d3-484e-a756-f68453311ac2",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": null,
+  "next_action": "Run synthetic SQLite regression on c4dedbd then test native builds and snapshot recovery.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T04:22:15.986287Z",
+  "revision": 395
+}
