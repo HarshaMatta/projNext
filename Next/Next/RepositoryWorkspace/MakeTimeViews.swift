@@ -62,6 +62,12 @@ struct WorkspaceSessionEditor: View {
             Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
             if let task = model.tasks.first(where: { $0.id == draft.taskId }) {
                 Text(task.content.title).font(.title3)
+                if let zone = TimeZone(identifier: draft.zone),
+                   let cutoff = try? SchedulingConstraintSolverV2.deadline(task.content.due, in: zone),
+                   draft.end > cutoff {
+                    Label("This session ends after the deadline. Saving leaves the deadline unchanged.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange).accessibilityIdentifier("session-deadline-warning")
+                }
             }
             if let id = draft.sessionId, let session = model.snapshot?.scheduleProjection.sessions.first(where: { $0.id == id }) {
                 if case let .resolved(start, end, _) = session.timing {

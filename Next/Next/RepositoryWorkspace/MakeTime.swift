@@ -36,6 +36,46 @@ struct SessionMove: Identifiable {
     }
 }
 
+extension ScheduleProjection {
+    // A remote device can take a locally free slot. Keep both records editable
+    // and mark both ends of every collision, including nested intervals.
+    var overlappingSessionIDs: Set<DomainID> {
+        let intervals = sessions.compactMap { session -> (id: DomainID, start: Date, end: Date)? in
+            guard case let .resolved(start, end, _) = session.timing else { return nil }
+            return (session.id, start.date, end.date)
+        }.sorted { $0.start < $1.start }
+        var conflicts = Set<DomainID>()
+        guard var longest = intervals.first else { return conflicts }
+        for next in intervals.dropFirst() {
+            if next.start < longest.end {
+                conflicts.insert(next.id)
+                conflicts.insert(longest.id)
+            }
+            if next.end > longest.end { longest = next }
+        }
+        return conflicts
+    }
+
+    func validateManualBooking(id: DomainID?, start: Date, end: Date, zone: TimeZone) throws {
+        guard end > start else { throw RepositoryError.invalidValue("session time") }
+        // A zone-only change preserves instants even if imported or remote
+        // sessions already overlap. Moving or resizing must clear other bookings.
+        if let id, let current = sessions.first(where: { $0.id == id }),
+           case let .resolved(a, b, _) = current.timing, a.date == start, b.date == end { return }
+        for other in sessions where other.id != id {
+            switch other.timing {
+            case let .resolved(a, b, _):
+                if start < b.date && end > a.date { throw RepositoryError.invalidValue("occupied") }
+            case let .legacyLocalUnresolved(date, a, b, _):
+                let day = try PlanningDay(date, timeZone: zone)
+                guard start < day.interval.end, end > day.interval.start else { continue }
+                guard let from = day.instant(at: Int(a)), let to = day.instant(at: Int(b)),
+                      start >= to || end <= from else { throw RepositoryError.invalidValue("occupied") }
+            }
+        }
+    }
+}
+
 /// A review is local to this sheet. Only the chosen block goes to the existing session command.
 struct MakeTimeReview {
     let task: TaskProjection

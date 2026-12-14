@@ -91,6 +91,31 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(model.snapshot?.outbox.map(\.request.entityId), [mine])
     }
 
+    func testRemoteOverlapsRemainVisibleAndZoneOnlyEditKeepsInstants() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let start = try Instant("2099-01-05T09:00:00.500Z").date
+        func block(_ name: String, from: Double, to: Double) throws -> DomainRecord {
+            .session(try WorkSessionRecord(metadata: metadata(name), content: SessionContent(taskId: DomainID("map"),
+                timing: .resolved(startAt: Instant(date: start.addingTimeInterval(from), fractionalSeconds: true),
+                                  endAt: Instant(date: start.addingTimeInterval(to), fractionalSeconds: true), timeZoneId: "UTC"))))
+        }
+        try await repo.cacheConfirmed(records() + [block("outer", from: 0, to: 3600), block("first", from: 60, to: 120),
+            block("last", from: 3500, to: 3600), block("next", from: 3600, to: 4000)])
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let before = try XCTUnwrap(model.snapshot)
+        XCTAssertEqual(Set(before.scheduleProjection.overlappingSessionIDs.map(\.rawValue)), ["outer", "first", "last"])
+        let saved = try await model.saveWorkSession(id: DomainID("outer"), taskId: DomainID("map"), start: start,
+            end: start.addingTimeInterval(3600), timeZoneId: "Asia/Tokyo", reviewedRevision: 1)
+        XCTAssertTrue(saved, model.errorMessage ?? "")
+        let updated = try XCTUnwrap(model.snapshot?.scheduleProjection.sessions.first { $0.id.rawValue == "outer" })
+        guard case let .resolved(a, b, zone) = updated.timing else { return XCTFail("Lost a resolved interval") }
+        XCTAssertEqual(a.date, start)
+        XCTAssertEqual(b.date, start.addingTimeInterval(3600))
+        XCTAssertEqual(zone, "Asia/Tokyo")
+        XCTAssertEqual(model.snapshot?.outbox.count, 1)
+    }
+
     func testApprovedMovePreservesIdentitySiblingAndDeadline() async throws {
         let repo = InMemoryRepository(binding: binding)
         func booking(_ id: String, _ start: String, _ end: String) throws -> DomainRecord {

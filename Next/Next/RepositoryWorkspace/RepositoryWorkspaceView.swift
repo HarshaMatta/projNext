@@ -209,6 +209,7 @@ struct RepositoryWorkspaceView: View {
                                         open: Set<DomainID>, eligible: Set<DomainID>, overdue: Set<DomainID> = [],
                                         now: Date, unbookedMinutes: [DomainID: Int], estimatedTaskIDs: Set<DomainID>,
                                         interactive: Bool) -> some View {
+        let overlaps = schedule.overlappingSessionIDs
         ForEach(schedule.deadlines) { deadline in
             if !overdue.contains(deadline.taskId) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -242,6 +243,11 @@ struct RepositoryWorkspaceView: View {
                     Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing, displayZone: .current))")
                         .accessibilityIdentifier("session-\(session.id.rawValue)")
                 }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
+                if overlaps.contains(session.id) {
+                    Label("Overlaps another work session. Edit to choose a different time.", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.orange)
+                        .accessibilityIdentifier("session-overlap-\(session.id.rawValue)")
+                }
                 if interactive, open.contains(session.taskId),
                    case let .resolved(_, end, _) = session.timing, end.date <= now {
                     Text("Ended earlier · reschedule if unfinished")

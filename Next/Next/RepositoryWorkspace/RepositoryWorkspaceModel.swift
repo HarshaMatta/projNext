@@ -311,7 +311,7 @@ import NextStorage
             if let review {
                 guard id == review.move?.session.id, reviewedRevision == review.move?.revision, review.task.id == taskId else { throw RepositoryError.revisionConflict }
             }
-            let fractional = review?.move != nil
+            let fractional = id != nil
             let encodedStart = Instant(date: start, fractionalSeconds: fractional)
             let encodedEnd = Instant(date: end, fractionalSeconds: fractional)
             let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(encodedStart.rawValue),
@@ -325,7 +325,8 @@ import NextStorage
             } else { data = ["taskId": .string(taskId.rawValue), "timing": .object(timing)] }
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
                 entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
-                expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date)
+                expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date,
+                bookingTask: task, zone: TimeZone(identifier: timeZoneId))
         }
     }
     func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
@@ -339,18 +340,26 @@ import NextStorage
         }
     }
     private func stage(_ request: MutationRequest, review: MakeTimeReview? = nil,
-                       start: Date? = nil, end: Date? = nil) async throws {
+                       start: Date? = nil, end: Date? = nil, bookingTask: TaskProjection? = nil, zone: TimeZone? = nil) async throws {
         guard !isRetired else { throw AccountBindingError.signInRequired }
         if accountWorkspace, request.action.entityKind != .task, snapshot?.syncCoverage.contains(request.action.entityKind) != true {
             throw RepositoryError.unsupportedOperation("Synchronization for this record type is unavailable")
         }
         let now = Instant.now()
-        if let review {
-            guard let start, let end, let writer = repository as? any ValidatedWriteRepository else {
+        if request.action == .createSession || request.action == .updateSession {
+            guard let start, let end, let zone, let bookingTask, let writer = repository as? any ValidatedWriteRepository else {
                 throw RepositoryError.unsupportedOperation("This workspace cannot validate the booking")
             }
             try await writer.stage(request, entryId: freshID("entry"), createdAt: now) { fresh in
-                try review.validate(in: fresh, start: start, end: end, now: Date())
+                if let review {
+                    try review.validate(in: fresh, start: start, end: end, now: Date())
+                } else {
+                    guard fresh.taskProjections.first(where: { $0.id == bookingTask.id }) == bookingTask else {
+                        throw RepositoryError.revisionConflict
+                    }
+                    try fresh.scheduleProjection.validateManualBooking(id: request.action == .updateSession ? request.entityId : nil,
+                                                                        start: start, end: end, zone: zone)
+                }
             }
         } else {
             try await repository.stage(request, entryId: freshID("entry"), createdAt: now)
