@@ -8,6 +8,7 @@ import XCTest
         if reset { app.launchArguments.append("--next-v2-synthetic-reset") }
         app.launch()
         XCTAssertTrue(app.staticTexts["synthetic-workspace"].waitForExistence(timeout: 20))
+        section("Lists", app: app)
         return app
     }
     private func screenshot(_ name: String) {
@@ -213,7 +214,9 @@ import XCTest
         let app = XCUIApplication()
         app.launchArguments = []
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["repository-workspace-error"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["repository-signed-out"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.staticTexts["repository-workspace-error"].exists)
+        XCTAssertFalse(app.staticTexts["account-sign-in-error"].exists)
         XCTAssertFalse(app.staticTexts["synthetic-workspace"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["account-sign-in"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.descendants(matching: .any)["legacy-workspace"].firstMatch.exists)

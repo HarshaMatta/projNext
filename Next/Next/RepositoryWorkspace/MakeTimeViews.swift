@@ -126,7 +126,7 @@ struct MakeTimeSheet: View {
     }
 
     @State private var openings: [Opening]
-    @State private var splitWork = true
+    @State private var splitWork = false
     let move: SessionMove?
     @State private var selection: PlanningSelection
     @State private var choice: MakeTimePlan.Choice?
@@ -141,17 +141,7 @@ struct MakeTimeSheet: View {
     }
 
     static func defaultOpenings(weekly: Bool, hasMove: Bool, now: Date = Date(), zone: TimeZone = .current) -> [Opening] {
-        if weekly || hasMove {
-            return preset(days: weekly ? 7 : 3, starting: now, now: now, zone: zone)
-        }
-        let rounded = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let hour = calendar.component(.hour, from: rounded)
-        let first = (9..<22).contains(hour) ? rounded
-            : calendar.nextDate(after: rounded, matching: DateComponents(hour: 9, minute: 0), matchingPolicy: .nextTime) ?? rounded
-        let dayEnd = (try? PlanningDay(containing: first, timeZone: zone).interval.end) ?? first.addingTimeInterval(7200)
-        return [Opening(start: first, end: min(dayEnd, first.addingTimeInterval(7200)))]
+        preset(days: weekly ? 7 : 3, starting: now, now: now, zone: zone)
     }
 
     static func preset(days: Int, starting date: Date, now: Date = Date(), zone: TimeZone = .current) -> [Opening] {
@@ -205,7 +195,7 @@ struct MakeTimeSheet: View {
                      (openings.last?.end ?? first.end).formatted(date: .abbreviated, time: .shortened))
                     .font(.subheadline)
             }
-            DisclosureGroup("Edit hours · \(openings.count) openings") {
+            DisclosureGroup("Edit hours · \(openings.count) \(openings.count == 1 ? "opening" : "openings")") {
                 ForEach($openings) { $opening in
                     DisclosureGroup {
                         DatePicker("From", selection: $opening.start)
@@ -251,62 +241,13 @@ struct MakeTimeSheet: View {
             }.padding(.horizontal, 20).padding(.vertical, 12).background(.background)
             Divider()
             Form {
-                Section("When are you free?") {
-                    availabilityFields
-                    if let move {
-                        Text("Replace \(RepositoryWorkspaceModel.sessionText(move.session.timing, displayZone: .current))")
-                        Text("Choose one alternative. Save moves only this block and keeps its duration.")
-                            .font(.caption)
-                    } else {
-                        Picker("Focus", selection: $selection.focus) {
-                            Text("All open tasks").tag(DomainID?.none)
-                            ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
-                        }
-                        .accessibilityIdentifier("make-time-focus")
-                        .onChange(of: selection.focus) { _, _ in blockLimit = nil }
-                        if selection.focus != nil {
-                            Picker("Block length", selection: $blockLimit) {
-                                Text("All remaining work").tag(Int?.none)
-                                ForEach([15, 30, 45, 60], id: \.self) { minutes in
-                                    Text("Up to \(minutes) min").tag(Optional(minutes))
-                                }
-                            }
-                        }
-                        if selection.focus == nil, !tasks.isEmpty {
-                            let included = selection.candidates(in: tasks).count
-                            DisclosureGroup("\(included) of \(tasks.count) tasks included") {
-                                Text("Changes apply only to this preview. Existing bookings stay in place.")
-                                    .font(.caption).foregroundStyle(.secondary)
-                                ForEach(tasks) { task in
-                                    Toggle(task.content.title, isOn: Binding(
-                                        get: { !selection.excluded.contains(task.id) },
-                                        set: { include in
-                                            if include { selection.excluded.remove(task.id) }
-                                            else { selection.excluded.insert(task.id) }
-                                        }
-                                    )).accessibilityIdentifier("include-\(task.id.rawValue)")
-                                }
-                                if included < tasks.count {
-                                    Button("Include all tasks") { selection.excluded.removeAll() }
-                                }
-                            }
-                        }
-                    }
-                    if !model.canScheduleSessions {
-                        Text("Preview only · Sync required to verify existing bookings and save.").foregroundStyle(.orange)
-                    } else if tasks.contains(where: { $0.confirmedRevision == nil }) {
-                        Text("New tasks and their blocks are saved locally. Tasks sync first.").font(.caption)
-                    }
-                    Text("Next bookings only · \(TimeZone.current.identifier)")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 if let snapshot = model.snapshot {
                     let candidates = selection.candidates(in: tasks)
                     let plan = preview(snapshot, candidates)
                     if candidates.isEmpty && selection.focus == nil && !tasks.isEmpty {
                         Text("Include a task to see suggestions.")
                     } else if candidates.isEmpty {
-                        Text("No eligible open tasks. Check More → Outbox for pending changes.")
+                        Text(tasks.isEmpty && model.tasks.isEmpty ? "Add an open task to see suggestions." : "No eligible open tasks. Check More → Outbox for pending changes.")
                     } else if let plan {
                         Section(move == nil ? "Suggested plan" : "Alternatives") {
                             if move == nil {
@@ -415,6 +356,55 @@ struct MakeTimeSheet: View {
                     } else {
                         Text("Keep each opening within one day and include at least one future minute.")
                     }
+                }
+                Section("When are you free?") {
+                    availabilityFields
+                    if let move {
+                        Text("Replace \(RepositoryWorkspaceModel.sessionText(move.session.timing, displayZone: .current))")
+                        Text("Choose one alternative. Save moves only this block and keeps its duration.")
+                            .font(.caption)
+                    } else {
+                        Picker("Focus", selection: $selection.focus) {
+                            Text("All open tasks").tag(DomainID?.none)
+                            ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
+                        }
+                        .accessibilityIdentifier("make-time-focus")
+                        .onChange(of: selection.focus) { _, _ in blockLimit = nil }
+                        if selection.focus != nil {
+                            Picker("Block length", selection: $blockLimit) {
+                                Text("All remaining work").tag(Int?.none)
+                                ForEach([15, 30, 45, 60], id: \.self) { minutes in
+                                    Text("Up to \(minutes) min").tag(Optional(minutes))
+                                }
+                            }
+                        }
+                        if selection.focus == nil, !tasks.isEmpty {
+                            let included = selection.candidates(in: tasks).count
+                            DisclosureGroup("\(included) of \(tasks.count) tasks included") {
+                                Text("Changes apply only to this preview. Existing bookings stay in place.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                                ForEach(tasks) { task in
+                                    Toggle(task.content.title, isOn: Binding(
+                                        get: { !selection.excluded.contains(task.id) },
+                                        set: { include in
+                                            if include { selection.excluded.remove(task.id) }
+                                            else { selection.excluded.insert(task.id) }
+                                        }
+                                    )).accessibilityIdentifier("include-\(task.id.rawValue)")
+                                }
+                                if included < tasks.count {
+                                    Button("Include all tasks") { selection.excluded.removeAll() }
+                                }
+                            }
+                        }
+                    }
+                    if !model.canScheduleSessions {
+                        Text("Preview only · Sync required to verify existing bookings and save.").foregroundStyle(.orange)
+                    } else if tasks.contains(where: { $0.confirmedRevision == nil }) {
+                        Text("New tasks and their blocks are saved locally. Tasks sync first.").font(.caption)
+                    }
+                    Text("Next bookings only · \(TimeZone.current.identifier)")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .formStyle(.grouped)

@@ -65,7 +65,7 @@ import NextStorage
         observedModel = model
         let window = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 1100, height: 850), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard").environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large))
+        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard", initialSection: .lists).environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large))
         window.setContentSize(NSSize(width: 1100, height: 850))
         window.contentViewController?.view.frame = NSRect(x: 0, y: 0, width: 1100, height: 850)
         do {

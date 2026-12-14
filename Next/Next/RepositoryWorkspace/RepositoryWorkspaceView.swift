@@ -5,19 +5,22 @@ struct RepositoryWorkspaceView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     let isSynthetic: Bool
     let runID: String
-    private enum SectionName: String {
+    enum SectionName: String {
         case today = "Today", week = "Week", lists = "Lists", history = "All days"
         case outbox = "Outbox", imports = "Import", reconciliation = "Reconciliation"
     }
-    @State private var tab = SectionName.lists
+    @AppStorage("next.workspace.landing") private var landing = SectionName.today
+    @State private var tab: SectionName
     @State private var capture: TaskEditorDraft?
     @State private var approvedImportHash: String?
     @State private var sessionSheet: WorkspaceSessionSheet?
 
-    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false) {
+    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false, initialSection: SectionName? = nil) {
         self.model = model
         self.runID = runID
         self.isSynthetic = isSynthetic
+        let saved = UserDefaults.standard.string(forKey: "next.workspace.landing").flatMap(SectionName.init(rawValue:))
+        _tab = State(initialValue: initialSection ?? saved ?? .today)
     }
 
     var body: some View {
@@ -40,6 +43,11 @@ struct RepositoryWorkspaceView: View {
                         Button("Outbox") { tab = .outbox }
                         Button("Reconciliation") { tab = .reconciliation }
                         Button("Import") { tab = .imports }
+                        Picker("Open Next to", selection: $landing) {
+                            Text("Today").tag(SectionName.today)
+                            Text("Week").tag(SectionName.week)
+                            Text("Lists").tag(SectionName.lists)
+                        }.pickerStyle(.menu)
                     } label: {
                         let count = (model.snapshot?.outbox.count ?? 0) + model.deadlineConflicts.count
                             + model.proposals.filter { $0.status == .pending }.count

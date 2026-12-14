@@ -9,7 +9,10 @@ import XCTest
         if uiFixtures { app.launchArguments.append("--next-v2-synthetic-ui-fixtures") }
         if reset { app.launchArguments.append("--next-v2-synthetic-reset") }
         if failure { app.launchArguments.append("--next-v2-synthetic-fail-next-write") }
-        app.launch(); currentApp = app; XCTAssertTrue(app.staticTexts["synthetic-workspace"].waitForExistence(timeout: 20)); return app
+        app.launch(); currentApp = app
+        XCTAssertTrue(app.staticTexts["synthetic-workspace"].waitForExistence(timeout: 20))
+        section("Lists", app: app)
+        return app
     }
     private func wait(_ element: XCUIElement, _ predicate: String, value: Any? = nil, timeout: TimeInterval = 15) {
         let p = value.map { NSPredicate(format: predicate, argumentArray: [$0]) } ?? NSPredicate(format: predicate)
@@ -262,7 +265,7 @@ import XCTest
         XCTAssertFalse(app.buttons["manage-project-ui:project:trash"].exists)
         inspectAndCancel(app); reveal(app.buttons["manage-project-ui:project:trash"], app: app); app.terminate()
     }
-    func testProjectManagementPaletteCreateAndPendingCaptureGuard() {
+    func testProjectManagementGuardsPendingEditButAllowsNewProjectCapture() {
         let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
         tap(app.buttons["manage-project-ui:project:project"], app: app, scroll: true)
         replace(app.textFields["project-editor-title"], "Renamed palette studio", app: app)
@@ -275,10 +278,17 @@ import XCTest
         saveProject(app)
         reveal(app.staticTexts["New local project"], app: app); screenshot("ui-project-palette-pending")
         tap(app.buttons["add-task"], app: app); tap(app.buttons["task-editor-project"], app: app)
-        let disabled = app.buttons["New local project · unavailable"]; wait(disabled, "exists == true"); XCTAssertFalse(disabled.isEnabled)
+        let disabled = app.buttons["Renamed palette studio · unavailable"]
+        wait(disabled, "exists == true"); XCTAssertFalse(disabled.isEnabled)
+        tap(app.buttons["New local project"], app: app)
+        let task = app.textFields["task-editor-title"]
+        task.tap(); task.typeText("Offline ticket")
+        saveTask(app)
         app.terminate(); app = launch(run, reset: false)
         reveal(app.staticTexts["Renamed palette studio"], app: app)
-        reveal(app.staticTexts["New local project"], app: app); app.terminate()
+        reveal(app.staticTexts["New local project"], app: app)
+        reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Offline ticket")).firstMatch, app: app)
+        app.terminate()
     }
     func testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase() {
         let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true, failure: true)

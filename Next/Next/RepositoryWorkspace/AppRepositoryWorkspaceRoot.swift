@@ -79,6 +79,9 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             guard attempt == generation else { return }
             try NativeAccountKeychain.save(session)
             await start()
+        } catch ASAuthorizationError.canceled {
+            guard attempt == generation else { return }
+            failure = nil
         } catch {
             guard attempt == generation else { return }
             failure = error.localizedDescription
@@ -136,7 +139,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         needsSignIn = true
         failure = cleanupFailed
             ? "Signed out. Widget refresh may be delayed."
-            : AccountBindingError.signInRequired.localizedDescription
+            : nil
     }
 
     func synchronize() async {
@@ -181,9 +184,10 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                     accountScope = nil
                     effects.clearBinding()
                     needsSignIn = true
-                    try? effects.clearProjection()
+                    do { try effects.clearProjection() }
+                    catch { failure = "Signed out. Widget refresh may be delayed." }
                     effects.reloadWidgets()
-                    throw AccountBindingError.signInRequired
+                    return
                 }
                 let client = try NativeAccountClient.configured()
                 guard client.project == saved.project else { throw NativeAccountError.configuration }
@@ -252,6 +256,21 @@ struct AppRepositoryWorkspaceRoot: View {
                             do { try await Task.sleep(for: .seconds(30)) } catch { return }
                         }
                     }
+            } else if session.needsSignIn && !session.isLoading {
+                VStack(spacing: 12) {
+                    Text("Sign in to Next").font(.headline)
+                        .accessibilityIdentifier("repository-signed-out")
+                    if let failure = session.failure {
+                        Text(failure).font(.caption).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("account-sign-in-error")
+                    }
+                    SignInWithAppleButton(.signIn, onRequest: session.prepare) { result in
+                        Task { await session.finish(result) }
+                    }
+                    .accessibilityIdentifier("account-sign-in")
+                    .frame(width: 200, height: 44)
+                }.padding()
             } else if let failure = session.failure {
                 VStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle")
@@ -264,13 +283,6 @@ struct AppRepositoryWorkspaceRoot: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    if session.needsSignIn {
-                        SignInWithAppleButton(.signIn, onRequest: session.prepare) { result in
-                            Task { await session.finish(result) }
-                        }
-                        .accessibilityIdentifier("account-sign-in")
-                        .frame(width: 200, height: 44)
-                    }
                     Button("Retry") {
                         Task { await session.start() }
                     }
