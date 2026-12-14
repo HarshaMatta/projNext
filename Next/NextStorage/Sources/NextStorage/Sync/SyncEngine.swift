@@ -143,6 +143,12 @@ public actor SyncEngine {
 
     internal func pullChanges(afterApplyingPage: () throws -> Void) async throws -> (pulledCount: Int, snapshotRecovered: Bool) {
         let syncState = try await repository.fetchSyncState()
+        if let requested = transport.requestedCoverage, syncState.cursor != nil,
+           try await repository.snapshot().syncCoverage != requested {
+            // A task-only cursor is invalid on a project/session feed. Replace
+            // the old cache and position together only after a complete snapshot.
+            return (try await recoverFromSnapshot(), true)
+        }
         guard let cursor = syncState.cursor, !cursor.isEmpty else {
             let recovered = try await recoverFromSnapshot()
             return (recovered, true)
@@ -150,6 +156,9 @@ public actor SyncEngine {
 
         let token = try await tokenProvider()
         var currentCursor = cursor
+        var seenCursors: Set<String> = [cursor]
+        var lastSequence: Int64 = 0
+        var deferredRecords: [DomainRecord] = []
         var totalPulled = 0
         var hasMore = true
 
@@ -159,7 +168,9 @@ public actor SyncEngine {
             switch result {
             case let .success(page):
                 guard !page.nextCursor.isEmpty,
-                      !page.hasMore || (page.nextCursor != currentCursor && !page.changes.isEmpty),
+                      !page.hasMore || !page.changes.isEmpty,
+                      (page.changes.isEmpty && page.nextCursor == currentCursor) || seenCursors.insert(page.nextCursor).inserted,
+                      page.changes.first.map({ $0.sequence > lastSequence }) ?? true,
                       page.changes.allSatisfy({ $0.entityId == $0.record.metadata.id &&
                           $0.record.metadata.workspaceId == workspaceId &&
                           ($0.kind == .tombstone) == ($0.record.metadata.deletedAt != nil) }),
@@ -168,11 +179,20 @@ public actor SyncEngine {
                 let now = Instant.now()
                 try afterApplyingPage()
                 if let atomic = repository as? any CanonicalSyncRepository {
-                    try await atomic.applyChangesPage(records: page.changes.map(\.record), cursor: page.nextCursor, acquiredAt: now)
+                    deferredRecords.append(contentsOf: page.changes.map(\.record))
+                    do {
+                        try await atomic.applyChangesPage(records: deferredRecords, cursor: page.nextCursor, acquiredAt: now)
+                        deferredRecords.removeAll(keepingCapacity: true)
+                    } catch RepositoryError.missingReference where page.hasMore {
+                        // A parent tombstone may precede its children's removals.
+                        // The transaction rolled back. Keep the last valid cursor
+                        // durable and retry the dependent records together.
+                    }
                 } else {
                     try await repository.cacheConfirmed(page.changes.map(\.record))
                     try await repository.saveSyncCursor(page.nextCursor, acquiredAt: now)
                 }
+                if let sequence = page.changes.last?.sequence { lastSequence = sequence }
                 totalPulled += page.changes.count
                 currentCursor = page.nextCursor
                 hasMore = page.hasMore
@@ -205,8 +225,10 @@ public actor SyncEngine {
             try Task.checkCancellation()
             switch result {
             case let .success(page):
-                guard coverage == nil || coverage == page.coverage,
-                      snapshotIdentity == nil || snapshotIdentity == page.snapshotId,
+                guard transport.requestedCoverage == nil || transport.requestedCoverage == page.coverage,
+                      coverage == nil || coverage == page.coverage,
+                      coverage == nil || snapshotIdentity == page.snapshotId,
+                      page.nextPageToken?.isEmpty != true, page.resumeCursor?.isEmpty != true,
                       page.records.allSatisfy({ page.coverage.contains($0.kind) && $0.metadata.workspaceId == workspaceId }),
                       (page.nextPageToken == nil) == (page.resumeCursor != nil) else {
                     throw SyncError.invalidPayload("Inconsistent snapshot pages")

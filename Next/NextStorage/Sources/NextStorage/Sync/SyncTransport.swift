@@ -2,12 +2,19 @@ import Foundation
 import NextDomain
 
 public protocol SyncTransport: Sendable {
+    /// Signed cursors are scoped to this exact set. Nil denotes an unscoped transport.
+    var requestedCoverage: Set<EntityKind>? { get }
     func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError>
     func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError>
     func fetchSnapshot(workspaceId: DomainID, pageToken: String?, limit: Int?, bearerToken: String) async throws -> Result<SnapshotPage, SyncError>
 }
 
+public extension SyncTransport {
+    var requestedCoverage: Set<EntityKind>? { nil }
+}
+
 public final class URLSessionSyncTransport: SyncTransport {
+    public var requestedCoverage: Set<EntityKind>? { entityTypes }
     let baseURL: URL
     let session: URLSession
     public let entityTypes: Set<EntityKind>

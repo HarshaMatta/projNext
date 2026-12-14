@@ -5,6 +5,7 @@ import NextDomain
 
 private final class SingleRecordDomainTransport: SyncTransport, @unchecked Sendable {
     let inner: URLSessionSyncTransport
+    var requestedCoverage: Set<EntityKind>? { inner.requestedCoverage }
     init(_ url: URL) { inner = URLSessionSyncTransport(baseURL: url, entityTypes: [.task, .project, .workSession]) }
     func pushMutation(_ bytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> { try await inner.pushMutation(bytes, bearerToken: bearerToken) }
     func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError> {

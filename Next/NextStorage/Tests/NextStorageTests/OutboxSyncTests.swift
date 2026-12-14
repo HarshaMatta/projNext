@@ -675,14 +675,13 @@ func offlineProjectHoldsTicketAndSessionAcrossRelaunch(permissionDenied: Bool) a
     try await reopened.close()
 }
 
-
 @Test func expandedCoverageReplacesTaskOnlyCursorAfterUpgrade() async throws {
     let binding = syncBinding()
     let repo = InMemoryRepository(binding: binding)
     let pending = try MutationRequest(mutationId: makeId("new"), workspaceId: binding.workspaceId, entityId: makeId("local"),
         action: "create_task", expectedRevision: 0, data: ["title": .string("Keep")])
     let item = try await repo.stage(pending, entryId: makeId("entry"), createdAt: makeInstant())
-    try await repo.saveSyncCursor("task-only", acquiredAt: makeInstant())
+    await repo.saveSyncCursor("task-only", acquiredAt: makeInstant())
     let transport = MockSyncTransport()
     let full: Set<EntityKind> = [.task, .project, .workSession]
     transport.requestedCoverage = full
@@ -737,7 +736,7 @@ func offlineProjectHoldsTicketAndSessionAcrossRelaunch(permissionDenied: Bool) a
 func repeatedChangePositionCannotRewindCursor(repeatedSequence: Bool) async throws {
     let binding = syncBinding()
     let repo = InMemoryRepository(binding: binding)
-    try await repo.saveSyncCursor("a", acquiredAt: makeInstant())
+    await repo.saveSyncCursor("a", acquiredAt: makeInstant())
     let transport = MockSyncTransport()
     let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
     func page(_ position: Int64, _ next: String, more: Bool) -> Result<ChangesPage, SyncError> {
