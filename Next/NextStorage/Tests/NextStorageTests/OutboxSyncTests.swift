@@ -7,6 +7,7 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     var pushResponses: [DomainID: Result<MutationReceipt, SyncError>] = [:]
     var pushedRequests: [MutationRequest] = []
     var pushedBytes: [Data] = []
+    var requestedCoverage: Set<EntityKind>?
     var changesResponses: [String: Result<ChangesPage, SyncError>] = [:]
     var snapshotResponses: [String?: Result<SnapshotPage, SyncError>] = [:]
 
@@ -672,4 +673,83 @@ func offlineProjectHoldsTicketAndSessionAcrossRelaunch(permissionDenied: Bool) a
     #expect(done.taskProjections.first { $0.id == ticket.entityId }?.content.projectId == project.entityId)
     #expect(done.scheduleProjection.sessions.map(\.taskId) == [ticket.entityId])
     try await reopened.close()
+}
+
+
+@Test func expandedCoverageReplacesTaskOnlyCursorAfterUpgrade() async throws {
+    let binding = syncBinding()
+    let repo = InMemoryRepository(binding: binding)
+    let pending = try MutationRequest(mutationId: makeId("new"), workspaceId: binding.workspaceId, entityId: makeId("local"),
+        action: "create_task", expectedRevision: 0, data: ["title": .string("Keep")])
+    let item = try await repo.stage(pending, entryId: makeId("entry"), createdAt: makeInstant())
+    try await repo.saveSyncCursor("task-only", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    let full: Set<EntityKind> = [.task, .project, .workSession]
+    transport.requestedCoverage = full
+    transport.changesResponses["task-only"] = .failure(.permissionRequired(code: "scope", message: "Wrong cursor scope"))
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    // A partial response cannot replace the old position or grant full coverage.
+    await #expect(throws: SyncError.self) { try await sync.pullChanges() }
+    #expect(await repo.fetchSyncState().cursor == "task-only")
+    transport.snapshotResponses[nil] = .success(SnapshotPage(records: [], nextPageToken: nil, resumeCursor: "full", coverage: full))
+    #expect(try await sync.pullChanges().snapshotRecovered)
+    #expect(await repo.snapshot().syncCoverage == full)
+    #expect(await repo.snapshot().outbox == [item])
+    #expect(await repo.fetchSyncState().cursor == "full")
+    #expect(try await sync.pullChanges().snapshotRecovered == false)
+}
+
+@Test func deletionSplitAcrossPagesNeverCommitsDanglingReferences() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("pages.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func metadata(_ id: String, deleted: Bool) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: deleted ? 2 : 1,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+    }
+    func records(deleted: Bool) -> [DomainRecord] {
+        [.task(TaskRecord(metadata: metadata("ticket", deleted: deleted), content: TaskContent(title: "Map"))),
+         .session(WorkSessionRecord(metadata: metadata("session", deleted: deleted), content: SessionContent(
+            taskId: makeId("ticket"), timing: .resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC"))))]
+    }
+    try await repo.resetCoveredSnapshot(records: records(deleted: false), coverage: [.task, .project, .workSession],
+        resumeCursor: "before", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    let removed = records(deleted: true)
+    let events = removed.enumerated().map { ChangeEvent(sequence: Int64($0.offset + 1), entityId: $0.element.metadata.id, kind: .tombstone, record: $0.element) }
+    transport.changesResponses["before"] = .success(ChangesPage(changes: [events[0]], nextCursor: "between", hasMore: true))
+    transport.changesResponses["between"] = .failure(.networkUnavailable("interrupted"))
+    await #expect(throws: SyncError.networkUnavailable("interrupted")) { try await sync.pullChanges() }
+    #expect(try await repo.fetchSyncState().cursor == "before")
+    #expect(try await repo.snapshot().scheduleProjection.sessions.count == 1)
+    transport.changesResponses["between"] = .success(ChangesPage(changes: [events[1]], nextCursor: "after", hasMore: false))
+    #expect(try await sync.pullChanges().pulledCount == 2)
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    #expect(try await reopened.fetchSyncState().cursor == "after")
+    #expect(try await reopened.snapshot().entities.filter(\.isDeleted).count == 2)
+    try await reopened.close()
+}
+
+@Test(arguments: [false, true])
+func repeatedChangePositionCannotRewindCursor(repeatedSequence: Bool) async throws {
+    let binding = syncBinding()
+    let repo = InMemoryRepository(binding: binding)
+    try await repo.saveSyncCursor("a", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    func page(_ position: Int64, _ next: String, more: Bool) -> Result<ChangesPage, SyncError> {
+        let meta = RecordMetadata(id: makeId("task"), workspaceId: binding.workspaceId,
+            revision: position, createdAt: makeInstant(), updatedAt: makeInstant())
+        let record = DomainRecord.task(TaskRecord(metadata: meta, content: TaskContent(title: "Ticket")))
+        return .success(ChangesPage(changes: [ChangeEvent(sequence: position, entityId: meta.id, kind: .upsert, record: record)],
+            nextCursor: next, hasMore: more))
+    }
+    transport.changesResponses["a"] = page(1, "b", more: true)
+    transport.changesResponses["b"] = page(repeatedSequence ? 1 : 2, repeatedSequence ? "c" : "a", more: false)
+    await #expect(throws: SyncError.self) { try await sync.pullChanges() }
+    #expect(await repo.fetchSyncState().cursor == "b")
+    #expect(await repo.snapshot().entity(makeId("task"))?.confirmedRevision == 1)
 }
