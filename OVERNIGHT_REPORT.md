@@ -4,6 +4,8 @@
 
 **Hold release.** [PR #117](https://github.com/HarshaMatta/projNext/pull/117) and the complete [MVP specification](https://github.com/HarshaMatta/projNext/blob/6726d58d0d929a83e1702c7575cc81ec7581f980/planning/next-v2/MVP_RELEASE_PRD.md) govern this run. The first SQLite regression exposed two separate failures. The repository blocked a ticket in a queued project. After allowing capture in isolation, rejection still sent the ticket and session. Both conflict and permission cases now pass locally, including relaunch, an unrelated errand and byte-identical retry.
 
+**Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The Project View contract and both project views are incomplete. Existing screens and the separate UI checkout were preserved.
+
 ## Work log and checklist
 
 - [x] Read all 290 lines at 6726d58. Verified main and PR head again after the session interruption.
@@ -12,7 +14,7 @@
 - [x] Verified two SQLite clients through a disposable PostgreSQL gateway, migrated a populated test schema and restored a synthetic backup.
 - [ ] Complete native, compatibility and signed-device regression. See the release register.
 - [x] Published [draft PR #118](https://github.com/HarshaMatta/projNext/pull/118) against main. Seven GitHub checks passed on 63b3c09aef45e237dd35ec77052b3b51268ca631.
-- [ ] Recheck permission recovery and direct session saves after the second review, then record handoff.
+- [x] Rechecked rejection, retry, discard and direct session saves after the second review. Integration acceptance remains open.
 - [ ] Complete signed device acceptance, structural work, recurrence, and Project View under the dependency gates.
 
 ## Preserved branches and commits
@@ -51,9 +53,36 @@ All new commits below are on codex/next-mvp-sync. Native builds use macOS 27.2.1
 ### Second review and native checks
 
 - R1, R2, R5 · iOS 27.2 runtime installed with Xcode. Disposable iPhone 16e and iPad Air 11-inch M4 simulators use synthetic fixtures. Three of four initial iPhone UI checks passed, including relaunch after session edit and deletion. Creating a project worked but the relaunch check searched by ambiguous project text. **c5b2e6b63ec482ae5c7c191849346080ddb517db** passed with an assertion on the reopened ticket ID, title and project field.
-- R2 · On iPad, the partial import, terminate, resume, reconcile and roll back journey passed. So did invalid launch and exact request preservation through a conflict and two relaunches. An additional schedule test looked for static text after the row became an interactive button. Under investigation.
+- R2 · On iPad, the partial import, terminate, resume, reconcile and roll back journey passed. So did invalid launch and exact request preservation through a conflict and two relaunches. An additional schedule test failed when it searched for static text after the row became an interactive button. It passed on the simulator when it checked the interactive buttons and their actual time zone and unresolved-time labels.
 - AD-02/04, R1 · **4ee94281ac53a571cfb9aed3a2beef6f54ad085f** reproduced five failures. Denied creates and edits lost their warning on the next poll. Explicit retries and discard failed with invalidTransition. The first fix passed four focused storage functions. The native stale-review test passed on iPad after extracting the Outbox row to fix a Swift type-check failure.
 - IS-01 · Read-only review of NX-065 found prior scoped Inbox and local isolated test evidence. Two authorized hosted identities, separate grants, revocation, proposal replay and a real closed-app trigger remain unverified. No hosted requests were made by the test harness.
+
+### Final implementation and review
+
+- **f43c183d63e9047420b7266887848fa65bc27aa5** fixes permission recovery. Retry keeps the mutation ID, revision and request bytes. Discard requires confirmation and only affects the local draft. A previously committed record could still reappear on pull. The next foreground poll continues to surface unresolved writes. Synthetic HTTP 403 and 409 responses reproduced diagnostic leakage. The transport now filters arbitrary gateway messages and codes. The reviewer cleared these changes. All 110 storage tests and the 14-group gateway harness passed. Automatic approval review stopped the first gateway rerun after the workspace ran out of credits. When access returned I verified the unchanged heads, inspected the expired claim and reclaimed NX-066.
+- **e385a999cb1653b19ffe71d82901d36e27d02b47** reproduced a TP-06 and PV-14 defect in the existing editor. Both a new booking and a resize overlapping by one second were accepted after another writer took the slot.
+- **f0fe0a8c5ac85582e9d8d54ff9aa2b575f607351** checks manual bookings in the staging transaction. Adjacent sessions remain valid. The agenda flags existing collisions and the editor warns before a late save. Changing only the display zone preserves fractional instants. All 24 focused Mac tests passed. The independent reviewer cleared this delta. The overlap warning covers Next sessions. External calendars and the project timeline remain open.
+- **Draft scope** includes the 34 previously local Make Time commits and the overnight changes. Review the latter with `git diff c4dedbd..f0fe0a8`. The separate structural, recurrence and UI branches were preserved. No merge, deployment, hosted data change or paid infrastructure.
+
+### Reproduction on f0fe0a8
+
+The following checks use synthetic stores and loopback services. Select a fresh output directory for each database run. Test logs are local and excluded from commits.
+
+```sh
+python3 -B tools/check_next_v2_auth.py --mutations --domain-sync --forward-upgrade --native-title-replay --output-dir /private/tmp/mvp117-pg4
+/private/tmp/mt-venv/bin/python -B tools/check_next_v2_schema.py --output-dir /private/tmp/mvp117-schema2
+/private/tmp/mt-venv/bin/python -B tools/validate_next_v2_contract.py
+env NEXT_MIXED_FEED=/private/tmp/mvp117-pg4/mixed-inbox-feed.json NEXT_TITLE_SNAPSHOT=/private/tmp/mvp117-pg4/approved-inbox-snapshot.json swift test --package-path Next/NextStorage
+swift test --package-path Next/NextCore
+xcodebuild -project Next/Next.xcodeproj -scheme Next -destination 'platform=macOS' -derivedDataPath /private/tmp/mvp117-baseline CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO -only-testing:NextTests -skip-testing:NextTests/AIOutputValidationHarnessTests/testMacBYOKFiveRunHarness -skip-testing:NextTests/AIOutputValidationHarnessTests/testAppleFoundationModelsFiveRunHarness test
+xcodebuild -project Next/Next.xcodeproj -scheme NextRepository -destination 'platform=iOS Simulator,id=6DA3DB49-338B-49D0-93B4-15DB431A87F0' -derivedDataPath /private/tmp/mvp117-ios -parallel-testing-enabled NO -only-testing:NextRepositoryTests -only-testing:NextRepositoryUITests/RepositoryTaskFlowsUITests/testWorkSessionEditsAndQueuedDeletionSurviveRelaunch -only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testPendingExactBytesAndGenuineConflictSurviveTerminateRelaunch test
+xcodebuild test-without-building -xctestrun /private/tmp/mvp117-ios/Build/Products/NextRepository_iphonesimulator27.2-arm64-x86_64.xctestrun -destination 'platform=iOS Simulator,id=BB86A118-3B10-4B62-9825-1C1DB01DF8BA' -parallel-testing-enabled NO -only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testNormalLaunchRequiresAccountOnDisposableSimulator -only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testPlannerSectionsKeepCaptureAndWeeklyPreviewAccessible -only-testing:NextRepositoryUITests/RepositoryTaskFlowsUITests/testMakeTimeFromTicketOpensFocusedWithoutStaging -only-testing:NextRepositoryUITests/RepositoryWorkspaceUITests/testTaskScheduleAccessibilityAndAddInboxAndProject
+```
+
+- Clean source at f0fe0a8 passed 14 disposable PostgreSQL groups with two SQLite clients, an exact schema dump/restore, contract checks (131 schemas, 64 examples, 5 scenarios, 59 policy vectors), NextCore (6), and NextStorage (110). Two environment-gated Swift tests were skipped by the standalone package invocation and executed through the PostgreSQL harness. No live OAuth or provider call.
+
+- **Native results at f0fe0a8** · 495 Mac tests passed with the two live model methods explicitly excluded. The iPhone simulator passed 61 repository tests and two UI tests covering session changes, deletion, two relaunches, exact pending bytes and a genuine revision conflict. The iPad simulator passed four UI tests covering signed-out launch, focused Make Time, weekly preview and schedule accessibility with Inbox and project capture. These are focused UI selections. The remaining UI suite, real Apple login and physical devices are unverified.
+- Local evidence files include /private/tmp/mvp117-mac5.log, /private/tmp/mvp117-storage4.log, /private/tmp/mvp117-phone3.xcresult, /private/tmp/mvp117-pad3.xcresult, /private/tmp/mvp117-pg4/report.json and /private/tmp/mvp117-schema2/report.json. The xcresult bundles contain the synthetic test attachments.
 
 ## Release register
 
@@ -79,7 +108,7 @@ The linked Next V2 visual usability review in the Stage 1A handoff has nine prio
 | P0 | Theme inversion and invisible controls | 947f8f2 changed dynamic colors. Repeat light and dark visual checks on the candidate. |
 | P0 | False null in server comparison | 947f8f2 plus MakeTimeTests verifies a value, explicit null and unavailable. Repeat through Outbox. |
 | P0 | Unrelated backlog inflated deadline risk | 947f8f2 plus MakeTimeTests separates backlog, overdue and unknown effort. Check focused and aggregate numbers against fixture B. |
-| P0 | Availability pushed suggestions below the fold | Original MakeTimeViews.swift placed controls first. Verify proposal order on narrow layouts. |
+| P0 | Availability pushed suggestions below the fold | af937b4 moved proposals above editable availability. Check narrow widths and large text on the signed candidate. |
 | P1 | V1 Settings in V2 | Confirm hours, zone, account, permissions and data actions on Mac and iOS. |
 | P1 | Inconsistent Today and Week actions | Verify direct completion and accessible task and deadline details without duplicate credit. |
 | P1 | Noisy reconciliation and structural previews | Verify readable comparisons, deduplication, cancel and preserved drafts. |
@@ -91,6 +120,13 @@ The linked Next V2 visual usability review in the Stage 1A handoff has nine prio
 The package B review recommends keeping legacy status, estimates and spent seconds intact. Version explicit workflow state, original versus remaining effort, completion credit and optional civil project dates. Readers must negotiate fields for snapshots, changes, conflicts and receipts, and bind cursors and leases to the contract. Roll back by disabling new writes while retaining expanded records. Never downgrade a database over newer writes.
 
 Harsha and the integration reviewer need to accept the historical-credit rule before migration. Current estimates are the only available proxy for past completion credit. The proposed default preserves explicit remaining effort and manual corrections across reopen while suppressing credit for open tickets.
+
+## Handoff and remaining decisions
+
+1. **R1 and R2** · Use an authorized disposable account with a signed Mac and physical iPhone. Create a project offline, capture a ticket, add two sessions and terminate. Reconnect with one interrupted send. Verify exactly one project, one ticket and two session IDs. Move one session, change only its display zone and delete the other. Check both clients after relaunch and cursor replacement, including the untouched deadline and Shortcuts inputs. Repeat with permission revoked and restored.
+2. **NX-065 and R4** · Use two isolated hosted test identities with distinct grants. Check Inbox visibility after a private move, revocation, proposal replay and a closed-app ChatGPT trigger. Repeat after sign-out and an account switch. Retain synthetic evidence separately from hosted results.
+3. **Contract approval** · Confirm how historical estimates become completion credit. Require version negotiation and upgrade and rollback tests before introducing the new fields. The project views, workflow states, remaining effort, scoped planning and fixtures A and B depend on that contract. The original 37-item report, if available, would allow full triage.
+4. **P1 scope** · Complete onboarding and notification controls, both exports, Settings, calendar availability, structural dispatch, recurrence, both project views, and the other unverified flows in the register. Verify on both supported OS generations, then run the personal trial. No scope reduction has been assumed.
 
 ## Open gates and next steps
 
