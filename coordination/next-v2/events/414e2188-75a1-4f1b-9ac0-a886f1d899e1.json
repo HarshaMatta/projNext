@@ -1,0 +1,13 @@
+{
+  "id": "414e2188-75a1-4f1b-9ac0-a886f1d899e1",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:mvp-project-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Fix restored cursor validation, permission boundaries and independently test versioned project fields and views.",
+  "note": "Preserved #118 at 6939a16. Independent sync integrity and project/session compatibility per #117 with explicit historical credit approval. No NX-067/068 work. role=next_native actual_model=unknown.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T16:28:25.838713Z",
+  "revision": 403
+}

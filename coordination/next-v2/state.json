@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 402,
+  "revision": 403,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -404,7 +404,8 @@
     "64c0c329-8b2e-45e8-91b4-751ca2d465b6",
     "2f453165-8ecc-470c-9039-26137d4eb703",
     "39b34974-4e49-48d0-ad20-d0272abc5ff0",
-    "5e42d6b5-a66a-454a-be26-a6bc1d5cb924"
+    "5e42d6b5-a66a-454a-be26-a6bc1d5cb924",
+    "414e2188-75a1-4f1b-9ac0-a886f1d899e1"
   ],
   "tasks": {
     "NX-000": {
@@ -974,16 +975,16 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
-      "branch": "codex/next-mvp-sync",
-      "next_action": "Use signed Mac and physical iPhone with a disposable test account to verify two-session UI convergence, offline retry, delete, time zone and Shortcuts. See OVERNIGHT_REPORT.md in draft 118. Preserve the branch and do not self-accept.",
+      "status": "claimed",
+      "owner": "HarshaMatta:mvp-project-01a272c5",
+      "lease_until": "2026-12-14T20:28:25.838713Z",
+      "branch": "codex/next-project-contract",
+      "next_action": "Fix restored cursor validation, permission boundaries and independently test versioned project fields and views.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118"
       ],
-      "updated_at": "2026-12-14T16:04:33.444653Z",
+      "updated_at": "2026-12-14T16:28:25.838713Z",
       "reviewer": null
     },
     "NX-067": {
