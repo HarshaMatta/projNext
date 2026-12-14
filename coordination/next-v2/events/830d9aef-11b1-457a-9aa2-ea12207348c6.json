@@ -1,0 +1,13 @@
+{
+  "id": "830d9aef-11b1-457a-9aa2-ea12207348c6",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:mvp-sync-01a272c5",
+  "branch": null,
+  "next_action": "Run two SQLite clients over disposable PostgreSQL, complete native checks, address independent review and publish evidence.",
+  "note": "Resumed after quota interruption. Four focused Swift regressions passed on a37544c (5c312d0 offline dependency hold and explicit retry, a37544c scoped snapshot refresh, split deletion and stale cursor protection). Mac baseline built. Native suite interrupted before completion.",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-14T06:30:26.387184Z",
+  "revision": 397
+}
