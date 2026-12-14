@@ -342,7 +342,13 @@ export class TaskMutationEngine {
     const load = async (id: string) => staged.get(id) ?? await this.task(id);
     const now = await this.now();
     for (const command of effects) {
-      validateMutation(command);
+      // The MCP adapter also accepts a status transition alongside a typed
+      // patch. Validate both on prepare and approval before touching state.
+      if (command.action === "update_task" && Object.hasOwn(object(command.data), "status")) {
+        const { status, ...patch } = object(command.data);
+        if (status !== "open" && status !== "completed") invalid();
+        validateMutation({ ...command, data: patch });
+      } else validateMutation(command);
       if (command.workspaceId !== this.workspace) denied();
       if (
         !access.capabilities.includes("routine_write") &&
@@ -597,6 +603,10 @@ export class TaskMutationEngine {
           const data = object(command.data);
           fields = Object.keys(data);
           Object.assign(after, data);
+          if (data.status !== undefined) {
+            if (before.recurrence !== null && data.status !== before.status) invalid("invalid_recurrence");
+            after.completedAt = data.status === "completed" ? before.completedAt ?? now : null;
+          }
         } else if (command.action === "set_field_protection") {
           fields = object(command.data).fields as string[];
         } else if (command.action === "delete_task") {
