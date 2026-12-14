@@ -45,6 +45,35 @@ func projectsAndSessionsConvergeWithPostgres() async throws {
         }
     }
     _ = try await engine(a).pullChanges(); _ = try await engine(b).pullChanges()
+    // The loopback gateway refuses the first project create. All successful
+    // writes go through the real authenticated mutation path.
+    try await stage(a, "create_project", "offline-project", 0, ["title": .string("Research")])
+    try await stage(a, "create_task", "offline-map", 0, ["title": .string("Map"), "projectId": .string("offline-project")])
+    try await stage(a, "create_session", "offline-block", 0, ["taskId": .string("offline-map"), "timing": .object(timing(17))])
+    try await stage(a, "create_task", "offline-errand", 0, ["title": .string("Errand")])
+    let original = try await a.snapshot().outbox
+    #expect(try await engine(a).drainOutbox().pushedCount == 1)
+    try await a.close(); a = try open("a.sqlite")
+    #expect(try await engine(a).drainOutbox().pushedCount == 0)
+    let held = try await a.snapshot().outbox
+    #expect(held.map(\.state) == [.permissionRequired, .pending, .pending])
+    #expect(held.map(\.requestBytes) == original.prefix(3).map(\.requestBytes))
+    _ = try await engine(b).pullChanges()
+    let beforeRetry = try await b.snapshot()
+    #expect(beforeRetry.entity(try DomainID("offline-errand"))?.confirmed != nil)
+    for item in held { #expect(beforeRetry.entity(item.request.entityId) == nil) }
+    let rejected = try #require(held.first)
+    try await a.resolveConflict(entryId: rejected.clientEntryId, reviewedRevision: 0, decision: .retryProjectCreation)
+    #expect(try await engine(a).drainOutbox().pushedCount == 3)
+    #expect(try await engine(a).drainOutbox().pushedCount == 0)
+    try await converge()
+    let local = try await a.snapshot(), remote = try await b.snapshot()
+    for item in original {
+        let record = try #require(local.entity(item.request.entityId)?.confirmed)
+        #expect(remote.entity(item.request.entityId)?.confirmed == record)
+    }
+    #expect(remote.scheduleProjection.sessions.filter { $0.taskId.rawValue == "offline-map" }.count == 1)
+
     try await stage(a, "create_project", "live-project", 0, ["title": .string("Native project")])
     #expect(try await engine(a).drainOutbox().pushedCount == 1); try await converge()
     try await stage(b, "update_project", "live-project", 1, ["title": .string("Edited 東京"), "notesMarkdown": .string("Retained")])

@@ -207,10 +207,21 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
         const expired = await createSignedCursor(cursorScope({ subjectUserId: USER, workspaceId: "workspace-a", connectionId: null,
           grantVersion: null, projectScope: { allOwned: true, includeInbox: true, projectIds: [] } }, types), 0, "2020-01-01T00:00:00.000Z");
         const requests: string[] = [], replies: string[] = [];
+        const offline: string[] = [];
+        let rejectedProject: string | undefined;
         const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
           if (new URL(request.url).pathname !== "/v2/sync/push") return await gateway(request);
           const bytes = await request.clone().text();
-          if (JSON.parse(bytes).mutationId !== "live-create_session-live-one-0") return await gateway(request);
+          const { entityId, mutationId } = JSON.parse(bytes);
+          if (entityId.startsWith("offline-")) offline.push(entityId);
+          if (entityId === "offline-project") {
+            if (!rejectedProject) {
+              rejectedProject = bytes;
+              return Response.json({ code: "permission_denied" }, { status: 403 });
+            }
+            equal(bytes, rejectedProject);
+          }
+          if (mutationId !== "live-create_session-live-one-0") return await gateway(request);
           requests.push(bytes);
           const response = await gateway(request);
           if (response.status === 200) {
@@ -227,6 +238,7 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
           }).output();
           const output = new TextDecoder().decode(result.stdout) + new TextDecoder().decode(result.stderr);
           assert(result.success && output.includes("projectsAndSessionsConvergeWithPostgres() passed"), output);
+          equal(offline, ["offline-project", "offline-errand", "offline-project", "offline-map", "offline-block"]);
           equal(requests.length, 2); equal(requests[0], requests[1]); equal(JSON.parse(replies[0]), JSON.parse(replies[1]));
         } finally { await server.shutdown(); }
       });
