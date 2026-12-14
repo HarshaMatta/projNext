@@ -845,3 +845,61 @@ func deletedProjectPreservesConflictingTaskEditAcrossReopen(snapshotReset: Bool)
     #expect(try await reopened.snapshot().outbox.isEmpty)
     try await reopened.close()
 }
+
+@Test(arguments: [false, true])
+func permissionRecoveryAfterRestartRequiresExplicitRetry(edit: Bool) async throws {
+    let dir = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("access.sqlite"), binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let id = makeId("task"), entry = makeId("entry")
+    if edit {
+        let meta = RecordMetadata(id: id, workspaceId: binding.workspaceId, revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+        try await repo.cacheConfirmed([.task(TaskRecord(metadata: meta, content: TaskContent(title: "Original")))])
+    }
+    try await repo.saveSyncCursor("stable", acquiredAt: makeInstant())
+    let request = try MutationRequest(mutationId: makeId("mutation"), workspaceId: binding.workspaceId, entityId: id,
+        action: edit ? "update_task" : "create_task", expectedRevision: edit ? 1 : 0, data: ["title": .string("Local")])
+    let original = try await repo.stage(request, entryId: entry, createdAt: makeInstant())
+    let transport = MockSyncTransport()
+    transport.pushResponses[request.mutationId] = .failure(.permissionRequired(code: "permission_denied", message: "Denied"))
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    guard case .permissionRequired = try await engine.syncCycle() else { Issue.record("Missing initial denial"); return }
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let next = SyncEngine(repository: reopened, transport: transport, tokenProvider: { "restored" }, workspaceId: binding.workspaceId)
+    transport.pushResponses.removeAll()
+    if case .permissionRequired = try await next.syncCycle() {} else { Issue.record("Foreground poll hid a blocked change") }
+    #expect(transport.pushedBytes == [original.requestBytes])
+    await #expect(throws: RepositoryError.self) {
+        try await reopened.resolveConflict(entryId: entry, reviewedRevision: 99, decision: .retryAfterPermission)
+    }
+    try await reopened.resolveConflict(entryId: entry, reviewedRevision: request.expectedRevision, decision: .retryAfterPermission)
+    let queued = try #require(try await reopened.snapshot().outbox.first)
+    #expect(queued.state == .pending && queued.attempts == 1 && queued.lastError == nil)
+    #expect(queued.requestBytes == original.requestBytes && queued.clientEntryId == entry)
+    #expect(try await next.syncCycle() == .completed(pushedCount: 1, pulledCount: 0))
+    #expect(try await next.syncCycle() == .completed(pushedCount: 0, pulledCount: 0))
+    #expect(transport.pushedBytes == [original.requestBytes, original.requestBytes])
+    let result = try await reopened.snapshot()
+    #expect(result.outbox.isEmpty && result.entity(id)?.draft == nil)
+    #expect(result.entity(id)?.confirmedRevision == request.expectedRevision + 1)
+    try await reopened.close()
+}
+
+@Test func deniedCaptureDiscardPreservesDependentSession() async throws {
+    let binding = syncBinding(), repo = InMemoryRepository(binding: binding)
+    let task = try MutationRequest(mutationId: makeId("mt"), workspaceId: binding.workspaceId, entityId: makeId("task"),
+        action: "create_task", expectedRevision: 0, data: ["title": .string("Offline")])
+    let session = try MutationRequest(mutationId: makeId("ms"), workspaceId: binding.workspaceId, entityId: makeId("session"),
+        action: "create_session", expectedRevision: 0, data: ["taskId": .string("task"), "timing": .object([
+            "kind": .string("resolved"), "startAt": .string("2027-01-15T10:00:00Z"),
+            "endAt": .string("2027-01-15T11:00:00Z"), "timeZoneId": .string("UTC")])])
+    try await repo.captureTask(task, taskEntryId: makeId("et"), session: session, sessionEntryId: makeId("es"), createdAt: makeInstant())
+    let before = try #require(try await repo.snapshot().outbox.last)
+    try await repo.transition(makeId("et"), to: .permissionRequired, error: nil)
+    try await repo.resolveConflict(entryId: makeId("et"), reviewedRevision: 0, decision: .discard)
+    let result = try await repo.snapshot()
+    #expect(result.entities.isEmpty && result.outbox.count == 1)
+    #expect(result.outbox.first?.requestBytes == before.requestBytes)
+    #expect(result.outbox.first?.hasUnavailableSessionTask == true)
+}

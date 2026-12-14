@@ -85,6 +85,7 @@ public struct OutboxItem: Equatable, Codable, Sendable {
 
 public enum TaskConflictDecision: Sendable {
     case retryProjectCreation
+    case retryAfterPermission
     case discard
     case reapply(mutationId: DomainID, entryId: DomainID, createdAt: Instant)
 }

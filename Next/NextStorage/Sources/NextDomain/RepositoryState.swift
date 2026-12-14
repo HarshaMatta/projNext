@@ -206,7 +206,7 @@ package struct RepositoryState: Sendable {
         entity.localVersion += 1
         entities[key] = entity
         switch decision {
-        case .retryProjectCreation:
+        case .retryProjectCreation, .retryAfterPermission:
             throw RepositoryError.invalidTransition
         case .discard:
             if request.action == .createProject {
