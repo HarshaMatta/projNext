@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 397,
+  "revision": 398,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -399,7 +399,8 @@
     "439232b9-fcc9-46d2-8c1a-eb66ada4053a",
     "392fc8c7-90d3-484e-a756-f68453311ac2",
     "21d7d49f-2d97-4f81-bfb9-87975b73a274",
-    "830d9aef-11b1-457a-9aa2-ea12207348c6"
+    "830d9aef-11b1-457a-9aa2-ea12207348c6",
+    "5811b49f-35c5-4417-8033-3445cbd14a04"
   ],
   "tasks": {
     "NX-000": {
@@ -971,12 +972,14 @@
     "NX-066": {
       "status": "in_progress",
       "owner": "HarshaMatta:mvp-sync-01a272c5",
-      "lease_until": "2026-12-14T10:30:26.387184Z",
+      "lease_until": "2026-12-14T10:46:06.572390Z",
       "branch": "codex/next-mvp-sync",
-      "next_action": "Run two SQLite clients over disposable PostgreSQL, complete native checks, address independent review and publish evidence.",
+      "next_action": "Reproduce phone UI failure, review remaining sync integrity cases and retain signed two-device gate.",
       "blocker": "",
-      "evidence": [],
-      "updated_at": "2026-12-14T06:30:26.387184Z",
+      "evidence": [
+        "https://github.com/HarshaMatta/projNext/pull/118"
+      ],
+      "updated_at": "2026-12-14T06:46:06.572390Z",
       "reviewer": null
     },
     "NX-067": {
