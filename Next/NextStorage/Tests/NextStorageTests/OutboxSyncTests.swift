@@ -938,3 +938,28 @@ func rejectedMutationDoesNotCacheGatewayDiagnostics(status: Int) async throws {
     let stored = try #require(row.lastError)
     #expect(!String(describing: stored).contains("private-diagnostic"))
 }
+
+@Test(arguments: [400, 422])
+func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
+    let binding = syncBinding(), store = InMemoryRepository(binding: binding)
+    let transport = MockSyncTransport()
+    let engine = SyncEngine(repository: store, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    try await store.saveSyncCursor("before", acquiredAt: makeInstant())
+    transport.changesResponses["before"] = .success(ChangesPage(changes: [], nextCursor: "after", hasMore: false))
+    for key in ["bad", "good"] {
+        let command = try MutationRequest(mutationId: makeId(key), workspaceId: binding.workspaceId, entityId: makeId(key),
+            action: "create_task", expectedRevision: 0, data: ["title": .string(key)])
+        try await store.stage(command, entryId: makeId("e-" + key), createdAt: makeInstant())
+    }
+    let original = try #require(try await store.snapshot().outbox.first)
+    transport.pushResponses[makeId("bad")] = .failure(.serverError(statusCode: status, message: "invalid"))
+    for _ in 0..<2 {
+        guard case .conflictEncountered = try await engine.syncCycle() else { Issue.record("No review status"); return }
+    }
+    #expect(transport.pushedRequests.map(\.entityId) == [makeId("bad"), makeId("good")])
+    #expect(try await store.fetchSyncState().cursor == "after")
+    let held = try #require(try await store.snapshot().outbox.first)
+    #expect(held.state == .conflict && held.requestBytes == original.requestBytes && held.attempts == 1)
+    try await store.resolveConflict(entryId: held.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await store.snapshot().outbox.isEmpty)
+}

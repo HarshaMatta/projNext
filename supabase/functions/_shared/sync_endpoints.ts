@@ -92,19 +92,22 @@ export function createSyncRouter(
               });
             }
 
-            const [minRow] = await tx.sql`
-              SELECT min(sequence) AS min_seq
-              FROM next_private.change_events
-              WHERE workspace_id = ${access.workspaceId}
+            // Use the workspace high-water mark even after all retained
+            // events have been removed. Never advance an impossible position.
+            const [bounds] = await tx.sql`
+              SELECT w.last_sequence, (SELECT min(sequence) FROM next_private.change_events
+                WHERE workspace_id = w.id) AS min_seq
+              FROM next_private.workspaces w WHERE w.id = ${access.workspaceId}
             `;
-            const minSeq =
-              minRow?.min_seq != null ? Number(minRow.min_seq) : null;
-            if (minSeq !== null && cursor.s < minSeq - 1) {
+            if (!bounds) throw new AuthorizationError("forbidden", 403);
+            const high = Number(bounds.last_sequence);
+            const floor = bounds.min_seq == null ? high : Number(bounds.min_seq) - 1;
+            if (cursor.s > high || cursor.s < floor) {
               throw new DomainError(410, {
                 code: "cursor_expired",
                 snapshotRequired: true,
                 message:
-                  "Position older than retained history; obtain fresh stable snapshot",
+                  "Position outside retained history; obtain fresh stable snapshot",
               });
             }
 

@@ -266,6 +266,10 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       `;
       equal(dbEvent.kind, "upsert");
       equal(Number(dbEvent.revision), 1);
+      equal(dbEvent.record.descriptionMarkdown, "Detailed quarterly targets for team review");
+      assert(Array.isArray(dbEvent.record.fieldStates));
+      assert(typeof dbEvent.record.createdAt === "string");
+      equal(dbEvent.record.deletedAt, null);
     });
 
     // 6. Idempotency replay on duplicate mutationId
@@ -534,6 +538,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       const [dbPlan] = await admin`SELECT * FROM next_private.effect_plans WHERE id = ${delData.planId}`;
       equal(dbPlan.origin, "connector");
       equal(dbPlan.status, "awaiting_review");
+      equal(dbPlan.principal_id, "connector:connection-a");
       equal(dbPlan.requires_review, true);
 
       const [dbProp] = await admin`SELECT * FROM next_private.proposals WHERE id = ${delData.proposalId}`;

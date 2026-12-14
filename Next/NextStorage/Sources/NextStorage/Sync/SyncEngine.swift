@@ -55,6 +55,10 @@ public actor SyncEngine {
                case let .string(project)? = item.request.data?["projectId"], awaitingProjects.contains(project) {
                 continue
             }
+            if item.request.action == .createTask,
+               case let .string(parent)? = item.request.data?["parentId"], awaitingTasks.contains(parent) {
+                continue
+            }
             if item.request.action == .createSession,
                case let .string(parent)? = item.request.data?["taskId"], awaitingTasks.contains(parent) {
                 continue
@@ -126,6 +130,14 @@ public actor SyncEngine {
                     try await repository.transition(item.clientEntryId, to: .pending, error: nil)
                     return (pushed, .offline(reason))
 
+                case let .serverError(status, _) where status == 400 || status == 422:
+                    // Retrying unchanged validation failures every poll blocks
+                    // unrelated changes. Keep the exact bytes for local review.
+                    let code = "invalid_mutation"
+                    let message = "This change was rejected. Review the saved draft."
+                    try await repository.transition(item.clientEntryId, to: .conflict,
+                        error: .object(["code": .string(code), "status": .integer(Int64(status))]))
+                    firstBlocked = firstBlocked ?? .conflictEncountered(entryId: item.clientEntryId, code: code, message: message)
                 case .cursorExpired, .unauthorized, .rateLimited, .serverError, .invalidPayload:
                     try await repository.transition(item.clientEntryId, to: .pending, error: nil)
                     throw error
