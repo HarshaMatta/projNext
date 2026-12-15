@@ -1,0 +1,15 @@
+{
+  "id": "896e95e6-4e0f-40b6-89a8-69879adb6f6a",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:flight-review-01a272c5",
+  "branch": null,
+  "next_action": "Check final archive, CI and native regression. Require independent signed two-device acceptance with authorized test accounts.",
+  "note": "9709564 on #119 includes deferred create recovery, scoped read-only connections, cursor recovery, owner snapshot reserve, indexed export and acceptance scenarios. Clean gateway and six CI checks passed at 914853b. Signed simulator login and migration passed. Physical phone offline. AD-05 fixtures ready for shared implementation.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T22:03:36.500635Z",
+  "revision": 420
+}
