@@ -38,7 +38,7 @@ public struct ScheduleProjection: Equatable, Sendable {
     public let sessions: [SessionProjection]
 }
 
-private struct ProjectionIndex {
+struct ProjectionIndex {
     let visible: [CachedEntity]
     var pending: [DomainID: OutboxState] = [:]
     var creationOrder: [DomainID: Int] = [:]

@@ -25,10 +25,12 @@ public struct WorkspaceExport: Encodable, Sendable {
 
     public init(snapshot: RepositorySnapshot, at time: Instant) {
         generatedAt = time
-        let (tasks, schedule) = snapshot.taskAndScheduleProjections()
-        let visibleIDs = Set(snapshot.projectProjections.map(\.id) + tasks.map(\.id) + schedule.sessions.map(\.id))
+        let index = ProjectionIndex(snapshot)
+        let tasks = index.tasks
+        let schedule = index.schedule(for: tasks)
+        let visibleIDs = Set(tasks.map(\.id) + schedule.sessions.map(\.id))
         let outbox = Dictionary(grouping: snapshot.outbox, by: \.request.entityId)
-        rows = snapshot.visibleEntities.filter { visibleIDs.contains($0.id) }.map { entity in
+        rows = index.visible.filter { $0.kind == .project || visibleIDs.contains($0.id) }.map { entity in
             let data: JSONObject
             let columns: [String]
             switch entity.visibleContent {
@@ -56,7 +58,7 @@ public struct WorkspaceExport: Encodable, Sendable {
             }
             return Row(kind: entity.kind, id: entity.id, confirmedRevision: entity.confirmedRevision,
                 createdAt: entity.confirmed?.metadata.createdAt ?? outbox[entity.id]?.first?.clientCreatedAt,
-                updatedAt: entity.confirmed?.metadata.updatedAt, pendingState: snapshot.pendingState(for: entity.id),
+                updatedAt: entity.confirmed?.metadata.updatedAt, pendingState: index.pending[entity.id],
                 data: data, columns: columns)
         }
     }
