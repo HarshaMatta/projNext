@@ -31,6 +31,15 @@ package struct RepositoryState: Sendable {
                            refusedProposalDecisions: refusedProposalDecisions, pendingProposalDecisions: pendingProposalDecisions, connectionSummaries: fetchConnectionSummaries())
     }
 
+    // A feed or snapshot can observe an accepted create while its receipt is
+    // still in backoff. Keep dependants held until the original bytes replay.
+    private func awaitsCreateReceipt(_ item: OutboxItem, observed: DomainRecord) -> Bool {
+        guard item.state == .pending, item.request.action.creates,
+              item.request.entityId == observed.metadata.id, observed.metadata.deletedAt == nil,
+              case let .object(details)? = item.lastError else { return false }
+        return details["code"] == .string("temporary_server_error")
+    }
+
     package mutating func cache(_ records: [DomainRecord]) throws {
         for record in records {
             let meta = record.metadata, key = meta.id.rawValue
@@ -51,6 +60,7 @@ package struct RepositoryState: Sendable {
                     confirmed: record, draft: nil, localVersion: 1)
             }
             for entryId in Array(outbox.keys) where outbox[entryId]!.affectedIds.contains(key) {
+                if awaitsCreateReceipt(outbox[entryId]!.item, observed: record) { continue }
                 outbox[entryId]!.item.state = .conflict
                 outbox[entryId]!.item.lastError = .object(["code": .string("revision_conflict"),
                     "entityId": .string(key), "currentRevision": .integer(meta.revision)])
@@ -432,6 +442,7 @@ package struct RepositoryState: Sendable {
             let item = outbox[entryId]!
             for affectedId in [item.item.request.entityId.rawValue] {
                 if let entity = entities[affectedId], let rev = entity.confirmedRevision {
+                    if let observed = entity.confirmed, awaitsCreateReceipt(item.item, observed: observed) { continue }
                     if item.item.request.expectedRevision < rev {
                         outbox[entryId]!.item.state = .conflict
                         outbox[entryId]!.item.lastError = .object([

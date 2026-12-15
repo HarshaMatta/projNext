@@ -1009,7 +1009,8 @@ func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
     #expect(try await store.snapshot().outbox.isEmpty)
 }
 
-@Test func repeatedServerErrorDefersOnlyParentAndKeepsExactRequestsDurable() async throws {
+@Test(arguments: ["none", "feed", "snapshot"])
+func repeatedServerErrorDefersOnlyParentAndKeepsExactRequestsDurable(observation: String) async throws {
     let root = try tempStorageDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
     let url = root.appendingPathComponent("bounded-retry.sqlite")
@@ -1040,7 +1041,19 @@ func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
     #expect(isolated.pushedCount == 1)
     guard case .retryDeferred = isolated.blockedReason else { Issue.record("Expected a scheduled retry"); return }
     #expect(transport.pushedRequests.map(\.entityId) == [project, project, unrelated.entityId])
+    // A response can be lost after commit. Observing the same ID does not
+    // prove ownership of the create. Only its idempotent receipt can do that.
+    let observed = DomainRecord.project(ProjectRecord(metadata: RecordMetadata(
+        id: project, workspaceId: binding.workspaceId, revision: 1, createdAt: initial, updatedAt: initial),
+        content: ProjectContent(title: "Project")))
+    if observation == "feed" {
+        try await repo.cacheConfirmed([observed])
+    } else if observation == "snapshot" {
+        try await repo.resetCoveredSnapshot(records: [observed], coverage: [.project],
+            resumeCursor: "observed", acquiredAt: initial)
+    }
     let deferred = try await repo.snapshot()
+    #expect(deferred.outbox.first?.state == .pending)
     #expect(deferred.outbox.map(\.requestBytes) == Array(bytes.prefix(3)))
     try await repo.close()
     repo = try SQLiteRepository(databaseURL: url, binding: binding)
