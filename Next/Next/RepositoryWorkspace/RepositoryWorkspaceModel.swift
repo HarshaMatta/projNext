@@ -344,8 +344,23 @@ import NextStorage
             return snapshot.entity(task.id)?.draft == nil && writes[task.id] == nil
         }
     }
+    struct SessionDeadlineReview: Equatable, Sendable {
+        let taskID: DomainID
+        let due: DueValue?
+        let projectID: DomainID?
+        let target: DateOnly?
+
+        func validate(in snapshot: RepositorySnapshot) throws {
+            guard let current = snapshot.taskProjections.first(where: { $0.id == taskID }),
+                  current.content.due == due, current.content.projectId == projectID,
+                  snapshot.projectProjections.first(where: { $0.id == projectID })?.content.planning?.target == target else {
+                throw RepositoryError.revisionConflict
+            }
+        }
+    }
+
     func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?,
-                         review: MakeTimeReview? = nil) async -> Bool {
+                         review: MakeTimeReview? = nil, deadlineReview: SessionDeadlineReview? = nil) async -> Bool {
         await perform {
             guard let snapshot = self.snapshot, let task = self.sessionTaskChoices.first(where: { $0.id == taskId }),
                   snapshot.entity(task.id) != nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
@@ -368,7 +383,7 @@ import NextStorage
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
                 entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
                 expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date,
-                bookingTask: task, zone: TimeZone(identifier: timeZoneId))
+                bookingTask: task, zone: TimeZone(identifier: timeZoneId), deadlineReview: deadlineReview)
         }
     }
     func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
@@ -382,7 +397,8 @@ import NextStorage
         }
     }
     private func stage(_ request: MutationRequest, review: MakeTimeReview? = nil,
-                       start: Date? = nil, end: Date? = nil, bookingTask: TaskProjection? = nil, zone: TimeZone? = nil) async throws {
+                       start: Date? = nil, end: Date? = nil, bookingTask: TaskProjection? = nil, zone: TimeZone? = nil,
+                       deadlineReview: SessionDeadlineReview? = nil) async throws {
         guard !isRetired else { throw AccountBindingError.signInRequired }
         if accountWorkspace, request.action.entityKind != .task, snapshot?.syncCoverage.contains(request.action.entityKind) != true {
             throw RepositoryError.unsupportedOperation("Synchronization for this record type is unavailable")
@@ -393,6 +409,7 @@ import NextStorage
                 throw RepositoryError.unsupportedOperation("This workspace cannot validate the booking")
             }
             try await writer.stage(request, entryId: freshID("entry"), createdAt: now) { fresh in
+                try deadlineReview?.validate(in: fresh)
                 if let review {
                     try review.validate(in: fresh, start: start, end: end, now: Date())
                 } else {

@@ -32,6 +32,7 @@ struct AccountRuntimeEffects {
     var clearProjection: () throws -> Void = { try WidgetSnapshotStore().write(.empty) }
     var reloadWidgets: () -> Void = { WidgetCenter.shared.reloadAllTimelines() }
     var invalidateEngine: (SyncEngine?) async -> Void = { engine in await engine?.invalidate() }
+    var reconcileNotifications: (RepositorySnapshot?) async -> Void = { await AccountNotificationScheduler.shared.reconcile($0) }
 }
 
 @MainActor
@@ -51,6 +52,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     private var refreshTask: Task<NativeAccountSession, Error>?
     private var engine: SyncEngine?
     private var accountScope: WidgetAccountScope?
+    private var offeredIntro: Set<WorkspaceBinding> = []
     private let effects: AccountRuntimeEffects
     private let open: () async throws -> any TaskRepository
     private let usesAccount: Bool
@@ -115,6 +117,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             return
         }
         generation = UUID()
+        let retirement = generation
         refreshTask?.cancel()
         refreshTask = nil
         challenge = AppleSignInChallenge()
@@ -135,11 +138,30 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         // Neither projection I/O nor a stale rendered widget may keep the old
         // engine live or prevent the signed-out screen from becoming reachable.
         effects.reloadWidgets()
+        if usesAccount { await effects.reconcileNotifications(nil) }
         await effects.invalidateEngine(oldEngine)
+        guard generation == retirement else { return }
         needsSignIn = true
         failure = cleanupFailed
             ? "Signed out. Widget refresh may be delayed."
             : nil
+    }
+
+    func shouldOfferIntro(for binding: WorkspaceBinding) -> Bool {
+        usesAccount && credentials?.binding == binding && WorkspaceReminderSettings().preferences(for: binding) == nil
+            && offeredIntro.insert(binding).inserted
+    }
+
+    func saveReminders(_ preferences: WorkspaceReminderPreferences, for binding: WorkspaceBinding) async -> Bool {
+        guard usesAccount, let snapshot = model?.snapshot, snapshot.binding == binding, credentials?.binding == binding else { return false }
+        WorkspaceReminderSettings().save(preferences, for: binding)
+        await effects.reconcileNotifications(snapshot)
+        return credentials?.binding == binding
+    }
+
+    func refreshReminders(_ snapshot: RepositorySnapshot) async {
+        guard usesAccount, credentials?.binding == snapshot.binding, model?.snapshot == snapshot else { return }
+        await effects.reconcileNotifications(snapshot)
     }
 
     func synchronize() async {
@@ -160,6 +182,8 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                 syncIssue = "Access required. Retry in More → Outbox."
             case .offline:
                 syncIssue = "Offline. Saved changes will sync when connected."
+            case .retryDeferred:
+                syncIssue = "A saved change is waiting to retry. Other changes can still sync."
             }
         } catch {
             guard generation == attempt else { return }
@@ -187,6 +211,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                     do { try effects.clearProjection() }
                     catch { failure = "Signed out. Widget refresh may be delayed." }
                     effects.reloadWidgets()
+                    if usesAccount { await effects.reconcileNotifications(nil) }
                     return
                 }
                 let client = try NativeAccountClient.configured()
@@ -232,11 +257,29 @@ struct AppRepositoryWorkspaceRoot: View {
     @ObservedObject private var session = AppRepositoryWorkspaceSession.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var pendingProject: DomainID?
+    @State private var notificationPrompt: NotificationPrompt?
+    private enum NotificationPrompt: String, Identifiable {
+        case intro, settings
+        var id: Self { self }
+    }
 
     var body: some View {
         Group {
             if let model = session.model {
-                RepositoryWorkspaceView(model: model, runID: "production", pendingProject: $pendingProject)
+                RepositoryWorkspaceView(model: model, runID: "production", pendingProject: $pendingProject,
+                                        showNotificationSettings: { notificationPrompt = .settings })
+                    .sheet(item: $notificationPrompt) { prompt in
+                        if let snapshot = model.snapshot {
+                            WorkspaceNotificationSettings(snapshot: snapshot, onboarding: prompt == .intro) {
+                                await session.saveReminders($0, for: snapshot.binding)
+                            }
+                        }
+                    }
+                    .task(id: model.snapshot) {
+                        guard let snapshot = model.snapshot else { return }
+                        if session.shouldOfferIntro(for: snapshot.binding) { notificationPrompt = .intro }
+                        await session.refreshReminders(snapshot)
+                    }
                     .toolbar {
                         Button {
                             Task { await session.synchronize() }

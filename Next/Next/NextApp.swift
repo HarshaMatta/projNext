@@ -46,8 +46,7 @@ struct NextApp: App {
 
     @ViewBuilder private var rootContent: some View {
         switch route {
-        case .normal:
-            AppRepositoryWorkspaceRoot()
+        case .normal: AppRepositoryWorkspaceRoot()
                 .locationThemed()
                 .environmentObject(appearanceController)
                 .preferredColorScheme(appearanceController.preferredColorScheme)

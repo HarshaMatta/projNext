@@ -118,6 +118,36 @@ import XCTest
         app.terminate()
     }
 
+    func testProjectTimelineMovesAndResizesAtFifteenMinuteScale() {
+        let app = launch("timeline-edits-" + UUID().uuidString, reset: true)
+        tap(app.buttons["open-project-ui:project:timeline"], app: app, scroll: true)
+        tap(app.segmentedControls.buttons["Timeline"], app: app)
+        let day = Calendar.current.startOfDay(for: Date())
+        let civil = DateFormatter()
+        civil.locale = Locale(identifier: "en_US_POSIX")
+        civil.dateFormat = "yyyy-MM-dd"
+        let header = app.buttons["project-timeline-date-" + civil.string(from: day)]
+        if !header.isHittable { app.swipeUp(velocity: .slow) }
+        tap(header, app: app)
+        let session = app.buttons["project-session-ui:session:timeline"]
+        if !session.isHittable { app.swipeUp(velocity: .slow) }
+        wait(session, "hittable == true")
+        func drag(_ fraction: CGFloat, _ start: TimeInterval, _ end: TimeInterval) {
+            let point = session.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
+            let moved = point.withOffset(CGVector(dx: 18, dy: 0))
+            point.press(forDuration: 0.15, thenDragTo: moved)
+            let preview = app.staticTexts["project-session-preview"]
+            let expected = day.addingTimeInterval(start).ISO8601Format() + " to " + day.addingTimeInterval(end).ISO8601Format()
+            wait(preview, "value == %@", value: expected)
+            tap(app.buttons["Cancel"], app: app)
+            wait(preview, "exists == false")
+        }
+        drag(0.5, 4500, 8100)
+        drag(0.97, 3600, 8100)
+        screenshot("timeline-zoom")
+        app.terminate()
+    }
+
     func testMakeTimeFromTicketOpensFocusedWithoutStaging() {
         let app = launch("focused-" + UUID().uuidString, reset: true)
         tap(app.buttons["task-actions-ui:task:edit"], app: app, scroll: true)

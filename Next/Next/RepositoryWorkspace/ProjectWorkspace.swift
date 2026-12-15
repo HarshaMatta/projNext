@@ -4,6 +4,20 @@ import NextDomain
 struct ProjectWorkspace: View {
     enum Layout: String, CaseIterable { case linear = "Linear", timeline = "Timeline" }
     enum Sort: String, CaseIterable { case manual = "Manual", deadline = "Deadline", priority = "Priority", effort = "Estimate", status = "Status" }
+    enum PriorityFilter: String, CaseIterable {
+        case all = "All priorities", urgent = "Urgent", high = "High", medium = "Medium", low = "Low", none = "None"
+
+        func includes(_ priority: Priority?) -> Bool {
+            switch self {
+            case .all: true
+            case .urgent: priority == .p1
+            case .high: priority == .p2
+            case .medium: priority == .p3
+            case .low: priority == .p4
+            case .none: priority == nil
+            }
+        }
+    }
     enum Sheet: Identifiable {
         case editTask(TaskEditorDraft), editProject(ProjectEditorDraft), review(TaskActionConfirmation)
         case dates(ProjectProjection), planning(TaskProjection), session(WorkspaceSessionDraft), planner(DomainID?, SessionMove?)
@@ -32,13 +46,18 @@ struct ProjectWorkspace: View {
     @State private var query = ""
     @State private var sort = Sort.manual
     @State private var stateFilter: WorkState?
-    @State private var priorityFilter: Priority?
+    @State private var priorityFilter = PriorityFilter.all
     @State private var unscheduled = false
     @State private var creation = ""
     @State private var showCompleted = false
     @State private var sheet: Sheet?
     @State private var timelineStart = Date()
     @State private var validation: String?
+    #if os(macOS)
+    @State private var renameDraft: TaskEditorDraft?
+    @State private var renameText = ""
+    @FocusState private var renameFocused: Bool
+    #endif
 
     init(model: RepositoryWorkspaceModel, projectID: DomainID, preferences: String = "production") {
         self.model = model
@@ -54,9 +73,10 @@ struct ProjectWorkspace: View {
             if let snapshot = model.snapshot, let project = snapshot.projectProjections.first(where: { $0.id == projectID }) {
                 TimelineView(.periodic(from: Date(), by: 60)) { context in
                     let tasks = snapshot.taskProjections
+                    let schedule = snapshot.scheduleProjection(for: tasks)
                     let projection = ProjectWorkProjection(project: project, tasks: tasks,
-                        sessions: snapshot.scheduleProjection(for: tasks).sessions, now: context.date, zone: timeZone)
-                    content(projection)
+                        sessions: schedule.sessions, now: context.date, zone: timeZone)
+                    content(projection, overlappingSessions: schedule.overlappingSessionIDs)
                 }
                 .navigationTitle(project.content.title)
                 .navigationBarTitleDisplayModeIfAvailable()
@@ -69,16 +89,19 @@ struct ProjectWorkspace: View {
     }
 
     private var changing: Bool { model.isBusy || model.requiresReload }
-    private var activeFilters: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || stateFilter != nil || priorityFilter != nil || unscheduled }
+    private var activeFilters: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || stateFilter != nil || priorityFilter != .all || unscheduled }
     private var canReorder: Bool { sort == .manual && !activeFilters }
 
-    private func content(_ projection: ProjectWorkProjection) -> some View {
+    private func content(_ projection: ProjectWorkProjection, overlappingSessions: Set<DomainID>) -> some View {
         let rows = visible(projection.tickets)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 summary(projection)
                 if let validation { Text(validation).foregroundStyle(Color.red).accessibilityIdentifier("project-validation") }
                 if let error = model.errorMessage { Text(error).foregroundStyle(Color.red).accessibilityIdentifier("project-save-error") }
+                if model.requiresReload {
+                    Button("Reload saved changes") { Task { await model.refresh() } }.disabled(model.isBusy)
+                }
                 if projection.tickets.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("No tasks yet").font(.headline)
@@ -94,7 +117,7 @@ struct ProjectWorkspace: View {
                         linear(rows)
                     } else {
                         ProjectTimeline(rows: rows, target: projection.project.content.planning?.target,
-                            firstDay: $timelineStart, selection: $selected, zone: timeZone,
+                            overlappingSessions: overlappingSessions, firstDay: $timelineStart, selection: $selected, zone: timeZone,
                             rowActions: { ticket in ticketMenu(ticket) },
                             edit: { session, shift, edge in editSession(session, shift: shift, edge: edge) })
                     }
@@ -190,8 +213,7 @@ struct ProjectWorkspace: View {
                         ForEach(WorkState.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
                     }
                     Picker("Priority", selection: $priorityFilter) {
-                        Text("All priorities").tag(nil as Priority?)
-                        ForEach([Priority.p1, .p2, .p3, .p4], id: \.self) { Text($0.label).tag(Optional($0)) }
+                        ForEach(PriorityFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     Toggle("Unscheduled only", isOn: $unscheduled)
                     Button("Clear filters", action: clearFilters)
@@ -205,14 +227,14 @@ struct ProjectWorkspace: View {
         }
     }
 
-    private func clearFilters() { query = ""; stateFilter = nil; priorityFilter = nil; unscheduled = false }
+    private func clearFilters() { query = ""; stateFilter = nil; priorityFilter = .all; unscheduled = false }
 
     private func visible(_ rows: [ProjectWorkProjection.Ticket]) -> [ProjectWorkProjection.Ticket] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return rows.enumerated().filter { _, row in
             (term.isEmpty || row.task.content.title.localizedCaseInsensitiveContains(term))
                 && (stateFilter == nil || row.task.content.ticketPlanning.state == stateFilter)
-                && (priorityFilter == nil || row.task.content.priority == priorityFilter)
+                && priorityFilter.includes(row.task.content.priority)
                 && (!unscheduled || row.booked == 0)
         }.sorted { lhs, rhs in
             let a = lhs.element.task.content, b = rhs.element.task.content
@@ -235,9 +257,13 @@ struct ProjectWorkspace: View {
         return LazyVStack(alignment: .leading, spacing: 4) {
             ForEach(rows.filter { !$0.completed }, content: row)
             if !done.isEmpty {
-                DisclosureGroup("Completed (\(done.count))", isExpanded: $showCompleted) {
+                if stateFilter == .completed {
                     ForEach(done, content: row)
-                }.accessibilityIdentifier("project-completed-group")
+                } else {
+                    DisclosureGroup("Completed (\(done.count))", isExpanded: $showCompleted) {
+                        ForEach(done, content: row)
+                    }
+                }
             }
         }
     }
@@ -251,16 +277,7 @@ struct ProjectWorkspace: View {
                     .frame(minWidth: 38, minHeight: 44)
             }.buttonStyle(.plain).disabled(changing || model.blockReason(task) != nil || task.content.recurrence != nil)
                 .accessibilityLabel(ticket.completed ? "Reopen \(task.content.title)" : "Complete \(task.content.title)")
-            Button {
-                selected = ticket.id
-                sheet = model.beginTaskEditor(presentation).map(Sheet.editTask)
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(task.content.title).font(.body.weight(.medium))
-                    Text(rowSubtitle(ticket))
-                        .font(.caption).foregroundStyle(Color.inkSecondary)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }.buttonStyle(.plain)
+            titleControl(ticket, id: presentation)
             ticketMenu(ticket)
         }
         .padding(.horizontal, 4)
@@ -274,11 +291,69 @@ struct ProjectWorkspace: View {
         }
     }
 
+    @ViewBuilder private func titleControl(_ ticket: ProjectWorkProjection.Ticket, id: TaskPresentationID) -> some View {
+        #if os(macOS)
+        if renameDraft?.taskID == id {
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("Ticket title", text: $renameText)
+                    .focused($renameFocused).onSubmit(saveRename)
+                    .onExitCommand(perform: cancelRename)
+                    .accessibilityIdentifier("project-inline-title")
+                Text(rowSubtitle(ticket)).font(.caption).foregroundStyle(Color.inkSecondary)
+            }
+        } else {
+            titleButton(ticket, id: id)
+        }
+        #else
+        titleButton(ticket, id: id)
+        #endif
+    }
+
+    private func titleButton(_ ticket: ProjectWorkProjection.Ticket, id: TaskPresentationID) -> some View {
+        Button {
+            selected = ticket.id
+            #if os(macOS)
+            if model.blockReason(ticket.task) == nil && renameDraft == nil, let draft = model.beginTaskEditor(id) {
+                renameText = draft.values.title
+                renameDraft = draft
+                renameFocused = true
+            } else {
+                sheet = model.beginTaskEditor(id).map(Sheet.editTask)
+            }
+            #else
+            sheet = model.beginTaskEditor(id).map(Sheet.editTask)
+            #endif
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ticket.task.content.title).font(.body.weight(.medium))
+                Text(rowSubtitle(ticket)).font(.caption).foregroundStyle(Color.inkSecondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }.buttonStyle(.plain)
+    }
+
+    #if os(macOS)
+    private func saveRename() {
+        guard var draft = renameDraft, !changing else { return }
+        let title = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { validation = "Enter a ticket title."; return }
+        draft.values.title = title
+        Task {
+            if case .saved = await model.saveTaskEditor(draft) { renameDraft = nil; validation = nil }
+        }
+    }
+
+    private func cancelRename() {
+        if let draft = renameDraft { model.discardEditor(draft.id) }
+        renameDraft = nil
+        validation = nil
+    }
+    #endif
+
     private func rowSubtitle(_ ticket: ProjectWorkProjection.Ticket) -> String {
         let content = ticket.task.content
-        return [content.ticketPlanning.state.label, content.priority?.label, content.estimateSeconds.map(TaskEffort.label),
+        return [content.ticketPlanning.state.label, content.priority?.label ?? "None", content.estimateSeconds.map(TaskEffort.label),
                 content.due.map(RepositoryWorkspaceModel.deadlineText),
-                ticket.disputed > 0 ? "Overlap" : nil, ticket.late > 0 ? "Late booking" : nil,
+                ticket.disputed > 0 ? "Overlap" : nil, ticket.late > 0 ? (ticket.limitedByProjectTarget ? "After project target" : "After deadline") : nil,
                 ticket.excess > 0 ? "\(Self.effort(ticket.excess)) excess" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -287,6 +362,16 @@ struct ProjectWorkspace: View {
         let id = TaskPresentationID(rawValue: ticket.id.rawValue)
         return Menu {
             Button("Edit ticket") { selected = ticket.id; sheet = model.beginTaskEditor(id).map(Sheet.editTask) }
+            #if os(macOS)
+            if let draft = renameDraft, draft.taskID == id {
+                Button("Review latest title and keep draft") {
+                    guard let fresh = model.beginTaskEditor(id), fresh.readOnlyReason == nil else { return }
+                    model.discardEditor(draft.id)
+                    renameDraft = fresh
+                    renameFocused = true
+                }
+            }
+            #endif
             Button(ticket.completed ? "Correct completed effort" : "Status and remaining effort") { selected = ticket.id; sheet = .planning(task) }
             Button("Add session") { selected = ticket.id; sheet = .session(WorkspaceSessionDraft(taskId: ticket.id)) }
                 .disabled(!model.canScheduleSessions || !model.sessionTaskChoices.contains { $0.id == ticket.id })
@@ -366,7 +451,13 @@ struct ProjectWorkspace: View {
         case let .complete(ticket):
             VStack(alignment: .leading, spacing: 12) {
                 Text("Complete \(ticket.task.content.title)?").font(.headline)
-                Text("\(Self.effort(ticket.booked)) of future sessions will stay booked. Review a session individually to remove it.")
+                Text("\(Self.effort(ticket.booked)) of future sessions will stay booked.")
+                ForEach(ticket.sessions.filter { session in
+                    if case let .resolved(_, end, _) = session.timing { return end.date > Date() }
+                    return false
+                }) { session in
+                    Button("Review " + sessionLabel(session)) { editSession(session, shift: 0, edge: .body) }
+                }
                 if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
                 HStack {
                     Button("Cancel") { sheet = nil }.keyboardShortcut(.cancelAction)

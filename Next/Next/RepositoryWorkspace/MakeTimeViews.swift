@@ -57,6 +57,8 @@ struct WorkspaceSessionEditor: View {
     @State var draft: WorkspaceSessionDraft
     @State private var confirmDeletion = false
     @State private var confirmLate = false
+    @State private var reviewedDeadline: RepositoryWorkspaceModel.SessionDeadlineReview?
+    @State private var reviewedWarning: String?
     var projectTarget: DateOnly? = nil
     var confirmDeadlineWarning = false
 
@@ -72,9 +74,24 @@ struct WorkspaceSessionEditor: View {
         return nil
     }
 
+    private func beginSave() {
+        if confirmDeadlineWarning, let task = model.tasks.first(where: { $0.id == draft.taskId }) {
+            reviewedDeadline = .init(taskID: task.id, due: task.content.due,
+                                     projectID: task.content.projectId, target: projectTarget)
+            if let warning = lateWarning {
+                reviewedWarning = warning
+                confirmLate = true
+                return
+            }
+        }
+        save()
+    }
+
     private func save() {
+        let reviewed = reviewedDeadline
         Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
-            end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision, review: draft.review) { dismiss() } }
+            end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision, review: draft.review,
+            deadlineReview: reviewed) { dismiss() } }
     }
 
     var body: some View {
@@ -98,6 +115,12 @@ struct WorkspaceSessionEditor: View {
                         .foregroundStyle(.orange)
                 }
             }
+            if confirmDeadlineWarning {
+                let display = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: TimeZone(identifier: draft.zone) ?? .gmt)
+                Text(draft.start.formatted(display) + " – " + draft.end.formatted(display))
+                    .accessibilityIdentifier("project-session-preview")
+                    .accessibilityValue(draft.start.ISO8601Format() + " to " + draft.end.ISO8601Format())
+            }
             DatePicker("Start", selection: $draft.start).accessibilityIdentifier("session-editor-start").environment(\.timeZone, TimeZone(identifier: draft.zone) ?? .gmt)
             if let move = draft.review?.move {
                 Text("Ends \(draft.end.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: TimeZone(identifier: draft.zone) ?? .gmt))) · Original duration preserved")
@@ -119,17 +142,17 @@ struct WorkspaceSessionEditor: View {
             Text("Changing the display zone preserves these instants. Task deadlines are independent.").font(.caption)
             if let error = model.errorMessage { Text(error).foregroundStyle(.red) }
             HStack {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    if confirmDeadlineWarning && lateWarning != nil { confirmLate = true } else { save() }
-                }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
+                    beginSave()
+                }.keyboardShortcut(.defaultAction).disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
                 if draft.sessionId != nil && draft.review == nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
             }.buttonStyle(.borderless)
         }.formStyle(.grouped)
         .confirmationDialog("Save a late session?", isPresented: $confirmLate) {
             Button("Save session") { save() }
             Button("Keep editing", role: .cancel) {}
-        } message: { Text(lateWarning ?? "The timing changed.") }
+        } message: { Text(reviewedWarning ?? "The timing changed.") }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)
         #endif
@@ -259,7 +282,7 @@ struct MakeTimeSheet: View {
         return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
             windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: .current, now: Date(),
             blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, focused: selection.focus != nil,
-            move: move, projectScope: projectScope)
+            move: move)
     }
 
     var body: some View {

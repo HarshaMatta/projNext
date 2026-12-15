@@ -126,7 +126,7 @@ public enum SchedulingConstraintSolverV2 {
         blockLimit: Int? = nil,
         openings: [DateOnly: [Range<Int>]]? = nil,
         splitWork: Bool = false,
-        projectTarget: DateOnly? = nil
+        projectTargets: [DomainID: DateOnly] = [:]
     ) throws -> [SessionPlacementProposal] {
         guard let zone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) else {
             throw RepositoryError.invalidValue("time zone")
@@ -144,7 +144,8 @@ public enum SchedulingConstraintSolverV2 {
         var outstanding: [DomainID: Int] = [:]
         var cutoffs: [DomainID: Date] = [:]
         for task in candidates {
-            let cutoff = try effectiveCutoff(task.content.due, projectTarget: projectTarget, in: zone)
+            let target = task.content.projectId.flatMap { projectTargets[$0] }
+            let cutoff = try effectiveCutoff(task.content.due, projectTarget: target, in: zone)
             cutoffs[task.id] = cutoff
             let needed = bookings.minutesToPlace(task, before: cutoff)
             outstanding[task.id] = min(needed, blockLimit ?? needed)

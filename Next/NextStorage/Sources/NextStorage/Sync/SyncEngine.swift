@@ -7,6 +7,7 @@ public enum SyncCycleStatus: Equatable, Sendable {
     case permissionRequired(entryId: DomainID, code: String, message: String)
     case offline(String)
     case cursorExpiredRecovered(pushedCount: Int, snapshotCount: Int)
+    case retryDeferred(until: Instant)
 }
 
 public actor SyncEngine {
@@ -15,6 +16,7 @@ public actor SyncEngine {
     public let tokenProvider: @Sendable () async throws -> String
     public let workspaceId: DomainID
     private let syncOwnerReviews: Bool
+    private let clock: @Sendable () -> Instant
     private var invalidated = false
     private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
@@ -25,6 +27,7 @@ public actor SyncEngine {
         tokenProvider: @escaping @Sendable () async throws -> String,
         workspaceId: DomainID,
         syncOwnerReviews: Bool = false,
+        clock: @escaping @Sendable () -> Instant = { .now() },
         onSyncDidApplyChanges: (@Sendable () async -> Void)? = nil
     ) {
         self.repository = repository
@@ -32,6 +35,7 @@ public actor SyncEngine {
         self.tokenProvider = tokenProvider
         self.workspaceId = workspaceId
         self.syncOwnerReviews = syncOwnerReviews
+        self.clock = clock
         self.onSyncDidApplyChanges = onSyncDidApplyChanges
     }
 
@@ -42,6 +46,7 @@ public actor SyncEngine {
         let pendingItems = snapshot.outbox.filter { $0.state == .pending }
         var pushed = 0
         var firstBlocked: SyncCycleStatus?
+        var retryAt: Instant?
 
         guard !pendingItems.isEmpty else { return (0, nil) }
         let token = try await tokenProvider()
@@ -51,6 +56,12 @@ public actor SyncEngine {
         var awaitingProjects = Set(snapshot.outbox.filter { $0.request.action == .createProject }.map(\.request.entityId.rawValue))
         var awaitingTasks = Set(snapshot.outbox.filter { $0.request.action == .createTask }.map(\.request.entityId.rawValue))
         for item in pendingItems {
+            let priorFailure = try? item.lastError?.object
+            if case let .string(value)? = priorFailure?["retryAfter"],
+               let date = try? Instant(value), date > clock() {
+                retryAt = min(retryAt ?? date, date)
+                continue
+            }
             if item.request.action == .createTask,
                case let .string(project)? = item.request.data?["projectId"], awaitingProjects.contains(project) {
                 continue
@@ -72,7 +83,7 @@ public actor SyncEngine {
                 result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
                 try Task.checkCancellation()
             } catch {
-                try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                try await repository.transition(item.clientEntryId, to: .pending, error: item.lastError)
                 throw error
             }
             switch result {
@@ -138,13 +149,33 @@ public actor SyncEngine {
                     try await repository.transition(item.clientEntryId, to: .conflict,
                         error: .object(["code": .string(code), "status": .integer(Int64(status))]))
                     firstBlocked = firstBlocked ?? .conflictEncountered(entryId: item.clientEntryId, code: code, message: message)
+                case .serverError(statusCode: 410, message: _):
+                    try await repository.transition(item.clientEntryId, to: .conflict,
+                        error: .object(["code": .string("receipt_expired")]))
+                    firstBlocked = firstBlocked ?? .conflictEncountered(entryId: item.clientEntryId, code: "receipt_expired",
+                        message: "The server no longer has the original receipt. Review this saved change before retrying.")
+                case let .serverError(status, _) where (500...599).contains(status):
+                    // Stop on the first transient failure so an outage doesn't
+                    // cause a burst of writes. If the same item fails again,
+                    // defer only that item and keep independent writes moving.
+                    let code = JSONValue.string("temporary_server_error")
+                    var diagnostics: JSONObject = ["code": code]
+                    let repeated = priorFailure?["code"] == code
+                    if repeated {
+                        let delay = Double(15 << min(Int(item.attempts), 5))
+                        let next = Instant(date: clock().date.addingTimeInterval(delay))
+                        diagnostics["retryAfter"] = .string(next.rawValue)
+                        retryAt = min(retryAt ?? next, next)
+                    }
+                    try await repository.transition(item.clientEntryId, to: .pending, error: .object(diagnostics))
+                    if !repeated { throw error }
                 case .cursorExpired, .unauthorized, .rateLimited, .serverError, .invalidPayload:
-                    try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                    try await repository.transition(item.clientEntryId, to: .pending, error: item.lastError)
                     throw error
                 }
             }
         }
-        return (pushed, firstBlocked)
+        return (pushed, firstBlocked ?? retryAt.map { .retryDeferred(until: $0) })
     }
 
     /// Pulls incremental changes starting from the stored cursor.
@@ -327,7 +358,9 @@ public actor SyncEngine {
             if blocked != nil || pushed > 0 || pulled > 0 || snapshotRecovered {
                 await onSyncDidApplyChanges?()
             }
-            if let blocked { return blocked }
+            if let blocked {
+                switch blocked { case .retryDeferred: break; default: return blocked }
+            }
             // Pull can itself create a conflict. A later successful poll does
             // not resolve a previously rejected write, even after a restart.
             if let unresolved = try await repository.snapshot().outbox.first(where: {
@@ -340,6 +373,7 @@ public actor SyncEngine {
                 return .conflictEncountered(entryId: unresolved.clientEntryId, code: "conflict",
                                             message: "A saved change needs review.")
             }
+            if let blocked { return blocked }
             if snapshotRecovered {
                 return .cursorExpiredRecovered(pushedCount: pushed, snapshotCount: pulled)
             }

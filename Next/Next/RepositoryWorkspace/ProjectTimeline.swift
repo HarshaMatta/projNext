@@ -6,13 +6,21 @@ enum ProjectTimelineEdge { case body, start, end }
 struct ProjectTimeline<RowActions: View>: View {
     let rows: [ProjectWorkProjection.Ticket]
     let target: DateOnly?
+    let overlappingSessions: Set<DomainID>
     @Binding var firstDay: Date
     @Binding var selection: DomainID?
     let zone: TimeZone
     @ViewBuilder let rowActions: (ProjectWorkProjection.Ticket) -> RowActions
     let edit: (SessionProjection, TimeInterval, ProjectTimelineEdge) -> Void
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @ScaledMetric(relativeTo: .body) private var rowHeight = 62.0
+    @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 62
+    @State private var focusedDay: DateOnly?
+    private let sessionHeight: CGFloat = 16
+
+    private struct RowLayout {
+        let lanes: [DomainID: Int]
+        let height: CGFloat
+    }
 
     private var dayCount: Int {
         #if os(macOS)
@@ -21,7 +29,7 @@ struct ProjectTimeline<RowActions: View>: View {
         horizontalSizeClass == .compact ? 3 : 7
         #endif
     }
-    private var dayWidth: CGFloat { dayCount == 3 ? 89 : 111 }
+    private var dayWidth: CGFloat { focusedDay == nil ? (dayCount == 3 ? 89 : 111) : 1728 }
     private var labelWidth: CGFloat { dayCount == 3 ? 120 : 184 }
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -33,17 +41,24 @@ struct ProjectTimeline<RowActions: View>: View {
         let days = (0..<dayCount).compactMap { step in
             calendar.date(byAdding: .day, value: step, to: firstDay).flatMap { try? PlanningDay(containing: $0, timeZone: zone) }
         }
+        let shown = focusedDay.flatMap { date in try? PlanningDay(date, timeZone: zone) }.map { [$0] } ?? days
+        let layouts = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, rowLayout($0)) })
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button { page(-dayCount) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
+                Button { page(focusedDay == nil ? -dayCount : -1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Previous dates")
-                Button { firstDay = Date() } label: { Text("Today").frame(minHeight: 44) }
+                Button { firstDay = Date(); focusedDay = nil } label: { Text("Today").frame(minHeight: 44) }
                     .accessibilityIdentifier("project-timeline-today")
-                Button { page(dayCount) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
+                Button { page(focusedDay == nil ? dayCount : 1) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Next dates")
                 Spacer()
+                if focusedDay != nil { Button("Show all days") { focusedDay = nil } }
             }
             Text("Availability shows Next bookings only.").font(.caption).foregroundStyle(Color.inkSecondary)
+            if focusedDay == nil {
+                Text("Select a date to resize or move sessions at a closer scale.")
+                    .font(.caption2).foregroundStyle(Color.inkSecondary)
+            }
             if dayCount == 3, let row = rows.first(where: { $0.id == selection }) {
                 HStack {
                     Text(row.task.content.title).font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -55,14 +70,16 @@ struct ProjectTimeline<RowActions: View>: View {
                 VStack(spacing: 0) {
                     Text("Ticket").font(.caption.bold()).frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                         .padding(.leading, 6)
-                    ForEach(rows) { ticket in label(ticket) }
+                    ForEach(rows) { ticket in label(ticket, height: layouts[ticket.id]?.height ?? rowHeight) }
                 }.frame(width: labelWidth)
                 ScrollView(.horizontal) {
                     VStack(spacing: 0) {
-                        HStack(spacing: 0) { ForEach(days, id: \.date) { day in heading(day) } }
+                        HStack(spacing: 0) { ForEach(shown, id: \.date) { day in heading(day) } }
                         ForEach(rows) { ticket in
                             HStack(spacing: 0) {
-                                ForEach(days, id: \.date) { day in cell(ticket, day: day) }
+                                if let layout = layouts[ticket.id] {
+                                    ForEach(shown, id: \.date) { day in cell(ticket, day: day, layout: layout) }
+                                }
                             }
                         }
                     }
@@ -72,23 +89,33 @@ struct ProjectTimeline<RowActions: View>: View {
     }
 
     private func page(_ days: Int) {
-        if let date = calendar.date(byAdding: .day, value: days, to: firstDay) { firstDay = date }
+        if let focusedDay, let day = try? PlanningDay(focusedDay, timeZone: zone),
+           let date = calendar.date(byAdding: .day, value: days, to: day.interval.start),
+           let next = try? PlanningDay(containing: date, timeZone: zone) {
+            self.focusedDay = next.date
+            firstDay = date
+        } else if let date = calendar.date(byAdding: .day, value: days, to: firstDay) { firstDay = date }
     }
 
     private func heading(_ day: PlanningDay) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(day.interval.start, format: Date.FormatStyle(timeZone: zone).weekday(.abbreviated)).font(.caption2)
-            Text(day.interval.start, format: Date.FormatStyle(timeZone: zone).month(.abbreviated).day()).font(.caption.bold())
-            if target == day.date {
-                Label("Target", systemImage: "flag.fill").font(.caption2).foregroundStyle(Color.inkPrimary)
-                    .accessibilityIdentifier("project-timeline-target")
-            }
-        }.lineLimit(1)
-            .frame(width: dayWidth, height: rowHeight, alignment: .center)
+        Button {
+            focusedDay = focusedDay == nil ? day.date : nil
+        } label: {
+            VStack(alignment: focusedDay == nil ? .center : .leading, spacing: 4) {
+                Text(day.interval.start, format: Date.FormatStyle(timeZone: zone).weekday(.abbreviated)).font(.caption2)
+                Text(day.interval.start, format: Date.FormatStyle(timeZone: zone).month(.abbreviated).day()).font(.caption.bold())
+                if target == day.date {
+                    Label("Target", systemImage: "flag.fill").font(.caption2).foregroundStyle(Color.inkPrimary)
+                }
+            }.lineLimit(1).padding(.horizontal, 6)
+                .frame(width: dayWidth, height: rowHeight, alignment: focusedDay == nil ? .center : .leading)
+        }.buttonStyle(.plain)
+            .accessibilityHint(focusedDay == nil ? "Show session editing scale" : "Show all days")
+            .accessibilityIdentifier("project-timeline-date-\(day.date.rawValue)")
             .overlay(alignment: .leading) { Rectangle().fill(.quaternary).frame(width: 1) }
     }
 
-    private func label(_ ticket: ProjectWorkProjection.Ticket) -> some View {
+    private func label(_ ticket: ProjectWorkProjection.Ticket, height: CGFloat) -> some View {
         HStack(spacing: 2) {
             Button { selection = ticket.id } label: {
                 VStack(alignment: .leading, spacing: 3) {
@@ -98,20 +125,39 @@ struct ProjectTimeline<RowActions: View>: View {
             }.buttonStyle(.plain).accessibilityLabel(ticket.task.content.title + ", " + coverage(ticket))
             if dayCount > 3 { rowActions(ticket) }
         }.padding(.horizontal, 6)
-            .frame(height: rowHeight)
+            .frame(height: height)
             .background(selection == ticket.id ? Color.surfaceAccentSelected : Color.clear)
             .overlay(alignment: .top) { Rectangle().fill(.quaternary).frame(height: 1) }
     }
 
     private func coverage(_ ticket: ProjectWorkProjection.Ticket) -> String {
-        if ticket.disputed > 0 { return "Overlapping bookings" }
+        if ticket.sessions.contains(where: { overlappingSessions.contains($0.id) }) { return "Overlapping bookings" }
         if ticket.completed { return "Completed" }
         if ticket.booked <= 0 { return "Unscheduled" }
         if let remainder = ticket.unallocated { return remainder <= 0 ? "Covered" : "Partially booked" }
         return "Booked · effort unknown"
     }
 
-    private func cell(_ ticket: ProjectWorkProjection.Ticket, day: PlanningDay) -> some View {
+    private func rowLayout(_ ticket: ProjectWorkProjection.Ticket) -> RowLayout {
+        let sessions = ticket.sessions.compactMap { session -> (DomainID, Date, Date)? in
+            guard case let .resolved(start, end, _) = session.timing else { return nil }
+            return (session.id, start.date, end.date)
+        }.sorted { lhs, rhs in lhs.1 == rhs.1 ? lhs.0 < rhs.0 : lhs.1 < rhs.1 }
+        var ends: [Date] = []
+        var lanes: [DomainID: Int] = [:]
+        for (id, start, end) in sessions {
+            if let lane = ends.firstIndex(where: { $0 <= start }) {
+                ends[lane] = end
+                lanes[id] = lane
+            } else {
+                lanes[id] = ends.count
+                ends.append(end)
+            }
+        }
+        return RowLayout(lanes: lanes, height: rowHeight + CGFloat(max(0, ends.count - 1)) * (sessionHeight + 3))
+    }
+
+    private func cell(_ ticket: ProjectWorkProjection.Ticket, day: PlanningDay, layout: RowLayout) -> some View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(selection == ticket.id ? Color.surfaceAccentSelected : Color.clear)
             Rectangle().fill(.quaternary).frame(width: 1)
@@ -120,14 +166,14 @@ struct ProjectTimeline<RowActions: View>: View {
                 if case let .resolved(a, b, _) = session.timing, a.date < day.interval.end, b.date > day.interval.start {
                     let x = position(max(a.date, day.interval.start), day: day)
                     let end = position(min(b.date, day.interval.end), day: day)
-                    block(session, width: end - x, day: day, clippedStart: a.date < day.interval.start, clippedEnd: b.date > day.interval.end,
-                          disputed: ticket.disputed > 0)
-                        .offset(x: x, y: rowHeight * 0.53)
+                    block(session, title: ticket.task.content.title, width: end - x, day: day,
+                          clippedStart: a.date < day.interval.start, clippedEnd: b.date > day.interval.end)
+                        .offset(x: x, y: rowHeight * 0.53 + CGFloat(layout.lanes[session.id, default: 0]) * (sessionHeight + 3))
                 }
             }
             if let due = ticket.task.content.due { marker(due, day: day) }
         }
-        .frame(width: dayWidth, height: rowHeight)
+        .frame(width: dayWidth, height: layout.height)
     }
 
     @ViewBuilder private func marker(_ due: DueValue, day: PlanningDay) -> some View {
@@ -147,24 +193,30 @@ struct ProjectTimeline<RowActions: View>: View {
         dayWidth * date.timeIntervalSince(day.interval.start) / day.interval.duration
     }
 
-    private func block(_ session: SessionProjection, width: CGFloat, day: PlanningDay, clippedStart: Bool, clippedEnd: Bool, disputed: Bool) -> some View {
+    private func block(_ session: SessionProjection, title: String, width: CGFloat, day: PlanningDay, clippedStart: Bool, clippedEnd: Bool) -> some View {
+        let disputed = overlappingSessions.contains(session.id)
         let color: Color = disputed ? .orange : .accentColor
-        let editable = session.pendingState == nil && session.localActionStatus == nil
+        let canDrag = focusedDay != nil && session.pendingState == nil && session.localActionStatus == nil
+        let timing: String
+        if case let .resolved(start, end, _) = session.timing {
+            let style = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
+            timing = start.date.formatted(style) + " to " + end.date.formatted(style)
+        } else { timing = "Imported time" }
         return Button { edit(session, 0, .body) } label: {
-            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: width, height: 16)
+            RoundedRectangle(cornerRadius: 3).fill(color).frame(width: width, height: sessionHeight)
         }.buttonStyle(.plain)
-            .accessibilityLabel(disputed ? "Edit session, overlapping bookings" : "Edit work session")
+            .accessibilityLabel("Edit \(title), \(timing)" + (disputed ? ", overlapping bookings" : ""))
             .accessibilityIdentifier("project-session-\(session.id.rawValue)")
-            .gesture(drag(session, .body, day: day), including: editable ? .all : .none)
+            .highPriorityGesture(drag(session, .body, day: day), including: canDrag ? .all : .none)
             .overlay(alignment: .leading) {
-                if editable && width >= 16 && !clippedStart {
-                    Rectangle().fill(.primary.opacity(0.12)).frame(width: 5, height: 16)
+                if canDrag && width >= 16 && !clippedStart {
+                    Rectangle().fill(.primary.opacity(0.12)).frame(width: 8, height: sessionHeight)
                         .gesture(drag(session, .start, day: day)).accessibilityHidden(true)
                 }
             }
             .overlay(alignment: .trailing) {
-                if editable && width >= 16 && !clippedEnd {
-                    Rectangle().fill(.primary.opacity(0.12)).frame(width: 5, height: 16)
+                if canDrag && width >= 16 && !clippedEnd {
+                    Rectangle().fill(.primary.opacity(0.12)).frame(width: 8, height: sessionHeight)
                         .gesture(drag(session, .end, day: day)).accessibilityHidden(true)
                 }
             }

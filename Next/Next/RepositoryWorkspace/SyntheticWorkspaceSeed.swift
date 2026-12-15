@@ -56,7 +56,8 @@ nonisolated enum SyntheticWorkspaceSeed {
         }
         var extra: [DomainRecord] = []
         for (key, title, palette) in [("move", "Move studio", "terracotta"), ("target", "Design desk", "indigoIris"), ("delete", "Delete studio", "warmSand"),
-            ("trash", "Archive studio", "slate"), ("inboxMove", "Inbox studio", "dustyRose"), ("edit", "Writing room", "matcha"), ("project", "Palette studio", "terracotta")] {
+            ("trash", "Archive studio", "slate"), ("inboxMove", "Inbox studio", "dustyRose"), ("edit", "Writing room", "matcha"), ("project", "Palette studio", "terracotta"),
+            ("timeline", "Timeline test project", "matcha")] {
             extra.append(.project(try copy(projectRecord, changes: ["id": .string("ui:project:" + key), "title": .string(title), "palette": .string(palette)])))
         }
         func task(_ key: String, _ title: String, project: String, parent: String? = nil, recurrence: JSONValue = .null) throws {
@@ -80,6 +81,15 @@ nonisolated enum SyntheticWorkspaceSeed {
         try task("inbox-child", "Inbox child", project: "inboxMove", parent: "inbox")
         try task("edit", "Edit candidate", project: "edit")
         try task("completion", "Completion candidate", project: "edit")
+        try task("timeline", "Map session", project: "timeline")
+        let testDay = Calendar.current.startOfDay(for: Date())
+        let start = Instant(date: testDay.addingTimeInterval(3600))
+        let end = Instant(date: testDay.addingTimeInterval(7200))
+        extra.append(.session(try copy(sessionRecord, changes: [
+            "id": .string("ui:session:timeline"), "taskId": .string("ui:task:timeline"),
+            "timing": .object(["kind": .string("resolved"), "startAt": .string(start.rawValue),
+                               "endAt": .string(end.rawValue), "timeZoneId": .string(TimeZone.current.identifier)])
+        ])))
         try task("recurring", "Recurring candidate", project: "edit", recurrence: .object(["kind": .string("legacy_unlinked"), "frequency": .string("daily"), "anchor": .string("scheduled"), "timeZoneId": .null]))
         for key in ["move-root", "delete-root", "delete-child", "trash", "inbox", "edit"] {
             extra.append(.session(try copy(sessionRecord, changes: ["id": .string("ui:session:" + key), "taskId": .string("ui:task:" + key)])))

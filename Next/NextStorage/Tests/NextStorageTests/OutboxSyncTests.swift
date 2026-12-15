@@ -963,3 +963,53 @@ func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
     try await store.resolveConflict(entryId: held.clientEntryId, reviewedRevision: 0, decision: .discard)
     #expect(try await store.snapshot().outbox.isEmpty)
 }
+
+@Test func repeatedServerErrorDefersOnlyParentAndKeepsExactRequestsDurable() async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("bounded-retry.sqlite")
+    let binding = syncBinding()
+    let initial = makeInstant()
+    var repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let project = makeId("retry-project"), ticket = makeId("retry-ticket")
+    let projectRequest = try MutationRequest(mutationId: makeId("retry-project-once"), workspaceId: binding.workspaceId,
+        entityId: project, action: "create_project", expectedRevision: 0, data: ["title": .string("Project")])
+    let task = try MutationRequest(mutationId: makeId("retry-ticket-once"), workspaceId: binding.workspaceId,
+        entityId: ticket, action: "create_task", expectedRevision: 0, data: ["title": .string("Ticket"), "projectId": .string(project.rawValue)])
+    let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string("2026-11-11T12:00:00Z"),
+        "endAt": .string("2026-11-11T13:00:00Z"), "timeZoneId": .string("UTC")]
+    let session = try MutationRequest(mutationId: makeId("retry-session-once"), workspaceId: binding.workspaceId,
+        entityId: makeId("retry-session"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string(ticket.rawValue), "timing": .object(timing)])
+    let unrelated = try MutationRequest(mutationId: makeId("retry-errand-once"), workspaceId: binding.workspaceId,
+        entityId: makeId("retry-errand"), action: "create_task", expectedRevision: 0, data: ["title": .string("Errand")])
+    for command in [projectRequest, task, session, unrelated] {
+        _ = try await repo.stage(command, entryId: command.mutationId, createdAt: initial)
+    }
+    let bytes = try await repo.snapshot().outbox.map(\.requestBytes)
+    let transport = MockSyncTransport()
+    transport.pushResponses[projectRequest.mutationId] = .failure(.serverError(statusCode: 503, message: "Synthetic failure"))
+    let first = SyncEngine(repository: repo, transport: transport, tokenProvider: { "token" }, workspaceId: binding.workspaceId, clock: { initial })
+    await #expect(throws: SyncError.self) { try await first.drainOutbox() }
+    let isolated = try await first.drainOutbox()
+    #expect(isolated.pushedCount == 1)
+    guard case .retryDeferred = isolated.blockedReason else { Issue.record("Expected a scheduled retry"); return }
+    #expect(transport.pushedRequests.map(\.entityId) == [project, project, unrelated.entityId])
+    let deferred = try await repo.snapshot()
+    #expect(deferred.outbox.map(\.requestBytes) == Array(bytes.prefix(3)))
+    try await repo.close()
+    repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let restarted = SyncEngine(repository: repo, transport: transport, tokenProvider: { "token" }, workspaceId: binding.workspaceId, clock: { initial })
+    #expect(try await restarted.drainOutbox().pushedCount == 0)
+    #expect(transport.pushedRequests.count == 3)
+
+    transport.pushResponses.removeValue(forKey: projectRequest.mutationId)
+    let later = Instant(date: initial.date.addingTimeInterval(600))
+    let recovered = SyncEngine(repository: repo, transport: transport, tokenProvider: { "token" },
+                               workspaceId: binding.workspaceId, clock: { later })
+    #expect(try await recovered.drainOutbox().pushedCount == 3)
+    #expect(transport.pushedRequests.map(\.entityId) == [project, project, unrelated.entityId, project, ticket, session.entityId])
+    #expect(transport.pushedBytes == [bytes[0], bytes[0], bytes[3], bytes[0], bytes[1], bytes[2]])
+    #expect(try await repo.snapshot().outbox.isEmpty)
+    try await repo.close()
+}

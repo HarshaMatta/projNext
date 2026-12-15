@@ -18,10 +18,12 @@ struct RepositoryWorkspaceView: View {
     @State private var projectPath: [DomainID] = []
     @State private var exportPresented = false
     @Binding private var pendingProject: DomainID?
+    private let showNotificationSettings: (() -> Void)?
 
     init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false, initialSection: SectionName? = nil,
-         pendingProject: Binding<DomainID?> = .constant(nil)) {
+         pendingProject: Binding<DomainID?> = .constant(nil), showNotificationSettings: (() -> Void)? = nil) {
         _pendingProject = pendingProject
+        self.showNotificationSettings = showNotificationSettings
         self.model = model
         self.runID = runID
         self.isSynthetic = isSynthetic
@@ -50,6 +52,7 @@ struct RepositoryWorkspaceView: View {
                         Button("Reconciliation") { tab = .reconciliation }
                         Button("Import") { tab = .imports }
                         Button("Export workspace") { exportPresented = true }
+                        if let showNotificationSettings { Button("Notifications", action: showNotificationSettings) }
                         Picker("Open Next to", selection: $landing) {
                             Text("Today").tag(SectionName.today)
                             Text("Week").tag(SectionName.week)

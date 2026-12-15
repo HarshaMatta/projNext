@@ -33,7 +33,7 @@ Owner mvp-project-01a272c5. Review baseline 6939a16 on codex/next-mvp-sync, foll
 | DATA-13 | P1 | Proposal sync durability & crash gaps | Partial | SyncEngine queues decisions, but interruption and refusal after a server commit need targeted evidence. |
 | DATA-14 | P1 | Cross-device concurrent double-booking in Make Time | Partial | f0fe0a8 flags remote overlap and blocks conflicting editor saves transactionally. Check simultaneous physical bookings. |
 | DATA-15 | P1 | Recurrence & DST edge cases | Gated | PlanningDay handles gaps. Test both DST boundaries with recurrence in NX-068. |
-| REL-01 | P0 | `SyncEngine.drainOutbox()` wedges indefinitely on any non-409/403 push error | Partial | 2f3a99c quarantines permanent 400 and 422 rejections and drains unrelated writes. Bound transient retries and stalled runs. |
+| REL-01 | P0 | `SyncEngine.drainOutbox()` wedges indefinitely on any non-409/403 push error | Verified locally | Reproduced repeated 503 blocking an independent write. The queue preserves parent and dependant bytes through restart while draining unrelated work and applying bounded retry. A 410 receipt remains in review. Hosted outage recovery is unverified. |
 | REL-02 | P1 | Token refresh failure & `401` never trigger re-authentication | Open | AppRepositoryWorkspaceSession refreshes expiring credentials. Require a forced 401 recovery test with pending data. |
 | REL-03 | P1 | O(N) full-database JSON decode/validate/diff on every repository operation | Open | SQLiteRepository loads a full state. Profile large stores and incremental saves. |
 | REL-04 | P1 | Swift `try!` and force-unwraps in production runtime paths | Open | Audit force unwraps on malformed records and failure paths. No crash reproduced in the selected suites. |
@@ -58,7 +58,7 @@ Owner mvp-project-01a272c5. Review baseline 6939a16 on codex/next-mvp-sync, foll
 | UX-05 | P1 | `MakeTimeSheet` hardcodes `9–12` / `1–5` Presets & `SettingsSheet` contains Beta/Dead Controls | Open | MakeTimeViews still uses presets. Persist hours and remove inapplicable settings controls. |
 | UX-06 | P2 | Legacy V1 `ScheduleView` / `MacScheduleView` / `TodoView` have `DateFormatter()` in methods & root `GeometryReader`s | Deferred | Legacy V1 formatter allocation is outside the active workspace. Profile before changing. |
 | ONB-01 | P0 | Fresh install greets new users with a red Error Triangle (`"Workspace unavailable"`) | Verified locally | af937b4 presents ordinary signed-out Apple entry. Simulator tests passed on both sizes. |
-| ONB-02 | P0 | Zero V2 Onboarding, Walkthrough, or Empty-State Guidance | Open | Skippable first-run workflow and notification choices remain incomplete. |
+| ONB-02 | P0 | Zero V2 Onboarding, Walkthrough, or Empty-State Guidance | Partial | The new account opens short skippable guidance with four local reminder preferences. Mocked denial and scheduling tests passed. The real signed-in first-use journey remains open. |
 | ONB-03 | P1 | No Non-Apple / Email Sign-In in Native App (vs Web Portal) | Superseded | AD-01 requires Sign in with Apple. Email sign-in is outside this release contract. |
 | INFRA-01 | P0 | Retention purge automation unimplemented & `RUNBOOK.md` SQL invalid | Open | Validate retention SQL and automation on disposable data. Do not run purge against hosted systems. |
 | INFRA-02 | P0 | No automated PITR / downloadable backups in hosted pilot | External | Local exact restore passed. Hosted backup availability and recovery objectives remain unverified. |
