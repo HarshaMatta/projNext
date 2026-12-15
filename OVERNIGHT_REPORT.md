@@ -6,6 +6,14 @@
 
 **Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The versioned Project View contract and the first Linear and Timeline implementations are in review. The signed device and hosted tests remain open. The separate UI checkout was preserved. Harsha approved immediate deletion and a separate 30-day recovery option. The backend lifecycle, verified recovery, purge and completion notice are still open. [Apple account guidance](https://developer.apple.com/design/human-interface-guidelines/managing-accounts).
 
+## TestFlight review · 15 December
+
+- Reviewed #118 and #119 together at f47dc83 against #117. Reproduced queued child reference failure after both snapshot omission and parent tombstone, terminal 404 blocking sync and a refresh error hidden by numeric status. Independent review caught the route mismatch case during repair.
+- 8c95a809e4ab18d6d60d1cb22fe6625f94719185 keeps original bytes for review after parent loss, distinguishes missing resources from unavailable endpoints, and includes pending owner decisions in the sign-out warning. During repair 504 Mac tests and 62 iPhone simulator repository cases passed. Final focused Mac run passed six tests. Storage reported 130 tests with two transport skips.
+- [Linear](planning/next-v2/evidence/NX-066-Linear.png) and [Timeline](planning/next-v2/evidence/NX-066-Timeline.png) are unedited iPhone 17e simulator captures from both passing Project View UI tests at f47dc83. The Timeline block is historical. Future coverage is zero.
+- Development-signed iOS compilation passed. The paired physical phone was offline. Local Mac provisioning profiles for both targets excluded the current Mac. Refresh those profiles and reconnect the phone before running the signed two-device script below. No TestFlight upload or distribution archive.
+- AD-05 requires a catalog addition and shared backend authorization and operations reservations held by NX-077. Recorded the request on NX-066. NX-067 and NX-068 still require independent acceptance in order.
+
 ## Follow-up on codex/next-project-contract
 
 - [x] Reconciled all 69 source IDs, including the requested findings, against the implementation. See [the detailed ledger](planning/next-v2/evidence/MVP_AUDIT_RECONCILIATION.md).
