@@ -9,6 +9,7 @@ import {
 } from "./mutation_json.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { TaskMutationEngine } from "./task_mutations.ts";
+import { PLANNING_VERSION_HEADER, planningPatch, requestsPlanning } from "./project_planning.ts";
 import { handleReportRunOutcome, handleStartRun } from "./runs_endpoints.ts";
 
 export function isMutationRoute(request: Request): boolean {
@@ -29,7 +30,7 @@ export function createMutationRouter(
   authenticator: ReturnType<typeof createAuthenticator>,
 ) {
   return async (request: Request): Promise<Response> => {
-    const headers = { "Cache-Control": "no-store" };
+    const headers: Record<string, string> = { "Cache-Control": "no-store" };
     try {
       if (!isMutationRoute(request)) {
         return Response.json({
@@ -39,6 +40,9 @@ export function createMutationRouter(
         }, { status: 404, headers });
       }
       const identity = await authenticator.authenticate(request);
+      const planning = requestsPlanning(request);
+      if (planning && (new URL(request.url).pathname !== "/v2/sync/push" ||
+          request.headers.get("X-Next-Sync-Version") !== "2")) invalid("unsupported_content_version");
       let text: string;
       try {
         text = new TextDecoder("utf-8", { fatal: true }).decode(
@@ -67,7 +71,7 @@ export function createMutationRouter(
       else if (plan) validateSchema(body, "ApplyPlanData");
       else if (proposal) validateSchema(body, "ProposalDecisionData");
       else {
-        validateMutation(body);
+        if (!planning || !planningPatch(body)) validateMutation(body);
         if (
           protection &&
           (body.action !== "set_field_protection" || body.entityId !== pathId)
@@ -87,7 +91,7 @@ export function createMutationRouter(
 
       // A sealed plan can include new identities. As for apply, the engine
       // checks capability, origin and all scopes under the mutation lock.
-      const actionName = (proposal || protection) ? "owner" : "list";
+      const actionName = (proposal || protection || planning) ? "owner" : "list";
       const resourceIds = taskSources ? [taskSources[1]] : undefined;
 
       const result = await authenticator.withAuthorization(identity, {
@@ -111,10 +115,11 @@ export function createMutationRouter(
         if (runOutcome) return await handleReportRunOutcome(runOutcome[1], body, access, tx);
         if (plan) return await engine.apply(pathId!, body);
         if (proposal) return await engine.decide(pathId!, body);
-        const result = await engine.mutate(body, selector);
-        if (path === "/v2/sync/push" || path === "/v2/mutations") return request.headers.get("X-Next-Sync-Version") === "2" ? await engine.canonicalDomainResult(result) : await engine.canonicalTaskResult(result);
+        const result = await engine.mutate(body, selector, planning);
+        if (path === "/v2/sync/push" || path === "/v2/mutations") return request.headers.get("X-Next-Sync-Version") === "2" ? await engine.canonicalDomainResult(result, planning) : await engine.canonicalTaskResult(result);
         return result;
       });
+      if (planning) headers[PLANNING_VERSION_HEADER] = "1";
       return Response.json(result.body, { status: result.status, headers });
     } catch (error) {
       if (error instanceof DomainError) {

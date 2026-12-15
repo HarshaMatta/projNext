@@ -11,7 +11,7 @@ type Scope = Pick<
 >;
 type KeyRing = { current: string; previous?: string };
 
-export function cursorScope(access: Scope, entityTypes: readonly string[] = ["task"]) {
+export function cursorScope(access: Scope, entityTypes: readonly string[] = ["task"], planning = false) {
   return {
     w: access.workspaceId,
     subject: access.subjectUserId,
@@ -22,6 +22,7 @@ export function cursorScope(access: Scope, entityTypes: readonly string[] = ["ta
       access.projectScope.allOwned,
       access.projectScope.includeInbox,
       [...access.projectScope.projectIds].sort(),
+      ...(planning ? [1] : []),
     ]),
   };
 }

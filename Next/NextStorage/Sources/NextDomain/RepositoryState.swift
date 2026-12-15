@@ -99,12 +99,31 @@ package struct RepositoryState: Sendable {
         case .updateTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             let data = request.data!
-            try allowed(data, keys: TaskContent.keys.subtracting(["status", "completedAt", "recurrence"]), required: [], nonempty: true)
-            content = .task(try TaskContent(json: current.json.merging(data) { _, new in new }))
+            try allowed(data, keys: TaskContent.keys.subtracting(["status", "completedAt", "recurrence"]).union(["planning"]), required: [], nonempty: true)
+            var fields = current.json.merging(data) { _, new in new }
+            if let value = data["planning"] {
+                guard data.count == 1 else { throw RepositoryError.invalidValue("planning patch") }
+                let proposed = try TicketPlanning(json: value.object)
+                let original = current.ticketPlanning
+                guard current.status == .completed
+                    ? (proposed.state == .completed && proposed.remainingSeconds == original.remainingSeconds && proposed.creditBasis == .manual)
+                    : (proposed.state != .completed && proposed.creditSeconds == original.creditSeconds && proposed.creditBasis == original.creditBasis)
+                else { throw RepositoryError.invalidValue("planning transition") }
+            } else if let plan = current.planning, let estimate = data["estimateSeconds"], plan.remainingSeconds == current.estimateSeconds {
+                var revised = plan.json
+                revised["remainingSeconds"] = estimate
+                fields["planning"] = .object(revised)
+            }
+            content = .task(try TaskContent(json: fields))
         case .completeTask, .reopenTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             var fields = current.json; fields["status"] = .string(request.action == .completeTask ? "completed" : "open")
-            fields["completedAt"] = .null // Unknown until the authoritative result arrives; never forge a server timestamp.
+            fields["completedAt"] = .null // Only the server assigns the instant.
+            if current.planning != nil {
+                let next = try current.ticketPlanning.transitioning(to: request.action == .completeTask ? .completed : .todo,
+                                                                   estimate: current.estimateSeconds)
+                fields["planning"] = .object(next.json)
+            }
             content = .task(try TaskContent(json: fields))
         case .createProject:
             let data = request.data!; try allowed(data, keys: ProjectContent.keys, required: ["title"])
@@ -112,7 +131,8 @@ package struct RepositoryState: Sendable {
             content = .project(try ProjectContent(json: fields.merging(data) { _, new in new }))
         case .updateProject:
             guard case let .project(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
-            let data = request.data!; try allowed(data, keys: ProjectContent.keys, required: [], nonempty: true)
+            let data = request.data!; try allowed(data, keys: ProjectContent.keys.union(["planning"]), required: [], nonempty: true)
+            if data["planning"] != nil && data.count != 1 { throw RepositoryError.invalidValue("planning patch") }
             content = .project(try ProjectContent(json: current.json.merging(data) { _, new in new }))
         case .createSession:
             let data = request.data!; try data.keysExactly(SessionContent.keys)
@@ -352,7 +372,25 @@ package struct RepositoryState: Sendable {
               Set(records.map { $0.metadata.id }).count == records.count else { throw RepositoryError.payloadMismatch }
         outbox.removeValue(forKey: entryId.rawValue)
         if var entity = entities[receipt.entityId.rawValue] { entity.draft = nil; entities[receipt.entityId.rawValue] = entity }
-        try cache(records)
+        // Older committed receipts can still be retried after content negotiation.
+        // The original event predates planning. Preserve newer compatible content
+        // at the same revision and still reject any difference in the base record.
+        try cache(records.map { record in
+            guard let current = entities[record.metadata.id.rawValue]?.confirmed, current.metadata == record.metadata else { return record }
+            switch (record, current) {
+            case let (.task(legacy), .task(upgraded))
+                where legacy.content.planning == nil && upgraded.content.planning != nil
+                    && legacy.fieldStates == upgraded.fieldStates
+                    && legacy.content.json == upgraded.content.json.filter({ $0.key != "planning" }):
+                return current
+            case let (.project(legacy), .project(upgraded))
+                where legacy.content.planning == nil && upgraded.content.planning != nil
+                    && legacy.content.json == upgraded.content.json.filter({ $0.key != "planning" }):
+                return current
+            default:
+                return record
+            }
+        })
     }
 
     package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant, coverage: Set<EntityKind> = [.task]) throws {

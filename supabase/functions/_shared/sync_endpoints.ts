@@ -1,4 +1,5 @@
-import { mixedSnapshot, requestedEntityTypes } from "./domain_sync.ts";
+import { DOMAIN_TYPES, mixedSnapshot, requestedEntityTypes } from "./domain_sync.ts";
+import { PLANNING_VERSION_HEADER, requestsPlanning } from "./project_planning.ts";
 import { AuthorizationError, type createAuthenticator } from "./auth.ts";
 import {
   createSignedCursor,
@@ -25,10 +26,7 @@ export function createSyncRouter(
   authenticator: ReturnType<typeof createAuthenticator>,
 ) {
   return async (request: Request): Promise<Response> => {
-    const headers = {
-      "Cache-Control": "no-store",
-      "Content-Type": "application/json",
-    };
+    const headers: Record<string, string> = { "Cache-Control": "no-store", "Content-Type": "application/json" };
     const url = new URL(request.url);
     const path = url.pathname;
 
@@ -42,6 +40,9 @@ export function createSyncRouter(
 
       const identity = await authenticator.authenticate(request);
       const entityTypes = requestedEntityTypes(url);
+      const planning = requestsPlanning(request);
+      if (planning && entityTypes.length !== DOMAIN_TYPES.length) invalid("unsupported_content_version");
+      if (planning) headers[PLANNING_VERSION_HEADER] = "1";
       const requestedWorkspaceId = url.searchParams.get("workspaceId");
       if (
         !requestedWorkspaceId ||
@@ -76,7 +77,7 @@ export function createSyncRouter(
               throw new AuthorizationError("authorization_unavailable", 503);
             }
 
-            const cursor = await verifySignedCursor(cursorParam, cursorScope(access, entityTypes));
+            const cursor = await verifySignedCursor(cursorParam, cursorScope(access, entityTypes, planning));
             if (cursor.w !== access.workspaceId) {
               throw new AuthorizationError("forbidden", 403);
             }
@@ -112,7 +113,7 @@ export function createSyncRouter(
             }
 
             const rows = await tx.sql`
-              SELECT c.change_id, c.workspace_id, c.sequence, c.entity_id, c.revision, c.kind, c.record, c.committed_at, e.entity_type
+              SELECT c.change_id, c.workspace_id, c.sequence, c.entity_id, c.revision, c.kind, c.record, c.planning, c.committed_at, e.entity_type
               FROM next_private.change_events c JOIN next_private.entities e ON e.workspace_id=c.workspace_id AND e.id=c.entity_id
               WHERE c.workspace_id = ${access.workspaceId} AND c.sequence > ${cursor.s}
                 AND e.entity_type=ANY(${tx.sql.array(entityTypes)}::text[])
@@ -130,13 +131,14 @@ export function createSyncRouter(
             const pageItems = rows.slice(0, limit);
             const nextSeq = pageItems.length ? Number(pageItems[pageItems.length - 1].sequence) : cursor.s;
             const nextCursor = await createSignedCursor(
-              cursorScope(access, entityTypes),
+              cursorScope(access, entityTypes, planning),
               nextSeq,
             );
 
             // Historical project MCP events predate canonical task records.
             // They cannot be safely decoded or reconstructed from current data.
-            if (pageItems.some((r) => r.entity_type === "task" && !Array.isArray(r.record?.fieldStates))) {
+            if (pageItems.some((r) => (r.entity_type === "task" && !Array.isArray(r.record?.fieldStates)) ||
+                (planning && (r.entity_type === "task" || r.entity_type === "project") && !r.planning))) {
               throw new DomainError(410, { code: "cursor_expired", snapshotRequired: true,
                 message: "A legacy event requires a fresh snapshot" });
             }
@@ -148,7 +150,7 @@ export function createSyncRouter(
               entityId: String(r.entity_id),
               revision: Number(r.revision),
               kind: String(r.kind),
-              record: r.record as ObjectValue,
+              record: planning && r.planning ? { ...r.record, planning: r.planning } : r.record as ObjectValue,
             }));
 
             return {
@@ -182,7 +184,7 @@ export function createSyncRouter(
             }
 
             if (entityTypes.length !== 1 || entityTypes[0] !== "task") {
-              return { status: 200, body: await mixedSnapshot(tx, access, url, entityTypes) };
+              return { status: 200, body: await mixedSnapshot(tx, access, url, entityTypes, planning) };
             }
 
             let snapshotId: string;
@@ -226,7 +228,7 @@ export function createSyncRouter(
               `;
               cutoffSequence = Number(created.cutoff_sequence);
             } else {
-              const token = await verifySignedPageToken(pageTokenParam, cursorScope(access, entityTypes));
+              const token = await verifySignedPageToken(pageTokenParam, cursorScope(access, entityTypes, planning));
               if (token.w !== access.workspaceId) {
                 throw new AuthorizationError("forbidden", 403);
               }
@@ -281,7 +283,7 @@ export function createSyncRouter(
               );
               nextPageToken = await createSignedPageToken(
                 snapshotId,
-                cursorScope(access, entityTypes),
+                cursorScope(access, entityTypes, planning),
                 nextLastId,
                 cutoffSequence,
               );
@@ -289,7 +291,7 @@ export function createSyncRouter(
             } else {
               nextPageToken = null;
               resumeCursor = await createSignedCursor(
-                cursorScope(access, entityTypes),
+                cursorScope(access, entityTypes, planning),
                 cutoffSequence,
               );
             }

@@ -52,9 +52,9 @@ public struct TaskRecord: Equatable, Sendable, Codable {
     }
     public init(from decoder: any Decoder) throws {
         let json = try JSONValue(from: decoder).object
-        try json.keysExactly(RecordMetadata.keys.union(TaskContent.keys).union(["fieldStates"]))
+        try json.keysExactly(RecordMetadata.keys.union(TaskContent.keys).union(json["planning"] == nil ? [] : ["planning"]).union(["fieldStates"]))
         metadata = try RecordMetadata(json: json)
-        content = try TaskContent(json: json.filter { TaskContent.keys.contains($0.key) })
+        content = try TaskContent(json: json.filter { TaskContent.keys.contains($0.key) || $0.key == "planning" })
         fieldStates = try json.required("fieldStates").array.map { try FieldState(json: $0.object) }
         guard Set(fieldStates.map(\.field)).count == fieldStates.count else { throw RepositoryError.invalidValue("duplicate field state") }
     }
@@ -73,8 +73,8 @@ public struct ProjectRecord: Equatable, Sendable, Codable {
     }
     public init(from decoder: any Decoder) throws {
         let json = try JSONValue(from: decoder).object
-        try json.keysExactly(RecordMetadata.keys.union(ProjectContent.keys)); metadata = try RecordMetadata(json: json)
-        content = try ProjectContent(json: json.filter { ProjectContent.keys.contains($0.key) })
+        try json.keysExactly(RecordMetadata.keys.union(ProjectContent.keys).union(json["planning"] == nil ? [] : ["planning"])); metadata = try RecordMetadata(json: json)
+        content = try ProjectContent(json: json.filter { ProjectContent.keys.contains($0.key) || $0.key == "planning" })
     }
     public func encode(to encoder: any Encoder) throws { try JSONValue.object(metadata.json.merging(content.json) { _, rhs in rhs }).encode(to: encoder) }
 }

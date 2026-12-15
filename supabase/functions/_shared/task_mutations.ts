@@ -9,6 +9,7 @@ import {
   validateSchema,
 } from "./mutation_json.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
+import { planningPatch } from "./project_planning.ts";
 
 type Row = Record<string, unknown>;
 type Receipt = ObjectValue;
@@ -21,6 +22,7 @@ type Entry = {
   executionId: string;
   entityType?: string;
   operationMutationId?: string;
+  planning?: ObjectValue;
 };
 type Staged = { entries: Entry[]; scopes: Scope[]; reasons: string[] };
 const FIELDS = [
@@ -335,6 +337,7 @@ export class TaskMutationEngine {
     access = this.access,
     planId: string | null = null,
     approving = false,
+    allowPlanning = false,
   ): Promise<Staged> {
     const entries: Entry[] = [], scopes: Scope[] = [], reasons: string[] = [];
     const staged = new Map<string, ObjectValue>();
@@ -344,7 +347,10 @@ export class TaskMutationEngine {
     for (const command of effects) {
       // The MCP adapter also accepts a status transition alongside a typed
       // patch. Validate both on prepare and approval before touching state.
-      if (command.action === "update_task" && Object.hasOwn(object(command.data), "status")) {
+      const planning = allowPlanning ? planningPatch(command) : null;
+      if (planning) {
+        if (access.actorKind !== "owner" || planId !== null) denied();
+      } else if (command.action === "update_task" && Object.hasOwn(object(command.data), "status")) {
         const { status, ...patch } = object(command.data);
         if (status !== "open" && status !== "completed") invalid();
         validateMutation({ ...command, data: patch });
@@ -425,7 +431,7 @@ export class TaskMutationEngine {
         if (auxiliaryKind === "project") {
           this.projectScope(id, access); scopes.push(id);
           if (creating) Object.assign(next, { title: "", notesMarkdown: "", palette: null });
-          if (!deleting && !restoring) Object.assign(next, data);
+          if (!deleting && !restoring && !planning) Object.assign(next, data);
           if (deleting) {
             const [members] = await this.sql`SELECT count(*)::int AS count FROM next_private.tasks t JOIN next_private.entities e USING(workspace_id,id)
               WHERE t.workspace_id=${this.workspace} AND t.project_id=${id} AND e.deleted_at IS NULL`;
@@ -433,7 +439,8 @@ export class TaskMutationEngine {
             const impact = await payloadHash({ projectId: id, projectRevision: before!.revision, taskIds: [], taskRevisions: {}, sessionIds: [] });
             if (data.impactHash !== impact) conflict(command, Number(before!.revision));
           }
-          entries.push({ command, before, after: next, fields: Object.keys(data), executionId, entityType: auxiliaryKind });
+          entries.push({ command, before, after: next, fields: planning ? [] : Object.keys(data), executionId,
+            entityType: auxiliaryKind, ...(planning ? { planning } : {}) });
           staged.set(id, next); stagedKinds.set(id, auxiliaryKind); continue;
         }
         const taskId = creating ? String(data.taskId) : String(before!.taskId);
@@ -601,8 +608,8 @@ export class TaskMutationEngine {
         scopes.push(before.projectId as Scope);
         if (command.action === "update_task") {
           const data = object(command.data);
-          fields = Object.keys(data);
-          Object.assign(after, data);
+          fields = planning ? [] : Object.keys(data);
+          if (!planning) Object.assign(after, data);
           if (data.status !== undefined) {
             if (before.recurrence !== null && data.status !== before.status) invalid("invalid_recurrence");
             after.completedAt = data.status === "completed" ? before.completedAt ?? now : null;
@@ -701,7 +708,7 @@ export class TaskMutationEngine {
         after.projectId !== before.projectId
       ) reasons.push("project_change");
       staged.set(id, after); stagedKinds.set(id, "task");
-      entries.push({ command, before, after, fields, executionId });
+      entries.push({ command, before, after, fields, executionId, ...(planning ? { planning } : {}) });
     }
     const taskCount = new Set(entries.filter((e) => !e.operationMutationId && e.command.action !== "add_source_reference")
       .map(e => e.entityType === "work_session" ? e.after.taskId : e.command.entityId)).size;
@@ -742,6 +749,13 @@ export class TaskMutationEngine {
             VALUES (${this.workspace},${id},${String(a.taskId)},'resolved',${String(timing.startAt)},${String(timing.endAt)},${String(timing.timeZoneId)})`;
           else await this.sql`UPDATE next_private.work_sessions SET timing_kind=${String(timing.kind)},start_at=${(timing.startAt ?? null) as Scope},end_at=${(timing.endAt ?? null) as Scope},
             time_zone_id=${(timing.timeZoneId ?? null) as Scope} WHERE workspace_id=${this.workspace} AND id=${id}`;
+        }
+        if (entry.planning) {
+          const dates = entry.planning;
+          const rows = await this.sql`UPDATE next_private.project_planning SET
+            start_date=${dates.startDate as Scope},target_date=${dates.targetDate as Scope}
+            WHERE workspace_id=${this.workspace} AND entity_id=${id} AND entity_type='project' RETURNING entity_id`;
+          if (!rows.length) missing();
         }
         await this.sql`DELETE FROM next_private.entity_project_scopes WHERE workspace_id=${this.workspace} AND entity_id=${id}`;
         if (scope !== null) await this.sql`INSERT INTO next_private.entity_project_scopes(workspace_id,entity_id,project_id) VALUES (${this.workspace},${id},${scope})`;
@@ -829,6 +843,19 @@ export class TaskMutationEngine {
         this.sql.array(a.links as string[])
       }::text[]
         WHERE workspace_id=${this.workspace} AND id=${id}`;
+      if (entry.planning) {
+        const patch = entry.planning;
+        const state = String(patch.state), basis = String(patch.creditBasis);
+        const remaining = patch.remainingSeconds as number | null, credit = patch.creditSeconds as number | null;
+        const rows = await this.sql`UPDATE next_private.project_planning SET
+          work_state=${state}, remaining_seconds=${remaining}, credit_seconds=${credit}, credit_basis=${basis}
+          WHERE workspace_id=${this.workspace} AND entity_id=${id} AND entity_type='task'
+            AND CASE WHEN work_state='completed' THEN
+              ${state}='completed' AND ${basis}='manual' AND remaining_seconds IS NOT DISTINCT FROM ${remaining}::bigint
+            ELSE ${state}<>'completed' AND credit_basis=${basis} AND credit_seconds IS NOT DISTINCT FROM ${credit}::bigint
+            END RETURNING entity_id`;
+        if (!rows.length) invalid("invalid_planning_transition");
+      }
       // Scope markers survive task content removal and support authorized minimal replay.
       await this
         .sql`DELETE FROM next_private.entity_project_scopes WHERE workspace_id=${this.workspace} AND entity_id=${id}`;
@@ -881,9 +908,9 @@ export class TaskMutationEngine {
     return receipts;
   }
 
-  async canonicalDomainResult(result: { status: number; body: ObjectValue }) {
+  async canonicalDomainResult(result: { status: number; body: ObjectValue }, planning = false) {
     if (result.status !== 200 || !result.body.changeId) return result;
-    const rows = await this.sql`SELECT c.change_id,c.sequence,c.entity_id,c.revision,c.kind,c.record,r.entity_type
+    const rows = await this.sql`SELECT c.change_id,c.sequence,c.entity_id,c.revision,c.kind,c.record,c.planning,r.entity_type
       FROM next_private.mutation_receipts r JOIN next_private.change_events c ON c.workspace_id=r.workspace_id AND c.change_id=r.change_id
       WHERE r.workspace_id=${this.workspace} AND r.principal_id=${this.access.actorId}
         AND (r.mutation_id=${String(result.body.mutationId)} OR r.mutation_id IN
@@ -893,7 +920,7 @@ export class TaskMutationEngine {
       WHERE workspace_id=${this.workspace} AND principal_id=${this.access.actorId} AND mutation_id=${String(result.body.mutationId)}`;
     if (rows.length !== Number(expected.count)) throw new DomainError(410, { code: "change_expired", snapshotRequired: true, message: "Canonical content expired; reconcile snapshot", retryable: false });
     return { status: 200, body: { ...result.body, canonicalChanges: rows.map((r) => ({ changeId: r.change_id, workspaceId: this.workspace,
-      sequence: Number(r.sequence), entityId: r.entity_id, entityType: r.entity_type, revision: Number(r.revision), kind: r.kind, record: r.record as ObjectValue })) } };
+      sequence: Number(r.sequence), entityId: r.entity_id, entityType: r.entity_type, revision: Number(r.revision), kind: r.kind, record: planning && r.planning ? { ...r.record, planning: r.planning } : r.record as ObjectValue })) } };
   }
 
   async canonicalTaskResult(result: { status: number; body: ObjectValue }) {
@@ -909,6 +936,7 @@ export class TaskMutationEngine {
   async mutate(
     command: ObjectValue,
     planId: string | null,
+    allowPlanning = false,
   ): Promise<{ status: number; body: ObjectValue }> {
     if (command.workspaceId !== this.workspace) denied();
     const hash = await payloadHash(command);
@@ -953,7 +981,7 @@ export class TaskMutationEngine {
       );
       return { status: 200, body: receipts[0] };
     }
-    const staged = await this.stage([command]);
+    const staged = await this.stage([command], this.access, null, false, allowPlanning);
     return { status: 200, body: (await this.persist(staged))[0] };
   }
 

@@ -125,12 +125,13 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
     });
   }
 
-  async function request(path: string, body?: Json, who: "owner" | "connector" | "other" = "owner", method = body ? "POST" : "GET") {
+  async function request(path: string, body?: Json, who: "owner" | "connector" | "other" = "owner", method = body ? "POST" : "GET", version?: string) {
     const res = await gateway(new Request("https://local.example.invalid" + path, {
-      method, headers: { authorization: "Bearer " + await token(who), "Content-Type": "application/json", "X-Next-Sync-Version": "2" },
+      method, headers: { authorization: "Bearer " + await token(who), "Content-Type": "application/json", "X-Next-Sync-Version": "2",
+        ...(version ? { "X-Next-Content-Version": version } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {})
     }));
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await res.json(), version: res.headers.get("X-Next-Content-Version") };
   }
   const command = (action: string, id: string, revision: number, data?: ObjectValue, mutation = action + "-" + id) =>
     ({ mutationId: mutation, workspaceId: "workspace-a", entityId: id, action, expectedRevision: revision, ...(data ? { data } : {}) });
@@ -178,6 +179,65 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
       equal(feed.status,200);equal(feed.body.changes.map((c: ObjectValue)=>c.entityId),["later-task"]);
       const taskCursor=await createSignedCursor(ownerScope,0);
       equal((await request("/v2/changes?workspaceId=workspace-a&entityTypes="+types+"&cursor="+encodeURIComponent(taskCursor))).status,410);
+    });
+    await t.step("versioned project planning preserves old readers, historical events and credit", async () => {
+      const path = "/v2/sync/push";
+      const snapshot = "/v2/snapshot?workspaceId=workspace-a&entityTypes=task,project,work_session";
+      const feed = "/v2/changes?workspaceId=workspace-a&entityTypes=task,project,work_session&cursor=";
+      const read = (url: string, version = "1") => request(url, undefined, "owner", "GET", version);
+      const push = (body: ObjectValue) => request(path, body, "owner", "POST", "1");
+      const record = (reply: Awaited<ReturnType<typeof push>>) => {
+        equal(reply.status, 200);
+        return reply.body.canonicalChanges[0].record;
+      };
+      const id = "planning-ticket", project = "planning-project";
+      equal((await request(path, command("create_project", project, 0, { title: "Research", notesMarkdown: "Original notes" }))).status, 200);
+      const initial = command("create_task", id, 0, { title: "Map", projectId: project, estimateSeconds: 5400 });
+      const first = await request(path, initial); assert(!Object.hasOwn(record(first), "planning"));
+      const legacySnapshot = await request(snapshot);
+      equal(legacySnapshot.status, 200);
+      const v1 = await read(snapshot);
+      equal(v1.version, "1");
+      equal(v1.body.records.find((row: ObjectValue) => row.id === id).planning,
+        { version: 1, state: "todo", remainingSeconds: 5400, creditSeconds: null, creditBasis: "none" });
+      equal((await read(feed + encodeURIComponent(legacySnapshot.body.resumeCursor))).status, 410);
+      equal((await request(feed + encodeURIComponent(v1.body.resumeCursor))).status, 410);
+      equal((await read(snapshot, "2")).status, 400);
+      equal((await request(snapshot, undefined, "connector", "GET", "1")).status, 403);
+      const page = await read(snapshot + "&limit=1");
+      assert(page.body.nextPageToken);
+      equal((await request(snapshot + "&pageToken=" + encodeURIComponent(page.body.nextPageToken))).status, 410);
+
+      const dates = { version: 1, startDate: "2026-12-14", targetDate: "2026-12-16" };
+      const setDates = command("update_project", project, 1, { planning: dates });
+      equal((await request(path, setDates)).status, 400);
+      equal((await push(command("update_project", project, 1,
+        { planning: { ...dates, targetDate: "2026-02-30" } }, "invalid-date"))).status, 400);
+      const updated = record(await push(setDates));
+      equal(updated.planning, dates);
+      equal(updated.notesMarkdown, "Original notes");
+      equal(record(await push(setDates)), updated);
+      const planned = { version: 1, state: "in_progress", remainingSeconds: 3600, creditSeconds: null, creditBasis: "none" };
+      equal(record(await push(command("update_task", id, 1, { planning: planned }))).planning, planned);
+      const complete = command("complete_task", id, 2);
+      assert(!Object.hasOwn(record(await request(path, complete)), "planning"));
+      const captured = { ...planned, state: "completed", creditBasis: "estimate", creditSeconds: 5400 };
+      equal(record(await push(complete)).planning, captured);
+      const corrected = { ...captured, creditSeconds: 4500, creditBasis: "manual" };
+      equal(record(await push(command("update_task", id, 3,
+        { planning: corrected }, "correct-planning-credit"))).planning, corrected);
+      equal((await push(command("update_task", id, 3, { planning: corrected }, "stale-planning-credit"))).status, 409);
+      equal(record(await push(command("reopen_task", id, 4))).planning, { ...corrected, state: "todo" });
+      equal(record(await push(command("complete_task", id, 5, undefined, "finish-again"))).planning, corrected);
+      equal(record(await push(complete)).planning, captured);
+      const legacyTitle = command("update_task", id, 6, { title: "Map revised" }, "rename-from-legacy");
+      assert(!Object.hasOwn(record(await request(path, legacyTitle)), "planning"));
+      equal(record(await push(legacyTitle)).planning, corrected);
+      const stream = await read(feed + encodeURIComponent(v1.body.resumeCursor));
+      equal(stream.status, 200);
+      const events = stream.body.changes.filter((event: ObjectValue) => event.entityId === id);
+      equal(events.map((event: { record: ObjectValue }) => event.record.planning),
+        [planned, captured, corrected, { ...corrected, state: "todo" }, corrected, corrected]);
     });
     await t.step("tombstone, restore and lifetime identity are canonical",async()=>{
       const deleted=await request("/v2/sync/push",command("delete_session","session-one",2));equal(deleted.status,200);

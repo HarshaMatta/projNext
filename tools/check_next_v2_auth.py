@@ -101,6 +101,7 @@ def main():
             report["provider_policy_sha256"] = hashlib.sha256(provider_policy.read_bytes()).hexdigest()
         report["migrations"] = []
         upgrade_before = None
+        planning_upgrade = False
         def upgrade_snapshot():
             return sql(b"SELECT jsonb_build_object('entities',(SELECT jsonb_agg(to_jsonb(t) ORDER BY workspace_id,id) FROM next_private.entities t),'tasks',(SELECT jsonb_agg(to_jsonb(t) ORDER BY workspace_id,id) FROM next_private.tasks t),'connections',(SELECT jsonb_agg(to_jsonb(t) ORDER BY workspace_id,id) FROM next_private.connections t));")
 
@@ -111,7 +112,12 @@ def main():
                 # Entity/body consistency is deferred until the whole seed is loaded.
                 seed = ROOT / "supabase/functions/tests/fixtures/postgres_auth_seed.sql"
                 sql(b"BEGIN;\n" + seed.read_bytes() + b"\nCOMMIT;\n")
+                if args.domain_sync:
+                    sql(b"""UPDATE next_private.tasks SET status='completed',estimate_seconds=2700 WHERE id='task-a';
+UPDATE next_private.tasks SET status='completed' WHERE id='task-b';""")
                 upgrade_before = upgrade_snapshot()
+            if migration.name == '20261214020000_project_planning.sql':
+                planning_upgrade = True
             variant = ROOT / "supabase/hosted/migrations" / migration.name
             selected = variant if args.hosted_profile and not bundle and variant.exists() else migration
             data = selected.read_bytes()
@@ -123,6 +129,16 @@ def main():
                 raise RuntimeError("Populated forward upgrade changed existing entities/tasks/connections")
             report['populated_forward_upgrade_preserved'] = True
             report['preupgrade_snapshot_sha256'] = hashlib.sha256(upgrade_before).hexdigest()
+            if args.domain_sync and planning_upgrade:
+                values = sql(b"""SELECT jsonb_object_agg(entity_id, next_private.planning_record(workspace_id,entity_id))
+FROM next_private.project_planning WHERE entity_id IN ('task-a','task-b','task-inbox');""")
+                if json.loads(values) != {
+                    'task-a': {'version': 1, 'state': 'completed', 'remainingSeconds': 2700, 'creditSeconds': 2700, 'creditBasis': 'historical'},
+                    'task-b': {'version': 1, 'state': 'completed', 'remainingSeconds': None, 'creditSeconds': None, 'creditBasis': 'unknown'},
+                    'task-inbox': {'version': 1, 'state': 'todo', 'remainingSeconds': None, 'creditSeconds': None, 'creditBasis': 'none'},
+                }:
+                    raise RuntimeError("Project planning backfill changed historical credit")
+                report['historical_completion_credit_verified'] = True
         if args.supabase_cli:
             if not bundle:
                 raise RuntimeError("CLI rollout verification requires an exact hosted bundle")

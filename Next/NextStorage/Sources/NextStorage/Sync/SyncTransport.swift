@@ -18,9 +18,12 @@ public final class URLSessionSyncTransport: SyncTransport {
     let baseURL: URL
     let session: URLSession
     public let entityTypes: Set<EntityKind>
+    private let projectPlanning: Bool
+    private static let planningHeader = "X-Next-Content-Version"
 
-    public init(baseURL: URL, session: URLSession = .shared, entityTypes: Set<EntityKind> = [.task]) {
+    public init(baseURL: URL, session: URLSession = .shared, entityTypes: Set<EntityKind> = [.task], projectPlanning: Bool = false) {
         self.entityTypes = entityTypes
+        self.projectPlanning = projectPlanning && entityTypes == [.task, .project, .workSession]
         self.baseURL = baseURL
         self.session = session
     }
@@ -30,6 +33,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         var urlRequest = URLRequest(url: endpoint)
         urlRequest.httpMethod = "POST"
         if entityTypes != [.task] { urlRequest.setValue("2", forHTTPHeaderField: "X-Next-Sync-Version") }
+        if projectPlanning { urlRequest.setValue("1", forHTTPHeaderField: Self.planningHeader) }
         urlRequest.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
@@ -51,6 +55,14 @@ public final class URLSessionSyncTransport: SyncTransport {
         case 200...299:
             do {
                 let receipt = try JSONDecoder().decode(MutationReceipt.self, from: data)
+                let original = try JSONDecoder().decode(MutationRequest.self, from: requestBytes)
+                if original.data?["planning"] != nil {
+                    guard httpResponse.value(forHTTPHeaderField: Self.planningHeader) == "1",
+                          let changes = receipt.canonicalChanges,
+                          try changes.map({ try ChangeEvent(json: $0) }).contains(where: {
+                              $0.record.metadata.id == original.entityId && Self.hasPlanningContent($0.record)
+                          }) else { return .failure(.invalidPayload("Missing project planning acknowledgment")) }
+                }
                 return .success(receipt)
             } catch {
                 return .failure(.invalidPayload("Failed to decode receipt: \(error)"))
@@ -93,6 +105,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = "GET"
         urlRequest.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        if projectPlanning { urlRequest.setValue("1", forHTTPHeaderField: Self.planningHeader) }
 
         let data: Data
         let response: URLResponse
@@ -121,6 +134,10 @@ public final class URLSessionSyncTransport: SyncTransport {
                     return try ChangeEvent(json: json)
                 }
 
+                if httpResponse.value(forHTTPHeaderField: Self.planningHeader) == "1",
+                   !changes.allSatisfy({ Self.hasPlanningContent($0.record) }) {
+                    return .failure(.cursorExpired)
+                }
                 return .success(ChangesPage(changes: changes, nextCursor: nextCursor, hasMore: hasMore))
             } catch {
                 return .failure(.invalidPayload("Failed to decode changes: \(error)"))
@@ -135,6 +152,14 @@ public final class URLSessionSyncTransport: SyncTransport {
             return .failure(.rateLimited)
         default:
             return .failure(.serverError(statusCode: httpResponse.statusCode, message: "HTTP \(httpResponse.statusCode)"))
+        }
+    }
+
+    private static func hasPlanningContent(_ record: DomainRecord) -> Bool {
+        switch record {
+        case let .task(task): task.content.planning != nil
+        case let .project(project): project.content.planning != nil
+        case .session: true
         }
     }
 
@@ -157,6 +182,7 @@ public final class URLSessionSyncTransport: SyncTransport {
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = "GET"
         urlRequest.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        if projectPlanning { urlRequest.setValue("1", forHTTPHeaderField: Self.planningHeader) }
 
         let data: Data
         let response: URLResponse
@@ -198,6 +224,10 @@ public final class URLSessionSyncTransport: SyncTransport {
                     records.append(domainRecord)
                 }
 
+                if httpResponse.value(forHTTPHeaderField: Self.planningHeader) == "1",
+                   !records.allSatisfy(Self.hasPlanningContent) {
+                    return .failure(.invalidPayload("Incomplete project planning snapshot"))
+                }
                 return .success(SnapshotPage(records: records, nextPageToken: nextPageToken, resumeCursor: resumeCursor, coverage: coverage, snapshotId: json["snapshotId"] as? String))
             } catch {
                 return .failure(.invalidPayload("Failed to decode snapshot records: \(error)"))

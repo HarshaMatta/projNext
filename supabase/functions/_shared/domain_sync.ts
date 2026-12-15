@@ -39,10 +39,10 @@ export function visibleDomainIds(tx: PostgresAuthTransaction, access: Authorized
   return rows;
 }
 
-export async function mixedSnapshot(tx: PostgresAuthTransaction, access: AuthorizedAccess, url: URL, types: string[]) {
+export async function mixedSnapshot(tx: PostgresAuthTransaction, access: AuthorizedAccess, url: URL, types: string[], planning = false) {
   const limit = Number(url.searchParams.get("limit") ?? "50");
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 500) invalid();
-  const token = url.searchParams.get("pageToken"), binding = cursorScope(access, types);
+  const token = url.searchParams.get("pageToken"), binding = cursorScope(access, types, planning);
   let id: string, cutoff: number, last: string | null = null;
   if (token) {
     const value = await verifySignedPageToken(token, binding);
@@ -62,6 +62,9 @@ export async function mixedSnapshot(tx: PostgresAuthTransaction, access: Authori
     ), captured AS (
       INSERT INTO next_private.snapshot_domain_records(workspace_id,snapshot_id,entity_id,entity_type,record)
       SELECT ${access.workspaceId},lease.id,visible.id,visible.entity_type,next_private.canonical_record(visible.id)
+        || CASE WHEN ${planning} AND visible.entity_type IN ('task','project')
+          THEN jsonb_build_object('planning',next_private.planning_record(${access.workspaceId},visible.id))
+          ELSE '{}'::jsonb END
       FROM (${visibleDomainIds(tx, access, types)}) visible CROSS JOIN lease
     ) SELECT cutoff_sequence FROM lease`;
     cutoff = Number(created.cutoff_sequence);
