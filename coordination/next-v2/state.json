@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 416,
+  "revision": 417,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -418,7 +418,8 @@
     "5e347d94-3d6d-4429-bc6a-eda63d18c4fc",
     "4c1dac94-6cc9-4460-8b62-a9da6b600666",
     "6e482e95-d6f4-4b5a-bb76-c3f70199ed82",
-    "23232d41-195a-4aae-802c-7598cb91a9f4"
+    "23232d41-195a-4aae-802c-7598cb91a9f4",
+    "434ebe73-4b51-4a5c-ba0d-b867a72bb9c8"
   ],
   "tasks": {
     "NX-000": {
@@ -988,17 +989,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:flight-review-01a272c5",
-      "lease_until": "2026-12-16T01:27:42.393654Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-project-contract",
-      "next_action": "Finish native tests and gateway replay. Coordinate account deletion with maintainer before shared auth and operations writes. Require signed device acceptance.",
+      "next_action": "Resume signed Mac and iPhone acceptance with eligible profiles and disposable account. Require independent signoff before NX-067. Catalog maintainer to coordinate AD-05 scope with NX-077.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-15T21:27:42.393654Z",
+      "updated_at": "2026-12-15T21:32:10.488373Z",
       "reviewer": null
     },
     "NX-067": {

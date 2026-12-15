@@ -1,0 +1,15 @@
+{
+  "id": "434ebe73-4b51-4a5c-ba0d-b867a72bb9c8",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:flight-review-01a272c5",
+  "branch": null,
+  "next_action": "Resume signed Mac and iPhone acceptance with eligible profiles and disposable account. Require independent signoff before NX-067. Catalog maintainer to coordinate AD-05 scope with NX-077.",
+  "note": "9430299 passed six checks, 62 simulator cases and clean PostgreSQL. Local Release archive verified. Distribution export lacks signing identity and Store Apple login entitlement. Signed Mac profiles exclude this Mac. Phone offline. See report and captures.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T21:32:10.488373Z",
+  "revision": 417
+}
