@@ -1,0 +1,13 @@
+{
+  "id": "4c7364e2-6045-453c-a4b3-b0a70ed4f09c",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:mvp-project-01a272c5",
+  "branch": null,
+  "next_action": "Run targeted replay and work-state tests before the versioned server contract.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T06:42:43.861445Z",
+  "revision": 407
+}

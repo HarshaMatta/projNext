@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 406,
+  "revision": 407,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -408,7 +408,8 @@
     "414e2188-75a1-4f1b-9ac0-a886f1d899e1",
     "8aa0a88f-97b5-446d-82d4-3c99382f5400",
     "9e770390-a59f-41c7-b877-a3843865b77c",
-    "e9f4434c-43ef-4d86-ac10-32bb0667a5d3"
+    "e9f4434c-43ef-4d86-ac10-32bb0667a5d3",
+    "4c7364e2-6045-453c-a4b3-b0a70ed4f09c"
   ],
   "tasks": {
     "NX-000": {
@@ -978,16 +979,16 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:mvp-project-01a272c5",
-      "lease_until": "2026-12-15T10:42:32.303073Z",
+      "lease_until": "2026-12-15T10:42:43.861445Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Close retained receipt review, test planning storage and sync, then implement project views.",
+      "next_action": "Run targeted replay and work-state tests before the versioned server contract.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118"
       ],
-      "updated_at": "2026-12-15T06:42:32.303073Z",
+      "updated_at": "2026-12-15T06:42:43.861445Z",
       "reviewer": null
     },
     "NX-067": {
