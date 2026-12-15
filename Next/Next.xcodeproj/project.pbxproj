@@ -178,6 +178,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3A9C00BE2FDCA67D000BCF59 /* Build configuration list for PBXNativeTarget "Next" */;
 			buildPhases = (
+				D06300000000000000000002 /* Verify Release Account Configuration */,
 				3A9C00AF2FDCA67C000BCF59 /* Sources */,
 				3A9C00B02FDCA67C000BCF59 /* Frameworks */,
 				3A9C00B12FDCA67C000BCF59 /* Resources */,
@@ -324,6 +325,22 @@
 		B20000000000000000000069 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		B200000000000000000000CD = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		D06300000000000000000002 /* Verify Release Account Configuration */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(SRCROOT)/../tools/verify_next_release_account.py");
+			name = "Verify Release Account Configuration";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/python3 \"$SRCROOT/../tools/verify_next_release_account.py\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		3A9C00AF2FDCA67C000BCF59 /* Sources */ = {
