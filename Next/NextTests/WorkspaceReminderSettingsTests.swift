@@ -50,7 +50,7 @@ import XCTest
                 scheduled.append(id)
                 delivered.append(id)
             })
-        let scheduler = AccountNotificationScheduler(delivery: io, preferences: { _ in options }, now: { now.date }, zone: { .gmt })
+        let scheduler = AccountNotificationScheduler(delivery: io, preferences: { _ in options }, now: { now.date }, zone: { _ in .gmt })
         let initial = await repo.snapshot()
         await scheduler.reconcile(initial)
         XCTAssertTrue(scheduled.isEmpty)
@@ -69,6 +69,25 @@ import XCTest
         await scheduler.reconcile(nil)
         XCTAssertEqual(Array(pending.keys), ["unrelated"])
         XCTAssertEqual(delivered, ["unrelated"])
+    }
+
+    func testWorkspaceLaunchActionsValidateDatesAndPreservePendingIntent() throws {
+        func route(_ string: String) throws -> WorkspaceLaunchAction? {
+            WorkspaceLaunchAction(url: try XCTUnwrap(URL(string: string)))
+        }
+        XCTAssertEqual(try route("next://capture"), .capture)
+        XCTAssertEqual(try route("next://todo?filter=today&category=focus"), .today)
+        XCTAssertEqual(try route("next://schedule?date=2026-12-15"), .schedule(try DateOnly("2026-12-15")))
+        XCTAssertNil(try route("next://schedule?date=2026-02-30"))
+        XCTAssertNil(try route("next://capture?title=private"))
+        XCTAssertNil(try route("next://todo?filter=today&filter=today"))
+        XCTAssertNil(try route("next://capture/extra"))
+        let mailbox = WorkspaceIntentMailbox()
+        mailbox.offer(.weekPlanning)
+        let request = try XCTUnwrap(mailbox.request)
+        XCTAssertNil(mailbox.take(UUID()))
+        XCTAssertEqual(mailbox.take(request.id), .weekPlanning)
+        XCTAssertNil(mailbox.take(request.id))
     }
 
     func testStableProjectLinkRejectsUnexpectedPathComponents() throws {

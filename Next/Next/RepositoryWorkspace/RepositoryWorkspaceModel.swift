@@ -10,6 +10,7 @@ import NextStorage
     let accountWorkspace: Bool
     let repository: any TaskRepository
     @Published private(set) var snapshot: RepositorySnapshot?
+    @Published var planningPreferences: WorkspacePlanningPreferences?
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var requiresReload = false
@@ -34,15 +35,19 @@ import NextStorage
     private var actionIDs: [UUID: LocalTaskOperationID] = [:]
     private var actionEditors: [UUID: UUID] = [:]
     private let importSourceRoot: ((LegacyImportJournal) throws -> URL)?
-    init(repository: any TaskRepository, accountWorkspace: Bool = false, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil) {
+    private let calendarBusy: @MainActor (DateInterval) -> [DateInterval]?
+    init(repository: any TaskRepository, accountWorkspace: Bool = false, importSourceRoot: ((LegacyImportJournal) throws -> URL)? = nil,
+         calendarBusy: @escaping @MainActor (DateInterval) -> [DateInterval]? = { SystemCalendarService.shared.busyIntervals(in: $0) }) {
         self.accountWorkspace = accountWorkspace
         self.repository = repository; self.importSourceRoot = importSourceRoot
+        self.calendarBusy = calendarBusy
     }
 
     func retire() {
         isRetired = true
         didCommit = nil
         snapshot = nil
+        planningPreferences = nil
         importJournal = nil
         errorMessage = AccountBindingError.signInRequired.localizedDescription
     }
@@ -374,12 +379,24 @@ import NextStorage
             let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string(encodedStart.rawValue),
                 "endAt": .string(encodedEnd.rawValue), "timeZoneId": .string(timeZoneId)]
             let data: JSONObject
+            var changesInterval = true
             if let id {
                 guard let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
                       self.recordBlockReason(id) == nil, case let .session(session) = entity.visibleContent,
                       session.taskId == taskId else { throw RepositoryError.revisionConflict }
+                if case let .resolved(previousStart, previousEnd, _) = session.timing {
+                    changesInterval = previousStart.date != start || previousEnd.date != end
+                }
                 data = ["timing": .object(timing)]
             } else { data = ["taskId": .string(taskId.rawValue), "timing": .object(timing)] }
+            if changesInterval {
+                let reading = self.planningPreferences?.externalCalendar == true && encodedStart.date < encodedEnd.date
+                    ? self.calendarBusy(DateInterval(start: encodedStart.date, end: encodedEnd.date)) : nil
+                if review?.checkedCalendar == true && reading == nil { throw RepositoryError.invalidValue("calendar review unavailable") }
+                if reading?.contains(where: { $0.start < encodedEnd.date && $0.end > encodedStart.date }) == true {
+                    throw RepositoryError.invalidValue("calendar occupied")
+                }
+            }
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
                 entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
                 expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date,
@@ -856,6 +873,10 @@ extension RepositoryWorkspaceModel {
             return "Enter a positive number of minutes or a duration like 1h 30m."
         case .invalidValue("planning window"):
             return "Choose a future block inside the selected hours and before the deadline."
+        case .invalidValue("calendar occupied"):
+            return "Apple Calendar is busy during this time. Choose another opening. Your draft is preserved."
+        case .invalidValue("calendar review unavailable"):
+            return "Calendar availability changed. Review the current plan before saving."
         case .invalidValue("occupied"):
             return "Another session occupies this time. Choose a different opening."
         case .invalidValue("local action effect limit"):

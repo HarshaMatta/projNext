@@ -9,6 +9,7 @@ struct RepositoryWorkspaceView: View {
         case today = "Today", week = "Week", lists = "Lists", history = "All days"
         case outbox = "Outbox", imports = "Import", reconciliation = "Reconciliation"
     }
+    @Environment(\.timeZone) private var planningZone
     @AppStorage("next.workspace.landing") private var landing = SectionName.today
     @State private var tab: SectionName
     @State private var capture: TaskEditorDraft?
@@ -17,13 +18,15 @@ struct RepositoryWorkspaceView: View {
     @State private var sessionSheet: WorkspaceSessionSheet?
     @State private var projectPath: [DomainID] = []
     @State private var exportPresented = false
-    @Binding private var pendingProject: DomainID?
-    private let showNotificationSettings: (() -> Void)?
+    @Binding private var pendingAction: WorkspaceLaunchAction?
+    @State private var selectedScheduleDay: DateOnly?
+    @State private var showAssistantShortcut = false
+    private let showWorkspaceSettings: (() -> Void)?
 
     init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false, initialSection: SectionName? = nil,
-         pendingProject: Binding<DomainID?> = .constant(nil), showNotificationSettings: (() -> Void)? = nil) {
-        _pendingProject = pendingProject
-        self.showNotificationSettings = showNotificationSettings
+         pendingAction: Binding<WorkspaceLaunchAction?> = .constant(nil), showWorkspaceSettings: (() -> Void)? = nil) {
+        _pendingAction = pendingAction
+        self.showWorkspaceSettings = showWorkspaceSettings
         self.model = model
         self.runID = runID
         self.isSynthetic = isSynthetic
@@ -52,7 +55,7 @@ struct RepositoryWorkspaceView: View {
                         Button("Reconciliation") { tab = .reconciliation }
                         Button("Import") { tab = .imports }
                         Button("Export workspace") { exportPresented = true }
-                        if let showNotificationSettings { Button("Notifications", action: showNotificationSettings) }
+                        if let showWorkspaceSettings { Button("Settings", action: showWorkspaceSettings) }
                         Picker("Open Next to", selection: $landing) {
                             Text("Today").tag(SectionName.today)
                             Text("Week").tag(SectionName.week)
@@ -88,11 +91,16 @@ struct RepositoryWorkspaceView: View {
                 ProjectWorkspace(model: model, projectID: $0, preferences: runID)
             }
         }
-        .onChange(of: pendingProject, initial: true) { _, value in
-            if let value { openProject(value); pendingProject = nil }
+        .onChange(of: pendingAction, initial: true) { _, value in
+            if let value { open(value); pendingAction = nil }
         }
         .onOpenURL { url in
-            if isSynthetic, let project = WorkspaceProjectLink.project(in: url) { openProject(project) }
+            if isSynthetic, let action = WorkspaceLaunchAction(url: url) { open(action) }
+        }
+        .alert("Assistant shortcut", isPresented: $showAssistantShortcut) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The native AI screen is unavailable from this shortcut. Approved assistant connections are unchanged.")
         }
         .sheet(isPresented: $exportPresented) { WorkspaceExportSheet(model: model) }
         .sheet(item: $capture) { value in
@@ -109,7 +117,7 @@ struct RepositoryWorkspaceView: View {
             case .chooseTask:
                 NavigationStack {
                     List(model.sessionTaskChoices) { task in
-                        Button(task.content.title) { sessionSheet = .edit(WorkspaceSessionDraft(taskId: task.id)) }
+                        Button(task.content.title) { sessionSheet = .edit(WorkspaceSessionDraft(taskId: task.id, timeZone: planningZone)) }
                             .accessibilityIdentifier("session-task-\(task.id.rawValue)")
                     }
                     .navigationTitle("Choose a task")
@@ -124,9 +132,16 @@ struct RepositoryWorkspaceView: View {
         #endif
     }
 
-    private func openProject(_ id: DomainID) {
-        tab = .lists
-        projectPath = [id]
+    private func open(_ action: WorkspaceLaunchAction) {
+        projectPath = []
+        switch action {
+        case let .project(id): tab = .lists; projectPath = [id]
+        case .today: tab = .today
+        case let .schedule(day): selectedScheduleDay = day; tab = .week
+        case .capture: tab = .today; capture = model.beginTaskEditor()
+        case .weekPlanning: selectedScheduleDay = nil; tab = .week; sessionSheet = .makeTime(nil)
+        case .assistant: showAssistantShortcut = true
+        }
     }
 
     private var reconciliation: some View {
@@ -153,20 +168,27 @@ struct RepositoryWorkspaceView: View {
         let open = Set(openTasks.map(\.id))
         let projection = model.snapshot?.scheduleProjection
         let eligible = Set(model.sessionTaskChoices.map(\.id))
-        let groupedSessions = Dictionary(grouping: projection?.sessions ?? [], by: \.taskId)
+        let bookings = PlanningBookings(sessions: projection?.sessions ?? [], now: now)
         let unbookedMinutes: [DomainID: Int] = Dictionary(uniqueKeysWithValues: openTasks.compactMap { task in
             guard let due = task.content.due,
-                  let cutoff = try? SchedulingConstraintSolverV2.deadline(due, in: .current),
+                  let cutoff = try? SchedulingConstraintSolverV2.deadline(due, in: planningZone),
                   cutoff > now else { return nil }
-            let needed = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: groupedSessions[task.id] ?? [], now: now, cutoff: cutoff)
+            let needed = bookings.minutesToPlace(task, before: cutoff)
             return needed > 0 ? (task.id, needed) : nil
         })
-        let estimatedTaskIDs = Set(openTasks.filter { $0.content.estimateSeconds != nil }.map(\.id))
+        let estimatedTaskIDs = Set(openTasks.filter { $0.content.ticketPlanning.outstandingSeconds != nil }.map(\.id))
+        let pageStart = (tab == .week ? selectedScheduleDay.flatMap { try? PlanningDay($0, timeZone: planningZone).interval.start } : nil) ?? now
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = planningZone
         let days = (0..<(tab == .week ? 7 : 1)).compactMap { offset -> PlanningDay? in
-            guard let date = Calendar.current.date(byAdding: .day, value: offset, to: now) else { return nil }
-            return try? PlanningDay(containing: date, timeZone: .current)
+            guard let date = calendar.date(byAdding: .day, value: offset, to: pageStart) else { return nil }
+            return try? PlanningDay(containing: date, timeZone: planningZone)
         }
         return List {
+            if tab == .week && selectedScheduleDay != nil {
+                Button("Return to this week") { selectedScheduleDay = nil }
+                    .accessibilityIdentifier("reset-widget-schedule-date")
+            }
             if !model.canScheduleSessions {
                 Text("Preview only. Sync this workspace once to enable saved work sessions. Other bookings may be missing.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -181,14 +203,14 @@ struct RepositoryWorkspaceView: View {
             if let projection {
                 if tab == .history {
                     Section("All days") {
-                        agendaRows(projection.agenda(openTaskIDs: open, timeZone: .current),
+                        agendaRows(projection.agenda(openTaskIDs: open, timeZone: planningZone),
                                    titles: titles, open: open, eligible: eligible, now: now,
                                    unbookedMinutes: [:], estimatedTaskIDs: estimatedTaskIDs, interactive: false)
                     }
                 } else {
                     let overdue = projection.deadlines.filter { deadline in
                         guard open.contains(deadline.taskId),
-                              let cutoff = try? SchedulingConstraintSolverV2.deadline(deadline.due, in: .current)
+                              let cutoff = try? SchedulingConstraintSolverV2.deadline(deadline.due, in: planningZone)
                         else { return false }
                         return cutoff <= now
                     }
@@ -215,8 +237,8 @@ struct RepositoryWorkspaceView: View {
                         }
                     }
                     ForEach(days, id: \.date) { day in
-                        let agenda = projection.agenda(on: day, openTaskIDs: open, timeZone: .current)
-                        Section(day.interval.start.formatted(.dateTime.weekday(.wide).month().day())) {
+                        let agenda = projection.agenda(on: day, openTaskIDs: open, timeZone: planningZone)
+                        Section(day.interval.start.formatted(Date.FormatStyle(timeZone: planningZone).weekday(.wide).month().day())) {
                             if agenda.sessions.isEmpty && agenda.deadlines.allSatisfy({ overdueIDs.contains($0.taskId) }) {
                                 Text("No deadlines or work sessions").foregroundStyle(.secondary)
                             }

@@ -54,6 +54,21 @@ final class SystemCalendarService: ObservableObject, @unchecked Sendable {
         }
     }
 
+    /// The account workspace only receives occupied instants. Event titles, notes,
+    /// identifiers and calendars never leave this method.
+    func busyIntervals(in range: DateInterval) -> [DateInterval]? {
+        refreshAuthorizationState()
+        guard isAccessGranted else { return nil }
+        let predicate = eventStore.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
+        return eventStore.events(matching: predicate).compactMap { event in
+            guard event.status != .canceled, event.availability != .free,
+                  let start = event.startDate, let end = event.endDate else { return nil }
+            let clippedStart = max(range.start, start)
+            let clippedEnd = min(range.end, end)
+            return clippedStart < clippedEnd ? DateInterval(start: clippedStart, end: clippedEnd) : nil
+        }.sorted { $0.start < $1.start }
+    }
+
     /// Fetches external system calendar events for a list of ISO date strings ("yyyy-MM-dd")
     /// and maps them into non-persisted background ScheduleBlock items for display on the grid.
     func fetchExternalCalendarBlocks(for dates: [String]) async -> [String: [ScheduleBlock]] {
@@ -115,5 +130,23 @@ final class SystemCalendarService: ObservableObject, @unchecked Sendable {
         }
 
         return calendarBlocks
+    }
+}
+
+struct WorkspaceCalendarQuery: Equatable {
+    let enabled: Bool
+    let range: DateInterval?
+    let revision: UUID
+}
+
+struct WorkspaceCalendarReading {
+    let query: WorkspaceCalendarQuery
+    let busy: [DateInterval]?
+
+    @MainActor init(query: WorkspaceCalendarQuery, calendar: SystemCalendarService) {
+        self.query = query
+        if query.enabled, let range = query.range, range.duration <= 32 * 24 * 3600 {
+            busy = calendar.busyIntervals(in: range)
+        } else { busy = nil }
     }
 }

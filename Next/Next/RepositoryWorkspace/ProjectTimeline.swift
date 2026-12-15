@@ -7,6 +7,7 @@ struct ProjectTimeline<RowActions: View>: View {
     let rows: [ProjectWorkProjection.Ticket]
     let target: DateOnly?
     let overlappingSessions: Set<DomainID>
+    let includeCalendar: Bool
     @Binding var firstDay: Date
     @Binding var selection: DomainID?
     let zone: TimeZone
@@ -15,6 +16,8 @@ struct ProjectTimeline<RowActions: View>: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 62
     @State private var focusedDay: DateOnly?
+    @ObservedObject private var calendarService = SystemCalendarService.shared
+    @State private var calendarReading: WorkspaceCalendarReading?
     private let sessionHeight: CGFloat = 16
 
     private struct RowLayout {
@@ -42,6 +45,9 @@ struct ProjectTimeline<RowActions: View>: View {
             calendar.date(byAdding: .day, value: step, to: firstDay).flatMap { try? PlanningDay(containing: $0, timeZone: zone) }
         }
         let shown = focusedDay.flatMap { date in try? PlanningDay(date, timeZone: zone) }.map { [$0] } ?? days
+        let span = shown.first.flatMap { first in shown.last.map { DateInterval(start: first.interval.start, end: $0.interval.end) } }
+        let query = WorkspaceCalendarQuery(enabled: includeCalendar, range: span, revision: calendarService.changeToken)
+        let busy = calendarReading?.query == query ? calendarReading?.busy : nil
         let layouts = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, rowLayout($0)) })
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -54,7 +60,8 @@ struct ProjectTimeline<RowActions: View>: View {
                 Spacer()
                 if focusedDay != nil { Button("Show all days") { focusedDay = nil } }
             }
-            Text("Availability shows Next bookings only.").font(.caption).foregroundStyle(Color.inkSecondary)
+            Text(calendarStatus(busy))
+                .font(.caption).foregroundStyle(Color.inkSecondary)
             if focusedDay == nil {
                 Text("Select a date to resize or move sessions at a closer scale.")
                     .font(.caption2).foregroundStyle(Color.inkSecondary)
@@ -78,14 +85,19 @@ struct ProjectTimeline<RowActions: View>: View {
                         ForEach(rows) { ticket in
                             HStack(spacing: 0) {
                                 if let layout = layouts[ticket.id] {
-                                    ForEach(shown, id: \.date) { day in cell(ticket, day: day, layout: layout) }
+                                    ForEach(shown, id: \.date) { day in cell(ticket, day: day, layout: layout, busy: busy ?? []) }
                                 }
                             }
                         }
                     }
                 }
             }.background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
-        }
+        }.task(id: query) { calendarReading = WorkspaceCalendarReading(query: query, calendar: calendarService) }
+    }
+
+    private func calendarStatus(_ busy: [DateInterval]?) -> String {
+        guard includeCalendar else { return "Availability shows Next bookings only." }
+        return busy == nil ? "Calendar availability is unavailable. Showing Next bookings." : "Gray bands show Apple Calendar busy time."
     }
 
     private func page(_ days: Int) {
@@ -157,17 +169,27 @@ struct ProjectTimeline<RowActions: View>: View {
         return RowLayout(lanes: lanes, height: rowHeight + CGFloat(max(0, ends.count - 1)) * (sessionHeight + 3))
     }
 
-    private func cell(_ ticket: ProjectWorkProjection.Ticket, day: PlanningDay, layout: RowLayout) -> some View {
+    private func cell(_ ticket: ProjectWorkProjection.Ticket, day: PlanningDay, layout: RowLayout, busy: [DateInterval]) -> some View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(selection == ticket.id ? Color.surfaceAccentSelected : Color.clear)
             Rectangle().fill(.quaternary).frame(width: 1)
             Rectangle().fill(.quaternary).frame(height: 1)
+            ForEach(busy.indices, id: \.self) { index in
+                let interval = busy[index]
+                if interval.start < day.interval.end && interval.end > day.interval.start {
+                    let from = position(max(interval.start, day.interval.start), day: day)
+                    let to = position(min(interval.end, day.interval.end), day: day)
+                    Rectangle().fill(Color.gray.opacity(0.2)).frame(width: to - from)
+                        .offset(x: from).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             ForEach(ticket.sessions) { session in
                 if case let .resolved(a, b, _) = session.timing, a.date < day.interval.end, b.date > day.interval.start {
                     let x = position(max(a.date, day.interval.start), day: day)
                     let end = position(min(b.date, day.interval.end), day: day)
                     block(session, title: ticket.task.content.title, width: end - x, day: day,
-                          clippedStart: a.date < day.interval.start, clippedEnd: b.date > day.interval.end)
+                          clippedStart: a.date < day.interval.start, clippedEnd: b.date > day.interval.end,
+                          calendarConflict: busy.contains { $0.start < b.date && $0.end > a.date })
                         .offset(x: x, y: rowHeight * 0.53 + CGFloat(layout.lanes[session.id, default: 0]) * (sessionHeight + 3))
                 }
             }
@@ -193,9 +215,10 @@ struct ProjectTimeline<RowActions: View>: View {
         dayWidth * date.timeIntervalSince(day.interval.start) / day.interval.duration
     }
 
-    private func block(_ session: SessionProjection, title: String, width: CGFloat, day: PlanningDay, clippedStart: Bool, clippedEnd: Bool) -> some View {
+    private func block(_ session: SessionProjection, title: String, width: CGFloat, day: PlanningDay,
+                       clippedStart: Bool, clippedEnd: Bool, calendarConflict: Bool) -> some View {
         let disputed = overlappingSessions.contains(session.id)
-        let color: Color = disputed ? .orange : .accentColor
+        let color: Color = (disputed || calendarConflict) ? .orange : .accentColor
         let canDrag = focusedDay != nil && session.pendingState == nil && session.localActionStatus == nil
         let timing: String
         if case let .resolved(start, end, _) = session.timing {
@@ -205,7 +228,8 @@ struct ProjectTimeline<RowActions: View>: View {
         return Button { edit(session, 0, .body) } label: {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: width, height: sessionHeight)
         }.buttonStyle(.plain)
-            .accessibilityLabel("Edit \(title), \(timing)" + (disputed ? ", overlapping bookings" : ""))
+            .accessibilityLabel("Edit \(title), \(timing)" + (disputed ? ", overlapping bookings" : "")
+                                + (calendarConflict ? ", overlaps Apple Calendar busy time" : ""))
             .accessibilityIdentifier("project-session-\(session.id.rawValue)")
             .highPriorityGesture(drag(session, .body, day: day), including: canDrag ? .all : .none)
             .overlay(alignment: .leading) {

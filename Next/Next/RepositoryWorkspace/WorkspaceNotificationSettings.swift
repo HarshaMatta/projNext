@@ -61,13 +61,14 @@ final class AccountNotificationScheduler {
     private let delivery: ReminderDelivery
     private let preferences: @MainActor (WorkspaceBinding) -> WorkspaceReminderPreferences?
     private let now: () -> Date
-    private let zone: () -> TimeZone
+    private let zone: @MainActor (WorkspaceBinding) -> TimeZone
     private var generation = UUID()
     private var operation: Task<Void, Never>?
 
     init(delivery: ReminderDelivery,
          preferences: @escaping @MainActor (WorkspaceBinding) -> WorkspaceReminderPreferences? = { WorkspaceReminderSettings().preferences(for: $0) },
-         now: @escaping () -> Date = Date.init, zone: @escaping () -> TimeZone = { .current }) {
+         now: @escaping () -> Date = Date.init,
+         zone: @escaping @MainActor (WorkspaceBinding) -> TimeZone = { WorkspacePlanningStore().preferences(for: $0).timeZone() }) {
         self.delivery = delivery
         self.preferences = preferences
         self.now = now
@@ -99,7 +100,7 @@ final class AccountNotificationScheduler {
             delivery.removeDelivered(delivered)
             return
         }
-        let reminders = WorkspaceReminder.reminders(snapshot: snapshot, preferences: preferences, now: now(), zone: zone())
+        let reminders = WorkspaceReminder.reminders(snapshot: snapshot, preferences: preferences, now: now(), zone: zone(snapshot.binding))
         let expected = Set(reminders.map { Self.id($0, binding: snapshot.binding) })
         delivery.remove(pending.keys.filter { !expected.contains($0) })
         var calendar = Calendar(identifier: .gregorian)
@@ -159,7 +160,7 @@ struct WorkspaceNotificationSettings: View {
                 Toggle("Work sessions", isOn: $preferences.sessions)
                 Toggle("Morning planning at 8 am", isOn: $preferences.mornings)
                 Toggle("Check in after work sessions", isOn: $preferences.missedSessions)
-                Text("Alerts use your device time zone and keep ticket titles out of the notification.")
+                Text("Alerts use your planning time zone and keep ticket titles out of the notification.")
                     .font(.caption).foregroundStyle(.secondary)
                 if denied { Text("Notifications are off in System Settings. You can allow them there later.").foregroundStyle(.orange) }
             }

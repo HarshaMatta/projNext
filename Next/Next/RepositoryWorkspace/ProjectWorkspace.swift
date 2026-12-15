@@ -117,7 +117,7 @@ struct ProjectWorkspace: View {
                         linear(rows)
                     } else {
                         ProjectTimeline(rows: rows, target: projection.project.content.planning?.target,
-                            overlappingSessions: overlappingSessions, firstDay: $timelineStart, selection: $selected, zone: timeZone,
+                            overlappingSessions: overlappingSessions, includeCalendar: model.planningPreferences?.externalCalendar == true, firstDay: $timelineStart, selection: $selected, zone: timeZone,
                             rowActions: { ticket in ticketMenu(ticket) },
                             edit: { session, shift, edge in editSession(session, shift: shift, edge: edge) })
                     }
@@ -373,7 +373,7 @@ struct ProjectWorkspace: View {
             }
             #endif
             Button(ticket.completed ? "Correct completed effort" : "Status and remaining effort") { selected = ticket.id; sheet = .planning(task) }
-            Button("Add session") { selected = ticket.id; sheet = .session(WorkspaceSessionDraft(taskId: ticket.id)) }
+            Button("Add session") { selected = ticket.id; sheet = .session(WorkspaceSessionDraft(taskId: ticket.id, timeZone: timeZone)) }
                 .disabled(!model.canScheduleSessions || !model.sessionTaskChoices.contains { $0.id == ticket.id })
             if !ticket.completed {
                 Button("Make Time") { selected = ticket.id; sheet = .planner(ticket.id, nil) }

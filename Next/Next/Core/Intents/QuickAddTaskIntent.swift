@@ -8,6 +8,7 @@ struct QuickAddTaskIntent: AppIntent, Sendable {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        WorkspaceIntentMailbox.shared.offer(.capture)
         NotificationCenter.default.post(name: .quickAddTaskTriggered, object: nil)
         return .result()
     }

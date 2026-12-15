@@ -138,8 +138,10 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         // Neither projection I/O nor a stale rendered widget may keep the old
         // engine live or prevent the signed-out screen from becoming reachable.
         effects.reloadWidgets()
-        if usesAccount { await effects.reconcileNotifications(nil) }
+        // Cancel the authenticated outbox before waiting for notification I/O.
         await effects.invalidateEngine(oldEngine)
+        guard generation == retirement else { return }
+        if usesAccount { await effects.reconcileNotifications(nil) }
         guard generation == retirement else { return }
         needsSignIn = true
         failure = cleanupFailed
@@ -157,6 +159,14 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         WorkspaceReminderSettings().save(preferences, for: binding)
         await effects.reconcileNotifications(snapshot)
         return credentials?.binding == binding
+    }
+
+    func savePlanning(_ preferences: WorkspacePlanningPreferences, for binding: WorkspaceBinding) -> Bool {
+        guard usesAccount, let model, model.snapshot?.binding == binding, credentials?.binding == binding,
+              WorkspacePlanningStore().save(preferences, for: binding) else { return false }
+        model.planningPreferences = preferences
+        if let snapshot = model.snapshot { Task { await self.refreshReminders(snapshot) } }
+        return true
     }
 
     func refreshReminders(_ snapshot: RepositorySnapshot) async {
@@ -230,6 +240,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                 failure = error
             } else {
                 if let credentials {
+                    ready.planningPreferences = WorkspacePlanningStore().preferences(for: credentials.binding)
                     engine = SyncEngine(repository: repository,
                         transport: try NativeAccountClient.configured().syncTransport(),
                         tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId, syncOwnerReviews: true)
@@ -256,22 +267,34 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
 struct AppRepositoryWorkspaceRoot: View {
     @ObservedObject private var session = AppRepositoryWorkspaceSession.shared
     @Environment(\.scenePhase) private var scenePhase
-    @State private var pendingProject: DomainID?
+    @ObservedObject private var intentMailbox = WorkspaceIntentMailbox.shared
+    @State private var pendingWorkspaceAction: WorkspaceLaunchAction?
     @State private var notificationPrompt: NotificationPrompt?
     private enum NotificationPrompt: String, Identifiable {
-        case intro, settings
+        case intro, notifications, settings, export
         var id: Self { self }
     }
 
     var body: some View {
         Group {
             if let model = session.model {
-                RepositoryWorkspaceView(model: model, runID: "production", pendingProject: $pendingProject,
-                                        showNotificationSettings: { notificationPrompt = .settings })
+                RepositoryWorkspaceView(model: model, runID: "production", pendingAction: $pendingWorkspaceAction,
+                                        showWorkspaceSettings: { notificationPrompt = .settings })
+                    .environment(\.timeZone, model.planningPreferences?.timeZone() ?? .current)
                     .sheet(item: $notificationPrompt) { prompt in
                         if let snapshot = model.snapshot {
-                            WorkspaceNotificationSettings(snapshot: snapshot, onboarding: prompt == .intro) {
-                                await session.saveReminders($0, for: snapshot.binding)
+                            switch prompt {
+                            case .intro, .notifications:
+                                WorkspaceNotificationSettings(snapshot: snapshot, onboarding: prompt == .intro) {
+                                    await session.saveReminders($0, for: snapshot.binding)
+                                }
+                            case .settings:
+                                WorkspaceSettingsSheet(value: model.planningPreferences ?? .init(),
+                                    save: { session.savePlanning($0, for: snapshot.binding) },
+                                    notifications: { notificationPrompt = .notifications },
+                                    export: { notificationPrompt = .export })
+                            case .export:
+                                WorkspaceExportSheet(model: model)
                             }
                         }
                     }
@@ -341,7 +364,10 @@ struct AppRepositoryWorkspaceRoot: View {
             await session.start()
         }
         .onOpenURL { url in
-            if let id = WorkspaceProjectLink.project(in: url) { pendingProject = id }
+            if let action = WorkspaceLaunchAction(url: url) { pendingWorkspaceAction = action }
+        }
+        .onChange(of: intentMailbox.request, initial: true) { _, request in
+            if let request, let action = intentMailbox.take(request.id) { pendingWorkspaceAction = action }
         }
     }
 

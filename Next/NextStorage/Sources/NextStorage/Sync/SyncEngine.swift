@@ -42,6 +42,7 @@ public actor SyncEngine {
     /// Pushes pending outbox items sequentially.
     /// A rejected entry stays available for resolution while independent entries proceed.
     public func drainOutbox() async throws -> (pushedCount: Int, blockedReason: SyncCycleStatus?) {
+        guard !invalidated else { throw CancellationError() }
         let snapshot = try await repository.snapshot()
         let pendingItems = snapshot.outbox.filter { $0.state == .pending }
         var pushed = 0
@@ -56,6 +57,8 @@ public actor SyncEngine {
         var awaitingProjects = Set(snapshot.outbox.filter { $0.request.action == .createProject }.map(\.request.entityId.rawValue))
         var awaitingTasks = Set(snapshot.outbox.filter { $0.request.action == .createTask }.map(\.request.entityId.rawValue))
         for item in pendingItems {
+            guard !invalidated else { throw CancellationError() }
+            try Task.checkCancellation()
             let priorFailure = try? item.lastError?.object
             if case let .string(value)? = priorFailure?["retryAfter"],
                let date = try? Instant(value), date > clock() {
@@ -79,6 +82,7 @@ public actor SyncEngine {
 
             let result: Result<MutationReceipt, SyncError>
             do {
+                guard !invalidated else { throw CancellationError() }
                 try Task.checkCancellation()
                 result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
                 try Task.checkCancellation()

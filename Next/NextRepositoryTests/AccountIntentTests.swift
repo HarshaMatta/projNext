@@ -277,6 +277,33 @@ import NextStorage
         XCTAssertEqual(cleanupCount, 1)
     }
 
+    func testSignOutCancelsAuthenticatedSyncBeforeNotificationCleanupSuspends() async throws {
+        var events: [String] = []
+        var paused: CheckedContinuation<Void, Never>?
+        let cleanupStarted = expectation(description: "Sign-out notification cleanup suspended")
+        var started = false
+        let effects = AccountRuntimeEffects(loadCredentials: { nil }, clearCredentials: { events.append("credentials") },
+            clearBinding: {}, clearProjection: {}, reloadWidgets: {},
+            invalidateEngine: { _ in events.append("sync retired") },
+            reconcileNotifications: { _ in
+                if !started { return }
+                events.append("notification cleanup")
+                await withCheckedContinuation {
+                    paused = $0
+                    cleanupStarted.fulfill()
+                }
+            })
+        let session = AppRepositoryWorkspaceSession(open: { try await self.provider.repository() }, effects: effects, usesAccount: true)
+        await session.start()
+        started = true
+        let signOut = Task { await session.signOut() }
+        await fulfillment(of: [cleanupStarted], timeout: 3)
+        XCTAssertEqual(events, ["credentials", "sync retired", "notification cleanup"])
+        paused?.resume()
+        await signOut.value
+        XCTAssertTrue(session.needsSignIn)
+    }
+
     func testSignedOutStartupReachesSignInDespiteProjectionFailure() async throws {
         var events: [String] = []
         let effects = AccountRuntimeEffects(loadCredentials: { nil }, clearCredentials: {},

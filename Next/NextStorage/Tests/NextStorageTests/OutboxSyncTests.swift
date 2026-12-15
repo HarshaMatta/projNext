@@ -1013,3 +1013,29 @@ func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
     #expect(try await repo.snapshot().outbox.isEmpty)
     try await repo.close()
 }
+
+@Test func expiredCanonicalReceiptStaysInReviewWhileUnrelatedWriteDrains() async throws {
+    let binding = syncBinding()
+    let repository = InMemoryRepository(binding: binding)
+    let transport = MockSyncTransport()
+    let expired = try MutationRequest(mutationId: makeId("expired-operation"), workspaceId: binding.workspaceId,
+        entityId: makeId("unknown-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Unknown outcome")])
+    let independent = try MutationRequest(mutationId: makeId("independent-operation"), workspaceId: binding.workspaceId,
+        entityId: makeId("new-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("New task")])
+    let queued = try await repository.stage(expired, entryId: expired.mutationId, createdAt: makeInstant())
+    _ = try await repository.stage(independent, entryId: independent.mutationId, createdAt: makeInstant())
+    transport.pushResponses[expired.mutationId] = .failure(.serverError(statusCode: 410, message: "Synthetic expired receipt"))
+    let sync = SyncEngine(repository: repository, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    let result = try await sync.drainOutbox()
+    #expect(result.pushedCount == 1)
+    guard case .conflictEncountered(expired.mutationId, "receipt_expired", _) = result.blockedReason else {
+        Issue.record("Expired receipt needs explicit review")
+        return
+    }
+    let snapshot = await repository.snapshot()
+    #expect(snapshot.outbox.first?.requestBytes == queued.requestBytes)
+    #expect(snapshot.outbox.first?.state == .conflict)
+    await sync.invalidate()
+    await #expect(throws: CancellationError.self) { try await sync.drainOutbox() }
+    #expect(transport.pushedRequests.count == 2)
+}

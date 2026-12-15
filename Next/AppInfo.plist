@@ -7,9 +7,9 @@
 	<key>NextSupabasePublishableKey</key>
 	<string>$(NEXT_SUPABASE_PUBLISHABLE_KEY)</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Next overlays your calendar events onto the schedule timeline so you can plan around existing commitments.</string>
+	<string>Next can read busy times from Apple Calendar so you can avoid booking over commitments.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Next needs full calendar access to display your events alongside scheduled tasks in the timeline.</string>
+	<string>Next uses Calendar read access to avoid busy times. Your event details stay in Calendar.</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>CFBundleURLTypes</key>

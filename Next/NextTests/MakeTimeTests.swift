@@ -33,6 +33,62 @@ final class MakeTimeTests: XCTestCase {
                                 start: start, end: start.addingTimeInterval(3600 * hours), zone: .gmt, now: fixed.date)
     }
 
+    func testCalendarBusyTimeAndLateChangesDoNotCreateAnOverlappingBooking() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+        try await repo.cacheConfirmed(records())
+        var calendarReading: [DateInterval]? = []
+        let model = RepositoryWorkspaceModel(repository: repo, calendarBusy: { _ in calendarReading })
+        var preferences = WorkspacePlanningPreferences()
+        preferences.externalCalendar = true
+        model.planningPreferences = preferences
+        await model.refresh()
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let external = DateInterval(start: start, duration: 3600)
+        let window = DateInterval(start: start, duration: 7200)
+        let plan = try MakeTimePlan(snapshot: XCTUnwrap(model.snapshot), tasks: model.sessionTaskChoices.filter { $0.id.rawValue == "apply" },
+            windows: [window], zone: .gmt, now: fixed.date, externalBusy: [external], checkedCalendar: true)
+        let choice = try XCTUnwrap(plan.choices.first)
+        XCTAssertEqual(choice.start, external.end)
+        XCTAssertTrue(choice.review.checkedCalendar)
+        calendarReading = nil
+        let unavailable = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start, end: choice.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertFalse(unavailable)
+        calendarReading = [DateInterval(start: choice.start, end: choice.end)]
+        let occupied = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start, end: choice.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertFalse(occupied)
+        XCTAssertTrue(model.errorMessage?.contains("Apple Calendar is busy") == true)
+        let blocked = try await repo.snapshot()
+        XCTAssertTrue(blocked.outbox.isEmpty)
+        calendarReading = []
+        let saved = await model.saveWorkSession(id: nil, taskId: choice.taskID, start: choice.start, end: choice.end,
+            timeZoneId: "UTC", reviewedRevision: nil, review: choice.review)
+        XCTAssertTrue(saved)
+        try await repo.close()
+    }
+
+    func testBacklogNeedsAnExplicitSelectionForMakeTime() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let record = try TaskRecord(metadata: metadata("backlog"), content: TaskContent(title: "Later"))
+        var wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(record))
+        wire["planning"] = .object(try TicketPlanning(state: .backlog, remainingSeconds: nil, creditSeconds: nil, creditBasis: .none).json)
+        let task = try JSONDecoder().decode(TaskRecord.self, from: JSONEncoder().encode(wire))
+        try await repo.cacheConfirmed([.task(task)] + records())
+        let snapshot = await repo.snapshot()
+        var selection = PlanningSelection()
+        let row = try XCTUnwrap(snapshot.taskProjections.first { $0.id == task.metadata.id })
+        XCTAssertFalse(selection.includes(row))
+        XCTAssertFalse(selection.candidates(in: snapshot.taskProjections).contains(row))
+        selection.include(row, enabled: true)
+        XCTAssertTrue(selection.candidates(in: snapshot.taskProjections).contains(row))
+        selection.include(row, enabled: false)
+        selection.focus = row.id
+        XCTAssertEqual(selection.candidates(in: snapshot.taskProjections), [row])
+    }
+
     func testLaterSpaceCannotHideEarlyDeficitOrDuplicateOverlappingAvailability() async throws {
         let repo = InMemoryRepository(binding: binding)
         try await repo.cacheConfirmed(records())

@@ -36,9 +36,9 @@ struct WorkspaceSessionDraft {
         review = choice.review
     }
 
-    init(taskId: DomainID) {
+    init(taskId: DomainID, timeZone: TimeZone = .current) {
         self.taskId = taskId; sessionId = nil; revision = nil
-        start = Date(); end = start.addingTimeInterval(3600); zone = TimeZone.current.identifier
+        start = Date(); end = start.addingTimeInterval(3600); zone = timeZone.identifier
     }
 
     init(record: SessionProjection, revision: Int64?) {
@@ -182,15 +182,33 @@ struct MakeTimeSheet: View {
     @State private var choice: MakeTimePlan.Choice?
     @State private var nestedMove: SessionMove?
     @State private var blockLimit: Int?
+    @ObservedObject private var calendar = SystemCalendarService.shared
+    @State private var calendarReading: WorkspaceCalendarReading?
+
+    private var calendarQuery: WorkspaceCalendarQuery {
+        let first = openings.map(\.start).min(), last = openings.map(\.end).max()
+        let range: DateInterval?
+        if let first, let last, first < last { range = DateInterval(start: first, end: last) }
+        else { range = nil }
+        return WorkspaceCalendarQuery(enabled: preferences?.externalCalendar == true, range: range, revision: calendar.changeToken)
+    }
 
     var projectScope: DomainID? = nil
+    private let preferences: WorkspacePlanningPreferences?
+    private var zone: TimeZone { preferences?.timeZone() ?? .current }
 
     init(model: RepositoryWorkspaceModel, focus: DomainID? = nil, move: SessionMove? = nil, weekly: Bool = false, projectScope: DomainID? = nil) {
         self.projectScope = projectScope
+        preferences = model.planningPreferences
         self.move = move
         self.model = model
         _selection = State(initialValue: PlanningSelection(focus: focus))
-        _openings = State(initialValue: Self.defaultOpenings(weekly: weekly, hasMove: move != nil))
+        if let preferences {
+            let now = Date()
+            _openings = State(initialValue: Self.configuredOpenings(preferences, days: weekly ? 7 : 3, starting: now, now: now))
+        } else {
+            _openings = State(initialValue: Self.defaultOpenings(weekly: weekly, hasMove: move != nil))
+        }
     }
 
     static func defaultOpenings(weekly: Bool, hasMove: Bool, now: Date = Date(), zone: TimeZone = .current) -> [Opening] {
@@ -234,6 +252,16 @@ struct MakeTimeSheet: View {
         return Opening(start: nextDay, end: nextDay.addingTimeInterval(3600))
     }
 
+    static func configuredOpenings(_ preferences: WorkspacePlanningPreferences, days: Int, starting date: Date, now: Date) -> [Opening] {
+        let rounded = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 300).rounded(.down) * 300 + 300)
+        return preferences.openings(days: days, starting: date, noEarlierThan: rounded).map { Opening(start: $0.start, end: $0.end) }
+    }
+
+    private func choosePreset(days: Int, starting date: Date) {
+        if let preferences { openings = Self.configuredOpenings(preferences, days: days, starting: date, now: Date()) }
+        else { openings = Self.preset(days: days, starting: date) }
+    }
+
     private var availabilityFields: some View {
         Group {
             HStack {
@@ -241,7 +269,7 @@ struct MakeTimeSheet: View {
                 Spacer()
                 Button("Seven days") { openings = Self.preset(days: 7, starting: openings.first?.start ?? Date()) }
             }.buttonStyle(.borderless)
-            Text("Presets replace these hours with 9–12 and 1–5 from your next available time. Remove any time you want to keep free.")
+            Text(preferences == nil ? "Presets use 9–12 and 1–5. Edit the hours for this plan." : "Presets use your working days, breaks and date exceptions. Edit these hours for this plan.")
                 .font(.caption).foregroundStyle(.secondary)
             if let first = openings.first {
                 Text(first.start.formatted(date: .abbreviated, time: .shortened) + " – " +
@@ -251,11 +279,11 @@ struct MakeTimeSheet: View {
             DisclosureGroup("Edit hours · \(openings.count) \(openings.count == 1 ? "opening" : "openings")") {
                 ForEach($openings) { $opening in
                     DisclosureGroup {
-                        DatePicker("From", selection: $opening.start)
+                        DatePicker("From", selection: $opening.start).environment(\.timeZone, zone)
                             .onChange(of: opening.start) { old, new in
                                 opening.end = new.addingTimeInterval(max(900, opening.end.timeIntervalSince(old)))
                             }
-                        DatePicker("Until", selection: $opening.end)
+                        DatePicker("Until", selection: $opening.end).environment(\.timeZone, zone)
                         if openings.count > 1 {
                             Button("Remove opening") {
                                 let id = opening.id
@@ -270,8 +298,14 @@ struct MakeTimeSheet: View {
                 }
             }
             Button("Add opening") {
-                guard let last = openings.last else { return }
-                openings.append(Self.nextOpening(after: last))
+                if let last = openings.last {
+                    openings.append(Self.nextOpening(after: last, zone: zone))
+                } else {
+                    let start = Date().addingTimeInterval(15 * 60)
+                    if let day = try? PlanningDay(containing: start, timeZone: zone) {
+                        openings.append(Opening(start: start, end: min(start.addingTimeInterval(3600), day.interval.end)))
+                    }
+                }
             }.buttonStyle(.borderless)
             if move == nil { Toggle("Split estimated work across openings", isOn: $splitWork) }
         }
@@ -279,10 +313,13 @@ struct MakeTimeSheet: View {
 
     private func preview(_ snapshot: RepositorySnapshot, _ candidates: [TaskProjection]) -> MakeTimePlan? {
         guard openings.allSatisfy({ $0.start < $0.end }) else { return nil }
+        let query = calendarQuery
+        if query.enabled && calendarReading?.query != query { return nil }
+        let busy = query.enabled ? calendarReading?.busy : nil
         return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
-            windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: .current, now: Date(),
+            windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: zone, now: Date(),
             blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, focused: selection.focus != nil,
-            move: move)
+            move: move, externalBusy: busy ?? [], checkedCalendar: busy != nil)
     }
 
     var body: some View {
@@ -297,6 +334,15 @@ struct MakeTimeSheet: View {
             }.padding(.horizontal, 20).padding(.vertical, 12).background(.background)
             Divider()
             Form {
+                if calendarQuery.enabled {
+                    if calendarReading?.query != calendarQuery {
+                        Text("Checking Calendar availability…").foregroundStyle(.secondary)
+                    } else if calendarReading?.busy == nil {
+                        Text("Calendar availability is unavailable for these times. Suggestions use Next bookings.").foregroundStyle(.secondary)
+                    } else {
+                        Text("Calendar busy time is included.").foregroundStyle(.secondary)
+                    }
+                }
                 if let snapshot = model.snapshot {
                     let candidates = selection.candidates(in: tasks)
                     let plan = preview(snapshot, candidates)
@@ -413,7 +459,9 @@ struct MakeTimeSheet: View {
                             }
                         }
                     } else {
-                        Text("Keep each opening within one day and include at least one future minute.")
+                        if !calendarQuery.enabled || calendarReading?.query == calendarQuery {
+                            Text("Keep each opening within one day and include at least one future minute.")
+                        }
                     }
                 }
                 Section("When are you free?") {
@@ -424,7 +472,7 @@ struct MakeTimeSheet: View {
                             .font(.caption)
                     } else {
                         Picker("Focus", selection: $selection.focus) {
-                            Text("All open tasks").tag(DomainID?.none)
+                            Text("Active tasks").tag(DomainID?.none)
                             ForEach(tasks) { task in Text(task.content.title).tag(Optional(task.id)) }
                         }
                         .accessibilityIdentifier("make-time-focus")
@@ -443,16 +491,13 @@ struct MakeTimeSheet: View {
                                 Text("Changes apply only to this preview. Existing bookings stay in place.")
                                     .font(.caption).foregroundStyle(.secondary)
                                 ForEach(tasks) { task in
-                                    Toggle(task.content.title, isOn: Binding(
-                                        get: { !selection.excluded.contains(task.id) },
-                                        set: { include in
-                                            if include { selection.excluded.remove(task.id) }
-                                            else { selection.excluded.insert(task.id) }
-                                        }
+                                    Toggle(task.content.title + (task.content.ticketPlanning.state == .backlog ? " · Backlog" : ""), isOn: Binding(
+                                        get: { selection.includes(task) },
+                                        set: { selection.include(task, enabled: $0) }
                                     )).accessibilityIdentifier("include-\(task.id.rawValue)")
                                 }
                                 if included < tasks.count {
-                                    Button("Include all tasks") { selection.excluded.removeAll() }
+                                    Button("Include all tasks") { for task in tasks { selection.include(task, enabled: true) } }
                                 }
                             }
                         }
@@ -470,7 +515,10 @@ struct MakeTimeSheet: View {
             .onChange(of: model.snapshot?.scheduleProjection.sessions) { _, sessions in
                 if let move, let sessions, !sessions.contains(move.session) { dismiss() }
             }
-            .sheet(item: $choice) { item in
+            .task(id: calendarQuery) {
+            calendarReading = WorkspaceCalendarReading(query: calendarQuery, calendar: calendar)
+        }
+        .sheet(item: $choice) { item in
                 WorkspaceSessionEditor(model: model, draft: WorkspaceSessionDraft(choice: item))
             }
             .sheet(item: $nestedMove) { targetMove in

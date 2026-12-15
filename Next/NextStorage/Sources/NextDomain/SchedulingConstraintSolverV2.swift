@@ -50,7 +50,8 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
     public func freeTimeWindows(
         on date: DateOnly,
         existingSessions: [SessionProjection],
-        openings: [Range<Int>]? = nil
+        openings: [Range<Int>]? = nil,
+        externalBusy: [DateInterval] = []
     ) -> [(start: Int, end: Int)] {
         guard (0...1440).contains(workStartMinute), (0...1440).contains(workEndMinute),
               workStartMinute < workEndMinute,
@@ -59,6 +60,7 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
 
         let work = workStartMinute..<workEndMinute
         var busy = existingSessions.compactMap { day.busyMinutes($0.timing) }
+        busy.append(contentsOf: externalBusy.compactMap { day.busyMinutes(in: $0) })
         if let change = day.clockChangeMinutes { busy.append(change) }
         if let start = lunchStartMinute, let end = lunchEndMinute, start < end {
             busy.append(start..<end)
@@ -126,7 +128,8 @@ public enum SchedulingConstraintSolverV2 {
         blockLimit: Int? = nil,
         openings: [DateOnly: [Range<Int>]]? = nil,
         splitWork: Bool = false,
-        projectTargets: [DomainID: DateOnly] = [:]
+        projectTargets: [DomainID: DateOnly] = [:],
+        externalBusy: [DateInterval] = []
     ) throws -> [SessionPlacementProposal] {
         guard let zone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) else {
             throw RepositoryError.invalidValue("time zone")
@@ -156,7 +159,7 @@ public enum SchedulingConstraintSolverV2 {
         for day in days where day.interval.end > now {
             guard availability.activeWeekdayIndexes.contains(day.calendar.component(.weekday, from: day.interval.start)) else { continue }
             let gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions,
-                openings: openings.map { $0[day.date] ?? [] })
+                openings: openings.map { $0[day.date] ?? [] }, externalBusy: externalBusy)
             dayGaps.append((day, gaps))
         }
         for index in dayGaps.indices {

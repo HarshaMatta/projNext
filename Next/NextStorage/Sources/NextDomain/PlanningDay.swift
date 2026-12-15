@@ -86,16 +86,22 @@ public struct PlanningDay: Sendable {
         switch timing {
         case .legacyLocalUnresolved(_, let start, let end, _):
             return Int(start)..<Int(end)
-        case .resolved(let start, let end, _):
-            var lower = minute(start.date)
-            var upper = minute(end.date, roundUp: true)
-            if let change = calendar.timeZone.nextDaylightSavingTimeTransition(after: interval.start),
-               change < interval.end, start.date < change, end.date >= change {
-                lower = min(lower, minute(change))
-                upper = max(upper, minute(change.addingTimeInterval(-1), roundUp: true))
-            }
-            return lower < upper ? lower..<upper : nil
+        case let .resolved(start, end, _):
+            guard start.date < end.date else { return nil }
+            return busyMinutes(in: DateInterval(start: start.date, end: end.date))
         }
+    }
+
+    func busyMinutes(in busy: DateInterval) -> Range<Int>? {
+        guard busy.start < interval.end, busy.end > interval.start else { return nil }
+        var lower = minute(busy.start)
+        var upper = minute(busy.end, roundUp: true)
+        if let change = calendar.timeZone.nextDaylightSavingTimeTransition(after: interval.start),
+           change < interval.end, busy.start < change, busy.end >= change {
+            lower = min(lower, minute(change))
+            upper = max(upper, minute(change.addingTimeInterval(-1), roundUp: true))
+        }
+        return lower < upper ? lower..<upper : nil
     }
 }
 

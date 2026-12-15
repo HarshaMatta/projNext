@@ -5,10 +5,26 @@ import NextDomain
 struct PlanningSelection {
     var focus: DomainID?
     var excluded: Set<DomainID> = []
+    var includedBacklog: Set<DomainID> = []
+
+    func includes(_ task: TaskProjection) -> Bool {
+        !excluded.contains(task.id)
+            && (task.content.ticketPlanning.state != .backlog || includedBacklog.contains(task.id))
+    }
+
+    mutating func include(_ task: TaskProjection, enabled: Bool) {
+        if enabled {
+            excluded.remove(task.id)
+            if task.content.ticketPlanning.state == .backlog { includedBacklog.insert(task.id) }
+        } else {
+            excluded.insert(task.id)
+            includedBacklog.remove(task.id)
+        }
+    }
 
     func candidates(in tasks: [TaskProjection]) -> [TaskProjection] {
         if let focus { return tasks.filter { $0.id == focus } }
-        return tasks.filter { !excluded.contains($0.id) }
+        return tasks.filter(includes)
     }
 }
 
@@ -85,6 +101,7 @@ struct MakeTimeReview {
     let bookings: [SessionProjection]
     var move: SessionMove? = nil
     var projectTarget: DateOnly? = nil
+    var checkedCalendar = false
 
     func validate(in fresh: RepositorySnapshot, start: Date, end: Date, now: Date) throws {
         guard fresh.binding == binding, fresh.taskProjections.first(where: { $0.id == task.id }) == task,
@@ -166,7 +183,8 @@ struct MakeTimePlan {
     }
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], windows: [DateInterval],
-         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, focused: Bool = false, move: SessionMove? = nil) throws {
+         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, focused: Bool = false, move: SessionMove? = nil,
+         externalBusy: [DateInterval] = [], checkedCalendar: Bool = false) throws {
         let projectTargets = Dictionary(uniqueKeysWithValues: snapshot.projectProjections.compactMap { project in
             project.content.planning?.target.map { (project.id, $0) }
         })
@@ -191,7 +209,7 @@ struct MakeTimePlan {
         let sessions = snapshot.scheduleProjection.sessions
         var gaps: [DateInterval] = []
         for day in days.values {
-            for gap in availability.freeTimeWindows(on: day.date, existingSessions: sessions, openings: openings[day.date]) {
+            for gap in availability.freeTimeWindows(on: day.date, existingSessions: sessions, openings: openings[day.date], externalBusy: externalBusy) {
                 guard let from = day.instant(at: gap.start) else { continue }
                 gaps.append(DateInterval(start: from, duration: Double(gap.end - gap.start) * 60))
             }
@@ -218,7 +236,7 @@ struct MakeTimePlan {
                 guard firstEnd <= min(gap.end, cutoff) else { continue }
                 let day = try PlanningDay(containing: gap.start, timeZone: zone)
                 let review = MakeTimeReview(task: task, binding: snapshot.binding, window: gap,
-                    day: day, bookings: booked, move: move, projectTarget: target(for: task))
+                    day: day, bookings: booked, move: move, projectTarget: target(for: task), checkedCalendar: checkedCalendar)
                 let minutesLabel = Int(ceil(duration / 60))
                 func makeChoice(startAt candidateStart: Date) throws -> Choice? {
                     let candidateEnd = candidateStart.addingTimeInterval(duration)
@@ -272,7 +290,7 @@ struct MakeTimePlan {
         }
         let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
             targetDates: Array(days.keys), availability: availability, notBefore: now, blockLimit: blockLimit,
-            openings: openings, splitWork: splitWork, projectTargets: projectTargets)
+            openings: openings, splitWork: splitWork, projectTargets: projectTargets, externalBusy: externalBusy)
         proposedMinutes = proposals.reduce(0) { $0 + $1.endMinute - $1.startMinute }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         // Keep overdue work, deadline risk within this horizon, later/undated backlog, and unknown estimates separate.
@@ -304,7 +322,7 @@ struct MakeTimePlan {
             demandSeconds += seconds
             let capacity = includesUnresolvedTime
                 ? Double(Self.minutes(before: cutoff, in: gaps)) * 60
-                : bookings.availableSeconds(in: windows, before: cutoff)
+                : bookings.availableSeconds(in: windows, before: cutoff, externalBusy: externalBusy)
             deficit = max(deficit, demandSeconds - capacity)
         }
         shortfall = hasDisputedBookings ? 0 : Int(min(ceil(deficit / 60), Double(Int.max / 2)))
@@ -314,7 +332,7 @@ struct MakeTimePlan {
                   case let .resolved(a, b, _) = proposal.timing,
                   let gap = gaps.first(where: { $0.start <= a.date && b.date <= $0.end }) else { return nil }
             let review = MakeTimeReview(task: task, binding: snapshot.binding, window: gap,
-                                        day: day, bookings: grouped[task.id] ?? [], projectTarget: target(for: task))
+                                        day: day, bookings: grouped[task.id] ?? [], projectTarget: target(for: task), checkedCalendar: checkedCalendar)
             var reasons: [String] = []
             if let due = task.content.due {
                 switch due {
@@ -382,7 +400,8 @@ struct MakeTimePlan {
             now: now,
             blockLimit: blockLimit,
             focused: focused,
-            lastDay: days.values.max(by: { $0.interval.end < $1.interval.end })
+            lastDay: days.values.max(by: { $0.interval.end < $1.interval.end }), projectTargets: projectTargets,
+            externalBusy: externalBusy, checkedCalendar: checkedCalendar
         )
     }
 
@@ -438,7 +457,10 @@ struct MakeTimePlan {
         now: Date,
         blockLimit: Int?,
         focused: Bool,
-        lastDay: PlanningDay?
+        lastDay: PlanningDay?,
+        projectTargets: [DomainID: DateOnly],
+        externalBusy: [DateInterval],
+        checkedCalendar: Bool
     ) throws -> [ReplanSuggestion] {
         guard blockLimit == nil else { return [] }
         let blockedTasks = SchedulingConstraintSolverV2.prioritizedTasks(
@@ -454,14 +476,16 @@ struct MakeTimePlan {
         var seenSessions = Set<DomainID>()
         var suggestions: [ReplanSuggestion] = []
         for blocked in blockedTasks {
-            let blockedCutoff = try SchedulingConstraintSolverV2.deadline(blocked.content.due, in: zone)
+            let blockedTarget = blocked.content.projectId.flatMap { projectTargets[$0] }
+            let blockedCutoff = try SchedulingConstraintSolverV2.effectiveCutoff(blocked.content.due, projectTarget: blockedTarget, in: zone)
             let lowerBound = max(start, now)
             let upperBound = min(blockedCutoff, end)
             guard upperBound > lowerBound else { continue }
             let blockedPriority = blocked.content.priority?.rawValue ?? "P5"
             for candidateMove in moves where candidateMove.session.taskId != blocked.id && !seenSessions.contains(candidateMove.session.id) {
                 guard let owner = taskByID[candidateMove.session.taskId], owner.content.status == .open else { continue }
-                let ownerCutoff = try SchedulingConstraintSolverV2.deadline(owner.content.due, in: zone)
+                let ownerTarget = owner.content.projectId.flatMap { projectTargets[$0] }
+                let ownerCutoff = try SchedulingConstraintSolverV2.effectiveCutoff(owner.content.due, projectTarget: ownerTarget, in: zone)
                 guard ownerCutoff > lowerBound else { continue }
                 let ownerPriority = owner.content.priority?.rawValue ?? "P5"
                 let yields = focused || blockedCutoff < ownerCutoff || (blockedCutoff == ownerCutoff && blockedPriority < ownerPriority)
@@ -478,7 +502,7 @@ struct MakeTimePlan {
                 let deficit = (needs[blocked.id] ?? 0) - (allocated[blocked.id] ?? 0)
                 guard freedMinutes > 0, freedMinutes >= min(15, deficit) else { continue }
                 let altPlan = try? MakeTimePlan(snapshot: snapshot, tasks: [owner], windows: windows,
-                    zone: zone, now: now, move: candidateMove)
+                    zone: zone, now: now, move: candidateMove, externalBusy: externalBusy, checkedCalendar: checkedCalendar)
                 let alternative = altPlan?.choices.first(where: { $0.warning == nil && $0.start >= upperBound })
                     ?? altPlan?.choices.first(where: { $0.warning == nil })
                     ?? altPlan?.choices.first

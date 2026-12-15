@@ -133,10 +133,11 @@ class TestMuseConnector(unittest.TestCase):
             "receipts": cls.captured_receipts,
         }
 
-        # Write to planning/next-v2/evidence/NX-003/test-receipt.json
-        RECEIPT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with open(RECEIPT_FILE, "w", encoding="utf-8") as f:
-            json.dump(receipt_payload, f, indent=2)
+        # Preserve the tracked receipt in ordinary CI and local regression runs.
+        if os.environ.get("NEXT_RECORD_RECEIPTS") == "1" or not RECEIPT_FILE.exists():
+            RECEIPT_FILE.parent.mkdir(parents=True, exist_ok=True)
+            with open(RECEIPT_FILE, "w", encoding="utf-8") as f:
+                json.dump(receipt_payload, f, indent=2)
 
     def _request(self, method, path, body=None, headers=None, timeout=5.0):
         """Helper to send HTTP request and return (status, json_or_text, response_headers)."""

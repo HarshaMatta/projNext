@@ -57,12 +57,14 @@ public struct PlanningBookings: Sendable {
         return bookedSeconds(for: task.id, before: cutoff) == 0 ? 30 : 0
     }
 
-    public func availableSeconds(in offered: [DateInterval], before cutoff: Date) -> TimeInterval {
+    public func availableSeconds(in offered: [DateInterval], before cutoff: Date,
+                                 externalBusy: [DateInterval] = []) -> TimeInterval {
         let clipped = Self.union(offered.compactMap {
             let start = max(now, $0.start), end = min(cutoff, $0.end)
             return start < end ? DateInterval(start: start, end: end) : nil
         })
-        return max(0, Self.duration(clipped) - Self.duration(Self.intersections(clipped, busy)))
+        let occupied = externalBusy.isEmpty ? busy : Self.union(busy + externalBusy)
+        return max(0, Self.duration(clipped) - Self.duration(Self.intersections(clipped, occupied)))
     }
 
     private static func duration(_ intervals: [DateInterval], before cutoff: Date = .distantFuture) -> TimeInterval {
