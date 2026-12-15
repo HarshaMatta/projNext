@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 413,
+  "revision": 414,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -415,7 +415,8 @@
     "2bedfe9a-b974-4a16-9b56-2e6448081d29",
     "1511a4cb-707f-4868-895a-c2cbafe432a1",
     "a8851770-3e07-4d62-80e6-76db23cc6515",
-    "5e347d94-3d6d-4429-bc6a-eda63d18c4fc"
+    "5e347d94-3d6d-4429-bc6a-eda63d18c4fc",
+    "4c1dac94-6cc9-4460-8b62-a9da6b600666"
   ],
   "tasks": {
     "NX-000": {
@@ -985,17 +986,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
+      "status": "claimed",
+      "owner": "HarshaMatta:flight-review-01a272c5",
+      "lease_until": "2026-12-16T01:24:27.159696Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Review the drafts. Reclaim for signed two-device NX-066 acceptance before NX-067. Coordinate a separate AD-05 account lifecycle work package and run hosted ChatGPT pilot acceptance under NX-065.",
+      "next_action": "Review queue and identity safety, recheck native acceptance and capture both project views.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-15T21:19:13.815725Z",
+      "updated_at": "2026-12-15T21:24:27.159696Z",
       "reviewer": null
     },
     "NX-067": {

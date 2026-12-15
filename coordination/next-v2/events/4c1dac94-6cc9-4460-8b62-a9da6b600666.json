@@ -1,0 +1,13 @@
+{
+  "id": "4c1dac94-6cc9-4460-8b62-a9da6b600666",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:flight-review-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Review queue and identity safety, recheck native acceptance and capture both project views.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T21:24:27.159696Z",
+  "revision": 414
+}
