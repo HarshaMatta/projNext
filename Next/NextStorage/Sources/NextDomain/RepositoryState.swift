@@ -224,13 +224,13 @@ package struct RepositoryState: Sendable {
            reviewedRevision == 0, let entity = entities[key], entity.confirmed == nil {
             outbox.removeValue(forKey: entryId.rawValue)
             entities.removeValue(forKey: key)
-            if request.action == .createProject { flagTaskCapturesWithoutProject(discardedProject: request.entityId) }
+            if request.action == .createProject { flagTaskCapturesMissingReferences(discardedProject: request.entityId) }
             flagSessionCapturesWithoutParent(discardedTask: request.action == .createTask ? request.entityId : nil)
             try validateReferences()
             invalidateUIActions()
             return
         }
-        if row.item.hasUnavailableProject || row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
+        if row.item.hasUnavailableProject || row.item.hasUnavailableParent || row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
            case .discard = decision {
             outbox.removeValue(forKey: entryId.rawValue)
             invalidateUIActions()
@@ -251,7 +251,7 @@ package struct RepositoryState: Sendable {
             if request.action == .createProject {
                 // Keep the dependent bytes for review instead of sending them
                 // to the unrelated server project after a collision.
-                flagTaskCapturesWithoutProject(discardedProject: request.entityId)
+                flagTaskCapturesMissingReferences(discardedProject: request.entityId)
                 flagSessionCapturesWithoutParent()
             }
             if request.action == .createTask {
@@ -468,21 +468,35 @@ package struct RepositoryState: Sendable {
             entity.localVersion += 1
             entities[key] = entity
         }
-        flagTaskCapturesWithoutProject()
+        flagTaskCapturesMissingReferences()
     }
 
-    private mutating func flagTaskCapturesWithoutProject(discardedProject: DomainID? = nil) {
-        for entryId in Array(outbox.keys) {
-            guard var entry = outbox[entryId], entry.item.request.action == .createTask else { continue }
-            let id = entry.item.request.entityId.rawValue
-            guard let task = entities[id], task.confirmed == nil,
-                  case let .task(content) = task.draft, let project = content.projectId else { continue }
-            if project != discardedProject, let parent = entities[project.rawValue], !parent.isDeleted { continue }
-            entities.removeValue(forKey: id)
-            entry.item.state = .conflict
-            entry.item.lastError = .object(["code": .string("task_project_unavailable")])
-            outbox[entryId] = entry
-        }
+    private mutating func flagTaskCapturesMissingReferences(discardedProject: DomainID? = nil) {
+        // Removing a draft can invalidate another queued child regardless of outbox order.
+        var removed: Bool
+        repeat {
+            removed = false
+            for entryId in Array(outbox.keys) {
+                guard var entry = outbox[entryId], entry.item.request.action == .createTask else { continue }
+                let id = entry.item.request.entityId.rawValue
+                guard let task = entities[id], task.confirmed == nil,
+                      case let .task(content) = task.draft else { continue }
+                let code: String
+                if let project = content.projectId,
+                   project == discardedProject || entities[project.rawValue]?.isDeleted != false {
+                    code = "task_project_unavailable"
+                } else if let parent = content.parentId, entities[parent.rawValue]?.isDeleted != false {
+                    code = "task_parent_unavailable"
+                } else {
+                    continue
+                }
+                entities.removeValue(forKey: id)
+                entry.item.state = .conflict
+                entry.item.lastError = .object(["code": .string(code)])
+                outbox[entryId] = entry
+                removed = true
+            }
+        } while removed
     }
 
     private mutating func flagSessionCapturesWithoutParent(discardedTask: DomainID? = nil) {

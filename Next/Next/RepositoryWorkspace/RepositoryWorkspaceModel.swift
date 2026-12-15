@@ -18,6 +18,11 @@ import NextStorage
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
     @Published private(set) var importSourceWarning: String?
+    var pendingSyncCount: Int {
+        guard let snapshot else { return 0 }
+        return snapshot.outbox.count + snapshot.pendingProposalDecisions.count
+    }
+
     var proposals: [ProposalRecord] { snapshot?.proposals ?? [] }
     var connectionSummaries: [ConnectionSummary] { accountWorkspace ? [] : snapshot?.connectionSummaries ?? [] }
     var deadlineConflicts: [DeadlineConflict] {

@@ -909,9 +909,16 @@ private final class DeniedMutationProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let url = request.url!
-        let status = url.path.hasPrefix("/403/") ? 403 : 409
+        let status = Int(url.pathComponents[1]) ?? 409
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
-        let body = #"{"code":"private-diagnostic","message":"private-diagnostic","deletedRevision":3}"#
+        let body: String
+        if url.path.contains("/missing-route/") {
+            body = #"{"code":"not_found","message":"Route not found","retryable":false}"#
+        } else if status == 404 {
+            body = #"{"code":"not_found","message":"Resource unavailable","retryable":false}"#
+        } else {
+            body = #"{"code":"private-diagnostic","message":"private-diagnostic","deletedRevision":3}"#
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -919,7 +926,45 @@ private final class DeniedMutationProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
-@Test(arguments: [403, 409])
+@Test func missingGatewayRoutePreservesPendingMutation() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/404/missing-route")!, session: session)
+    let binding = syncBinding(), repo = InMemoryRepository(binding: binding)
+    let request = try MutationRequest(mutationId: makeId("route"), workspaceId: binding.workspaceId,
+        entityId: makeId("route-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Saved")])
+    let entry = try await repo.stage(request, entryId: makeId("route-entry"), createdAt: makeInstant())
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    await #expect(throws: SyncError.serverError(statusCode: 404, message: "HTTP 404")) { try await engine.drainOutbox() }
+    let row = try #require(await repo.snapshot().outbox.first)
+    #expect(row.state == .pending)
+    #expect(row.requestBytes == entry.requestBytes)
+}
+
+@Test func missingProposalOnlyTerminatesTheQueuedDecision() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/404")!, session: session)
+    let pending = PendingProposalDecision(proposalId: makeId("removed"), requestBytes: Data("{}".utf8))
+    do {
+        _ = try await transport.proposalDecisions(pending, bearerToken: "fixture")
+        Issue.record("Expected a missing proposal")
+    } catch SyncError.conflict(let code, _, _) {
+        #expect(code == "not_found")
+    }
+    do {
+        _ = try await transport.ownerReviews(workspaceId: syncBinding().workspaceId, bearerToken: "fixture")
+        Issue.record("Expected a failed list request")
+    } catch SyncError.serverError(let status, _) {
+        #expect(status == 404)
+    }
+}
+
+@Test(arguments: [403, 404, 409])
 func rejectedMutationDoesNotCacheGatewayDiagnostics(status: Int) async throws {
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [DeniedMutationProtocol.self]
@@ -1071,4 +1116,35 @@ func unauthorizedSyncRenewsOnceAndReusesOriginalBytes(recovers: Bool) async thro
     }
     #expect(await renewal.value == 1)
     #expect(transport.pushedBytes == [saved.requestBytes, saved.requestBytes])
+}
+
+@Test(arguments: [false, true])
+func queuedChildSurvivesRemoteParentLoss(snapshot: Bool) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("child.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func parent(deleted: Bool) -> DomainRecord {
+        .task(TaskRecord(metadata: RecordMetadata(id: makeId("parent"), workspaceId: binding.workspaceId,
+            revision: deleted ? 2 : 1, createdAt: makeInstant(), updatedAt: makeInstant(),
+            deletedAt: deleted ? makeInstant() : nil), content: TaskContent(title: "Parent")))
+    }
+    try await repo.cacheConfirmed([parent(deleted: false)])
+    let request = try MutationRequest(mutationId: makeId("child-once"), workspaceId: binding.workspaceId,
+        entityId: makeId("child"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Child"), "parentId": .string("parent")])
+    let entry = try await repo.stage(request, entryId: makeId("child-entry"), createdAt: makeInstant())
+    if snapshot {
+        try await repo.resetCoveredSnapshot(records: [], coverage: [.task, .project, .workSession],
+            resumeCursor: "after", acquiredAt: makeInstant())
+    } else {
+        try await repo.cacheConfirmed([parent(deleted: true)])
+    }
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let row = try #require(try await reopened.snapshot().outbox.first)
+    #expect(row.state == .conflict)
+    #expect(row.requestBytes == entry.requestBytes)
+    try await reopened.resolveConflict(entryId: row.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
 }

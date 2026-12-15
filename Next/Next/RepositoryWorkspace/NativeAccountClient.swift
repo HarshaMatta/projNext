@@ -129,13 +129,10 @@ struct NativeAccountClient {
     }
 
     static func refreshError(status: Int, bytes: Data) -> NativeAccountError {
-        struct AuthError: Decodable {
-            let error_code: String?
-            let code: String?
-        }
         if status == 401 { return .sessionExpired }
-        if (400...499).contains(status), status != 429, let reply = try? JSONDecoder().decode(AuthError.self, from: bytes),
-           let code = reply.error_code ?? reply.code,
+        if (400...499).contains(status), status != 429,
+           let reply = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+           let code = reply["error_code"] as? String ?? reply["code"] as? String,
            ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired"].contains(code) {
             return .sessionExpired
         }

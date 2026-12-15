@@ -37,7 +37,14 @@ struct AccountRuntimeEffects {
 
 @MainActor
 final class AppRepositoryWorkspaceSession: ObservableObject {
-    @Published private(set) var model: RepositoryWorkspaceModel?
+    private var modelObservation: AnyCancellable?
+    @Published private(set) var model: RepositoryWorkspaceModel? {
+        didSet {
+            modelObservation = model?.objectWillChange.sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+        }
+    }
     @Published private(set) var failure: String?
     @Published private(set) var isLoading = true
     static let shared = AppRepositoryWorkspaceSession()
@@ -335,7 +342,7 @@ struct AppRepositoryWorkspaceRoot: View {
                         .disabled(session.isSyncing || session.needsReauthentication)
                         .accessibilityIdentifier("workspace-sync-now")
                         Button("Sign Out") {
-                            if model.snapshot?.outbox.isEmpty == false { confirmSignOut = true }
+                            if model.pendingSyncCount > 0 { confirmSignOut = true }
                             else { Task { await session.signOut() } }
                         }
                     }
@@ -347,7 +354,7 @@ struct AppRepositoryWorkspaceRoot: View {
                                 }.frame(width: 210, height: 36)
                                     .accessibilityIdentifier("account-reauthenticate")
                             }
-                            syncStatusBar(pendingCount: model.snapshot?.outbox.count ?? 0)
+                            syncStatusBar(pendingCount: model.pendingSyncCount)
                         }
                     }
                     .confirmationDialog("Sign out with unsynced changes?", isPresented: $confirmSignOut) {

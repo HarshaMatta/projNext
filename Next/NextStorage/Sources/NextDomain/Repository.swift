@@ -72,6 +72,11 @@ public struct OutboxItem: Equatable, Codable, Sendable {
             lastError == .object(["code": .string("task_project_unavailable")])
     }
 
+    public var hasUnavailableParent: Bool {
+        request.action == .createTask && state == .conflict &&
+            lastError == .object(["code": .string("task_parent_unavailable")])
+    }
+
     public var hasUnavailableSessionTask: Bool {
         request.action == .createSession && state == .conflict &&
             lastError == .object(["code": .string("session_task_unavailable")])

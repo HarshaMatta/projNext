@@ -72,6 +72,8 @@ public final class URLSessionSyncTransport: SyncTransport {
         case 403:
             // Gateway diagnostics can contain private data. Only persist local copy.
             return .failure(.permissionRequired(code: "permission_denied", message: "Check access before retrying."))
+        case 404 where Self.isMissingResource(data):
+            return .failure(.conflict(code: "not_found", message: "This record is no longer available.", deletedRevision: nil))
         case 409:
             let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
             let known = ["revision_conflict", "idempotency_conflict", "entity_deleted", "identity_collision"]
@@ -84,6 +86,20 @@ public final class URLSessionSyncTransport: SyncTransport {
         default:
             return .failure(.serverError(statusCode: httpResponse.statusCode, message: "HTTP \(httpResponse.statusCode)"))
         }
+    }
+
+    static func isMissingResource(_ data: Data) -> Bool {
+        // Unknown routes share the not_found code. Only the gateway's explicit
+        // terminal resource failures can retire a retry.
+        struct Failure: Decodable {
+            let code: String
+            let retryable: Bool
+            let message: String
+            let entityId: String?
+        }
+        guard let failure = try? JSONDecoder().decode(Failure.self, from: data),
+              failure.code == "not_found", !failure.retryable else { return false }
+        return failure.message == "Resource unavailable" || failure.entityId?.isEmpty == false
     }
 
     public func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError> {

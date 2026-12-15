@@ -93,7 +93,7 @@ import XCTest
     }
 
     func testRefreshErrorsDistinguishExpiredCredentialsFromServiceFailure() {
-        let expired = Data(#"{"error_code":"refresh_token_not_found","msg":"Sensitive diagnostic"}"#.utf8)
+        let expired = Data(#"{"code":400,"error_code":"refresh_token_not_found","msg":"Sensitive diagnostic"}"#.utf8)
         XCTAssertEqual(NativeAccountClient.refreshError(status: 400, bytes: expired), .sessionExpired)
         XCTAssertEqual(NativeAccountClient.refreshError(status: 401, bytes: Data()), .sessionExpired)
         XCTAssertEqual(NativeAccountClient.refreshError(status: 429, bytes: expired), .response)
