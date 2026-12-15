@@ -9,6 +9,7 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     var pushedBytes: [Data] = []
     var requestedCoverage: Set<EntityKind>?
     var changesResponses: [String: Result<ChangesPage, SyncError>] = [:]
+    var snapshotRequests = 0
     var snapshotResponses: [String?: Result<SnapshotPage, SyncError>] = [:]
 
     func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
@@ -57,6 +58,7 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     }
 
     func fetchSnapshot(workspaceId: DomainID, pageToken: String?, limit: Int?, bearerToken: String) async throws -> Result<SnapshotPage, SyncError> {
+        snapshotRequests += 1
         if let response = snapshotResponses[pageToken] {
             return response
         }
@@ -331,6 +333,22 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
 }
 
 // MARK: - AC5: 410 Cursor Expiry and Snapshot Recovery
+
+@Test func snapshotRateLimitPausesRecoveryWithoutDroppingTheCursor() async throws {
+    let binding = syncBinding()
+    let repository = InMemoryRepository(binding: binding)
+    try await repository.saveSyncCursor("old", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    transport.changesResponses["old"] = .failure(.cursorExpired)
+    transport.snapshotResponses[nil] = .failure(.rateLimited)
+    let engine = SyncEngine(repository: repository, transport: transport,
+        tokenProvider: { "fixture" }, workspaceId: binding.workspaceId, clock: { makeInstant() })
+    for _ in 0..<2 {
+        await #expect(throws: SyncError.rateLimited) { try await engine.pullChanges() }
+    }
+    #expect(transport.snapshotRequests == 1)
+    #expect(await repository.fetchSyncState().cursor == "old")
+}
 
 @Test func cursorExpiryTriggersSnapshotFallbackPreservingDrafts() async throws {
     let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }

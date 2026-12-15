@@ -603,6 +603,15 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
       for (const path of [changes, page]) equal((await getSync(path, "connector")).status, 410);
     });
 
+    await t.step("connectors cannot consume the final owner recovery slot", async () => {
+      await resetDatabase();
+      const path = "/v2/snapshot?workspaceId=workspace-a";
+      for (let i = 0; i < 4; i++) equal((await getSync(path, "connector")).status, 200);
+      equal((await getSync(path, "connector")).status, 429);
+      equal((await getSync(path)).status, 200);
+      equal((await getSync(path)).status, 429);
+    });
+
     await t.step("rotated signing key accepts the previous key only until retirement", async () => {
       const oldKey = crypto.randomUUID(), newKey = crypto.randomUUID();
       const token = await createSignedCursor(ownerScope, 17, undefined, { current: oldKey });

@@ -192,7 +192,10 @@ export function createSyncRouter(
                 WHERE workspace_id = ${access.workspaceId}
                   AND created_at > clock_timestamp() - interval '24 hours'
               `;
-              if (usage.starts >= 5) {
+              // Reserve the last daily slot for owner recovery even when
+              // multiple connectors share the workspace.
+              const ceiling = access.actorKind === "owner" ? 5 : 4;
+              if (usage.starts >= ceiling) {
                 throw new DomainError(429, {
                   code: "rate_limited",
                   message: "Snapshot limit reached. Try again later.",

@@ -19,6 +19,7 @@ public actor SyncEngine {
     private let clock: @Sendable () -> Instant
     private let renewCredentials: (@Sendable () async throws -> Void)?
     private var invalidated = false
+    private var snapshotRetryAfter: Date?
     private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
 
@@ -192,6 +193,7 @@ public actor SyncEngine {
     }
 
     internal func pullChanges(afterApplyingPage: () throws -> Void) async throws -> (pulledCount: Int, snapshotRecovered: Bool) {
+        try checkSnapshotCooldown()
         let syncState = try await repository.fetchSyncState()
         if let requested = transport.requestedCoverage, syncState.cursor != nil,
            try await repository.snapshot().syncCoverage != requested {
@@ -260,8 +262,14 @@ public actor SyncEngine {
         return (totalPulled, false)
     }
 
+    private func checkSnapshotCooldown() throws {
+        if let snapshotRetryAfter, clock().date < snapshotRetryAfter { throw SyncError.rateLimited }
+        snapshotRetryAfter = nil
+    }
+
     /// Paginates through /v2/snapshot, collects all confirmed records, and atomically resets the confirmed cache.
     public func recoverFromSnapshot() async throws -> Int {
+        try checkSnapshotCooldown()
         let token = try await tokenProvider()
         var pageToken: String? = nil
         var accumulatedRecords: [DomainRecord] = []
@@ -291,6 +299,11 @@ public actor SyncEngine {
                 if let resume = page.resumeCursor {
                     finalResumeCursor = resume
                 }
+            case .failure(.rateLimited):
+                // The foreground poll runs every 30 seconds. Pause pulls for
+                // five minutes while independent writes remain eligible.
+                snapshotRetryAfter = clock().date.addingTimeInterval(300)
+                throw SyncError.rateLimited
             case let .failure(error):
                 throw error
             }

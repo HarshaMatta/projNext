@@ -225,7 +225,9 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                 needsReauthentication = true
                 syncIssue = "Sign in again to sync saved changes."
             } else {
-                syncIssue = "Sync failed. Try again."
+                syncIssue = (error as? SyncError) == .rateLimited
+                    ? "Sync limit reached. Saved changes will retry later."
+                    : "Sync failed. Try again."
             }
         }
         await model.refresh()
