@@ -747,8 +747,9 @@ export class TaskMutationEngine {
           const timing = object(a.timing);
           if (!before) await this.sql`INSERT INTO next_private.work_sessions(workspace_id,id,task_id,timing_kind,start_at,end_at,time_zone_id)
             VALUES (${this.workspace},${id},${String(a.taskId)},'resolved',${String(timing.startAt)},${String(timing.endAt)},${String(timing.timeZoneId)})`;
-          else await this.sql`UPDATE next_private.work_sessions SET timing_kind=${String(timing.kind)},start_at=${(timing.startAt ?? null) as Scope},end_at=${(timing.endAt ?? null) as Scope},
-            time_zone_id=${(timing.timeZoneId ?? null) as Scope} WHERE workspace_id=${this.workspace} AND id=${id}`;
+          else if (command.action === "update_session") await this.sql`UPDATE next_private.work_sessions SET timing_kind='resolved',
+            start_at=${String(timing.startAt)},end_at=${String(timing.endAt)},time_zone_id=${String(timing.timeZoneId)},
+            local_date=NULL,start_minute=NULL,end_minute=NULL WHERE workspace_id=${this.workspace} AND id=${id}`;
         }
         if (entry.planning) {
           const dates = entry.planning;

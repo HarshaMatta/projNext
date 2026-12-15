@@ -4,7 +4,7 @@
 
 **Hold release.** [PR #117](https://github.com/HarshaMatta/projNext/pull/117) and the complete [MVP specification](https://github.com/HarshaMatta/projNext/blob/6726d58d0d929a83e1702c7575cc81ec7581f980/planning/next-v2/MVP_RELEASE_PRD.md) govern this run. The first SQLite regression exposed two separate failures. The repository blocked a ticket in a queued project. After allowing capture in isolation, rejection still sent the ticket and session. Both conflict and permission cases now pass locally, including relaunch, an unrelated errand and byte-identical retry.
 
-**Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The Project View contract and both project views are incomplete. Existing screens and the separate UI checkout were preserved.
+**Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The versioned Project View contract and the first Linear and Timeline implementations are in review. The signed device and hosted tests remain open. The separate UI checkout was preserved.
 
 ## Follow-up on codex/next-project-contract
 
@@ -14,8 +14,13 @@
 - [x] At 280a916b40a741cbd35ead7886ca3fe4610f16e0 the disposable PostgreSQL gateway run passed, including the fixture that replays an exact pre-upgrade project receipt without reapplying its write.
 - [x] 8d7f8e7 requires a retained task row before older connector receipts can return metadata. The new retained-versus-purged assertion and the disposable PostgreSQL gateway run passed.
 - [x] Project View content version 1 sends typed dates, ticket work state, remaining effort and completion credit on the existing entity identities. Account sync negotiates this separately from the acknowledgment format. Old clients receive their existing record fields. Receipt and history tests confirm that a later correction cannot rewrite an earlier event.
-- [ ] Complete or repeat exact-commit checks and independently review the versioned contract. Linear and Timeline remain open.
-- [ ] Test the versioned project contract, both views and planning against PRD fixtures A and B.
+- [x] [Draft PR #119](https://github.com/HarshaMatta/projNext/pull/119) is stacked on #118. Exact source 5b92cad6316cad01e4c4e37a3b043310abc5c8a5 built on Mac and passed the disposable gateway with a populated upgrade, two native SQLite clients and a historical-credit backfill. Independent static review found no remaining P0 or P1 issue at that SHA. Integration acceptance remains open.
+- [x] Added Project View entry from the project list, a stable ID link, quick capture, sorting and filters, guarded task/date changes, Linear and Timeline, and project-scoped Make Time. Existing task, session and reviewed action editors serve both views.
+- [x] Added deterministic checks for the Hurricane Research totals, the 15-minute deadline shortage, cross-ticket overlap, spring and autumn transitions, prior receipt compatibility and version acknowledgment.
+- [x] The first full Mac run with both views passed 495 tests. The first iPhone run passed 61 repository tests and failed the new UI test because a parent identifier masked the Today button. The second run reused a synthetic preference from another fixture. Both issues were corrected. The iPhone 17e test passed on the third run, including durable quick capture and the retained Timeline preference after relaunch.
+- [x] Added app and widget privacy manifests based on the bundled sources and Apple's documented reasons, and local workspace export for JSON and CSV. Empty and populated export checks passed with stable identifiers, date-only deadlines, offsets and a pending offline session. A linked-account privacy inventory and signed archive verification are open.
+- [x] Reproduced imported-session conversion failing with 503. The repair changes the timing kind and clears obsolete wall-clock columns in the same update. The regression checks that the session keeps its ID and parent. Deletion and restore leave the imported timing in place.
+- [ ] Exercise session drag and resize, late review, deep links after rename, and complete the PRD journey on signed devices. Account deletion with recovery and purge, onboarding and notifications, hosted provider verification and signed archives remain open.
 
 ## Work log and checklist
 

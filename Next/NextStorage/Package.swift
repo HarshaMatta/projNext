@@ -10,7 +10,7 @@ let package = Package(
     ],
     dependencies: [.package(url: "https://github.com/groue/GRDB.swift.git", exact: "7.12.0")],
     targets: [
-        .target(name: "NextDomain"),
+        .target(name: "NextDomain", resources: [.copy("Resources/PrivacyInfo.xcprivacy")]),
         .target(name: "NextStorage", dependencies: ["NextDomain", .product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "NextStorageTests", dependencies: ["NextDomain", "NextStorage", .product(name: "GRDB", package: "GRDB.swift")], resources: [.copy("Fixtures")]),
     ]

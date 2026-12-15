@@ -89,6 +89,35 @@ import XCTest
         }
     }
 
+    func testProjectViewCaptureTimelineAndPreferenceSurviveRelaunch() {
+        let run = "project-view-" + UUID().uuidString
+        var app = launch(run, reset: true, uiFixtures: false)
+        let entryID = "open-project-synthetic:project"
+        tap(app.buttons[entryID], app: app)
+        wait(app.staticTexts["project-completed-effort"], "exists == true")
+        let title = app.textFields["project-quick-title"]
+        wait(title, "exists == true AND hittable == true")
+        title.tap()
+        title.typeText("Project quick capture\n")
+        let created = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Project quick capture")).firstMatch
+        wait(created, "exists == true")
+
+        tap(app.segmentedControls.buttons["Timeline"], app: app)
+        wait(app.buttons["project-timeline-today"], "exists == true")
+        tap(app.buttons["project-timeline-today"], app: app)
+        app.terminate()
+
+        app = launch(run, reset: false, uiFixtures: false)
+        tap(app.buttons[entryID], app: app)
+        wait(app.buttons["project-timeline-today"], "exists == true")
+        tap(app.segmentedControls.buttons["Linear"], app: app)
+        let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Project quick capture"))
+        wait(saved.firstMatch, "exists == true")
+        XCTAssertEqual(saved.count, 1)
+        screenshot("project-linear-reopened")
+        app.terminate()
+    }
+
     func testMakeTimeFromTicketOpensFocusedWithoutStaging() {
         let app = launch("focused-" + UUID().uuidString, reset: true)
         tap(app.buttons["task-actions-ui:task:edit"], app: app, scroll: true)

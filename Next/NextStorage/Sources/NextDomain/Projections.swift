@@ -56,7 +56,10 @@ extension RepositorySnapshot {
     }
 
     public var scheduleProjection: ScheduleProjection {
-        let tasks = taskProjections
+        scheduleProjection(for: taskProjections)
+    }
+
+    public func scheduleProjection(for tasks: [TaskProjection]) -> ScheduleProjection {
         let visibleTaskIds = Set(tasks.map(\.id))
         let deadlines = tasks.compactMap { task -> DeadlineProjection? in
             guard let due = task.content.due else { return nil }

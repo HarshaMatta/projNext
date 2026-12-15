@@ -125,7 +125,8 @@ public enum SchedulingConstraintSolverV2 {
         notBefore: Date? = nil,
         blockLimit: Int? = nil,
         openings: [DateOnly: [Range<Int>]]? = nil,
-        splitWork: Bool = false
+        splitWork: Bool = false,
+        projectTarget: DateOnly? = nil
     ) throws -> [SessionPlacementProposal] {
         guard let zone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) else {
             throw RepositoryError.invalidValue("time zone")
@@ -134,7 +135,7 @@ public enum SchedulingConstraintSolverV2 {
         guard let first = days.first else { return [] }
         let now = notBefore ?? first.interval.start
         let limit = max(0, maximumTasks ?? tasks.count)
-        let bookings = Dictionary(grouping: existingSessions, by: \.taskId)
+        let bookings = PlanningBookings(sessions: existingSessions, now: now)
         let candidates = tasks.filter {
             $0.content.status == .open && (projectFilter == nil || $0.content.projectId == projectFilter)
         }
@@ -143,9 +144,9 @@ public enum SchedulingConstraintSolverV2 {
         var outstanding: [DomainID: Int] = [:]
         var cutoffs: [DomainID: Date] = [:]
         for task in candidates {
-            let cutoff = try deadline(task.content.due, in: zone)
+            let cutoff = try effectiveCutoff(task.content.due, projectTarget: projectTarget, in: zone)
             cutoffs[task.id] = cutoff
-            let needed = minutesToPlace(task, sessions: bookings[task.id] ?? [], now: now, cutoff: cutoff)
+            let needed = bookings.minutesToPlace(task, before: cutoff)
             outstanding[task.id] = min(needed, blockLimit ?? needed)
         }
         var proposals: [SessionPlacementProposal] = []
@@ -178,7 +179,7 @@ public enum SchedulingConstraintSolverV2 {
                     let start = max(earliest, gaps[index].start)
                     let room = min(latest, gaps[index].end) - start
                     guard room > 0 else { continue }
-                    let canSplit = splitWork && task.content.estimateSeconds != nil
+                    let canSplit = splitWork && task.content.ticketPlanning.outstandingSeconds != nil
                     let minutes = canSplit ? min(needed, room) : needed
                     // Avoid tiny fragments unless they finish the work.
                     guard minutes <= room, minutes >= 15 || minutes == needed else { continue }
@@ -203,6 +204,10 @@ public enum SchedulingConstraintSolverV2 {
         return proposals
     }
 
+    public static func effectiveCutoff(_ due: DueValue?, projectTarget: DateOnly?, in zone: TimeZone) throws -> Date {
+        try min(deadline(due, in: zone), deadline(projectTarget.map(DueValue.date), in: zone))
+    }
+
     public static func deadline(_ due: DueValue?, in zone: TimeZone) throws -> Date {
         switch due {
         case .date(let date): return try PlanningDay(date, timeZone: zone).interval.end
@@ -213,22 +218,7 @@ public enum SchedulingConstraintSolverV2 {
 
     /// Only the union of future bookings before the deadline counts. Time elapsed isn't progress.
     public static func minutesToPlace(_ task: TaskProjection, sessions: [SessionProjection], now: Date, cutoff: Date) -> Int {
-        let intervals = sessions.compactMap { session -> Range<Date>? in
-            guard session.taskId == task.id, case let .resolved(a, b, _) = session.timing else { return nil }
-            let start = max(now, a.date), end = min(cutoff, b.date)
-            return start < end ? start..<end : nil
-        }.sorted { $0.lowerBound < $1.lowerBound }
-        guard let estimate = task.content.estimateSeconds, estimate > 0 else {
-            // A single labelled starter block is enough until the person estimates the work.
-            return intervals.isEmpty ? 30 : 0
-        }
-        var cursor = now
-        var booked: TimeInterval = 0
-        for range in intervals where range.upperBound > cursor {
-            booked += range.upperBound.timeIntervalSince(max(cursor, range.lowerBound))
-            cursor = range.upperBound
-        }
-        return Int(ceil(max(0, Double(estimate) - booked) / 60))
+        PlanningBookings(sessions: sessions, now: now).minutesToPlace(task, before: cutoff)
     }
 
     /// Protect deadlines on the chosen day and any future deadline whose remaining

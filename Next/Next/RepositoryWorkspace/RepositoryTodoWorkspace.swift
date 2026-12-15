@@ -96,7 +96,12 @@ struct RepositoryTodoWorkspace: View {
                     HStack { Image(systemName: expandedGroups.contains(group.id) ? "chevron.down" : "chevron.right").foregroundStyle(Color.inkSecondary); TaskProjectHeading(title: group.title, count: group.rows.count, palette: group.palette) }
                         .frame(minHeight: 44)
                 }.buttonStyle(.plain).accessibilityIdentifier("project-expand-\(group.id)").accessibilityValue(expandedGroups.contains(group.id) ? "Expanded" : "Collapsed")
-                if let id = group.projectID {
+                if let id = group.projectID, let projectID = try? DomainID(id.rawValue) {
+                    NavigationLink(value: projectID) {
+                        Image(systemName: "arrow.up.right.square").foregroundStyle(Color.inkPrimary).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Open \(group.title)")
+                    .accessibilityIdentifier("open-project-\(id.rawValue)")
                     Button { projectEditor = model.beginProjectEditor(id) } label: { Image(systemName: "ellipsis").foregroundStyle(Color.inkSecondary).frame(width: 44, height: 44) }
                         .buttonStyle(.plain).accessibilityLabel("Manage \(group.title)").accessibilityIdentifier("manage-project-\(id.rawValue)")
                 }

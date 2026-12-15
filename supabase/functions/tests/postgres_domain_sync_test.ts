@@ -272,9 +272,9 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
         const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (request) => {
           if (new URL(request.url).pathname !== "/v2/sync/push") return await gateway(request);
           const bytes = await request.clone().text();
-          const { entityId, mutationId } = JSON.parse(bytes);
-          if (entityId.startsWith("offline-")) offline.push(entityId);
-          if (entityId === "offline-project") {
+          const { action, entityId, mutationId } = JSON.parse(bytes);
+          if (entityId.startsWith("offline-") && action.startsWith("create_")) offline.push(entityId);
+          if (entityId === "offline-project" && action === "create_project") {
             if (!rejectedProject) {
               rejectedProject = bytes;
               return Response.json({ code: "permission_denied" }, { status: 403 });
@@ -305,6 +305,19 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
       await resetDatabase();
       await request("/v2/sync/push", command("create_task", "domain-task", 0, { title: "Task" }));
     }
+    await t.step("a previously unresolved imported session can be resolved in place", async () => {
+      await resetDatabase();
+      await admin`UPDATE next_private.work_sessions SET timing_kind='legacy_local_unresolved',start_at=NULL,end_at=NULL,
+        time_zone_id=NULL,local_date='2027-01-15',start_minute=600,end_minute=630
+        WHERE workspace_id='workspace-a' AND id='session-a'`;
+      const fixed = await request("/v2/sync/push", command("update_session", "session-a", 1, { timing: timing(10) }));
+      equal(fixed.status, 200);
+      equal(fixed.body.canonicalChanges.length, 2);
+      equal(fixed.body.canonicalChanges.find((event: ObjectValue) => event.entityId === "session-a").record.timing.kind, "resolved");
+      const [row] = await admin`SELECT task_id,local_date,start_minute,end_minute FROM next_private.work_sessions
+        WHERE workspace_id='workspace-a' AND id='session-a'`;
+      equal(row, {task_id: "task-a", local_date: null, start_minute: null, end_minute: null});
+    });
     await t.step("invalid intervals and revoked grant fail before any effects",async()=>{
       const bad=command("create_session","bad-session",0,{taskId:"domain-task",timing:{...timing(10),endAt:"2027-01-15T09:00:00Z"}});
       equal((await request("/v2/sync/push",bad)).status,400);

@@ -84,6 +84,8 @@ struct MakeTimeReview {
     let day: PlanningDay
     let bookings: [SessionProjection]
     var move: SessionMove? = nil
+    var projectScope: DomainID? = nil
+    var projectTarget: DateOnly? = nil
 
     func validate(in fresh: RepositorySnapshot, start: Date, end: Date, now: Date) throws {
         guard fresh.binding == binding, fresh.taskProjections.first(where: { $0.id == task.id }) == task,
@@ -95,7 +97,11 @@ struct MakeTimeReview {
         }
         let sessions = fresh.scheduleProjection.sessions
         guard sessions.filter({ $0.taskId == task.id }) == bookings else { throw RepositoryError.revisionConflict }
-        let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: day.calendar.timeZone)
+        if let projectScope {
+            guard let project = fresh.projectProjections.first(where: { $0.id == projectScope }),
+                  project.content.planning?.target == projectTarget else { throw RepositoryError.revisionConflict }
+        }
+        let cutoff = try SchedulingConstraintSolverV2.effectiveCutoff(task.content.due, projectTarget: projectTarget, in: day.calendar.timeZone)
         guard start >= max(window.start, now), end > start, end <= min(window.end, cutoff) else {
             throw RepositoryError.invalidValue("planning window")
         }
@@ -148,6 +154,7 @@ struct MakeTimePlan {
     let freeMinutes: Int
     let proposedMinutes: Int
     let shortfall: Int
+    let hasDisputedBookings: Bool
     let backlogMinutes: Int
     let overdueCount: Int
     let unknownEstimateCount: Int
@@ -162,7 +169,8 @@ struct MakeTimePlan {
     }
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], windows: [DateInterval],
-         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, focused: Bool = false, move: SessionMove? = nil) throws {
+         zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, focused: Bool = false, move: SessionMove? = nil, projectScope: DomainID? = nil) throws {
+        let projectTarget = snapshot.projectProjections.first { $0.id == projectScope }?.content.planning?.target
         var openings: [DateOnly: [Range<Int>]] = [:]
         var days: [DateOnly: PlanningDay] = [:]
         for window in windows where window.end > now {
@@ -190,12 +198,14 @@ struct MakeTimePlan {
         }
         freeMinutes = gaps.reduce(0) { $0 + Int($1.duration / 60) }
         let horizon = days.values.map(\.interval.end).max() ?? end
-        let grouped = Dictionary(grouping: sessions, by: \.taskId)
+        let bookings = PlanningBookings(sessions: sessions, now: now)
+        let grouped = bookings.sessionsByTask
+        hasDisputedBookings = tasks.contains { bookings.disputedSeconds(for: $0.id) > 0 }
         if let move {
             guard let task = tasks.first(where: { $0.id == move.session.taskId && $0.content.status == .open }),
                   sessions.contains(move.session), snapshot.entity(move.session.id)?.confirmedRevision == move.revision
             else { throw RepositoryError.revisionConflict }
-            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
+            let cutoff = try SchedulingConstraintSolverV2.effectiveCutoff(task.content.due, projectTarget: projectTarget, in: zone)
             let duration = move.original.duration
             let booked = sessions.filter { $0.taskId == task.id }
             let outside = snapshot.taskProjections.filter {
@@ -208,7 +218,7 @@ struct MakeTimePlan {
                 guard firstEnd <= min(gap.end, cutoff) else { continue }
                 let day = try PlanningDay(containing: gap.start, timeZone: zone)
                 let review = MakeTimeReview(task: task, binding: snapshot.binding, window: gap,
-                    day: day, bookings: booked, move: move)
+                    day: day, bookings: booked, move: move, projectScope: projectScope, projectTarget: projectTarget)
                 let minutesLabel = Int(ceil(duration / 60))
                 func makeChoice(startAt candidateStart: Date) throws -> Choice? {
                     let candidateEnd = candidateStart.addingTimeInterval(duration)
@@ -218,7 +228,7 @@ struct MakeTimePlan {
                     let slot = DateInterval(start: candidateStart, end: candidateEnd)
                     let warnings = try Self.deadlineWarnings(
                         outside: prioritizedOutside,
-                        grouped: grouped,
+                        bookings: bookings,
                         gaps: gaps,
                         consuming: [slot],
                         zone: zone,
@@ -262,46 +272,49 @@ struct MakeTimePlan {
         }
         let proposals = try SchedulingConstraintSolverV2.proposeSchedule(tasks: tasks, existingSessions: sessions,
             targetDates: Array(days.keys), availability: availability, notBefore: now, blockLimit: blockLimit,
-            openings: openings, splitWork: splitWork)
+            openings: openings, splitWork: splitWork, projectTarget: projectTarget)
         proposedMinutes = proposals.reduce(0) { $0 + $1.endMinute - $1.startMinute }
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         // Keep overdue work, deadline risk within this horizon, later/undated backlog, and unknown estimates separate.
         var needs: [DomainID: Int] = [:]
-        var demand: [(Date, Int)] = []
+        var demand: [(Date, TimeInterval)] = []
         var laterEstimatedIDs: [DomainID] = []
         var overdue = 0
         var unknownEstimates = 0
         for task in tasks where task.content.status == .open {
-            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
-            let minutes = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [], now: now, cutoff: cutoff)
+            let cutoff = try SchedulingConstraintSolverV2.effectiveCutoff(task.content.due, projectTarget: projectTarget, in: zone)
+            let minutes = bookings.minutesToPlace(task, before: cutoff)
             needs[task.id] = minutes
             if cutoff <= now {
-                if task.content.estimateSeconds == nil || minutes > 0 { overdue += 1 }
-            } else if task.content.estimateSeconds == nil {
-                if minutes > 0 { unknownEstimates += 1 }
-            } else if focused || cutoff <= horizon {
-                demand.append((min(cutoff, end), minutes))
-            } else {
-                laterEstimatedIDs.append(task.id)
+                if task.content.ticketPlanning.outstandingSeconds == nil || minutes > 0 { overdue += 1 }
+            } else if let required = bookings.unallocatedSeconds(for: task, before: cutoff) {
+                if focused || cutoff <= horizon { demand.append((min(cutoff, end), required)) }
+                else { laterEstimatedIDs.append(task.id) }
+            } else if minutes > 0 {
+                unknownEstimates += 1
             }
         }
         overdueCount = overdue
         unknownEstimateCount = unknownEstimates
         // A free Wednesday cannot cover a Tuesday deadline. Check each prefix.
-        var total = 0, deficit = 0
-        for (cutoff, minutes) in demand.sorted(by: { $0.0 < $1.0 }) {
-            total += min(minutes, Int.max - total)
-            let capacity = Self.minutes(before: cutoff, in: gaps)
-            deficit = max(deficit, total - capacity)
+        var demandSeconds: TimeInterval = 0
+        var deficit: TimeInterval = 0
+        let includesUnresolvedTime = sessions.contains { if case .legacyLocalUnresolved = $0.timing { return true }; return false }
+        for (cutoff, seconds) in demand.sorted(by: { $0.0 < $1.0 }) {
+            demandSeconds += seconds
+            let capacity = includesUnresolvedTime
+                ? Double(Self.minutes(before: cutoff, in: gaps)) * 60
+                : bookings.availableSeconds(in: windows, before: cutoff)
+            deficit = max(deficit, demandSeconds - capacity)
         }
-        shortfall = deficit
+        shortfall = hasDisputedBookings ? 0 : Int(min(ceil(deficit / 60), Double(Int.max / 2)))
         var allocated: [DomainID: Int] = [:]
         choices = proposals.sorted { ($0.date.rawValue, $0.startMinute) < ($1.date.rawValue, $1.startMinute) }.compactMap { proposal in
             guard let task = byID[proposal.taskId], let day = days[proposal.date],
                   case let .resolved(a, b, _) = proposal.timing,
                   let gap = gaps.first(where: { $0.start <= a.date && b.date <= $0.end }) else { return nil }
             let review = MakeTimeReview(task: task, binding: snapshot.binding, window: gap,
-                                        day: day, bookings: grouped[task.id] ?? [])
+                                        day: day, bookings: grouped[task.id] ?? [], projectScope: projectScope, projectTarget: projectTarget)
             var reasons: [String] = []
             if let due = task.content.due {
                 switch due {
@@ -312,7 +325,7 @@ struct MakeTimePlan {
             if let priority = task.content.priority { reasons.append(priority.rawValue) }
             let minutes = proposal.endMinute - proposal.startMinute
             allocated[task.id, default: 0] += minutes
-            if task.content.estimateSeconds == nil {
+            if task.content.ticketPlanning.outstandingSeconds == nil {
                 reasons.append("\(minutes) min assumed")
             } else if let total = needs[task.id], total > minutes {
                 reasons.append("\(minutes) min · \(total - minutes) min left if only this block is saved")
@@ -332,7 +345,7 @@ struct MakeTimePlan {
         let prioritizedOutside = SchedulingConstraintSolverV2.prioritizedTasks(outside, on: days.values.max(by: { $0.interval.end < $1.interval.end }))
         tradeoffs = try Self.deadlineWarnings(
             outside: prioritizedOutside,
-            grouped: grouped,
+            bookings: bookings,
             gaps: gaps,
             consuming: choices.map { DateInterval(start: $0.start, end: $0.end) },
             zone: zone,
@@ -343,7 +356,7 @@ struct MakeTimePlan {
         )
         unplaced = try tasks.compactMap { task in
             guard task.content.status == .open else { return nil }
-            let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
+            let cutoff = try SchedulingConstraintSolverV2.effectiveCutoff(task.content.due, projectTarget: projectTarget, in: zone)
             let minutes = needs[task.id] ?? 0
             let title = task.content.title
             if let placed = allocated[task.id] {
@@ -351,10 +364,10 @@ struct MakeTimePlan {
                 return "\(title) · \(minutes - placed) min still needed" + (cutoff <= end ? " before deadline" : " beyond this plan")
             }
             if minutes == 0 {
-                return task.content.estimateSeconds == nil ? "\(title) · Already booked, estimate unknown" : nil
+                return task.content.ticketPlanning.outstandingSeconds == nil ? "\(title) · Already booked, estimate unknown" : nil
             }
             if cutoff <= max(start, now) { return "\(title) · Deadline before this opening" }
-            let effort = task.content.estimateSeconds == nil ? "30 min assumed" : "\(minutes) min"
+            let effort = task.content.ticketPlanning.outstandingSeconds == nil ? "30 min assumed" : "\(minutes) min"
             return "\(title) · No continuous opening for \(effort)" + (cutoff < end ? " before deadline" : "")
         }
         replanSuggestions = try Self.bottleneckSuggestions(
@@ -375,7 +388,7 @@ struct MakeTimePlan {
 
     private static func deadlineWarnings(
         outside: [TaskProjection],
-        grouped: [DomainID: [SessionProjection]],
+        bookings: PlanningBookings,
         gaps: [DateInterval],
         consuming: [DateInterval],
         zone: TimeZone,
@@ -389,10 +402,9 @@ struct MakeTimePlan {
         for task in outside {
             let cutoff = try SchedulingConstraintSolverV2.deadline(task.content.due, in: zone)
             guard cutoff > now, cutoff <= horizon else { continue }
-            let remaining = SchedulingConstraintSolverV2.minutesToPlace(task, sessions: grouped[task.id] ?? [],
-                now: now, cutoff: cutoff)
+            let remaining = bookings.minutesToPlace(task, before: cutoff)
             guard remaining > 0 else { continue }
-            guard task.content.estimateSeconds != nil else {
+            guard task.content.ticketPlanning.outstandingSeconds != nil else {
                 if includeUnknownEffort {
                     warnings.append("\(task.content.title) is also due. Its effort is unknown.")
                 }

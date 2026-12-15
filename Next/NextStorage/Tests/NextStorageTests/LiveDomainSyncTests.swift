@@ -6,7 +6,9 @@ import NextDomain
 private final class SingleRecordDomainTransport: SyncTransport, @unchecked Sendable {
     let inner: URLSessionSyncTransport
     var requestedCoverage: Set<EntityKind>? { inner.requestedCoverage }
-    init(_ url: URL) { inner = URLSessionSyncTransport(baseURL: url, entityTypes: [.task, .project, .workSession]) }
+    init(_ url: URL, planning: Bool = false) {
+        inner = URLSessionSyncTransport(baseURL: url, entityTypes: [.task, .project, .workSession], projectPlanning: planning)
+    }
     func pushMutation(_ bytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> { try await inner.pushMutation(bytes, bearerToken: bearerToken) }
     func fetchChanges(workspaceId: DomainID, cursor: String, limit: Int?, bearerToken: String) async throws -> Result<ChangesPage, SyncError> {
         try await inner.fetchChanges(workspaceId: workspaceId, cursor: cursor, limit: 1, bearerToken: bearerToken)
@@ -128,4 +130,21 @@ func projectsAndSessionsConvergeWithPostgres() async throws {
     try await stage(a, "delete_project", "live-project", 2, ["impactHash": .string(ImportEncoding.sha256(try ImportEncoding.canonical(impact))), "taskDisposition": .string("move_to_inbox")])
     #expect(try await engine(a).drainOutbox().pushedCount == 1); try await converge()
     #expect(try await a.snapshot().entity(DomainID("live-project"))?.isDeleted == true)
+
+    let upgraded = SingleRecordDomainTransport(url, planning: true)
+    func upgradedEngine(_ repo: SQLiteRepository) -> SyncEngine {
+        SyncEngine(repository: repo, transport: upgraded, tokenProvider: { token }, workspaceId: binding.workspaceId)
+    }
+    #expect(try await upgradedEngine(a).pullChanges().snapshotRecovered)
+    #expect(try await upgradedEngine(b).pullChanges().snapshotRecovered)
+    #expect(try await b.snapshot().outbox == pending)
+    let dates = try ProjectDates(start: DateOnly("2027-01-14"), target: DateOnly("2027-01-16"))
+    try await stage(a, "update_project", "offline-project", 1, ["planning": .object(dates.json)])
+    #expect(try await upgradedEngine(a).drainOutbox().pushedCount == 1)
+    _ = try await upgradedEngine(b).pullChanges()
+    let versioned = try #require(try await b.snapshot().entity(DomainID("offline-project")))
+    guard case let .project(content) = versioned.visibleContent else { throw SyncError.invalidPayload("Missing project") }
+    #expect(content.planning == dates)
+    #expect(content.title == "Research")
+    #expect(try await b.snapshot().outbox == pending)
 }

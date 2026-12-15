@@ -287,6 +287,48 @@ import NextStorage
                 entityId: id, action: action, expectedRevision: revision, data: data))
         }
     }
+    func saveProjectDates(_ dates: ProjectDates, for project: ProjectProjection) async -> Bool {
+        guard let revision = project.confirmedRevision else { return false }
+        return await updatePlanning(id: project.id, revision: revision, version: project.localVersion,
+                                    action: "update_project", data: dates.json)
+    }
+
+    func saveTicketPlanning(_ planning: TicketPlanning, for task: TaskProjection) async -> Bool {
+        guard let revision = task.confirmedRevision else { return false }
+        return await updatePlanning(id: task.id, revision: revision, version: task.localVersion,
+                                    action: "update_task", data: planning.json)
+    }
+
+    private func updatePlanning(id: DomainID, revision: Int64, version: Int64, action: String, data: JSONObject) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot,
+                  let writer = self.repository as? any TaskUIActionRepository else { throw RepositoryError.missingReference }
+            guard self.recordBlockReason(id) == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
+            let guardValue = TaskUIWriteGuard(entityId: id, confirmedRevision: revision, localVersion: version)
+            let request = try MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                entityId: id, action: action, expectedRevision: revision, data: ["planning": .object(data)])
+            try await writer.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant(), guarding: guardValue)
+        }
+    }
+
+    func toggleInProject(_ task: TaskProjection, reviewedSessions: [SessionProjection]) async -> Bool {
+        await perform {
+            guard let snapshot = self.snapshot, let revision = task.confirmedRevision,
+                  let writer = self.repository as? any ValidatedWriteRepository else { throw RepositoryError.missingReference }
+            guard task.content.recurrence == nil, self.blockReason(task) == nil else {
+                throw RepositoryError.pendingMutationRequiresReconciliation
+            }
+            let request = try MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
+                entityId: task.id, action: task.content.status == .open ? "complete_task" : "reopen_task", expectedRevision: revision)
+            try await writer.stage(request, entryId: self.freshID("entry"), createdAt: self.localInstant()) { fresh in
+                guard fresh.taskProjections.first(where: { $0.id == task.id }) == task,
+                      fresh.scheduleProjection.sessions.filter({ $0.taskId == task.id }) == reviewedSessions else {
+                    throw RepositoryError.revisionConflict
+                }
+            }
+        }
+    }
+
     var canScheduleSessions: Bool {
         !accountWorkspace || snapshot?.syncCoverage.contains(.workSession) == true
     }

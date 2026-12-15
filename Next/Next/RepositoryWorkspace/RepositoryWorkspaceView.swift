@@ -15,8 +15,13 @@ struct RepositoryWorkspaceView: View {
     @State private var discardRequest: (item: OutboxItem, revision: Int64)?
     @State private var approvedImportHash: String?
     @State private var sessionSheet: WorkspaceSessionSheet?
+    @State private var projectPath: [DomainID] = []
+    @State private var exportPresented = false
+    @Binding private var pendingProject: DomainID?
 
-    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false, initialSection: SectionName? = nil) {
+    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false, initialSection: SectionName? = nil,
+         pendingProject: Binding<DomainID?> = .constant(nil)) {
+        _pendingProject = pendingProject
         self.model = model
         self.runID = runID
         self.isSynthetic = isSynthetic
@@ -25,7 +30,7 @@ struct RepositoryWorkspaceView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $projectPath) {
             VStack(spacing: 8) {
                 if isSynthetic {
                     Text("Synthetic workspace (\(runID))").font(.caption).accessibilityIdentifier("synthetic-workspace")
@@ -44,6 +49,7 @@ struct RepositoryWorkspaceView: View {
                         Button("Outbox") { tab = .outbox }
                         Button("Reconciliation") { tab = .reconciliation }
                         Button("Import") { tab = .imports }
+                        Button("Export workspace") { exportPresented = true }
                         Picker("Open Next to", selection: $landing) {
                             Text("Today").tag(SectionName.today)
                             Text("Week").tag(SectionName.week)
@@ -75,7 +81,17 @@ struct RepositoryWorkspaceView: View {
                 }
             }.padding(.horizontal)
             .navigationTitle(tab.rawValue)
+            .navigationDestination(for: DomainID.self) {
+                ProjectWorkspace(model: model, projectID: $0, preferences: runID)
+            }
         }
+        .onChange(of: pendingProject, initial: true) { _, value in
+            if let value { openProject(value); pendingProject = nil }
+        }
+        .onOpenURL { url in
+            if isSynthetic, let project = WorkspaceProjectLink.project(in: url) { openProject(project) }
+        }
+        .sheet(isPresented: $exportPresented) { WorkspaceExportSheet(model: model) }
         .sheet(item: $capture) { value in
             TaskEditorSheet(draft: value, projects: model.projectChoices(forCapture: value.taskID == nil), parents: model.parentChoices,
                 busy: model.isBusy, error: model.errorMessage, save: model.saveTaskEditor,
@@ -103,6 +119,11 @@ struct RepositoryWorkspaceView: View {
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 600)
         #endif
+    }
+
+    private func openProject(_ id: DomainID) {
+        tab = .lists
+        projectPath = [id]
     }
 
     private var reconciliation: some View {

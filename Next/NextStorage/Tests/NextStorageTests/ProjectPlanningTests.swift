@@ -81,3 +81,141 @@ import NextStorage
     #expect(content.notesMarkdown == "Preserve these notes")
     try await reopened.close()
 }
+
+private func projectedWork(tasks: [(String, Int64?, TaskStatus, DueValue?)],
+                           sessions: [(String, String, String, String)],
+                           now: String, target: String? = nil) throws -> ProjectWorkProjection {
+    let workspace = try DomainID("research")
+    let binding = WorkspaceBinding(subject: UUID(), workspaceId: workspace)
+    let project = try DomainID("project")
+    let clock = try Instant(now)
+    func metadata(_ id: String) throws -> RecordMetadata {
+        try RecordMetadata(id: DomainID(id), workspaceId: workspace, revision: 1, createdAt: clock, updatedAt: clock)
+    }
+    let date = try target.map(DateOnly.init)
+    let content = try ProjectContent(json: ["title": .string("Research"), "notesMarkdown": .string(""), "palette": .null,
+                                           "planning": .object(ProjectDates(start: nil, target: date).json)])
+    var repository = RepositoryState(binding: binding)
+    let records: [DomainRecord] = try [.project(ProjectRecord(metadata: metadata("project"), content: content))]
+        + tasks.map { id, seconds, status, due in
+            .task(TaskRecord(metadata: try metadata(id), content: TaskContent(title: id, projectId: project, status: status, due: due, estimateSeconds: seconds)))
+        } + sessions.map { id, task, start, end in
+            .session(WorkSessionRecord(metadata: try metadata(id), content: try SessionContent(taskId: DomainID(task),
+                timing: .resolved(startAt: Instant(start), endAt: Instant(end), timeZoneId: "America/New_York"))))
+        }
+    try repository.cache(records)
+    let snapshot = repository.snapshot
+    return ProjectWorkProjection(project: try #require(snapshot.projectProjections.first), tasks: snapshot.taskProjections,
+        sessions: snapshot.scheduleProjection.sessions, now: clock.date, zone: TimeZone(identifier: "America/New_York")!)
+}
+
+@Test func hurricaneResearchProjectTotals() throws {
+    let work = try projectedWork(tasks: [
+        ("Tracks", 2700, .completed, .date(DateOnly("2026-12-14"))),
+        ("Map", 5400, .open, .instant(Instant("2026-12-15T17:00:00-05:00"))),
+        ("Findings", 1800, .open, .instant(Instant("2026-12-16T16:00:00-05:00"))),
+        ("Assumptions", nil, .open, nil)],
+        sessions: [
+            ("first-map", "Map", "2026-12-14T09:00:00-05:00", "2026-12-14T09:30:00-05:00"),
+            ("second-map", "Map", "2026-12-15T10:00:00-05:00", "2026-12-15T10:30:00-05:00")],
+        now: "2026-12-14T08:00:00-05:00", target: "2026-12-16")
+    #expect(work.completedCount == 1)
+    #expect(work.completedSeconds == 2700)
+    #expect(work.remainingSeconds == 7200)
+    #expect(work.coveredSeconds == 3600)
+    #expect(work.unallocatedSeconds == 3600)
+    #expect(work.unknownRemainingCount == 1)
+    #expect(work.tickets.first { $0.id.rawValue == "Map" }?.sessions.count == 2)
+    #expect(work.tickets.first { $0.id.rawValue == "Assumptions" }?.limitedByProjectTarget == true)
+}
+
+@Test func riskAndOverlappingCoverageUseRealIntervals() throws {
+    func interval(_ start: String, _ end: String) throws -> DateInterval {
+        try DateInterval(start: Instant(start).date, end: Instant(end).date)
+    }
+    let cutoff = try DueValue.instant(Instant("2026-12-14T10:00:00-05:00"))
+    let due = ("Due", Int64(4500) as Int64?, TaskStatus.open, cutoff as DueValue?)
+    let openings = try [interval("2026-12-14T09:00:00-05:00", "2026-12-14T10:00:00-05:00"),
+                        interval("2026-12-14T13:00:00-05:00", "2026-12-14T16:00:00-05:00")]
+    for tasks in [[due], [due, ("Backlog", 18_000, .open, nil)]] {
+        let work = try projectedWork(tasks: tasks, sessions: [], now: "2026-12-14T09:00:00-05:00")
+        #expect(work.risk(available: openings).minimumShortage == 900)
+    }
+
+    let overlapping = try projectedWork(tasks: [("Alpha", 7200, .open, nil), ("Beta", 7200, .open, nil)], sessions: [
+        ("alpha", "Alpha", "2026-11-01T01:00:00-04:00", "2026-11-01T01:00:00-05:00"),
+        ("alpha-duplicate-time", "Alpha", "2026-11-01T01:00:00-04:00", "2026-11-01T01:00:00-05:00"),
+        ("beta", "Beta", "2026-11-01T01:30:00-04:00", "2026-11-01T01:30:00-05:00")],
+        now: "2026-11-01T00:00:00-04:00")
+    #expect(overlapping.coveredSeconds == 3600)
+    #expect(overlapping.tickets.map(\.disputed) == [1800, 1800])
+    #expect(overlapping.risk(available: []).minimumShortage == nil)
+
+    let spring = try projectedWork(tasks: [("Spring", 7200, .open, nil)], sessions: [
+        ("shift", "Spring", "2026-03-08T01:30:00-05:00", "2026-03-08T03:30:00-04:00")],
+        now: "2026-03-08T00:00:00-05:00", target: "2026-03-08")
+    #expect(spring.coveredSeconds == 3600)
+}
+
+@Test func oldAcknowledgmentPreservesAlreadyUpgradedRecordAtSameRevision() throws {
+    let workspace = try DomainID("plan-workspace")
+    let id = try DomainID("ticket")
+    let mutation = try DomainID("old-update")
+    let timestamp = try Instant("2026-12-14T12:00:00Z")
+    let binding = WorkspaceBinding(subject: UUID(), workspaceId: workspace)
+    var state = RepositoryState(binding: binding)
+    func meta(_ revision: Int64) -> RecordMetadata {
+        RecordMetadata(id: id, workspaceId: workspace, revision: revision, createdAt: timestamp, updatedAt: timestamp)
+    }
+    try state.cache([.task(TaskRecord(metadata: meta(1), content: TaskContent(title: "Before")))])
+    let command = try MutationRequest(mutationId: mutation, workspaceId: workspace, entityId: id, action: "update_task",
+                                      expectedRevision: 1, data: ["title": .string("After")])
+    let queued = try state.stage(command, entryId: mutation, createdAt: timestamp)
+
+    let legacy = TaskContent(title: "After")
+    var upgraded = legacy.json
+    upgraded["planning"] = .object(try TicketPlanning(state: .backlog, remainingSeconds: 900, creditSeconds: nil, creditBasis: .none).json)
+    let current = try TaskRecord(metadata: meta(2), content: TaskContent(json: upgraded))
+    try state.resetToSnapshot(records: [.task(current)], resumeCursor: "upgraded", acquiredAt: timestamp)
+    #expect(state.snapshot.outbox.first?.requestBytes == queued.requestBytes)
+
+    let receipt = try MutationReceipt(receiptId: DomainID("old-receipt"), mutationId: mutation, entityId: id,
+                                      action: .updateTask, beforeRevision: 1, afterRevision: 2, sequence: 1)
+    try state.acknowledgeCanonical(entryId: mutation, receipt: receipt, records: [.task(TaskRecord(metadata: meta(2), content: legacy))])
+    #expect(state.snapshot.outbox.isEmpty)
+    #expect(state.snapshot.entity(id)?.confirmed == .task(current))
+}
+
+private final class MissingPlanningAckProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "planning-ack.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        do {
+            let optedIn = request.value(forHTTPHeaderField: "X-Next-Content-Version") == "1"
+            let receipt = try MutationReceipt(receiptId: DomainID("receipt"), mutationId: DomainID("date-edit"),
+                entityId: DomainID("project"), action: .updateProject, beforeRevision: 1, afterRevision: 2, sequence: 2)
+            let response = HTTPURLResponse(url: request.url!, statusCode: optedIn ? 200 : 500, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: try JSONEncoder().encode(receipt))
+            client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    }
+    override func stopLoading() {}
+}
+
+@Test func plannerWriteRefusesUnversionedAcknowledgment() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [MissingPlanningAckProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://planning-ack.invalid")!, session: session,
+                                             entityTypes: [.task, .project, .workSession], projectPlanning: true)
+    let command = try MutationRequest(mutationId: DomainID("date-edit"), workspaceId: DomainID("workspace"),
+        entityId: DomainID("project"), action: "update_project", expectedRevision: 1,
+        data: ["planning": .object(ProjectDates(start: nil, target: DateOnly("2026-12-17")).json)])
+    let result = try await transport.pushMutation(JSONEncoder().encode(command), bearerToken: "synthetic")
+    guard case .failure(.invalidPayload("Missing project planning acknowledgment")) = result else {
+        Issue.record("An explicit planning write requires a versioned acknowledgment")
+        return
+    }
+}

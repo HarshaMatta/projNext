@@ -46,7 +46,11 @@ struct NextApp: App {
 
     @ViewBuilder private var rootContent: some View {
         switch route {
-        case .normal: AppRepositoryWorkspaceRoot()
+        case .normal:
+            AppRepositoryWorkspaceRoot()
+                .locationThemed()
+                .environmentObject(appearanceController)
+                .preferredColorScheme(appearanceController.preferredColorScheme)
         case .hostedTest:
             Color.clear.accessibilityIdentifier("hosted-test-root")
         case let .invalid(reason):

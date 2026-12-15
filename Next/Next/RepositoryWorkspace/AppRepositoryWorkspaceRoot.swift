@@ -231,11 +231,12 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
 struct AppRepositoryWorkspaceRoot: View {
     @ObservedObject private var session = AppRepositoryWorkspaceSession.shared
     @Environment(\.scenePhase) private var scenePhase
+    @State private var pendingProject: DomainID?
 
     var body: some View {
         Group {
             if let model = session.model {
-                RepositoryWorkspaceView(model: model, runID: "production")
+                RepositoryWorkspaceView(model: model, runID: "production", pendingProject: $pendingProject)
                     .toolbar {
                         Button {
                             Task { await session.synchronize() }
@@ -295,6 +296,9 @@ struct AppRepositoryWorkspaceRoot: View {
         }
         .task {
             await session.start()
+        }
+        .onOpenURL { url in
+            if let id = WorkspaceProjectLink.project(in: url) { pendingProject = id }
         }
     }
 

@@ -56,16 +56,34 @@ struct WorkspaceSessionEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var draft: WorkspaceSessionDraft
     @State private var confirmDeletion = false
+    @State private var confirmLate = false
+    var projectTarget: DateOnly? = nil
+    var confirmDeadlineWarning = false
+
+    private var lateWarning: String? {
+        guard let task = model.tasks.first(where: { $0.id == draft.taskId }),
+              let zone = TimeZone(identifier: draft.zone) else { return nil }
+        if let cutoff = try? SchedulingConstraintSolverV2.deadline(task.content.due, in: zone), draft.end > cutoff {
+            return "This session ends after the deadline. Saving leaves the deadline unchanged."
+        }
+        if let projectTarget, let cutoff = try? SchedulingConstraintSolverV2.deadline(.date(projectTarget), in: zone), draft.end > cutoff {
+            return "This session ends after the project target."
+        }
+        return nil
+    }
+
+    private func save() {
+        Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
+            end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision, review: draft.review) { dismiss() } }
+    }
 
     var body: some View {
         Form {
             Text(draft.sessionId == nil ? "Add work session" : "Edit work session").font(.headline).accessibilityIdentifier("session-editor-heading")
             if let task = model.tasks.first(where: { $0.id == draft.taskId }) {
                 Text(task.content.title).font(.title3)
-                if let zone = TimeZone(identifier: draft.zone),
-                   let cutoff = try? SchedulingConstraintSolverV2.deadline(task.content.due, in: zone),
-                   draft.end > cutoff {
-                    Label("This session ends after the deadline. Saving leaves the deadline unchanged.", systemImage: "exclamationmark.triangle")
+                if let lateWarning {
+                    Label(lateWarning, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange).accessibilityIdentifier("session-deadline-warning")
                 }
             }
@@ -103,12 +121,15 @@ struct WorkspaceSessionEditor: View {
             HStack {
                 Button("Cancel") { dismiss() }
                 Button("Save") {
-                    Task { if await model.saveWorkSession(id: draft.sessionId, taskId: draft.taskId, start: draft.start,
-                        end: draft.end, timeZoneId: draft.zone, reviewedRevision: draft.revision, review: draft.review) { dismiss() } }
+                    if confirmDeadlineWarning && lateWarning != nil { confirmLate = true } else { save() }
                 }.disabled(model.isBusy || draft.end <= draft.start || TimeZone(identifier: draft.zone) == nil).accessibilityIdentifier("session-editor-save")
                 if draft.sessionId != nil && draft.review == nil { Button("Delete", role: .destructive) { confirmDeletion = true }.accessibilityIdentifier("session-editor-delete") }
             }.buttonStyle(.borderless)
         }.formStyle(.grouped)
+        .confirmationDialog("Save a late session?", isPresented: $confirmLate) {
+            Button("Save session") { save() }
+            Button("Keep editing", role: .cancel) {}
+        } message: { Text(lateWarning ?? "The timing changed.") }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)
         #endif
@@ -139,7 +160,10 @@ struct MakeTimeSheet: View {
     @State private var nestedMove: SessionMove?
     @State private var blockLimit: Int?
 
-    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil, move: SessionMove? = nil, weekly: Bool = false) {
+    var projectScope: DomainID? = nil
+
+    init(model: RepositoryWorkspaceModel, focus: DomainID? = nil, move: SessionMove? = nil, weekly: Bool = false, projectScope: DomainID? = nil) {
+        self.projectScope = projectScope
         self.move = move
         self.model = model
         _selection = State(initialValue: PlanningSelection(focus: focus))
@@ -234,11 +258,14 @@ struct MakeTimeSheet: View {
         guard openings.allSatisfy({ $0.start < $0.end }) else { return nil }
         return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
             windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: .current, now: Date(),
-            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, focused: selection.focus != nil, move: move)
+            blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, focused: selection.focus != nil,
+            move: move, projectScope: projectScope)
     }
 
     var body: some View {
-        let tasks = model.sessionTaskChoices.filter { $0.content.status == .open }
+        let tasks = model.sessionTaskChoices.filter {
+            $0.content.status == .open && (projectScope == nil || $0.content.projectId == projectScope)
+        }
         VStack(spacing: 0) {
             HStack {
                 Text(move == nil ? "Make time" : "Find another time").font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -260,7 +287,10 @@ struct MakeTimeSheet: View {
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text("\(plan.proposedMinutes) min suggested · \(plan.freeMinutes) min available")
                                         .font(.subheadline).monospacedDigit()
-                                    if plan.shortfall > 0 {
+                                    if plan.hasDisputedBookings {
+                                        Text("Resolve overlapping bookings to see a shortage estimate.")
+                                            .foregroundStyle(.orange).font(.callout.weight(.medium))
+                                    } else if plan.shortfall > 0 {
                                         Text("At least \(plan.shortfall) min short for deadlines in these hours")
                                             .foregroundStyle(.orange).font(.callout.weight(.medium))
                                     }
