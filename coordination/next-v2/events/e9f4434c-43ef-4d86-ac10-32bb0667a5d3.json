@@ -1,0 +1,13 @@
+{
+  "id": "e9f4434c-43ef-4d86-ac10-32bb0667a5d3",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:mvp-project-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Close retained receipt review, test planning storage and sync, then implement project views.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T06:42:32.303073Z",
+  "revision": 406
+}
