@@ -219,3 +219,10 @@ private final class MissingPlanningAckProtocol: URLProtocol, @unchecked Sendable
         return
     }
 }
+
+@Test func searchesWorkspaceTermsAcrossTitlesProjectsNotesAndTags() {
+    let task = TaskContent(title: "Résumé", descriptionMarkdown: "Check the regional details", tags: ["Review"])
+    #expect(task.matchesSearch("resume console review regional", projectTitle: "Console migration"))
+    #expect(!task.matchesSearch("Console unknown", projectTitle: "Console migration"))
+    #expect(task.matchesSearch("   ", projectTitle: "Console migration"))
+}

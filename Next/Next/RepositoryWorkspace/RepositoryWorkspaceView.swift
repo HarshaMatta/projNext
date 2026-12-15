@@ -20,6 +20,7 @@ struct RepositoryWorkspaceView: View {
     @State private var exportPresented = false
     @Binding private var pendingAction: WorkspaceLaunchAction?
     @State private var selectedScheduleDay: DateOnly?
+    @State private var filteredScheduleDay: DateOnly?
     @State private var showAssistantShortcut = false
     private let showWorkspaceSettings: (() -> Void)?
 
@@ -137,9 +138,9 @@ struct RepositoryWorkspaceView: View {
         switch action {
         case let .project(id): tab = .lists; projectPath = [id]
         case .today: tab = .today
-        case let .schedule(day): selectedScheduleDay = day; tab = .week
+        case let .schedule(day): selectedScheduleDay = day; filteredScheduleDay = day; tab = .week
         case .capture: tab = .today; capture = model.beginTaskEditor()
-        case .weekPlanning: selectedScheduleDay = nil; tab = .week; sessionSheet = .makeTime(nil)
+        case .weekPlanning: selectedScheduleDay = nil; filteredScheduleDay = nil; tab = .week; sessionSheet = .makeTime(nil)
         case .assistant: showAssistantShortcut = true
         }
     }
@@ -184,11 +185,9 @@ struct RepositoryWorkspaceView: View {
             guard let date = calendar.date(byAdding: .day, value: offset, to: pageStart) else { return nil }
             return try? PlanningDay(containing: date, timeZone: planningZone)
         }
+        let visibleDays = tab == .week && filteredScheduleDay != nil ? days.filter { $0.date == filteredScheduleDay } : days
         return List {
-            if tab == .week && selectedScheduleDay != nil {
-                Button("Return to this week") { selectedScheduleDay = nil }
-                    .accessibilityIdentifier("reset-widget-schedule-date")
-            }
+            if tab == .week { weekNavigator(days: days, calendar: calendar) }
             if !model.canScheduleSessions {
                 Text("Preview only. Sync this workspace once to enable saved work sessions. Other bookings may be missing.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -236,7 +235,7 @@ struct RepositoryWorkspaceView: View {
                             }
                         }
                     }
-                    ForEach(days, id: \.date) { day in
+                    ForEach(visibleDays, id: \.date) { day in
                         let agenda = projection.agenda(on: day, openTaskIDs: open, timeZone: planningZone)
                         Section(day.interval.start.formatted(Date.FormatStyle(timeZone: planningZone).weekday(.wide).month().day())) {
                             if agenda.sessions.isEmpty && agenda.deadlines.allSatisfy({ overdueIDs.contains($0.taskId) }) {
@@ -249,6 +248,53 @@ struct RepositoryWorkspaceView: View {
                 }
             }
         }.listStyle(.plain)
+    }
+
+    private func weekNavigator(days: [PlanningDay], calendar: Calendar) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button { pageWeek(-7, days: days, calendar: calendar) } label: {
+                    Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
+                }.accessibilityLabel("Previous seven days")
+                Button("Today") { selectedScheduleDay = nil; filteredScheduleDay = nil }
+                    .accessibilityIdentifier("reset-widget-schedule-date")
+                Button { pageWeek(7, days: days, calendar: calendar) } label: {
+                    Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44)
+                }.accessibilityLabel("Next seven days")
+                Spacer()
+                if filteredScheduleDay != nil {
+                    Button("Show seven days") { filteredScheduleDay = nil }.accessibilityIdentifier("show-seven-days")
+                }
+            }.buttonStyle(.borderless)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(days, id: \.date) { day in
+                        Button {
+                            filteredScheduleDay = filteredScheduleDay == day.date ? nil : day.date
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text(day.interval.start, format: Date.FormatStyle(timeZone: planningZone).weekday(.abbreviated))
+                                    .font(.caption)
+                                Text(day.interval.start, format: Date.FormatStyle(timeZone: planningZone).day())
+                                    .font(.body.weight(.medium))
+                            }
+                            .frame(minWidth: 42, minHeight: 44)
+                            .background(filteredScheduleDay == day.date ? Color.surfaceAccentSelected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                        }.buttonStyle(.plain)
+                            .accessibilityLabel(day.interval.start.formatted(Date.FormatStyle(date: .complete, time: .omitted, timeZone: planningZone)))
+                            .accessibilityAddTraits(filteredScheduleDay == day.date ? [.isSelected] : [])
+                            .accessibilityIdentifier("schedule-day-\(day.date.rawValue)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func pageWeek(_ amount: Int, days: [PlanningDay], calendar: Calendar) {
+        guard let first = days.first, let start = calendar.date(byAdding: .day, value: amount, to: first.interval.start),
+              let day = try? PlanningDay(containing: start, timeZone: planningZone) else { return }
+        selectedScheduleDay = day.date
+        filteredScheduleDay = nil
     }
 
     @ViewBuilder private func agendaRows(_ schedule: ScheduleProjection, titles: [DomainID: String],

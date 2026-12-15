@@ -200,7 +200,7 @@ struct ProjectWorkspace: View {
 
     private func controls(total: Int, visible: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Filter by title", text: $query).textFieldStyle(.roundedBorder).accessibilityIdentifier("project-filter-title")
+            TextField("Search tickets", text: $query).textFieldStyle(.roundedBorder).accessibilityIdentifier("project-filter-title")
             HStack {
                 Menu {
                     Picker("Sort by", selection: $sort) {
@@ -232,7 +232,7 @@ struct ProjectWorkspace: View {
     private func visible(_ rows: [ProjectWorkProjection.Ticket]) -> [ProjectWorkProjection.Ticket] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return rows.enumerated().filter { _, row in
-            (term.isEmpty || row.task.content.title.localizedCaseInsensitiveContains(term))
+            row.task.content.matchesSearch(term, projectTitle: model.projectTitle(row.task.content.projectId))
                 && (stateFilter == nil || row.task.content.ticketPlanning.state == stateFilter)
                 && priorityFilter.includes(row.task.content.priority)
                 && (!unscheduled || row.booked == 0)

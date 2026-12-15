@@ -20,6 +20,7 @@ struct PresentedTaskRow: View {
     let value: TaskRowValue
     let depth: Int, childCount: Int
     let expanded: Bool, selected: Bool, busy: Bool
+    var reorderingEnabled = true
     let palette: String?
     let select: () -> Void, edit: () -> Void, toggle: () -> Void
     let makeTime: (() -> Void)?
@@ -57,8 +58,8 @@ struct PresentedTaskRow: View {
                     Menu {
                         if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
                         Group {
-                            Button("Move up") { reorder(-1) }
-                            Button("Move down") { reorder(1) }
+                            Button("Move up") { reorder(-1) }.disabled(!reorderingEnabled)
+                            Button("Move down") { reorder(1) }.disabled(!reorderingEnabled)
                             Divider()
                             Button("Delete task only…", role: .destructive) { delete(false) }
                             Button("Delete with subtasks…", role: .destructive) { delete(true) }
@@ -91,8 +92,8 @@ struct PresentedTaskRow: View {
         .contextMenu {
             Button("Edit task", action: edit)
             if let makeTime { Button("Make time", action: makeTime).disabled(busy) }
-            Button("Move up") { reorder(-1) }.disabled(busy || value.blockedReason != nil)
-            Button("Move down") { reorder(1) }.disabled(busy || value.blockedReason != nil)
+            Button("Move up") { reorder(-1) }.disabled(!reorderingEnabled).disabled(busy || value.blockedReason != nil)
+            Button("Move down") { reorder(1) }.disabled(!reorderingEnabled).disabled(busy || value.blockedReason != nil)
             Divider()
             Button("Delete task only…", role: .destructive) { delete(false) }.disabled(busy || value.blockedReason != nil)
             Button("Delete with subtasks…", role: .destructive) { delete(true) }.disabled(busy || value.blockedReason != nil)

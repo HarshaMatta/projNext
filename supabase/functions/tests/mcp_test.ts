@@ -887,7 +887,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       equal(denied.status, 403);
       assert(!(await denied.text()).includes(created.receiptId));
     });
-    await t.step("protected Inbox title uses common review, replay and canonical publication", async () => {
+    await t.step("protected titles in Inbox and a granted project use common review, replay and canonical publication", async () => {
       async function post(path: string, body: unknown, bearer: string) {
         return await router(new Request("https://local.example.invalid" + path, {
           method: path.endsWith("/protection") ? "PUT" : "POST",
@@ -895,13 +895,15 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
           body: JSON.stringify(body),
         }));
       }
-      const workspaceId = "workspace-a", entityId = "task-inbox";
-      const title = "Approved Inbox title";
-      for (const adapter of ["rest", "mcp"]) {
+      const workspaceId = "workspace-a";
+      for (const [adapter, entityId, oldTitle] of [
+        ["rest", "task-inbox", "Synthetic inbox"], ["mcp", "task-inbox", "Synthetic inbox"], ["mcp", "task-a", "Synthetic A"],
+      ]) {
+        const title = entityId === "task-inbox" ? "Approved Inbox title" : "Approved project title";
         await resetDb();
-        await admin`UPDATE next_private.connections SET include_inbox=true WHERE id='connection-a'`;
+        if (entityId === "task-inbox") await admin`UPDATE next_private.connections SET include_inbox=true WHERE id='connection-a'`;
         const owner = await token(), connector = await connectorToken();
-        const protect = await post("/v2/tasks/task-inbox/protection", {
+        const protect = await post("/v2/tasks/" + entityId + "/protection", {
           workspaceId, entityId, expectedRevision: 1, action: "set_field_protection",
           mutationId: "protect-title", data: { fields: ["title"], enabled: true },
         }, owner);
@@ -947,7 +949,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
           equal(JSON.parse((await changedFields.json()).result.content[0].text).error, "idempotency_payload_mismatch");
         }
         const [before] = await admin`SELECT title FROM next_private.tasks WHERE id=${entityId}`;
-        equal(before.title, "Synthetic inbox");
+        equal(before.title, oldTitle);
         const decision = {
           mutationId: "accept-title", planId: review.planId, expectedRevision: review.creationReceipt.afterRevision,
           payloadSha256: await payloadHash([command]), decision: "accept",
@@ -962,6 +964,9 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
           WHERE entity_id=${entityId} AND revision=3`;
         equal(events.length, 1);
         equal(events[0].record.title, title);
+        equal(events[0].record.projectId, entityId === "task-inbox" ? null : "project-a");
+        assert(events[0].record.fieldStates.find((field: { field: string; protected: boolean }) =>
+          field.field === "title" && field.protected));
         const snapshot = await router(new Request("https://local.example.invalid/v2/snapshot?workspaceId=workspace-a", {
           headers: { authorization: "Bearer " + owner },
         }));
@@ -970,7 +975,7 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         const task = JSON.parse(bytes).records.find((r: {id: string}) => r.id === entityId);
         equal(task.title, title);
         equal(task.revision, 3);
-        if (adapter === "mcp") console.log("NX072_SNAPSHOT " + bytes);
+        if (adapter === "mcp" && entityId === "task-inbox") console.log("NX072_SNAPSHOT " + bytes);
       }
     });
     if ((await Deno.permissions.query({ name: "env", variable: "NEXT_NATIVE_TITLE_REPLAY" })).state === "granted" &&

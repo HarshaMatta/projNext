@@ -199,6 +199,17 @@ public struct TaskContent: Equatable, Sendable, Codable {
     public func encode(to encoder: any Encoder) throws { try JSONValue.object(json).encode(to: encoder) }
 }
 
+public extension TaskContent {
+    /// Match user-visible workspace terms. Searches do not write fields or send them off-device.
+    func matchesSearch(_ query: String, projectTitle: String) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let searchable = [title, projectTitle, descriptionMarkdown] + tags
+        return terms.allSatisfy { term in
+            searchable.contains { $0.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil }
+        }
+    }
+}
+
 public struct ProjectContent: Equatable, Sendable, Codable {
     public let title: String, notesMarkdown: String
     public let palette: String?

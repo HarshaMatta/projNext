@@ -188,8 +188,11 @@ struct MakeTimeSheet: View {
     private var calendarQuery: WorkspaceCalendarQuery {
         let first = openings.map(\.start).min(), last = openings.map(\.end).max()
         let range: DateInterval?
-        if let first, let last, first < last { range = DateInterval(start: first, end: last) }
-        else { range = nil }
+        if let first, let last, first < last,
+           let startDay = try? PlanningDay(containing: first, timeZone: zone),
+           let endDay = try? PlanningDay(containing: last.addingTimeInterval(-0.001), timeZone: zone) {
+            range = DateInterval(start: startDay.interval.start, end: endDay.interval.end)
+        } else { range = nil }
         return WorkspaceCalendarQuery(enabled: preferences?.externalCalendar == true, range: range, revision: calendar.changeToken)
     }
 
@@ -265,9 +268,9 @@ struct MakeTimeSheet: View {
     private var availabilityFields: some View {
         Group {
             HStack {
-                Button("Full day") { openings = Self.preset(days: 1, starting: openings.first?.start ?? Date()) }
+                Button("Full day") { choosePreset(days: 1, starting: openings.first?.start ?? Date()) }
                 Spacer()
-                Button("Seven days") { openings = Self.preset(days: 7, starting: openings.first?.start ?? Date()) }
+                Button("Seven days") { choosePreset(days: 7, starting: openings.first?.start ?? Date()) }
             }.buttonStyle(.borderless)
             Text(preferences == nil ? "Presets use 9–12 and 1–5. Edit the hours for this plan." : "Presets use your working days, breaks and date exceptions. Edit these hours for this plan.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -319,7 +322,7 @@ struct MakeTimeSheet: View {
         return try? MakeTimePlan(snapshot: snapshot, tasks: candidates,
             windows: openings.map { DateInterval(start: $0.start, end: $0.end) }, zone: zone, now: Date(),
             blockLimit: selection.focus == nil ? nil : blockLimit, splitWork: splitWork, focused: selection.focus != nil,
-            move: move, externalBusy: busy ?? [], checkedCalendar: busy != nil)
+            move: move, externalBusy: busy ?? [], checkedCalendar: busy != nil, protectedBreak: preferences?.protectedBreak)
     }
 
     var body: some View {
@@ -360,7 +363,9 @@ struct MakeTimeSheet: View {
                                         Text("Resolve overlapping bookings to see a shortage estimate.")
                                             .foregroundStyle(.orange).font(.callout.weight(.medium))
                                     } else if plan.shortfall > 0 {
-                                        Text("At least \(plan.shortfall) min short for deadlines in these hours")
+                                        Text(selection.focus == nil
+                                            ? "At least \(plan.shortfall) min short for deadlines in these hours"
+                                            : "At least \(plan.shortfall) min short in these hours")
                                             .foregroundStyle(.orange).font(.callout.weight(.medium))
                                     }
                                     if plan.overdueCount > 0 {
@@ -414,6 +419,25 @@ struct MakeTimeSheet: View {
                                 .disabled(!model.canScheduleSessions || model.isBusy || model.requiresReload)
                                 .accessibilityHint("Review or adjust this block before saving.")
                                 .accessibilityIdentifier("make-time-\(item.taskID.rawValue)-\(Int(item.start.timeIntervalSince1970))")
+                            }
+                        }
+                        if let alternatives = plan.capacityAlternatives {
+                            Section("Review options for the shortfall") {
+                                if let task = alternatives.postpone {
+                                    Text("Postpone \(task.content.title) in this plan. Its saved deadline stays the same.")
+                                    Button("Preview work without this ticket") { selection.include(task, enabled: false) }
+                                }
+                                if let extra = alternatives.extraOpening {
+                                    let style = Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone)
+                                    Text("Add \(extra.start.formatted(style)) – \(extra.end.formatted(style)).")
+                                    Button("Preview an extra opening") {
+                                        openings.append(Opening(start: extra.start, end: extra.end))
+                                        openings.sort { $0.start < $1.start }
+                                    }
+                                } else {
+                                    Text("The current schedule has no additional opening before the first cutoff.")
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                         }
                         if !plan.replanSuggestions.isEmpty {

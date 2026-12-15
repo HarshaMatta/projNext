@@ -148,6 +148,40 @@ import XCTest
         app.terminate()
     }
 
+    func testWeekDaySelectionNarrowsAndRestoresAgenda() {
+        let app = launch("week-selector-" + UUID().uuidString, reset: true, uiFixtures: false)
+        section("Week", app: app)
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let target = calendar.date(byAdding: .day, value: 2, to: today)!
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let selected = app.buttons["schedule-day-" + formatter.string(from: target)]
+        tap(selected, app: app)
+        let allDays = app.buttons["show-seven-days"]
+        wait(allDays, "exists == true")
+        tap(allDays, app: app)
+        wait(allDays, "exists == false")
+        tap(app.buttons["Next seven days"], app: app)
+        let next = calendar.date(byAdding: .day, value: 7, to: today)!
+        wait(app.buttons["schedule-day-" + formatter.string(from: next)], "exists == true")
+        app.terminate()
+    }
+
+    func testListsSearchMatchesProjectAndTagsWithoutWriting() {
+        let app = launch("lists-search-" + UUID().uuidString, reset: true)
+        tap(app.buttons["workspace-search-button"], app: app)
+        let search = app.textFields["workspace-task-search"]
+        wait(search, "exists == true AND hittable == true")
+        search.tap()
+        search.typeText("Writing room draft")
+        wait(app.staticTexts["task-title-ui:task:edit"], "exists == true")
+        XCTAssertFalse(app.staticTexts["task-title-ui:task:delete-root"].exists)
+        XCTAssertTrue(app.staticTexts["Clear search to reorder tasks."].exists)
+        app.terminate()
+    }
+
     func testMakeTimeFromTicketOpensFocusedWithoutStaging() {
         let app = launch("focused-" + UUID().uuidString, reset: true)
         tap(app.buttons["task-actions-ui:task:edit"], app: app, scroll: true)

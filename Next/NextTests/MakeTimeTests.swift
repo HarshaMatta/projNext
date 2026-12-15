@@ -70,6 +70,30 @@ final class MakeTimeTests: XCTestCase {
         try await repo.close()
     }
 
+    func testShortfallOffersPostponementAndAnAdditionalOpeningWithoutWriting() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let due = try DueValue.instant(Instant("2099-01-05T17:00:00Z"))
+        try await repo.cacheConfirmed([
+            .task(TaskRecord(metadata: metadata("urgent"), content: TaskContent(title: "Urgent", due: due, priority: .p1, estimateSeconds: 10800))),
+            .task(TaskRecord(metadata: metadata("low"), content: TaskContent(title: "Low", due: due, priority: .p4, estimateSeconds: 10800)))
+        ])
+        let snapshot = await repo.snapshot()
+        let start = try Instant("2099-01-05T09:00:00Z").date
+        let fourHours = DateInterval(start: start, duration: 14400)
+        let plan = try MakeTimePlan(snapshot: snapshot, tasks: snapshot.taskProjections, windows: [fourHours],
+            zone: .gmt, now: fixed.date)
+        XCTAssertEqual(plan.shortfall, 120)
+        XCTAssertEqual(plan.capacityAlternatives?.postpone?.content.title, "Low")
+        let extra = try XCTUnwrap(plan.capacityAlternatives?.extraOpening)
+        XCTAssertEqual(extra.start, fourHours.end)
+        XCTAssertEqual(extra.duration, 7200)
+        let revised = try MakeTimePlan(snapshot: snapshot, tasks: snapshot.taskProjections, windows: [fourHours, extra],
+            zone: .gmt, now: fixed.date)
+        XCTAssertEqual(revised.shortfall, 0)
+        let after = await repo.snapshot()
+        XCTAssertEqual(after, snapshot)
+    }
+
     func testBacklogNeedsAnExplicitSelectionForMakeTime() async throws {
         let repo = InMemoryRepository(binding: binding)
         let record = try TaskRecord(metadata: metadata("backlog"), content: TaskContent(title: "Later"))

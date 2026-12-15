@@ -18,13 +18,43 @@ struct RepositoryTodoWorkspace: View {
     @State private var projectEditor: ProjectEditorDraft?
     @State private var confirmation: TaskActionConfirmation?
     @FocusState private var listFocused: Bool
+    @FocusState private var searchFocused: Bool
+    @State private var showSearch = false
+    @State private var query = ""
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private var displayedGroups: [TaskProjectGroupValue] {
+        let groups = model.taskGroups
+        guard searching else { return groups }
+        let matches = Set(model.tasks.filter {
+            $0.content.matchesSearch(query, projectTitle: model.projectTitle($0.content.projectId))
+        }.map { $0.id.rawValue })
+        return groups.compactMap { group in
+            let rows = group.rows.filter { matches.contains($0.id.rawValue) }
+            guard !rows.isEmpty else { return nil }
+            return TaskProjectGroupValue(projectID: group.projectID, title: group.title, palette: group.palette,
+                                         blockedReason: group.blockedReason, rows: rows)
+        }
+    }
+
     var body: some View {
         let plannable = Set(model.sessionTaskChoices.map(\.id.rawValue))
+        let groups = displayedGroups
         VStack(spacing: 12) {
+            if showSearch {
+                HStack {
+                    TextField("Search tickets and projects", text: $query).textFieldStyle(.roundedBorder)
+                        .focused($searchFocused).accessibilityIdentifier("workspace-task-search")
+                    Button("Clear") { query = ""; showSearch = false; listFocused = true }
+                }
+                if searching { Text("Clear search to reorder tasks.").font(.caption).foregroundStyle(Color.inkSecondary) }
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        ForEach(model.taskGroups) { group in projectGroup(group, plannable: plannable) }
+                        ForEach(groups) { group in projectGroup(group, plannable: plannable) }
+                        if searching && groups.isEmpty { Text("No matching tasks").foregroundStyle(Color.inkSecondary).padding(16) }
                     }.padding(.vertical, 8)
                 }
                 .accessibilityIdentifier("task-list")
@@ -34,7 +64,8 @@ struct RepositoryTodoWorkspace: View {
             }
             BottomQuickCaptureBar { editor = model.beginTaskEditor() }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
             HStack {
-                Text("\(model.tasks.count) tasks").font(.caption).foregroundStyle(Color.inkSecondary)
+                Text(searching ? "\(groups.reduce(0) { $0 + $1.rows.count }) results" : "\(model.tasks.count) tasks")
+                    .font(.caption).foregroundStyle(Color.inkSecondary)
                 Spacer()
                 Button("Local actions", action: showLocalActions).font(.caption).foregroundStyle(Color.inkPrimary).accessibilityIdentifier("show-local-actions")
             }
@@ -44,13 +75,15 @@ struct RepositoryTodoWorkspace: View {
         #endif
         .background(Color.canvas)
         .toolbar {
+            Button { showSearch = true; searchFocused = true } label: { Label("Search tasks", systemImage: "magnifyingglass") }
+                .accessibilityIdentifier("workspace-search-button")
             Button { editor = model.beginTaskEditor() } label: { Label("Capture task", systemImage: "plus") }
                 .keyboardShortcut("n", modifiers: [.command, .shift]).disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("capture-shortcut")
             Button { projectEditor = model.beginProjectEditor() } label: { Label("New project", systemImage: "folder.badge.plus") }
                 .disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-project")
             #if os(macOS)
-            Button("Move selected up") { reorderSelection(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(selected == nil || model.isBusy)
-            Button("Move selected down") { reorderSelection(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(selected == nil || model.isBusy)
+            Button("Move selected up") { reorderSelection(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(selected == nil || model.isBusy || searching)
+            Button("Move selected down") { reorderSelection(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(selected == nil || model.isBusy || searching)
             #endif
         }
         .sheet(item: $editor, onDismiss: { listFocused = true }) { value in
@@ -65,6 +98,7 @@ struct RepositoryTodoWorkspace: View {
             TaskActionReviewSheet(value: value, busy: model.isBusy, error: model.errorMessage, confirm: { await model.confirmAction(value.id) }, cancel: { model.discardAction(value.id) })
         }
         .onAppear { syncGroups(); listFocused = true }
+        .onChange(of: query) { _, _ in selected = nil }
         .onChange(of: model.taskGroups.map(\.id)) { _, _ in syncGroups() }
     }
     #if os(macOS)
@@ -84,7 +118,7 @@ struct RepositoryTodoWorkspace: View {
             guard visited.insert(row.id).inserted else { return }
             let children = childrenByParent[row.id] ?? []
             result.append(TaskOutlineRow(row: row, depth: depth, childCount: children.count))
-            if !collapsedTasks.contains(row.id) { for child in children { visit(child, depth: depth + 1) } }
+            if searching || !collapsedTasks.contains(row.id) { for child in children { visit(child, depth: depth + 1) } }
         }
         for row in group.rows where row.parentID == nil || !ids.contains(row.parentID!) { visit(row, depth: 0) }
         return result
@@ -95,7 +129,8 @@ struct RepositoryTodoWorkspace: View {
                 Button { if !expandedGroups.insert(group.id).inserted { expandedGroups.remove(group.id) } } label: {
                     HStack { Image(systemName: expandedGroups.contains(group.id) ? "chevron.down" : "chevron.right").foregroundStyle(Color.inkSecondary); TaskProjectHeading(title: group.title, count: group.rows.count, palette: group.palette) }
                         .frame(minHeight: 44)
-                }.buttonStyle(.plain).accessibilityIdentifier("project-expand-\(group.id)").accessibilityValue(expandedGroups.contains(group.id) ? "Expanded" : "Collapsed")
+                }.buttonStyle(.plain).disabled(searching).accessibilityIdentifier("project-expand-\(group.id)")
+                    .accessibilityValue(searching || expandedGroups.contains(group.id) ? "Expanded" : "Collapsed")
                 if let id = group.projectID, let projectID = try? DomainID(id.rawValue) {
                     NavigationLink(value: projectID) {
                         Image(systemName: "arrow.up.right.square").foregroundStyle(Color.inkPrimary).frame(width: 44, height: 44)
@@ -109,15 +144,17 @@ struct RepositoryTodoWorkspace: View {
             .background(projectDropTarget == group.id ? Color.surfaceAccentSelected : Color.clear, in: RoundedRectangle(cornerRadius: 8))
             .dropDestination(for: String.self) { items, _ in
                 projectDropTarget = nil
-                guard model.projectChoices.first(where: { $0.id == (group.projectID?.rawValue ?? "") })?.enabled == true, let id = items.first else { return false }
+                guard !searching, model.projectChoices.first(where: { $0.id == (group.projectID?.rawValue ?? "") })?.enabled == true, let id = items.first else { return false }
                 Task { confirmation = await model.prepareMove(id, project: group.projectID) }; return true
             } isTargeted: { targeted in
-                projectDropTarget = targeted && model.projectChoices.first(where: { $0.id == (group.projectID?.rawValue ?? "") })?.enabled == true ? group.id : nil
+                projectDropTarget = targeted && !searching && model.projectChoices.first(where: { $0.id == (group.projectID?.rawValue ?? "") })?.enabled == true ? group.id : nil
             }
             if let reason = group.blockedReason {
                 Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("project-blocked-\(group.id)")
             }
-            if expandedGroups.contains(group.id) {
+            if searching {
+                ForEach(outline(group)) { row in taskRow(row, group: group, plannable: plannable) }
+            } else if expandedGroups.contains(group.id) {
                 let rows = outline(group)
                 if group.rows.isEmpty { Text("No tasks yet").font(.editorialSans(13)).foregroundStyle(Color.inkMuted).padding(12) }
                 ForEach(rows.filter { !$0.row.completed }) { row in taskRow(row, group: group, plannable: plannable) }
@@ -131,25 +168,27 @@ struct RepositoryTodoWorkspace: View {
     }
     private func taskRow(_ item: TaskOutlineRow, group: TaskProjectGroupValue, plannable: Set<String>) -> some View {
         PresentedTaskRow(value: item.row, depth: item.depth, childCount: item.childCount, expanded: !collapsedTasks.contains(item.id), selected: selected == item.id,
-                         busy: model.isBusy, palette: group.palette,
+                         busy: model.isBusy, reorderingEnabled: !searching, palette: group.palette,
                          select: { selected = item.id; listFocused = true }, edit: { selected = item.id; editor = model.beginTaskEditor(item.id) },
                          toggle: { Task { await model.togglePresented(item.id) } },
                          makeTime: plannable.contains(item.id.rawValue) && !item.row.completed ? { makeTime(item.id) } : nil,
                          expand: { if !collapsedTasks.insert(item.id).inserted { collapsedTasks.remove(item.id) } },
-                         reorder: { offset in selected = item.id; Task { confirmation = await model.prepareReorder(item.id, offset: offset) } },
+                         reorder: { offset in guard !searching else { return }; selected = item.id; Task { confirmation = await model.prepareReorder(item.id, offset: offset) } },
                          delete: { subtree in selected = item.id; Task { confirmation = await model.prepareTaskDeletion(item.id, subtree: subtree) } })
             .id(item.id)
-            .modifier(TaskDragSource(id: item.id.rawValue, title: item.row.title, enabled: model.canDragTask(item.id), start: { draggedTask = item.id }, end: { draggedTask = nil; dropTarget = nil; projectDropTarget = nil }))
+            .modifier(TaskDragSource(id: item.id.rawValue, title: item.row.title, enabled: !searching && model.canDragTask(item.id), start: { draggedTask = item.id }, end: { draggedTask = nil; dropTarget = nil; projectDropTarget = nil }))
             .overlay(alignment: .top) {
                 if dropTarget == item.id && model.canDropSibling(draggedTask, before: item.id) { Rectangle().fill(Color.selectionAccent).frame(height: 3).accessibilityHidden(true) }
             }
             .dropDestination(for: String.self) { items, _ in
                 dropTarget = nil
-                guard let source = items.first else { return false }; Task { confirmation = await model.prepareDrop(source, before: item.id) }; return true
-            } isTargeted: { targeted in dropTarget = targeted ? item.id : nil }
+                guard !searching, let source = items.first else { return false }; Task { confirmation = await model.prepareDrop(source, before: item.id) }; return true
+            } isTargeted: { targeted in dropTarget = targeted && !searching ? item.id : nil }
     }
     private var navigable: [TaskOutlineRow] {
-        model.taskGroups.filter { expandedGroups.contains($0.id) }.flatMap { group in outline(group).filter { !$0.row.completed || completedGroups.contains(group.id) } }
+        displayedGroups.filter { searching || expandedGroups.contains($0.id) }.flatMap { group in
+            outline(group).filter { searching || !$0.row.completed || completedGroups.contains(group.id) }
+        }
     }
     private func navigate(_ delta: Int) {
         let rows = navigable; guard !rows.isEmpty else { return }
@@ -159,7 +198,7 @@ struct RepositoryTodoWorkspace: View {
     private func editSelection() { if let selected { editor = model.beginTaskEditor(selected) } }
     private func completeSelection() { if let selected { Task { await model.togglePresented(selected) } } }
     private func deleteSelection() { if let selected { Task { confirmation = await model.prepareTaskDeletion(selected, subtree: false) } } }
-    private func reorderSelection(_ offset: Int) { if let selected { Task { confirmation = await model.prepareReorder(selected, offset: offset) } } }
+    private func reorderSelection(_ offset: Int) { if !searching, let selected { Task { confirmation = await model.prepareReorder(selected, offset: offset) } } }
 }
 
 private struct TaskDragSource: ViewModifier {

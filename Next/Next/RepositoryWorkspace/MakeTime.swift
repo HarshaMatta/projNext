@@ -163,12 +163,18 @@ struct MakeTimePlan {
         let freedMinutes: Int
         let alternative: Choice?
     }
+    struct CapacityAlternatives {
+        let postpone: TaskProjection?
+        let extraOpening: DateInterval?
+    }
+
     let choices: [Choice]
     let unplaced: [String]
     let freeMinutes: Int
     let proposedMinutes: Int
     let shortfall: Int
     let hasDisputedBookings: Bool
+    let capacityAlternatives: CapacityAlternatives?
     let backlogMinutes: Int
     let overdueCount: Int
     let unknownEstimateCount: Int
@@ -184,7 +190,8 @@ struct MakeTimePlan {
 
     init(snapshot: RepositorySnapshot, tasks: [TaskProjection], windows: [DateInterval],
          zone: TimeZone, now: Date, blockLimit: Int? = nil, splitWork: Bool = true, focused: Bool = false, move: SessionMove? = nil,
-         externalBusy: [DateInterval] = [], checkedCalendar: Bool = false) throws {
+         externalBusy: [DateInterval] = [], checkedCalendar: Bool = false,
+         protectedBreak: WorkspacePlanningPreferences.Hours? = nil) throws {
         let projectTargets = Dictionary(uniqueKeysWithValues: snapshot.projectProjections.compactMap { project in
             project.content.planning?.target.map { (project.id, $0) }
         })
@@ -278,6 +285,7 @@ struct MakeTimePlan {
             choices = moveChoices
             proposedMinutes = choices.isEmpty ? 0 : Int(ceil(duration / 60))
             shortfall = 0
+            capacityAlternatives = nil
             backlogMinutes = 0
             overdueCount = 0
             unknownEstimateCount = 0
@@ -295,7 +303,7 @@ struct MakeTimePlan {
         let byID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
         // Keep overdue work, deadline risk within this horizon, later/undated backlog, and unknown estimates separate.
         var needs: [DomainID: Int] = [:]
-        var demand: [(Date, TimeInterval)] = []
+        var demand: [(task: TaskProjection, cutoff: Date, seconds: TimeInterval)] = []
         var laterEstimatedIDs: [DomainID] = []
         var overdue = 0
         var unknownEstimates = 0
@@ -306,8 +314,9 @@ struct MakeTimePlan {
             if cutoff <= now {
                 if task.content.ticketPlanning.outstandingSeconds == nil || minutes > 0 { overdue += 1 }
             } else if let required = bookings.unallocatedSeconds(for: task, before: cutoff) {
-                if focused || cutoff <= horizon { demand.append((min(cutoff, end), required)) }
-                else { laterEstimatedIDs.append(task.id) }
+                if focused || cutoff <= horizon {
+                    if required > 0 { demand.append((task, min(cutoff, end), required)) }
+                } else { laterEstimatedIDs.append(task.id) }
             } else if minutes > 0 {
                 unknownEstimates += 1
             }
@@ -318,14 +327,32 @@ struct MakeTimePlan {
         var demandSeconds: TimeInterval = 0
         var deficit: TimeInterval = 0
         let includesUnresolvedTime = sessions.contains { if case .legacyLocalUnresolved = $0.timing { return true }; return false }
-        for (cutoff, seconds) in demand.sorted(by: { $0.0 < $1.0 }) {
-            demandSeconds += seconds
+        var firstShortage: Date?
+        for item in demand.sorted(by: { $0.cutoff < $1.cutoff }) {
+            demandSeconds += item.seconds
             let capacity = includesUnresolvedTime
-                ? Double(Self.minutes(before: cutoff, in: gaps)) * 60
-                : bookings.availableSeconds(in: windows, before: cutoff, externalBusy: externalBusy)
-            deficit = max(deficit, demandSeconds - capacity)
+                ? Double(Self.minutes(before: item.cutoff, in: gaps)) * 60
+                : bookings.availableSeconds(in: windows, before: item.cutoff, externalBusy: externalBusy)
+            if demandSeconds > capacity {
+                firstShortage = firstShortage ?? item.cutoff
+                deficit = max(deficit, demandSeconds - capacity)
+            }
         }
         shortfall = hasDisputedBookings ? 0 : Int(min(ceil(deficit / 60), Double(Int.max / 2)))
+        if !hasDisputedBookings, shortfall > 0, let firstShortage {
+            let suggestedPostponement = focused ? nil : demand.map(\.task).sorted {
+                let a = $0.content.priority?.rawValue ?? "P5", b = $1.content.priority?.rawValue ?? "P5"
+                return a == b ? $0.id < $1.id : a > b
+            }.first
+            // The planning horizon can end before a due time. Search the rest
+            // of the last planned date, but use the actual earliest cutoff.
+            let deadlines = try demand.map { try SchedulingConstraintSolverV2.effectiveCutoff($0.task.content.due,
+                projectTarget: target(for: $0.task), in: zone) }
+            let cutoff = firstShortage < end ? firstShortage : min(horizon, deadlines.min() ?? firstShortage)
+            let extra = Self.extraOpening(days: Array(days.values), start: max(start, now), cutoff: cutoff,
+                shortfall: shortfall, offered: windows, sessions: sessions, externalBusy: externalBusy, protectedBreak: protectedBreak)
+            capacityAlternatives = CapacityAlternatives(postpone: suggestedPostponement, extraOpening: extra)
+        } else { capacityAlternatives = nil }
         var allocated: [DomainID: Int] = [:]
         choices = proposals.sorted { ($0.date.rawValue, $0.startMinute) < ($1.date.rawValue, $1.startMinute) }.compactMap { proposal in
             guard let task = byID[proposal.taskId], let day = days[proposal.date],
@@ -403,6 +430,25 @@ struct MakeTimePlan {
             lastDay: days.values.max(by: { $0.interval.end < $1.interval.end }), projectTargets: projectTargets,
             externalBusy: externalBusy, checkedCalendar: checkedCalendar
         )
+    }
+
+    private static func extraOpening(days: [PlanningDay], start: Date, cutoff: Date, shortfall: Int,
+                                     offered: [DateInterval], sessions: [SessionProjection], externalBusy: [DateInterval],
+                                     protectedBreak: WorkspacePlanningPreferences.Hours?) -> DateInterval? {
+        for day in days.sorted(by: { $0.interval.start < $1.interval.start }) where day.interval.start < cutoff {
+            let availability = AvailabilitySchedule(workStartMinute: 0, workEndMinute: 1440,
+                lunchStartMinute: protectedBreak?.start, lunchEndMinute: protectedBreak?.end,
+                defaultTimeZoneIdentifier: day.calendar.timeZone.identifier)
+            let extras = availability.freeTimeWindows(on: day.date, existingSessions: sessions, externalBusy: offered + externalBusy)
+            for gap in extras {
+                let next = max(day.minute(start, roundUp: true), gap.start)
+                guard next < gap.end, let earliest = day.instant(at: next), earliest < cutoff else { continue }
+                let length = min(ceil(Double(shortfall) / 15) * 900, Double(gap.end - next) * 60)
+                let end = earliest.addingTimeInterval(length)
+                if length >= 900 && end <= cutoff { return DateInterval(start: earliest, end: end) }
+            }
+        }
+        return nil
     }
 
     private static func deadlineWarnings(
