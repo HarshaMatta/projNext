@@ -42,6 +42,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     @Published private(set) var isLoading = true
     static let shared = AppRepositoryWorkspaceSession()
     @Published private(set) var needsSignIn = false
+    @Published private(set) var needsReauthentication = false
     @Published private(set) var syncIssue: String?
     @Published private(set) var isSyncing = false
     @Published private(set) var lastSyncedAt: Date?
@@ -64,7 +65,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     }
 
     func prepare(_ request: ASAuthorizationAppleIDRequest) {
-        generation = UUID()
+        if model == nil { generation = UUID() }
         challenge.prepare(request)
     }
 
@@ -77,22 +78,36 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             guard let bytes = credential.identityToken, let token = String(data: bytes, encoding: .utf8) else {
                 throw NativeAccountError.callback
             }
-            let session = try await NativeAccountClient.configured().signIn(idToken: token, nonce: nonce)
+            let binding = model != nil ? credentials?.binding : nil
+            let session = try await NativeAccountClient.configured().signIn(idToken: token, nonce: nonce, expecting: binding)
             guard attempt == generation else { return }
-            try NativeAccountKeychain.save(session)
-            await start()
+            if model != nil {
+                guard needsReauthentication, let established = credentials?.binding, session.binding == established else {
+                    syncIssue = "Use the same Apple account to resume sync. To switch accounts, sign out first."
+                    return
+                }
+                try NativeAccountKeychain.save(session)
+                credentials = session
+                needsReauthentication = false
+                failure = nil
+                await synchronize()
+            } else {
+                try NativeAccountKeychain.save(session)
+                await start()
+            }
         } catch ASAuthorizationError.canceled {
             guard attempt == generation else { return }
             failure = nil
         } catch {
             guard attempt == generation else { return }
-            failure = error.localizedDescription
+            if model == nil { failure = error.localizedDescription }
+            else { syncIssue = error.localizedDescription }
         }
     }
 
-    private func token(for attempt: UUID) async throws -> String {
+    private func token(for attempt: UUID, force: Bool = false) async throws -> String {
         guard generation == attempt, let credentials else { throw AccountBindingError.signInRequired }
-        if credentials.expiresAt.timeIntervalSinceNow > 60 { return credentials.accessToken }
+        if !force && credentials.expiresAt.timeIntervalSinceNow > 60 { return credentials.accessToken }
         if let refreshTask { return try await refreshTask.value.accessToken }
         let task = Task {
             let session = try await NativeAccountClient.configured().refresh(credentials)
@@ -131,6 +146,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         isSyncing = false
         lastSyncedAt = nil
         needsSignIn = false
+        needsReauthentication = false
         opening = false
         effects.clearBinding()
         var cleanupFailed = false
@@ -175,7 +191,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
     }
 
     func synchronize() async {
-        guard !isSyncing, let model, let engine else { return }
+        guard !isSyncing, !needsReauthentication, let model, let engine else { return }
         let attempt = generation
         isSyncing = true
         defer { if generation == attempt { isSyncing = false } }
@@ -197,7 +213,12 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
             }
         } catch {
             guard generation == attempt else { return }
-            syncIssue = "Sync failed. Try again."
+            if (error as? SyncError) == .unauthorized || (error as? NativeAccountError) == .sessionExpired {
+                needsReauthentication = true
+                syncIssue = "Sign in again to sync saved changes."
+            } else {
+                syncIssue = "Sync failed. Try again."
+            }
         }
         await model.refresh()
         if generation == attempt, let snapshot = model.snapshot {
@@ -243,7 +264,8 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                     ready.planningPreferences = WorkspacePlanningStore().preferences(for: credentials.binding)
                     engine = SyncEngine(repository: repository,
                         transport: try NativeAccountClient.configured().syncTransport(),
-                        tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId, syncOwnerReviews: true)
+                        tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId,
+                        syncOwnerReviews: true, renewCredentials: { _ = try await self.token(for: attempt, force: true) })
                     let establishedScope = accountScope
                     ready.didCommit = { [weak self, weak ready] in
                         Task {
@@ -269,6 +291,7 @@ struct AppRepositoryWorkspaceRoot: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var intentMailbox = WorkspaceIntentMailbox.shared
     @State private var pendingWorkspaceAction: WorkspaceLaunchAction?
+    @State private var confirmSignOut = false
     @State private var notificationPrompt: NotificationPrompt?
     private enum NotificationPrompt: String, Identifiable {
         case intro, notifications, settings, export
@@ -309,12 +332,29 @@ struct AppRepositoryWorkspaceRoot: View {
                         } label: {
                             Label(session.isSyncing ? "Syncing" : "Sync now", systemImage: "arrow.triangle.2.circlepath")
                         }
-                        .disabled(session.isSyncing)
+                        .disabled(session.isSyncing || session.needsReauthentication)
                         .accessibilityIdentifier("workspace-sync-now")
-                        Button("Sign Out") { Task { await session.signOut() } }
+                        Button("Sign Out") {
+                            if model.snapshot?.outbox.isEmpty == false { confirmSignOut = true }
+                            else { Task { await session.signOut() } }
+                        }
                     }
                     .safeAreaInset(edge: .bottom) {
-                        syncStatusBar(pendingCount: model.snapshot?.outbox.count ?? 0)
+                        VStack(spacing: 6) {
+                            if session.needsReauthentication {
+                                SignInWithAppleButton(.continue, onRequest: session.prepare) { result in
+                                    Task { await session.finish(result) }
+                                }.frame(width: 210, height: 36)
+                                    .accessibilityIdentifier("account-reauthenticate")
+                            }
+                            syncStatusBar(pendingCount: model.snapshot?.outbox.count ?? 0)
+                        }
+                    }
+                    .confirmationDialog("Sign out with unsynced changes?", isPresented: $confirmSignOut) {
+                        Button("Sign Out", role: .destructive) { Task { await session.signOut() } }
+                        Button("Keep working", role: .cancel) {}
+                    } message: {
+                        Text("Your unsynced changes stay on this device. Sign in to the same Apple account to resume synchronization.")
                     }
                     .task(id: scenePhase) {
                         guard scenePhase == .active else { return }

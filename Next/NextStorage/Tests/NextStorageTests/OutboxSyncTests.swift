@@ -1039,3 +1039,36 @@ func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
     await #expect(throws: CancellationError.self) { try await sync.drainOutbox() }
     #expect(transport.pushedRequests.count == 2)
 }
+
+private actor SyncRenewalCount {
+    var value = 0
+    func record() { value += 1 }
+}
+
+@Test(arguments: [true, false])
+func unauthorizedSyncRenewsOnceAndReusesOriginalBytes(recovers: Bool) async throws {
+    let binding = syncBinding()
+    let repository = InMemoryRepository(binding: binding)
+    let command = try MutationRequest(mutationId: makeId("renew-mutation"), workspaceId: binding.workspaceId,
+        entityId: makeId("renew-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Pending after 401")])
+    let saved = try await repository.stage(command, entryId: command.mutationId, createdAt: makeInstant())
+    let transport = MockSyncTransport()
+    transport.pushResponses[command.mutationId] = .failure(.unauthorized)
+    let renewal = SyncRenewalCount()
+    let sync = SyncEngine(repository: repository, transport: transport, tokenProvider: { "synthetic" },
+                          workspaceId: binding.workspaceId, renewCredentials: {
+        await renewal.record()
+        if recovers { transport.pushResponses.removeValue(forKey: command.mutationId) }
+    })
+    if recovers {
+        _ = try await sync.syncCycle()
+        #expect(await repository.snapshot().outbox.isEmpty)
+    } else {
+        await #expect(throws: SyncError.unauthorized) { try await sync.syncCycle() }
+        let draft = await repository.snapshot().outbox.first
+        #expect(draft?.state == .pending)
+        #expect(draft?.requestBytes == saved.requestBytes)
+    }
+    #expect(await renewal.value == 1)
+    #expect(transport.pushedBytes == [saved.requestBytes, saved.requestBytes])
+}

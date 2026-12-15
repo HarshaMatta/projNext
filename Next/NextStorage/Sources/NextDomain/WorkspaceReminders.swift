@@ -22,7 +22,8 @@ public struct WorkspaceReminder: Equatable, Sendable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         guard let horizon = calendar.date(byAdding: .day, value: 7, to: now) else { return [] }
-        let tasks = snapshot.taskProjections.filter { $0.content.status == .open }
+        let (allTasks, schedule) = snapshot.taskAndScheduleProjections()
+        let tasks = allTasks.filter { $0.content.status == .open }
         let eligible = Set(tasks.filter { $0.pendingState != .permissionRequired && $0.pendingState != .conflict }.map(\.id))
         var reminders: [WorkspaceReminder] = []
         func append(_ kind: Kind, key: String, at fireAt: Date) {
@@ -43,7 +44,7 @@ public struct WorkspaceReminder: Equatable, Sendable {
             }
         }
         if preferences.sessions || preferences.missedSessions {
-            for session in snapshot.scheduleProjection(for: tasks).sessions where eligible.contains(session.taskId) {
+            for session in schedule.sessions where eligible.contains(session.taskId) {
                 guard session.pendingState != .conflict, session.pendingState != .permissionRequired,
                       case let .resolved(start, end, _) = session.timing else { continue }
                 if preferences.sessions { append(.session, key: session.id.rawValue, at: start.date) }

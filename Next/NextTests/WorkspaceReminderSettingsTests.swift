@@ -71,6 +71,36 @@ import XCTest
         XCTAssertEqual(delivered, ["unrelated"])
     }
 
+    func testReauthenticationRejectsADifferentSubjectBeforeRequestingItsWorkspace() async throws {
+        let expected = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("existing-workspace"))
+        let other = UUID()
+        var calls: [String] = []
+        let identity = try XCTUnwrap(URL(string: "https://synthetic.example.invalid"))
+        let client = NativeAccountClient(project: identity, publishableKey: "synthetic") { request in
+            calls.append(request.url?.path ?? "")
+            return try JSONSerialization.data(withJSONObject: [
+                "access_token": "fixture-access", "refresh_token": "fixture-refresh", "expires_in": 3600,
+                "user": ["id": other.uuidString],
+            ])
+        }
+        do {
+            _ = try await client.signIn(idToken: "fixture-apple", nonce: "fixture-nonce", expecting: expected)
+            XCTFail("The active workspace requires the original subject")
+        } catch {
+            XCTAssertEqual(error as? NativeAccountError, .accountMismatch)
+        }
+        XCTAssertEqual(calls, ["/auth/v1/token"])
+    }
+
+    func testRefreshErrorsDistinguishExpiredCredentialsFromServiceFailure() {
+        let expired = Data(#"{"error_code":"refresh_token_not_found","msg":"Sensitive diagnostic"}"#.utf8)
+        XCTAssertEqual(NativeAccountClient.refreshError(status: 400, bytes: expired), .sessionExpired)
+        XCTAssertEqual(NativeAccountClient.refreshError(status: 401, bytes: Data()), .sessionExpired)
+        XCTAssertEqual(NativeAccountClient.refreshError(status: 429, bytes: expired), .response)
+        XCTAssertEqual(NativeAccountClient.refreshError(status: 503, bytes: expired), .response)
+        XCTAssertEqual(NativeAccountClient.refreshError(status: 400, bytes: Data()), .response)
+    }
+
     func testWorkspaceLaunchActionsValidateDatesAndPreservePendingIntent() throws {
         func route(_ string: String) throws -> WorkspaceLaunchAction? {
             WorkspaceLaunchAction(url: try XCTUnwrap(URL(string: string)))

@@ -72,8 +72,7 @@ struct ProjectWorkspace: View {
         Group {
             if let snapshot = model.snapshot, let project = snapshot.projectProjections.first(where: { $0.id == projectID }) {
                 TimelineView(.periodic(from: Date(), by: 60)) { context in
-                    let tasks = snapshot.taskProjections
-                    let schedule = snapshot.scheduleProjection(for: tasks)
+                    let (tasks, schedule) = snapshot.taskAndScheduleProjections()
                     let projection = ProjectWorkProjection(project: project, tasks: tasks,
                         sessions: schedule.sessions, now: context.date, zone: timeZone)
                     content(projection, overlappingSessions: schedule.overlappingSessionIDs)

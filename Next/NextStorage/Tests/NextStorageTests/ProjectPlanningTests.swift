@@ -226,3 +226,51 @@ private final class MissingPlanningAckProtocol: URLProtocol, @unchecked Sendable
     #expect(!task.matchesSearch("Console unknown", projectTitle: "Console migration"))
     #expect(task.matchesSearch("   ", projectTitle: "Console migration"))
 }
+
+@Test func indexedProjectionPreservesQueueOrderAndParentSessionState() async throws {
+    let workspace = try DomainID("indexed-workspace")
+    let repo = InMemoryRepository(binding: WorkspaceBinding(subject: UUID(), workspaceId: workspace))
+    let now = try Instant("2026-12-15T10:00:00Z")
+    let parent = try DomainID("parent")
+    let session = try DomainID("session")
+    func metadata(_ id: DomainID) -> RecordMetadata {
+        RecordMetadata(id: id, workspaceId: workspace, revision: 1, createdAt: now, updatedAt: now)
+    }
+    let timing = try SessionContent(taskId: parent, timing: .resolved(startAt: Instant("2027-01-01T10:00:00Z"),
+        endAt: Instant("2027-01-01T11:00:00Z"), timeZoneId: "UTC"))
+    try await repo.cacheConfirmed([
+        .task(TaskRecord(metadata: metadata(parent), content: TaskContent(title: "Parent"))),
+        .session(WorkSessionRecord(metadata: metadata(session), content: timing))
+    ])
+    let mutation = try DomainID("session-edit")
+    let edited = try MutationRequest(mutationId: mutation, workspaceId: workspace, entityId: session, action: "update_session",
+        expectedRevision: 1, data: ["timing": timing.json["timing"]!])
+    _ = try await repo.stage(edited, entryId: mutation, createdAt: now)
+    try await repo.transition(mutation, to: .permissionRequired, error: nil)
+    for id in ["z-first", "a-second"] {
+        let identity = try DomainID(id)
+        let capture = try MutationRequest(mutationId: identity, workspaceId: workspace, entityId: identity,
+            action: "create_task", expectedRevision: 0, data: ["title": .string(id)])
+        _ = try await repo.stage(capture, entryId: identity, createdAt: now)
+    }
+    let snapshot = await repo.snapshot()
+    let all = snapshot.taskAndScheduleProjections()
+    #expect(all.tasks.map { $0.id.rawValue } == ["z-first", "a-second", "parent"])
+    #expect(all.tasks.last?.pendingState == .permissionRequired)
+    #expect(all.schedule.sessions.first?.pendingState == .permissionRequired)
+    #expect(all.tasks.allSatisfy { snapshot.pendingState(for: $0.id) == $0.pendingState })
+}
+
+@Test func cachingAnInstantPreservesWirePrecisionAndComparison() throws {
+    let offset = try Instant("2026-12-15T09:00:00.375-05:00")
+    let utc = try Instant("2026-12-15T14:00:00.375Z")
+    #expect(offset.date == utc.date)
+    #expect(offset != utc)
+    #expect(Set([offset, utc]).count == 2)
+    let seconds = Instant(date: offset.date)
+    let fractions = Instant(date: offset.date, fractionalSeconds: true)
+    #expect(try Instant(seconds.rawValue).date == seconds.date)
+    #expect(try Instant(fractions.rawValue).date == fractions.date)
+    #expect(seconds < fractions)
+    #expect(try JSONDecoder().decode(Instant.self, from: JSONEncoder().encode(offset)) == offset)
+}

@@ -25,8 +25,8 @@ public struct WorkspaceExport: Encodable, Sendable {
 
     public init(snapshot: RepositorySnapshot, at time: Instant) {
         generatedAt = time
-        let tasks = snapshot.taskProjections
-        let visibleIDs = Set(snapshot.projectProjections.map(\.id) + tasks.map(\.id) + snapshot.scheduleProjection(for: tasks).sessions.map(\.id))
+        let (tasks, schedule) = snapshot.taskAndScheduleProjections()
+        let visibleIDs = Set(snapshot.projectProjections.map(\.id) + tasks.map(\.id) + schedule.sessions.map(\.id))
         let outbox = Dictionary(grouping: snapshot.outbox, by: \.request.entityId)
         rows = snapshot.visibleEntities.filter { visibleIDs.contains($0.id) }.map { entity in
             let data: JSONObject

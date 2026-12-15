@@ -3,14 +3,16 @@ import NextDomain
 import Security
 import NextStorage
 
-enum NativeAccountError: LocalizedError {
-    case configuration, callback, response, credentials
+enum NativeAccountError: LocalizedError, Equatable {
+    case configuration, callback, response, credentials, sessionExpired, accountMismatch
     var errorDescription: String? {
         switch self {
         case .configuration: "This build needs its Supabase URL and publishable key to sign in."
         case .callback: "Sign-in was interrupted. Start Sign in with Apple again."
         case .response: "The account service could not confirm your workspace. Try again."
         case .credentials: "Your session could not be read or saved in Keychain. Try again."
+        case .sessionExpired: "Sign in with Apple again to resume synchronization."
+        case .accountMismatch: "Use the same Apple account to resume sync. To switch accounts, sign out first."
         }
     }
 }
@@ -116,10 +118,28 @@ struct NativeAccountClient {
 
     private static func loadData(_ request: URLRequest) async throws -> Data {
         let (bytes, response) = try await Self.transport.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        guard let http = response as? HTTPURLResponse else { throw NativeAccountError.response }
+        guard (200..<300).contains(http.statusCode) else {
+            let isRefresh = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.contains(.init(name: "grant_type", value: "refresh_token")) == true
+            if isRefresh { throw refreshError(status: http.statusCode, bytes: bytes) }
             throw NativeAccountError.response
         }
         return bytes
+    }
+
+    static func refreshError(status: Int, bytes: Data) -> NativeAccountError {
+        struct AuthError: Decodable {
+            let error_code: String?
+            let code: String?
+        }
+        if status == 401 { return .sessionExpired }
+        if (400...499).contains(status), status != 429, let reply = try? JSONDecoder().decode(AuthError.self, from: bytes),
+           let code = reply.error_code ?? reply.code,
+           ["refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired"].contains(code) {
+            return .sessionExpired
+        }
+        return .response
     }
 
     private func tokens(grant: String, fields: [String: String]) async throws -> Tokens {
@@ -136,8 +156,9 @@ struct NativeAccountClient {
         return tokens
     }
 
-    func signIn(idToken: String, nonce: String) async throws -> NativeAccountSession {
+    func signIn(idToken: String, nonce: String, expecting binding: WorkspaceBinding? = nil) async throws -> NativeAccountSession {
         let result = try await tokens(grant: "id_token", fields: ["provider": "apple", "id_token": idToken, "nonce": nonce])
+        if let binding, result.user.id != binding.subject { throw NativeAccountError.accountMismatch }
         var request = URLRequest(url: project.appending(path: "functions/v1/v2/me"))
         request.setValue(publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer " + result.access_token, forHTTPHeaderField: "Authorization")
@@ -146,7 +167,9 @@ struct NativeAccountClient {
               profile.workspace.ownerUserId == result.user.id, profile.workspace.id == profile.principal.workspaceId else {
             throw NativeAccountError.response
         }
-        return session(result, binding: WorkspaceBinding(subject: result.user.id, workspaceId: profile.workspace.id))
+        let observed = WorkspaceBinding(subject: result.user.id, workspaceId: profile.workspace.id)
+        if let binding, binding != observed { throw NativeAccountError.accountMismatch }
+        return session(result, binding: observed)
     }
 
     func refresh(_ old: NativeAccountSession) async throws -> NativeAccountSession {

@@ -148,6 +148,27 @@ import XCTest
         app.terminate()
     }
 
+    func testInstalledDeepLinksOpenCaptureProjectAndWeekWithoutSaving() throws {
+        let app = launch("deep-links-" + UUID().uuidString, reset: true, uiFixtures: false)
+        func open(_ raw: String) throws {
+            app.open(try XCTUnwrap(URL(string: raw)))
+            let openButton = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Open"].firstMatch
+            if openButton.waitForExistence(timeout: 2) && openButton.isHittable { openButton.tap() }
+        }
+
+        try open("next://capture")
+        wait(app.textFields["task-editor-title"], "exists == true")
+        tap(app.buttons["Cancel"], app: app)
+        wait(app.textFields["task-editor-title"], "exists == false")
+        try open("next://project/synthetic:project")
+        wait(app.staticTexts["project-completed-effort"], "exists == true")
+        try open("next://schedule?date=2026-12-20")
+        wait(app.buttons["schedule-day-2026-12-20"], "exists == true")
+        XCTAssertTrue(app.buttons["schedule-day-2026-12-20"].isSelected)
+        XCTAssertTrue(app.buttons["show-seven-days"].exists)
+        app.terminate()
+    }
+
     func testWeekDaySelectionNarrowsAndRestoresAgenda() {
         let app = launch("week-selector-" + UUID().uuidString, reset: true, uiFixtures: false)
         section("Week", app: app)

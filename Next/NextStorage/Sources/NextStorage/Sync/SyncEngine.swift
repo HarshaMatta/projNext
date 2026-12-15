@@ -17,6 +17,7 @@ public actor SyncEngine {
     public let workspaceId: DomainID
     private let syncOwnerReviews: Bool
     private let clock: @Sendable () -> Instant
+    private let renewCredentials: (@Sendable () async throws -> Void)?
     private var invalidated = false
     private var activeCycle: Task<SyncCycleStatus, Error>?
     public var onSyncDidApplyChanges: (@Sendable () async -> Void)?
@@ -28,6 +29,7 @@ public actor SyncEngine {
         workspaceId: DomainID,
         syncOwnerReviews: Bool = false,
         clock: @escaping @Sendable () -> Instant = { .now() },
+        renewCredentials: (@Sendable () async throws -> Void)? = nil,
         onSyncDidApplyChanges: (@Sendable () async -> Void)? = nil
     ) {
         self.repository = repository
@@ -36,6 +38,7 @@ public actor SyncEngine {
         self.workspaceId = workspaceId
         self.syncOwnerReviews = syncOwnerReviews
         self.clock = clock
+        self.renewCredentials = renewCredentials
         self.onSyncDidApplyChanges = onSyncDidApplyChanges
     }
 
@@ -311,7 +314,7 @@ public actor SyncEngine {
     public func syncCycle() async throws -> SyncCycleStatus {
         guard !invalidated else { throw CancellationError() }
         if let activeCycle { return try await activeCycle.value }
-        let cycle = Task { try await performCycle() }
+        let cycle = Task { try await performCycleWithCredentialRetry() }
         activeCycle = cycle
         defer { activeCycle = nil }
         return try await cycle.value
@@ -322,6 +325,18 @@ public actor SyncEngine {
         invalidated = true
         activeCycle?.cancel()
         _ = await activeCycle?.result
+    }
+
+    private func performCycleWithCredentialRetry() async throws -> SyncCycleStatus {
+        do { return try await performCycle() }
+        catch SyncError.unauthorized {
+            guard let renewCredentials, !invalidated else { throw SyncError.unauthorized }
+            try Task.checkCancellation()
+            try await renewCredentials()
+            guard !invalidated else { throw CancellationError() }
+            try Task.checkCancellation()
+            return try await performCycle()
+        }
     }
 
     private func performCycle() async throws -> SyncCycleStatus {
