@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 411,
+  "revision": 412,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -413,7 +413,8 @@
     "fc259056-d3a8-4e04-843d-bbf1b8071fd5",
     "7321d27b-9cbc-4ac9-82aa-4219fd53b50f",
     "2bedfe9a-b974-4a16-9b56-2e6448081d29",
-    "1511a4cb-707f-4868-895a-c2cbafe432a1"
+    "1511a4cb-707f-4868-895a-c2cbafe432a1",
+    "a8851770-3e07-4d62-80e6-76db23cc6515"
   ],
   "tasks": {
     "NX-000": {
@@ -983,17 +984,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:mvp-project-01a272c5",
-      "lease_until": "2026-12-15T21:11:51.807017Z",
+      "lease_until": "2026-12-15T21:34:02.179312Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Verify the widened native changes, finish independent release blockers and preserve remaining signed and hosted gates.",
+      "next_action": "Record the verified draft handoff and release the expired assignment for signed-device acceptance.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-15T17:11:51.807017Z",
+      "updated_at": "2026-12-15T21:19:02.179312Z",
       "reviewer": null
     },
     "NX-067": {

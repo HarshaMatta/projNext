@@ -1,0 +1,13 @@
+{
+  "id": "a8851770-3e07-4d62-80e6-76db23cc6515",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:mvp-project-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Record the verified draft handoff and release the expired assignment for signed-device acceptance.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 0.25,
+  "timestamp": "2026-12-15T21:19:02.179312Z",
+  "revision": 412
+}
