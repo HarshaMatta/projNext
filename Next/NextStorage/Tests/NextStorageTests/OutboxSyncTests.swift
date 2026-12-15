@@ -912,7 +912,9 @@ private final class DeniedMutationProtocol: URLProtocol, @unchecked Sendable {
         let status = Int(url.pathComponents[1]) ?? 409
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
         let body: String
-        if url.path.contains("/missing-route/") {
+        if url.path.contains("/retired/") {
+            body = #"{"code":"invalid_request","snapshotRequired":true,"retryable":false}"#
+        } else if url.path.contains("/missing-route/") {
             body = #"{"code":"not_found","message":"Route not found","retryable":false}"#
         } else if status == 404 {
             body = #"{"code":"not_found","message":"Resource unavailable","retryable":false}"#
@@ -924,6 +926,19 @@ private final class DeniedMutationProtocol: URLProtocol, @unchecked Sendable {
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
+}
+
+@Test(arguments: ["400/retired", "400/invalid", "403/retired"])
+func onlyExplicitCursorResetStartsRecovery(path: String) async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/\(path)")!, session: session)
+    let response = try await transport.fetchChanges(workspaceId: syncBinding().workspaceId,
+        cursor: "old", limit: 100, bearerToken: "fixture")
+    guard case let .failure(error) = response else { Issue.record("Expected rejected position"); return }
+    #expect((error == .cursorExpired) == (path == "400/retired"))
 }
 
 @Test func missingGatewayRoutePreservesPendingMutation() async throws {

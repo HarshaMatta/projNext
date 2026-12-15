@@ -611,7 +611,8 @@ Deno.test("incremental sync and offline protocol HTTP gateways against real Post
       try {
         await verifySignedCursor(token, ownerScope, { current: newKey });
       } catch (error) {
-        rejected = error instanceof DomainError && error.status === 400;
+        rejected = error instanceof DomainError && error.status === 400 &&
+          error.body.snapshotRequired === true && error.body.retryable === false;
       }
       assert(rejected, "A retired key must not authorize a cursor");
     });

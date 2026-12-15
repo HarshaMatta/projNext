@@ -109,7 +109,19 @@ async function verify(
   if (
     !await verifies(keys.current) &&
     !(keys.previous && await verifies(keys.previous))
-  ) invalid();
+  ) {
+    // Never trust the offset. A client holding a retired signature must
+    // request a new snapshot under its current authenticated scope.
+    if (kind === "changes") {
+      throw new DomainError(400, {
+        code: "invalid_request",
+        message: "Invalid sync cursor",
+        snapshotRequired: true,
+        retryable: false,
+      });
+    }
+    invalid();
+  }
   const payload = JSON.parse(new TextDecoder().decode(data)) as
     & Binding
     & Position;

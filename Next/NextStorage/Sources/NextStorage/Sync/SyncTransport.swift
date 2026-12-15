@@ -162,6 +162,17 @@ public final class URLSessionSyncTransport: SyncTransport {
             return .failure(.unauthorized)
         case 403:
             return .failure(.permissionRequired(code: "permission_denied", message: "Forbidden"))
+        case 400:
+            struct RejectedCursor: Decodable {
+                let code: String
+                let snapshotRequired: Bool
+                let retryable: Bool
+            }
+            if let rejection = try? JSONDecoder().decode(RejectedCursor.self, from: data),
+               rejection.code == "invalid_request", rejection.snapshotRequired, !rejection.retryable {
+                return .failure(.cursorExpired)
+            }
+            return .failure(.serverError(statusCode: 400, message: "HTTP 400"))
         case 410:
             return .failure(.cursorExpired)
         case 429:
