@@ -6,6 +6,25 @@
 
 **Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The versioned Project View contract and the first Linear and Timeline implementations are in review. The signed device and hosted tests remain open. The separate UI checkout was preserved. Harsha approved immediate deletion and a separate 30-day recovery option. The backend lifecycle, verified recovery, purge and completion notice are still open. [Apple account guidance](https://developer.apple.com/design/human-interface-guidelines/managing-accounts).
 
+## Stabilization sprint · 15 December
+
+**HOLD.** The active branch is codex/next-project-contract in draft #119 over #118. Baseline 3d64641 and the complete #117 specification were checked. NX-066 was reclaimed and started. The paired phone remained offline, the existing Mac profiles exclude this host and no authorized two-device disposable login was established. [Acceptance procedure and lifecycle scenarios](planning/next-v2/evidence/NX-066.md).
+
+| Commit | Finding and evidence |
+| --- | --- |
+| 8392cd8 | A project observed before receipt replay stranded its child and session after two 503s. Feed and snapshot reproductions now pass through SQLite reopen and byte-identical retry. |
+| bd4b24f | More → Reconciliation reads owner-scoped assistant access. Synthetic tests reject wrong-workspace and duplicate records, handle empty responses and suppress late results after retirement. Per-action grant editing and hosted testing remain open. |
+| fc9491f | A retired signature now requests a fresh authenticated snapshot. Ordinary 400 and 403 remain errors. |
+| bc3dd4f and 914853b | Two concurrent snapshot starts both took the last slot before repair. Both formats now share five starts per rolling 24 hours. The last slot is reserved for owner recovery. Snapshot rate limiting pauses pulls for five minutes while independent writes can proceed. |
+| 138d89d | Signed acceptance steps and two synthetic AD-05 oracle tests passed for expected timing only. The proposed cutoff is 720 hours elapsed. Backend authorization, operations and revocation remain reserved or unassigned. |
+| b074c06 | CSV export uses indexed pending state. A Release fixture of 3,000 tasks, 3,000 sessions and 150 pending edits produced 6,001 rows and 2,251,004 bytes. Median of three exports fell from 2.022 s to 0.087 s. The independent projection benchmark under concurrent builds measured 0.177 s median across five runs. Neither measures cold device startup. |
+
+**Verification.** The Mac suite passed 505 tests during the sprint with two live model methods excluded. At 914853b the iPhone simulator passed 62 repository tests, normal launch and installed links. The iPad passed Week, 205-entity migration resumption and rollback, and normal launch. The first normal launch failed Keychain access with simulator signing disabled. Rebuilding with default signing passed the unchanged test. Python discovery passed 90 tests. The clean PostgreSQL suite at 914853b passed populated upgrade, historical credit, replay, owner and connector limits, and rotation. All six GitHub checks passed there. The signed Release archive matched public Connect configuration and passed recursive signature, privacy manifest and entitlement inspection. Storage reported 132 tests after b074c06 with two standalone transport skips exercised separately through the gateway.
+
+**Audit accounting.** Of 31 P0 IDs, 10 were locally verified at baseline and 11 now. The remaining 21 → 20 include partial, qualified, gated and external findings. Of 36 P1 IDs, one was locally fixed, one superseded and one deferred redesign at both checkpoints, leaving 33 → 33. Two P2 IDs remain deferred. Only the missing app and widget manifest finding moved to locally verified. Separate disclosure review remains open. The literal Open column dropped from four to two P0 and from twelve to ten P1 as evidence moved into Partial. These are source findings, not release signoffs.
+
+**Next gate.** Obtain eligible Mac profiles, reconnect the phone and supply an authorized disposable pair. Require separate acceptance before structural and recurrence work. Coordinate the AD-05 catalog addition with NX-077. Supply a distribution identity and a Store profile with Sign in with Apple. Next engineering work includes hosted grant verification, lifecycle integration and broader request and run limits once reservations clear. No deployment, merge, upload or production data access.
+
 ## TestFlight review · 15 December
 
 - Reviewed #118 and #119 together at f47dc83 against #117. Reproduced queued child reference failure after both snapshot omission and parent tombstone, terminal 404 blocking sync and a refresh error hidden by numeric status. Independent review caught the route mismatch case during repair.
