@@ -1,0 +1,15 @@
+{
+  "id": "23232d41-195a-4aae-802c-7598cb91a9f4",
+  "task": "NX-066",
+  "action": "note",
+  "actor": "HarshaMatta:flight-review-01a272c5",
+  "branch": null,
+  "next_action": "Finish native tests and gateway replay. Coordinate account deletion with maintainer before shared auth and operations writes. Require signed device acceptance.",
+  "note": "Reproduced typed 404 stalls, missing local parent drafts and numeric refresh failure. Targeted sync repairs passed. Mac profiles exclude this host, iPhone offline. AD-05 needs new catalog reservation for backend-auth and operations overlapping NX-077, schema, native storage and app. Immediate and 30-day options approved.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T21:27:42.393654Z",
+  "revision": 416
+}
