@@ -183,6 +183,24 @@ export function createSyncRouter(
               throw new AuthorizationError("authorization_unavailable", 503);
             }
 
+            if (!pageTokenParam) {
+              // Both snapshot formats share a workspace budget. Serialize
+              // admission through commit so concurrent starts cannot overbook.
+              await tx.sql`SELECT pg_advisory_xact_lock(hashtextextended(${access.workspaceId}::text, 6601))`;
+              const [usage] = await tx.sql`
+                SELECT count(*)::int AS starts FROM next_private.snapshot_leases
+                WHERE workspace_id = ${access.workspaceId}
+                  AND created_at > clock_timestamp() - interval '24 hours'
+              `;
+              if (usage.starts >= 5) {
+                throw new DomainError(429, {
+                  code: "rate_limited",
+                  message: "Snapshot limit reached. Try again later.",
+                  retryable: true,
+                });
+              }
+            }
+
             if (entityTypes.length !== 1 || entityTypes[0] !== "task") {
               return { status: 200, body: await mixedSnapshot(tx, access, url, entityTypes, planning) };
             }

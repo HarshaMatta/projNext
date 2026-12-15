@@ -318,6 +318,23 @@ Deno.test("project/session canonical sync and tenant isolation over real Postgre
         WHERE workspace_id='workspace-a' AND id='session-a'`;
       equal(row, {task_id: "task-a", local_date: null, start_minute: null, end_minute: null});
     });
+    await t.step("five snapshot starts per workspace across formats, pagination remains available", async () => {
+      await resetDatabase();
+      const taskPath = "/v2/snapshot?workspaceId=workspace-a&limit=1";
+      const mixedPath = taskPath + "&entityTypes=task,project,work_session";
+      const first = await request(mixedPath);
+      equal(first.status, 200);
+      assert(first.body.nextPageToken);
+      for (const path of [taskPath, mixedPath, taskPath]) equal((await request(path)).status, 200);
+      const race = await Promise.all([request(taskPath), request(mixedPath)]);
+      equal(race.map((reply) => reply.status).sort(), [200, 429]);
+      equal((await request(mixedPath + "&pageToken=" + encodeURIComponent(first.body.nextPageToken))).status, 200);
+      equal((await request(taskPath)).status, 429);
+      equal(Number((await admin`SELECT count(*) AS n FROM next_private.snapshot_leases WHERE workspace_id='workspace-a'`)[0].n), 5);
+      await admin`UPDATE next_private.snapshot_leases SET created_at=created_at-interval '25 hours',
+        expires_at=expires_at-interval '25 hours' WHERE workspace_id='workspace-a'`;
+      equal((await request(taskPath)).status, 200);
+    });
     await t.step("invalid intervals and revoked grant fail before any effects",async()=>{
       const bad=command("create_session","bad-session",0,{taskId:"domain-task",timing:{...timing(10),endAt:"2027-01-15T09:00:00Z"}});
       equal((await request("/v2/sync/push",bad)).status,400);
