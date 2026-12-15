@@ -71,6 +71,26 @@ private final class AccountRedirectPolicy: NSObject, URLSessionTaskDelegate {
     }
 }
 
+struct OwnerConnection: Decodable, Identifiable {
+    struct Grant: Decodable {
+        struct Projects: Decodable {
+            let includeInbox: Bool
+            let projectIds: [DomainID]
+        }
+        let projects: Projects
+        let capabilities: [String]
+    }
+
+    let id: DomainID
+    let workspaceId: DomainID
+    let provider: String
+    let status: String
+    let revokedAt: String?
+    let grant: Grant
+
+    var active: Bool { status == "active" && revokedAt == nil }
+}
+
 struct NativeAccountClient {
     let project: URL
     let publishableKey: String
@@ -92,6 +112,27 @@ struct NativeAccountClient {
               let key = Bundle.main.object(forInfoDictionaryKey: "NextSupabasePublishableKey") as? String,
               !key.isEmpty else { throw NativeAccountError.configuration }
         return Self(project: url, publishableKey: key)
+    }
+
+    func connections(binding: WorkspaceBinding, token: String) async throws -> [OwnerConnection] {
+        struct Page: Decodable {
+            let items: [OwnerConnection]
+            let nextPageToken: String?
+        }
+        let url = project.appending(path: "functions/v1/v2/connections").appending(queryItems: [
+            URLQueryItem(name: "workspaceId", value: binding.workspaceId.rawValue),
+            URLQueryItem(name: "limit", value: "500")
+        ])
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        request.setValue(publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        let page = try JSONDecoder().decode(Page.self, from: await data(request))
+        guard page.nextPageToken == nil, page.items.count <= 500,
+              Set(page.items.map(\.id)).count == page.items.count,
+              page.items.allSatisfy({ $0.workspaceId == binding.workspaceId }) else {
+            throw NativeAccountError.response
+        }
+        return page.items
     }
 
     func syncTransport() -> URLSessionSyncTransport {

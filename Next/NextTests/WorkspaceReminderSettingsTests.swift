@@ -92,6 +92,42 @@ import XCTest
         XCTAssertEqual(calls, ["/auth/v1/token"])
     }
 
+    func testOwnerConnectionsValidateScopeAndClearOnRetirement() async throws {
+        let binding = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("owner-workspace"))
+        let model = RepositoryWorkspaceModel(repository: InMemoryRepository(binding: binding), accountWorkspace: true)
+        await model.refresh()
+        XCTAssertTrue(model.connectionSummaries.isEmpty)
+        let row = #"{"id":"assistant","provider":"chatgpt","workspaceId":"owner-workspace","status":"active","revokedAt":null,"grant":{"capabilities":["read"],"projects":{"includeInbox":false,"projectIds":["private"]}}}"#
+        var response = row
+        let client = NativeAccountClient(project: try XCTUnwrap(URL(string: "https://fixture.invalid")), publishableKey: "public") { request in
+            XCTAssertEqual(request.url?.path, "/functions/v1/v2/connections")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fixture")
+            XCTAssertTrue(request.url?.query?.contains("workspaceId=owner-workspace") == true)
+            return Data("{\"items\":[\(response)],\"nextPageToken\":null}".utf8)
+        }
+        model.loadConnections = { try await client.connections(binding: binding, token: "fixture") }
+        await model.refreshConnections()
+        XCTAssertEqual(model.ownerConnections?.first?.grant.projects.includeInbox, false)
+        XCTAssertEqual(model.ownerConnections?.first?.grant.projects.projectIds.first?.rawValue, "private")
+        for invalid in [row + "," + row, row.replacingOccurrences(of: "owner-workspace", with: "other")] {
+            response = invalid
+            await model.refreshConnections()
+            XCTAssertNil(model.ownerConnections)
+            XCTAssertTrue(model.connectionsUnavailable)
+        }
+        response = ""
+        await model.refreshConnections()
+        XCTAssertEqual(model.ownerConnections?.count, 0)
+        response = row
+        model.loadConnections = {
+            let list = try await client.connections(binding: binding, token: "fixture")
+            model.retire()
+            return list
+        }
+        await model.refreshConnections()
+        XCTAssertNil(model.ownerConnections)
+    }
+
     func testRefreshErrorsDistinguishExpiredCredentialsFromServiceFailure() {
         let expired = Data(#"{"code":400,"error_code":"refresh_token_not_found","msg":"Sensitive diagnostic"}"#.utf8)
         XCTAssertEqual(NativeAccountClient.refreshError(status: 400, bytes: expired), .sessionExpired)

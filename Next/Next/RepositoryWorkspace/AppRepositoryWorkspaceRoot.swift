@@ -221,6 +221,7 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
         } catch {
             guard generation == attempt else { return }
             if (error as? SyncError) == .unauthorized || (error as? NativeAccountError) == .sessionExpired {
+                model.clearConnections()
                 needsReauthentication = true
                 syncIssue = "Sign in again to sync saved changes."
             } else {
@@ -273,6 +274,15 @@ final class AppRepositoryWorkspaceSession: ObservableObject {
                         transport: try NativeAccountClient.configured().syncTransport(),
                         tokenProvider: { try await self.token(for: attempt) }, workspaceId: credentials.binding.workspaceId,
                         syncOwnerReviews: true, renewCredentials: { _ = try await self.token(for: attempt, force: true) })
+                    let binding = credentials.binding
+                    ready.loadConnections = { [weak self, weak ready] in
+                        guard let self, let ready, self.generation == attempt, self.model === ready,
+                              !self.needsReauthentication else { throw AccountBindingError.signInRequired }
+                        let token = try await self.token(for: attempt)
+                        guard self.generation == attempt, self.credentials?.binding == binding,
+                              !self.needsReauthentication else { throw AccountBindingError.signInRequired }
+                        return try await NativeAccountClient.configured().connections(binding: binding, token: token)
+                    }
                     let establishedScope = accountScope
                     ready.didCommit = { [weak self, weak ready] in
                         Task {

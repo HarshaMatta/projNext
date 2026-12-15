@@ -3,6 +3,7 @@ import NextDomain
 
 struct ReconciliationInboxView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
+    @Environment(\.scenePhase) private var scenePhase
 
     private struct Formatters {
         static let displayFormatter: DateFormatter = {
@@ -49,14 +50,33 @@ struct ReconciliationInboxView: View {
                 }
             }
 
-            Section("Connected Assistants & Sync Receipts (\(model.connectionSummaries.count))") {
-                ForEach(model.connectionSummaries) { conn in
-                    connectionRow(conn)
+            if model.accountWorkspace {
+                Section("Connected Assistants") {
+                    if let rows = model.ownerConnections {
+                        if rows.isEmpty { Text("No connected assistants") }
+                        ForEach(rows) { ownerRow($0) }
+                        if rows.count == 500 { Text("Showing the latest 500 connections.") }
+                    } else if model.connectionsUnavailable {
+                        Text("Connection details unavailable")
+                    } else {
+                        ProgressView("Loading connections")
+                    }
+                    Button("Refresh connections") { Task { await model.refreshConnections() } }
+                }
+            } else {
+                Section("Connected Assistants & Sync Receipts (\(model.connectionSummaries.count))") {
+                    ForEach(model.connectionSummaries) { conn in
+                        connectionRow(conn)
+                    }
                 }
             }
         }
         .listStyle(.plain)
         .accessibilityIdentifier("reconciliation-inbox")
+        .task(id: scenePhase) {
+            if scenePhase == .active { await model.refreshConnections() }
+            else if model.accountWorkspace { model.clearConnections() }
+        }
     }
 
     @ViewBuilder
@@ -195,6 +215,37 @@ struct ReconciliationInboxView: View {
     }
 
     @ViewBuilder
+    private func ownerRow(_ connection: OwnerConnection) -> some View {
+        let scope = connection.grant.projects
+        let names = scope.projectIds.map { id -> String in
+            guard let project = model.projects.first(where: { $0.id == id }),
+                  case let .project(content) = project.visibleContent else { return "Unavailable project" }
+            return content.title
+        }
+        let locations = (scope.includeInbox ? ["Inbox"] : []) + names
+        let permissions = connection.grant.capabilities.map { capability in
+            switch capability {
+            case "read": return "Read"
+            case "routine_write": return "Routine writes"
+            case "submit_proposals": return "Submit proposals"
+            default: return "Other permission"
+            }
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(connection.provider == "chatgpt" ? "ChatGPT" : connection.provider.capitalized)
+                    .font(.subheadline).bold()
+                Spacer()
+                Text(connection.active ? "Active" : "Inactive").font(.caption2).bold()
+            }
+            if connection.active {
+                Text(locations.isEmpty ? "No projects or Inbox" : locations.joined(separator: ", ")).font(.caption)
+                Text(permissions.isEmpty ? "No permissions" : permissions.joined(separator: ", ")).font(.caption)
+            }
+        }
+        .accessibilityIdentifier("connection-row-\(connection.id.rawValue)")
+    }
+
     private func connectionRow(_ conn: ConnectionSummary) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {

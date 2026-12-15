@@ -25,6 +25,33 @@ import NextStorage
 
     var proposals: [ProposalRecord] { snapshot?.proposals ?? [] }
     var connectionSummaries: [ConnectionSummary] { accountWorkspace ? [] : snapshot?.connectionSummaries ?? [] }
+    var loadConnections: (() async throws -> [OwnerConnection])?
+    @Published private(set) var ownerConnections: [OwnerConnection]?
+    @Published private(set) var connectionsUnavailable = false
+    private var connectionRequest = UUID()
+
+    func clearConnections() {
+        connectionRequest = UUID()
+        ownerConnections = nil
+        connectionsUnavailable = true
+    }
+
+    func refreshConnections() async {
+        guard accountWorkspace, !isRetired, let loadConnections else { return }
+        let request = UUID()
+        connectionRequest = request
+        ownerConnections = nil
+        connectionsUnavailable = false
+        do {
+            let rows = try await loadConnections()
+            guard request == connectionRequest, !isRetired else { return }
+            if Task.isCancelled { connectionsUnavailable = true }
+            else { ownerConnections = rows }
+        } catch {
+            guard request == connectionRequest else { return }
+            connectionsUnavailable = true
+        }
+    }
     var deadlineConflicts: [DeadlineConflict] {
         guard let snapshot else { return [] }
         let tasks = snapshot.visibleEntities.compactMap { entity -> TaskRecord? in
@@ -50,6 +77,8 @@ import NextStorage
 
     func retire() {
         isRetired = true
+        loadConnections = nil
+        clearConnections()
         didCommit = nil
         snapshot = nil
         planningPreferences = nil
