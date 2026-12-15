@@ -483,7 +483,7 @@ async function canonicalMutation(
     return await tx.sql.savepoint(async (sql) => {
       const child = new PostgresAuthTransaction(sql as TransactionQuery);
       const engine = new TaskMutationEngine(child, access);
-      const [prior] = await child.sql`SELECT r.*, c.record AS original, t.project_id AS current_project
+      const [prior] = await child.sql`SELECT r.*, c.record AS original, t.id AS current_task_id, t.project_id AS current_project
         FROM next_private.mutation_receipts r LEFT JOIN next_private.change_events c USING(workspace_id,change_id)
         LEFT JOIN next_private.tasks t ON t.workspace_id=r.workspace_id AND t.id=r.entity_id
         WHERE r.workspace_id=${workspaceId} AND r.principal_id=${access.actorId} AND r.mutation_id=${mutationId}`;
@@ -496,7 +496,9 @@ async function canonicalMutation(
           typeof prior.original.projectId === "string" && !Object.hasOwn(prior.original, "fieldStates")) {
         const allowed = (project: string | null) => access.projectScope.allOwned ||
           (project == null ? access.projectScope.includeInbox : access.projectScope.projectIds.includes(project));
-        if (!allowed(prior.original.projectId) || !allowed(prior.current_project)) return toolError("forbidden", "Access changed");
+        if (!prior.current_task_id || !allowed(prior.original.projectId) || !allowed(prior.current_project)) {
+          return toolError("forbidden", "Access changed");
+        }
         return toolSuccess({ status: "idempotent_replayed", receiptId: prior.receipt_id, mutationId,
           sequence: Number(prior.sequence), afterRevision: Number(prior.after_revision), taskId });
       }

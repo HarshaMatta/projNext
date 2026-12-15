@@ -213,17 +213,27 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
       await admin`INSERT INTO next_private.change_events(workspace_id,change_id,sequence,entity_id,revision,kind,record,committed_at,expires_at)
         VALUES ('workspace-a','old-event',1,'task-a',1,'upsert','{"id":"task-a","projectId":"project-a","notes":""}',now(),now()+interval '2160 hours')`;
       await admin`UPDATE next_private.workspaces SET last_sequence=1 WHERE id='workspace-a'`;
-      const res = await router(new Request("https://local.example.invalid/v2/mcp", {
+      const retry = () => router(new Request("https://local.example.invalid/v2/mcp", {
         method: "POST", headers: { authorization: "Bearer " + connector, "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "create_task", arguments: args } }),
       }));
-      const replay = JSON.parse((await res.json()).result.content[0].text);
+      const replay = JSON.parse((await (await retry()).json()).result.content[0].text);
       equal(replay.status, "idempotent_replayed");
       equal(replay.receiptId, "old-receipt");
       const feed = await router(new Request("https://local.example.invalid/v2/changes?workspaceId=workspace-a&cursor=" +
         encodeURIComponent(snapshot.resumeCursor), { headers: { authorization: "Bearer " + owner } }));
       equal(feed.status, 410);
       equal((await feed.json()).snapshotRequired, true);
+      // An absent task body cannot establish that a retained receipt is in scope.
+      await admin.begin(async (sql) => {
+        await sql.unsafe(`UPDATE next_private.entities SET revision=revision+1, updated_at=clock_timestamp(),
+          deleted_at=now()-interval '31 days', purge_after=now()-interval '1 day', purged_at=now()
+          WHERE workspace_id='workspace-a' AND id='task-a'`);
+        await sql.unsafe("DELETE FROM next_private.tasks WHERE workspace_id='workspace-a' AND id='task-a'");
+      });
+      const refused = (await (await retry()).json()).result;
+      equal(refused.isError, true);
+      assert(!refused.content[0].text.includes("old-receipt"));
     });
 
     // 5. tools/call create_task in granted project with receipt and events

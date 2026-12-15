@@ -11,6 +11,10 @@
 - [x] Reconciled all 69 source IDs, including the requested findings, against the implementation. See [the detailed ledger](planning/next-v2/evidence/MVP_AUDIT_RECONCILIATION.md).
 - [x] 323b029 added the database reproductions. The original route rejected all proposal submissions with 400. 18b877b verifies ownership and replays source-free proposals with current grant checks. Both invalid cursors returned 200 before 2f3a99c. Both now require a snapshot. The Swift 400 and 422 regressions failed before the fix and passed after it.
 - [x] caa43a8 replaced noncanonical project writes in the MCP adapter. Two new assertions reproduced incomplete change events and unsealed deletion proposals. The initial type check and a switched-scope replay failed during repair. The full 14-group disposable gateway run passed at caa43a8d114de0cfd27f15fa297cfe463305bec6. Review flagged older receipt compatibility for follow-up.
+- [x] At 280a916b40a741cbd35ead7886ca3fe4610f16e0 the disposable PostgreSQL gateway run passed, including the fixture that replays an exact pre-upgrade project receipt without reapplying its write.
+- [ ] Independent re-review found a P1 edge case. Older receipt replay must distinguish a purged task from an Inbox task before returning receipt metadata. The follow-up branch remains local pending this fix and verification.
+- [x] The initial Swift domain changes for contract version 1 compile locally. They add project dates, work state and historical completion credit with separate remaining effort.
+- [ ] Complete server negotiation, compatibility and migration tests for the versioned fields. Linear and Timeline have yet to be implemented.
 - [ ] Test the versioned project contract, both views and planning against PRD fixtures A and B.
 
 ## Work log and checklist
