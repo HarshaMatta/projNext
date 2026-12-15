@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 408,
+  "revision": 409,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -410,7 +410,8 @@
     "9e770390-a59f-41c7-b877-a3843865b77c",
     "e9f4434c-43ef-4d86-ac10-32bb0667a5d3",
     "4c7364e2-6045-453c-a4b3-b0a70ed4f09c",
-    "fc259056-d3a8-4e04-843d-bbf1b8071fd5"
+    "fc259056-d3a8-4e04-843d-bbf1b8071fd5",
+    "7321d27b-9cbc-4ac9-82aa-4219fd53b50f"
   ],
   "tasks": {
     "NX-000": {
@@ -980,17 +981,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:mvp-project-01a272c5",
-      "lease_until": "2026-12-15T10:51:32.404736Z",
+      "lease_until": "2026-12-15T20:19:05.481491Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Connect Project View, cover planning acknowledgments, and run native regressions.",
+      "next_action": "Resume preserved Project View, reminders and outbox retry work and verify the draft.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-15T06:51:32.404736Z",
+      "updated_at": "2026-12-15T16:19:05.481491Z",
       "reviewer": null
     },
     "NX-067": {

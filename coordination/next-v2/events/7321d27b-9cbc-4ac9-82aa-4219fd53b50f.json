@@ -1,0 +1,13 @@
+{
+  "id": "7321d27b-9cbc-4ac9-82aa-4219fd53b50f",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:mvp-project-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Resume preserved Project View, reminders and outbox retry work and verify the draft.",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-15T16:19:05.481491Z",
+  "revision": 409
+}
