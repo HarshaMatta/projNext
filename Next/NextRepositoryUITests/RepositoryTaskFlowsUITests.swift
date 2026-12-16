@@ -211,6 +211,97 @@ import XCTest
         app.terminate()
     }
 
+    func testImportedSessionRequiresConfirmationAndPreservesIdentityAndDeadline() throws {
+        let run = "schedule-imported-review-" + UUID().uuidString
+        var app = launch(run, reset: true, uiFixtures: false)
+        section("All days", app: app)
+        let id = "synthetic:session:unresolved"
+        let booking = app.buttons["session-open-" + id]
+        reveal(booking, app: app)
+        wait(booking, "label CONTAINS %@", value: "No instant inferred")
+        let deadline = app.staticTexts["deadline-synthetic:task:b"]
+        reveal(deadline, app: app, preferTop: true)
+        let originalDeadline = deadline.label
+
+        tap(booking, app: app, scroll: true)
+        let heading = app.staticTexts["session-editor-heading"]
+        wait(heading, "exists == true")
+        let save = app.buttons["session-editor-save"]
+        tap(save, app: app, scroll: true)
+        let review = app.alerts["Confirm imported session times?"]
+        wait(review, "exists == true")
+        tap(review.buttons["Keep editing"], app: app)
+        wait(heading, "exists == true")
+        tap(app.buttons["Cancel"], app: app, scroll: true)
+        wait(heading, "exists == false")
+        section("Outbox", app: app)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-")).firstMatch.exists)
+
+        section("All days", app: app)
+        reveal(booking, app: app)
+        wait(booking, "label CONTAINS %@", value: "No instant inferred")
+        tap(booking, app: app)
+        let zone = try XCTUnwrap(app.textFields["session-editor-zone"].value as? String)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+        let early = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 1, minute: 30)))
+        let end = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 2)))
+        tap(save, app: app, scroll: true)
+        wait(review, "exists == true")
+        tap(review.buttons["Use these times"], app: app)
+        wait(heading, "exists == false")
+        app.terminate()
+
+        app = launch(run, reset: false, uiFixtures: false)
+        section("All days", app: app)
+        let retained = app.buttons["session-open-" + id]
+        reveal(retained, app: app)
+        XCTAssertFalse(retained.label.contains("No instant inferred"))
+        tap(retained, app: app)
+        tap(app.buttons["Saved times in UTC"], app: app)
+        let instants = app.staticTexts["session-saved-instants"]
+        wait(instants, "label CONTAINS %@", value: early.ISO8601Format())
+        wait(instants, "label CONTAINS %@", value: end.ISO8601Format())
+        tap(app.buttons["Cancel"], app: app, scroll: true)
+        wait(app.staticTexts["session-editor-heading"], "exists == false")
+        let retainedDeadline = app.staticTexts["deadline-synthetic:task:b"]
+        reveal(retainedDeadline, app: app, preferTop: true)
+        XCTAssertEqual(retainedDeadline.label, originalDeadline)
+        section("Outbox", app: app)
+        let queued = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-"))
+        XCTAssertEqual(queued.count, 1)
+        wait(app.staticTexts["outbox-state-" + id], "label == %@", value: "pending")
+        app.terminate()
+    }
+
+    func testScheduleBookingMenuHandsOffToMakeTimeWithoutStaging() {
+        let app = launch("schedule-booking-menu-" + UUID().uuidString, reset: true)
+        section("Week", app: app)
+        let now = Date()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        tap(app.buttons["schedule-day-" + formatter.string(from: now)], app: app)
+        let booking = app.buttons["schedule-block-ui:session:timeline"]
+        reveal(booking, app: app)
+        let timeLabel = booking.label
+        booking.press(forDuration: 0.8)
+        tap(app.buttons["Find another time"], app: app)
+        let done = app.buttons["make-time-close"]
+        wait(done, "exists == true")
+        XCTAssertTrue(app.staticTexts["Find another time"].exists)
+        let replacing = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Replace ")).firstMatch
+        reveal(replacing, app: app)
+        XCTAssertTrue(replacing.exists)
+        tap(done, app: app)
+        wait(done, "exists == false")
+        reveal(booking, app: app)
+        XCTAssertEqual(booking.label, timeLabel)
+        section("Outbox", app: app)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-")).firstMatch.exists)
+        app.terminate()
+    }
+
     func testWeekDaySelectionNarrowsAndRestoresAgenda() {
         let app = launch("week-selector-" + UUID().uuidString, reset: true, uiFixtures: false)
         section("Week", app: app)
