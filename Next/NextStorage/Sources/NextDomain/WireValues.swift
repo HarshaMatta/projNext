@@ -70,10 +70,29 @@ public struct Instant: Hashable, Codable, Sendable, Comparable {
     public static func now(fractionalSeconds: Bool = false) -> Instant {
         Instant(date: Date(), fractionalSeconds: fractionalSeconds)
     }
+    private final class Parsers {
+        let fractional = ISO8601DateFormatter()
+        let whole = ISO8601DateFormatter()
+
+        init() {
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            whole.formatOptions = [.withInternetDateTime]
+        }
+    }
+
     private static func parse(_ value: String) -> Date? {
-        let parser = ISO8601DateFormatter(); parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = parser.date(from: value) { return date }
-        parser.formatOptions = [.withInternetDateTime]; return parser.date(from: value)
+        // SQLite decodes many instants in one repository operation. Retain the
+        // exact Foundation parsers per thread so formatting state is not shared.
+        let cache = Thread.current.threadDictionary
+        let key = "NextDomain.Instant.parsers"
+        let parsers: Parsers
+        if let existing = cache[key] as? Parsers {
+            parsers = existing
+        } else {
+            parsers = Parsers()
+            cache[key] = parsers
+        }
+        return parsers.fractional.date(from: value) ?? parsers.whole.date(from: value)
     }
     public init(from decoder: any Decoder) throws { try self.init(decoder.singleValueContainer().decode(String.self)) }
     public func encode(to encoder: any Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }

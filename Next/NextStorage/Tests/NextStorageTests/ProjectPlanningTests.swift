@@ -274,3 +274,24 @@ private final class MissingPlanningAckProtocol: URLProtocol, @unchecked Sendable
     #expect(seconds < fractions)
     #expect(try JSONDecoder().decode(Instant.self, from: JSONEncoder().encode(offset)) == offset)
 }
+
+@Test func concurrentInstantReadersKeepOffsetAndFractionalParsing() async throws {
+    let raw = ["2026-11-01T01:10:00-04:00", "2026-11-01T01:10:00-05:00",
+               "2026-11-01T05:10:00.375Z", "2026-11-01T05:10:00Z"]
+    let dates = try await withThrowingTaskGroup(of: [Instant].self) { group in
+        for _ in 0..<16 {
+            group.addTask { try raw.map(Instant.init) }
+        }
+        var results: [[Instant]] = []
+        for try await result in group { results.append(result) }
+        return results
+    }
+    #expect(dates.count == 16)
+    for results in dates {
+        #expect(results.map(\.rawValue) == raw)
+        #expect(results[1].date.timeIntervalSince(results[0].date) == 3600)
+        #expect(results[2].date.timeIntervalSince(results[3].date) == 0.375)
+        #expect(results[0].date == results[3].date)
+    }
+    #expect(throws: RepositoryError.invalidValue("instant")) { try Instant("2026-11-01T01:10:00") }
+}
