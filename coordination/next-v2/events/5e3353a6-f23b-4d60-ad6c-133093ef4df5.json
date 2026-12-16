@@ -1,0 +1,13 @@
+{
+  "id": "5e3353a6-f23b-4d60-ad6c-133093ef4df5",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:perf-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Complete local storage benchmarking and verification without touching Phase 6 UI",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T22:17:11.521917Z",
+  "revision": 434
+}
