@@ -258,7 +258,13 @@ struct RepositoryWorkspaceView: View {
                             }
                             if let layout {
                                 WorkspaceDaySchedule(layout: layout, titles: titles, overlaps: sessionOverlaps,
-                                    canAdjust: { canAdjustSchedule($0, eligible: eligible) }, edit: editSchedule)
+                                    openTaskIDs: open, canAdjust: { canAdjustSchedule($0, eligible: eligible) },
+                                    edit: editSchedule, replan: { session in
+                                        guard let snapshot = model.snapshot, snapshot.scheduleProjection.sessions.contains(session),
+                                              let move = SessionMove(session, in: snapshot),
+                                              canAdjustSchedule(session, eligible: eligible) else { return }
+                                        sessionSheet = .move(move)
+                                    })
                             }
                             agendaRows(agenda, titles: titles, open: open, eligible: eligible, overdue: overdueIDs,
                                        now: now, unbookedMinutes: unbookedMinutes, estimatedTaskIDs: estimatedTaskIDs,

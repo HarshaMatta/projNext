@@ -55,8 +55,10 @@ struct WorkspaceDaySchedule: View {
     let layout: WorkspaceDayLayout
     let titles: [DomainID: String]
     let overlaps: Set<DomainID>
+    let openTaskIDs: Set<DomainID>
     let canAdjust: (SessionProjection) -> Bool
     let edit: (SessionProjection, TimeInterval, WorkspaceScheduleEdge) -> Void
+    let replan: (SessionProjection) -> Void
 
     @ScaledMetric private var hourWidth = 76.0
     @ScaledMetric private var laneHeight = 42.0
@@ -144,6 +146,9 @@ struct WorkspaceDaySchedule: View {
                 Button("Move 15 minutes earlier") { edit(session, -900, .body) }
                 Button("Move 15 minutes later") { edit(session, 900, .body) }
                 Button("Extend by 15 minutes") { edit(session, 900, .end) }
+                if openTaskIDs.contains(session.taskId) {
+                    Button("Find another time") { replan(session) }
+                }
             }
         }
     }
