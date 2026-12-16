@@ -1,0 +1,15 @@
+{
+  "id": "7bd8418f-18f9-4702-95f9-30821b616f67",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:schedule-01a272c5",
+  "branch": null,
+  "next_action": "Review Schedule captures and run signed device and VoiceOver acceptance when eligible Mac development profiles and authorized disposable access are available. Structural and recurrence remain gated.",
+  "note": "Schedule and fall-back booking checks passed locally at 88181c2; evidence at 10ace10. Clean PG and actual native keyboard plus simulator proof. Signed acceptance open.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T16:36:58.665547Z",
+  "revision": 431
+}

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 430,
+  "revision": 431,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -432,7 +432,8 @@
     "912d2b9f-f923-4885-9c7f-dee57bebe97b",
     "e69260dc-7fef-45d8-8e05-af47d63f297f",
     "c15d0c54-1a61-4f14-8d02-ae003ed3b8d5",
-    "09be019b-5739-476d-8f41-498890a71411"
+    "09be019b-5739-476d-8f41-498890a71411",
+    "7bd8418f-18f9-4702-95f9-30821b616f67"
   ],
   "tasks": {
     "NX-000": {
@@ -1002,17 +1003,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:schedule-01a272c5",
-      "lease_until": "2026-12-16T20:29:06.460365Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-project-contract",
-      "next_action": "Verify and publish interval Schedule",
+      "next_action": "Review Schedule captures and run signed device and VoiceOver acceptance when eligible Mac development profiles and authorized disposable access are available. Structural and recurrence remain gated.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-16T16:29:06.460365Z",
+      "updated_at": "2026-12-16T16:36:58.665547Z",
       "reviewer": null
     },
     "NX-067": {
