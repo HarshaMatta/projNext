@@ -9,11 +9,14 @@ import NextStorage
     var didCommit: (() -> Void)?
     let accountWorkspace: Bool
     let repository: any TaskRepository
+    let undoController = WorkspaceUndoController()
+    private var isPerformingUndo = false
     @Published private(set) var snapshot: RepositorySnapshot?
     @Published var planningPreferences: WorkspacePlanningPreferences?
     @Published private(set) var isBusy = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var requiresReload = false
+    @Published var previewBlocks: [MakeTimePreviewBlock] = []
     private(set) var isRetired = false
     @Published private(set) var importJournal: LegacyImportJournal?
     @Published private(set) var importReconciliation: String?
@@ -24,6 +27,24 @@ import NextStorage
     }
 
     var proposals: [ProposalRecord] { snapshot?.proposals ?? [] }
+    var reviewCount: Int {
+        guard let snapshot else { return 0 }
+        let now = Date()
+        let zone = planningPreferences?.timeZone() ?? .current
+        let pendingProposals = proposals.filter { $0.status == .pending }.count
+        let openTasks = Dictionary(uniqueKeysWithValues: tasks.filter { $0.content.status == .open }.map { ($0.id, $0) })
+        let overdueCount = snapshot.scheduleProjection.deadlines.filter { deadline in
+            guard openTasks[deadline.taskId] != nil,
+                  let cutoff = try? SchedulingConstraintSolverV2.deadline(deadline.due, in: zone) else { return false }
+            return cutoff <= now
+        }.count
+        let endedSessions = snapshot.scheduleProjection.sessions.filter { session in
+            guard openTasks[session.taskId] != nil,
+                  case let .resolved(_, end, _) = session.timing else { return false }
+            return end.date <= now
+        }.count
+        return pendingProposals + deadlineConflicts.count + overdueCount + endedSessions
+    }
     var connectionSummaries: [ConnectionSummary] { accountWorkspace ? [] : snapshot?.connectionSummaries ?? [] }
     var loadConnections: (() async throws -> [OwnerConnection])?
     @Published private(set) var ownerConnections: [OwnerConnection]?
@@ -214,11 +235,155 @@ import NextStorage
     @discardableResult func edit(_ id: DomainID, title: String, description: String) async -> Bool {
         await mutate(id, action: "update_task", data: ["title": .string(title), "descriptionMarkdown": .string(description)])
     }
+    func performUndo() async {
+        await undoController.performUndo()
+    }
+
+    func setPreviewBlocks(_ blocks: [MakeTimePreviewBlock]) {
+        previewBlocks = blocks
+    }
+
+    func discardPreviewBlocks() {
+        previewBlocks = []
+    }
+
+    @discardableResult
+    func scheduleDroppedTask(rawTaskID: String, on day: PlanningDay, startMinute: Int, zone: TimeZone) async -> Bool {
+        guard let snapshot,
+              let taskID = DomainID(rawValue: rawTaskID),
+              let task = snapshot.taskAndScheduleProjections().tasks.first(where: { $0.id == taskID }),
+              let start = day.instant(at: startMinute) else { return false }
+        let minutes = UnscheduledPlanningSupport.defaultDropDurationMinutes(for: task, in: snapshot, now: Date())
+        let end = min(day.interval.end, start.addingTimeInterval(TimeInterval(minutes * 60)))
+        guard end > start else { return false }
+        return await saveWorkSession(
+            id: nil,
+            taskId: task.id,
+            start: start,
+            end: end,
+            timeZoneId: zone.identifier,
+            reviewedRevision: nil
+        )
+    }
+
+    @discardableResult
+    func placeUnscheduledTask(
+        _ task: TaskProjection,
+        days: [PlanningDay],
+        zone: TimeZone,
+        externalEvents: [ExternalCalendarEvent]
+    ) async -> Bool {
+        guard let snapshot,
+              let choice = UnscheduledPlanningSupport.singlePlacementChoice(
+                for: task,
+                in: snapshot,
+                days: days,
+                zone: zone,
+                preferences: planningPreferences,
+                externalEvents: externalEvents,
+                now: Date()
+              ) else { return false }
+        return await saveWorkSession(
+            id: nil,
+            taskId: choice.taskID,
+            start: choice.start,
+            end: choice.end,
+            timeZoneId: zone.identifier,
+            reviewedRevision: nil,
+            review: choice.review
+        )
+    }
+
+    @discardableResult
+    func quickAddTask(title: String, projectID: DomainID? = nil, due: DueValue? = nil) async -> Bool {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return await perform {
+            guard let snapshot = self.snapshot else { throw RepositoryError.missingReference }
+            var data: JSONObject = [
+                "title": .string(trimmed),
+                "descriptionMarkdown": .string(""),
+                "projectId": projectID.map { .string($0.rawValue) } ?? .null
+            ]
+            if let due {
+                let encoded = try JSONEncoder().encode(due)
+                data["due"] = try JSONDecoder().decode(JSONValue.self, from: encoded)
+            }
+            let request = try MutationRequest(
+                mutationId: self.freshID("mutation"),
+                workspaceId: snapshot.binding.workspaceId,
+                entityId: self.freshID("task"),
+                action: "create_task",
+                expectedRevision: 0,
+                data: data
+            )
+            try await self.stage(request)
+        }
+    }
+
+    func acceptPreviewBlocks() async -> Bool {
+        let blocks = previewBlocks
+        guard !blocks.isEmpty else { return false }
+        let zoneId = (planningPreferences?.timeZone() ?? .current).identifier
+        var createdIDs: [DomainID] = []
+        let previousUndo = isPerformingUndo
+        isPerformingUndo = true
+        for block in blocks {
+            let ok = await saveWorkSession(
+                id: nil,
+                taskId: block.taskID,
+                start: block.start,
+                end: block.end,
+                timeZoneId: zoneId,
+                reviewedRevision: nil,
+                review: block.review
+            )
+            if ok, let latest = snapshot?.scheduleProjection.sessions.last(where: { $0.taskId == block.taskID }) {
+                createdIDs.append(latest.id)
+            }
+        }
+        isPerformingUndo = previousUndo
+        previewBlocks = []
+        if !createdIDs.isEmpty && !isPerformingUndo {
+            let count = createdIDs.count
+            undoController.register(label: "Scheduled \(count) session\(count == 1 ? "" : "s")") { [weak self] in
+                guard let self else { return false }
+                let prev = self.isPerformingUndo
+                self.isPerformingUndo = true
+                defer { self.isPerformingUndo = prev }
+                var allSucceeded = true
+                for sessionID in createdIDs {
+                    if let rev = self.snapshot?.entity(sessionID)?.confirmedRevision {
+                        let ok = await self.deleteWorkSession(id: sessionID, reviewedRevision: rev)
+                        allSucceeded = allSucceeded && ok
+                    } else {
+                        allSucceeded = false
+                    }
+                }
+                return allSucceeded
+            }
+        }
+        return !createdIDs.isEmpty
+    }
+
     @discardableResult func toggle(_ id: DomainID) async -> Bool {
         guard let task = tasks.first(where: { $0.id == id }), task.content.recurrence == nil else {
             errorMessage = "Recurring completion requires reviewed recurrence effects."; return false
         }
-        return await mutate(id, action: task.content.status == .open ? "complete_task" : "reopen_task", data: nil)
+        let wasOpen = task.content.status == .open
+        let title = task.content.title
+        let ok = await mutate(id, action: wasOpen ? "complete_task" : "reopen_task", data: nil)
+        if ok && !isPerformingUndo {
+            let label = wasOpen ? "Completed \"\(title)\"" : "Reopened \"\(title)\""
+            undoController.register(label: label) { [weak self] in
+                guard let self else { return false }
+                let prev = self.isPerformingUndo
+                self.isPerformingUndo = true
+                defer { self.isPerformingUndo = prev }
+                return await self.toggle(id)
+            }
+        }
+        return ok
     }
     func retryAfterPermission(_ item: OutboxItem) async {
         await perform {
@@ -407,7 +572,14 @@ import NextStorage
 
     func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?,
                          review: MakeTimeReview? = nil, deadlineReview: SessionDeadlineReview? = nil) async -> Bool {
-        await perform {
+        let taskTitle = tasks.first(where: { $0.id == taskId })?.content.title ?? "session"
+        var previousTiming: (start: Date, end: Date, zone: String)?
+        if let id, let entity = snapshot?.entity(id), case let .session(session) = entity.visibleContent,
+           case let .resolved(prevStart, prevEnd, prevZone) = session.timing {
+            previousTiming = (prevStart.date, prevEnd.date, prevZone)
+        }
+        var targetID = id
+        let ok = await perform {
             guard let snapshot = self.snapshot, let task = self.sessionTaskChoices.first(where: { $0.id == taskId }),
                   snapshot.entity(task.id) != nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             guard end > start, TimeZone(identifier: timeZoneId) != nil else { throw RepositoryError.invalidValue("session time") }
@@ -438,14 +610,42 @@ import NextStorage
                     throw RepositoryError.invalidValue("calendar occupied")
                 }
             }
+            let resolvedEntityID = try id ?? self.freshID("session")
+            targetID = resolvedEntityID
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
-                entityId: id ?? self.freshID("session"), action: id == nil ? "create_session" : "update_session",
+                entityId: resolvedEntityID, action: id == nil ? "create_session" : "update_session",
                 expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date,
                 bookingTask: task, zone: TimeZone(identifier: timeZoneId), deadlineReview: deadlineReview)
         }
+        if ok && !isPerformingUndo {
+            if let createdID = targetID, id == nil {
+                undoController.register(label: "Scheduled \"\(taskTitle)\"") { [weak self] in
+                    guard let self, let rev = self.snapshot?.entity(createdID)?.confirmedRevision else { return false }
+                    let prev = self.isPerformingUndo
+                    self.isPerformingUndo = true
+                    defer { self.isPerformingUndo = prev }
+                    return await self.deleteWorkSession(id: createdID, reviewedRevision: rev)
+                }
+            } else if let id, let previousTiming {
+                undoController.register(label: "Updated \"\(taskTitle)\"") { [weak self] in
+                    guard let self, let rev = self.snapshot?.entity(id)?.confirmedRevision else { return false }
+                    let prev = self.isPerformingUndo
+                    self.isPerformingUndo = true
+                    defer { self.isPerformingUndo = prev }
+                    return await self.saveWorkSession(id: id, taskId: taskId, start: previousTiming.start, end: previousTiming.end, timeZoneId: previousTiming.zone, reviewedRevision: rev)
+                }
+            }
+        }
+        return ok
     }
     func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
-        await perform {
+        var restoredSession: (taskId: DomainID, start: Date, end: Date, zone: String, title: String)?
+        if let entity = snapshot?.entity(id), case let .session(session) = entity.visibleContent,
+           case let .resolved(s, e, z) = session.timing {
+            let title = tasks.first(where: { $0.id == session.taskId })?.content.title ?? "session"
+            restoredSession = (session.taskId, s.date, e.date, z, title)
+        }
+        let ok = await perform {
             guard let snapshot = self.snapshot, let entity = snapshot.entity(id), entity.confirmedRevision == reviewedRevision,
                   self.recordBlockReason(id) == nil, case let .session(session) = entity.visibleContent,
                   self.sessionTaskChoices.contains(where: { $0.id == session.taskId })
@@ -453,6 +653,16 @@ import NextStorage
             try await self.stage(MutationRequest(mutationId: self.freshID("mutation"), workspaceId: snapshot.binding.workspaceId,
                 entityId: id, action: "delete_session", expectedRevision: reviewedRevision))
         }
+        if ok && !isPerformingUndo, let restoredSession {
+            undoController.register(label: "Unscheduled \"\(restoredSession.title)\"") { [weak self] in
+                guard let self else { return false }
+                let prev = self.isPerformingUndo
+                self.isPerformingUndo = true
+                defer { self.isPerformingUndo = prev }
+                return await self.saveWorkSession(id: nil, taskId: restoredSession.taskId, start: restoredSession.start, end: restoredSession.end, timeZoneId: restoredSession.zone, reviewedRevision: nil)
+            }
+        }
+        return ok
     }
     private func stage(_ request: MutationRequest, review: MakeTimeReview? = nil,
                        start: Date? = nil, end: Date? = nil, bookingTask: TaskProjection? = nil, zone: TimeZone? = nil,
@@ -579,12 +789,15 @@ extension RepositoryWorkspaceModel {
     }
     var taskRows: [TaskRowValue] {
         let sessions = Dictionary(grouping: snapshot?.scheduleProjection.sessions ?? [], by: \.taskId)
+        let zone = planningPreferences?.timeZone() ?? .current
+        let now = Date()
         return tasks.map { task in
             let c = task.content
             return TaskRowValue(id: .init(rawValue: task.id.rawValue), projectID: c.projectId.map { .init(rawValue: $0.rawValue) }, parentID: c.parentId.map { .init(rawValue: $0.rawValue) },
                 title: c.title, description: c.descriptionMarkdown, projectTitle: projectTitle(c.projectId), completed: c.status == .completed,
-                deadline: c.due.map(Self.deadlineText), priority: c.priority?.rawValue, effort: c.estimateSeconds.map { "\(TaskEffort.label($0)) estimated" },
+                deadline: c.due.map { Self.shortDeadlineText($0, zone: zone) }, priority: c.priority?.rawValue, effort: c.estimateSeconds.map(TaskEffort.label),
                 recurrence: c.recurrence.map(Self.recurrenceText),
+                isOverdue: c.status == .open && Self.isDueOverdue(c.due, now: now, zone: zone),
                 sessions: (sessions[task.id] ?? []).map { Self.sessionText($0.timing) }, blockedReason: blockReason(task))
         }
     }
@@ -961,6 +1174,23 @@ extension RepositoryWorkspaceModel {
         case let .linked(_, _, index): return "Recurring occurrence \(index + 1) · rule managed separately"
         }
     }
+    static func shortDeadlineText(_ due: DueValue, zone: TimeZone = .current) -> String {
+        switch due {
+        case .date(let date):
+            if let day = try? PlanningDay(date, timeZone: zone) {
+                return day.interval.start.formatted(Date.FormatStyle(timeZone: zone).month(.abbreviated).day())
+            }
+            return date.rawValue
+        case .instant(let at):
+            return at.date.formatted(Date.FormatStyle(timeZone: zone).month(.abbreviated).day())
+        }
+    }
+
+    static func isDueOverdue(_ due: DueValue?, now: Date = Date(), zone: TimeZone = .current) -> Bool {
+        guard let due, let cutoff = try? SchedulingConstraintSolverV2.deadline(due, in: zone) else { return false }
+        return cutoff <= now
+    }
+
     static func deadlineText(_ due: DueValue) -> String {
         switch due {
         case .date(let date): return "Due \(date.rawValue)"

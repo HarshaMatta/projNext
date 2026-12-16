@@ -5,6 +5,7 @@ import SwiftUI
 struct RepositoryTodoWorkspace: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     let showLocalActions: () -> Void
+    var openQuickPlan: (() -> Void)? = nil
     let makeTime: (TaskPresentationID) -> Void
     @State private var expandedGroups: Set<String> = []
     @State private var knownGroups: Set<String> = []
@@ -19,8 +20,25 @@ struct RepositoryTodoWorkspace: View {
     @State private var confirmation: TaskActionConfirmation?
     @FocusState private var listFocused: Bool
     @FocusState private var searchFocused: Bool
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showSearch = false
     @State private var query = ""
+
+    private var isCompactWidth: Bool {
+        #if os(iOS)
+        horizontalSizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    private var usesInlineActionsStrip: Bool {
+        #if os(macOS)
+        true
+        #else
+        isCompactWidth
+        #endif
+    }
 
     private var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -42,6 +60,58 @@ struct RepositoryTodoWorkspace: View {
         let plannable = Set(model.sessionTaskChoices.map(\.id.rawValue))
         let groups = displayedGroups
         VStack(spacing: 12) {
+            if usesInlineActionsStrip && !showSearch {
+                HStack(spacing: 8) {
+                    Button {
+                        showSearch = true
+                        searchFocused = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 12, weight: .medium))
+                            Text("Search tasks")
+                                .font(.editorialSans(13))
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(Color.inkMuted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .paperSurface(fill: Color.surfaceEditor, stroke: PaperTheme.line)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("workspace-search-button")
+
+                    #if os(macOS)
+                    Button {
+                        editor = model.beginTaskEditor()
+                    } label: {
+                        Label("Add task", systemImage: "plus")
+                            .font(.editorialSans(12, weight: .semibold))
+                            .foregroundStyle(Color.inkPrimary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .paperSurface(fill: Color.surfaceAccentSelected, stroke: Color.selectionAccent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isBusy || model.requiresReload)
+                    .accessibilityIdentifier("add-task")
+                    #endif
+
+                    Button {
+                        projectEditor = model.beginProjectEditor()
+                    } label: {
+                        Label("New project", systemImage: "folder.badge.plus")
+                            .font(.editorialSans(12, weight: .medium))
+                            .foregroundStyle(Color.inkPrimary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.line)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isBusy || model.requiresReload)
+                    .accessibilityIdentifier("add-project")
+                }
+            }
             if showSearch {
                 HStack {
                     TextField("Search tickets and projects", text: $query).textFieldStyle(.roundedBorder)
@@ -62,25 +132,31 @@ struct RepositoryTodoWorkspace: View {
                 .modifier(TaskWorkspaceKeyboard(focus: $listFocused, navigate: navigate, edit: editSelection, complete: completeSelection, delete: deleteSelection, reorder: reorderSelection, escape: { selected = nil }))
                 .onChange(of: selected) { _, id in if let id { proxy.scrollTo(id, anchor: .center) } }
             }
-            BottomQuickCaptureBar { editor = model.beginTaskEditor() }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
+            if !isCompactWidth {
+                BottomQuickCaptureBar { editor = model.beginTaskEditor() }.disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-task")
+            }
             HStack {
                 Text(searching ? "\(groups.reduce(0) { $0 + $1.rows.count }) results" : "\(model.tasks.count) tasks")
-                    .font(.caption).foregroundStyle(Color.inkSecondary)
+                    .font(.organicMono(11)).foregroundStyle(Color.inkMuted)
                 Spacer()
-                Button("Local actions", action: showLocalActions).font(.caption).foregroundStyle(Color.inkPrimary).accessibilityIdentifier("show-local-actions")
+                Text("Inbox default")
+                    .font(.organicMono(11)).foregroundStyle(Color.inkMuted)
             }
+            .padding(.bottom, isCompactWidth ? 82 : 0)
         }
         #if os(macOS)
         .focusedSceneValue(\.repositoryCommands, commandActions)
         #endif
         .background(Color.canvas)
         .toolbar {
-            Button { showSearch = true; searchFocused = true } label: { Label("Search tasks", systemImage: "magnifyingglass") }
-                .accessibilityIdentifier("workspace-search-button")
-            Button { editor = model.beginTaskEditor() } label: { Label("Capture task", systemImage: "plus") }
-                .keyboardShortcut("n", modifiers: [.command, .shift]).disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("capture-shortcut")
-            Button { projectEditor = model.beginProjectEditor() } label: { Label("New project", systemImage: "folder.badge.plus") }
-                .disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-project")
+            if !usesInlineActionsStrip {
+                Button { showSearch = true; searchFocused = true } label: { Label("Search tasks", systemImage: "magnifyingglass") }
+                    .accessibilityIdentifier("workspace-search-button")
+                Button { editor = model.beginTaskEditor() } label: { Label("Capture task", systemImage: "plus") }
+                    .keyboardShortcut("n", modifiers: [.command, .shift]).disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("capture-shortcut")
+                Button { projectEditor = model.beginProjectEditor() } label: { Label("New project", systemImage: "folder.badge.plus") }
+                    .disabled(model.isBusy || model.requiresReload).accessibilityIdentifier("add-project")
+            }
             #if os(macOS)
             Button("Move selected up") { reorderSelection(-1) }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).disabled(selected == nil || model.isBusy || searching)
             Button("Move selected down") { reorderSelection(1) }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).disabled(selected == nil || model.isBusy || searching)
@@ -105,7 +181,13 @@ struct RepositoryTodoWorkspace: View {
     private var commandActions: RepositoryCommandActions {
         let edit: (() -> Void)? = selected == nil ? nil : { editSelection() }
         let toggle: (() -> Void)? = selected == nil ? nil : { completeSelection() }
-        return RepositoryCommandActions(capture: { editor = model.beginTaskEditor() }, edit: edit, toggle: toggle)
+        return RepositoryCommandActions(
+            capture: { editor = model.beginTaskEditor() },
+            edit: edit,
+            toggle: toggle,
+            undo: model.undoController.canUndo ? { Task { await model.performUndo() } } : nil,
+            quickPlan: openQuickPlan
+        )
     }
     #endif
     private func syncGroups() {
@@ -168,7 +250,7 @@ struct RepositoryTodoWorkspace: View {
     }
     private func taskRow(_ item: TaskOutlineRow, group: TaskProjectGroupValue, plannable: Set<String>) -> some View {
         PresentedTaskRow(value: item.row, depth: item.depth, childCount: item.childCount, expanded: !collapsedTasks.contains(item.id), selected: selected == item.id,
-                         busy: model.isBusy, reorderingEnabled: !searching, palette: group.palette,
+                         busy: model.isBusy, reorderingEnabled: !searching, showProjectTitle: searching, palette: group.palette,
                          select: { selected = item.id; listFocused = true }, edit: { selected = item.id; editor = model.beginTaskEditor(item.id) },
                          toggle: { Task { await model.togglePresented(item.id) } },
                          makeTime: plannable.contains(item.id.rawValue) && !item.row.completed ? { makeTime(item.id) } : nil,

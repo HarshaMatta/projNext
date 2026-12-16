@@ -11,6 +11,7 @@ struct TaskRowValue: Identifiable, Equatable {
     let title: String, description: String, projectTitle: String
     let completed: Bool
     let deadline: String?, priority: String?, effort: String?, recurrence: String?
+    let isOverdue: Bool
     let sessions: [String]
     let blockedReason: String?
 }

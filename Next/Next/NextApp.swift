@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import NextDomain
 
 @main
 struct NextApp: App {
@@ -26,12 +27,10 @@ struct NextApp: App {
         }
         Settings {
             if route == .normal {
-                SettingsSheet()
-                    .locationThemed()
-                    .environmentObject(appearanceController)
-                    .environmentObject(walkthroughController)
-                    .preferredColorScheme(appearanceController.preferredColorScheme)
-                    .frame(width: 560, height: 760)
+                MacSettingsSceneContent(
+                    appearanceController: appearanceController,
+                    walkthroughController: walkthroughController
+                )
             }
         }
         MenuBarExtra("Next", systemImage: "checkmark.circle", isInserted: .constant(route == .normal)) {
@@ -67,6 +66,48 @@ struct NextApp: App {
     private var walkthroughController: WalkthroughController { launchServices.legacy!.walkthroughController }
 
 }
+
+#if os(macOS)
+private struct MacSettingsSceneContent: View {
+    @ObservedObject private var session = AppRepositoryWorkspaceSession.shared
+    let appearanceController: AppearanceController
+    let walkthroughController: WalkthroughController
+    @State private var showNotifications = false
+    @State private var showExport = false
+
+    var body: some View {
+        Group {
+            if let model = session.model, let snapshot = model.snapshot {
+                WorkspaceSettingsSheet(
+                    value: model.planningPreferences ?? .init(),
+                    model: model,
+                    runID: "production",
+                    isSynthetic: false,
+                    save: { session.savePlanning($0, for: snapshot.binding) },
+                    notifications: { showNotifications = true },
+                    export: { showExport = true },
+                    onSignOut: { Task { await session.signOut() } }
+                )
+                .sheet(isPresented: $showNotifications) {
+                    WorkspaceNotificationSettings(snapshot: snapshot, onboarding: false) {
+                        await session.saveReminders($0, for: snapshot.binding)
+                    }
+                }
+                .sheet(isPresented: $showExport) {
+                    WorkspaceExportSheet(model: model)
+                }
+            } else {
+                SettingsSheet()
+            }
+        }
+        .locationThemed()
+        .environmentObject(appearanceController)
+        .environmentObject(walkthroughController)
+        .preferredColorScheme(appearanceController.preferredColorScheme)
+        .frame(width: 560, height: 760)
+    }
+}
+#endif
 
 /// The actual @main App installs one StateObject holder. Non-normal routes never invoke the factory.
 @MainActor final class RouteServices<Services: ObservableObject>: ObservableObject {
