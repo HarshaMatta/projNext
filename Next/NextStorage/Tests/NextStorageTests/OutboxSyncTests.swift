@@ -346,6 +346,13 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
     for _ in 0..<2 {
         await #expect(throws: SyncError.rateLimited) { try await engine.pullChanges() }
     }
+    let independent = try MutationRequest(mutationId: makeId("cooldown-write"), workspaceId: binding.workspaceId,
+        entityId: makeId("cooldown-task"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Independent capture")])
+    try await repository.stage(independent, entryId: makeId("cooldown-entry"), createdAt: makeInstant())
+    await #expect(throws: SyncError.rateLimited) { try await engine.syncCycle() }
+    #expect(transport.pushedRequests.map(\.mutationId) == [independent.mutationId])
+    #expect(await repository.snapshot().outbox.isEmpty)
     #expect(transport.snapshotRequests == 1)
     #expect(await repository.fetchSyncState().cursor == "old")
 }

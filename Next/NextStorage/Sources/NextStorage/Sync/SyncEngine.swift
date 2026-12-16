@@ -360,6 +360,10 @@ public actor SyncEngine {
         if let blocked, case .offline = blocked { return blocked }
 
         do {
+            // Proposal receipts require a successful pull before confirmation.
+            // Wait to submit them while recovery is paused. Ordinary writes
+            // above can still be confirmed directly from their receipts.
+            try checkSnapshotCooldown()
             let ownerRepository = syncOwnerReviews ? repository as? SQLiteRepository : nil
             let ownerTransport = transport as? URLSessionSyncTransport
             var replies: [(PendingProposalDecision, ProposalDecisionReply)] = []
