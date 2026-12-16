@@ -6,6 +6,7 @@ import NextDomain
 public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository, TaskConflictResolving, TaskRepository, LegacyImportRepository, TaskUIActionRepository {
     private let database: DatabaseQueue
     private let binding: WorkspaceBinding
+    private let serverAuthoritative: Bool
 
     public init(databaseURL: URL, binding: WorkspaceBinding) throws {
         try self.init(databaseURL: databaseURL, binding: binding, afterV2Backfill: nil)
@@ -13,6 +14,7 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
 
     // Internal failure seam runs inside the migration transaction, never in a production caller flow.
     init(databaseURL: URL, binding: WorkspaceBinding,
+         serverAuthoritative: Bool = false,
          afterV2Backfill: (@Sendable (Database) throws -> Void)?,
          afterV3Schema: (@Sendable (Database) throws -> Void)? = nil,
          afterV4Schema: (@Sendable (Database) throws -> Void)? = nil,
@@ -194,6 +196,7 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
             if state.recoverUncertainSends() { try Self.save(state, db: db) }
         }
         self.database = database; self.binding = binding
+        self.serverAuthoritative = serverAuthoritative
     }
 
     public func snapshot() throws -> RepositorySnapshot {
@@ -476,6 +479,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     }
 
     public func decideProposal(id: DomainID, decision: ProposalDecisionType, mutationId: DomainID) throws -> MutationReceipt {
+        guard !serverAuthoritative else {
+            throw RepositoryError.unsupportedOperation("Account decisions require server confirmation.")
+        }
         let binding = binding
         return try database.write { db in
             var state = try Self.load(db, binding: binding)
@@ -503,6 +509,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
 
     @discardableResult
     public func resolveDeadlineConflict(taskId: DomainID, chosenDeadline: DueValue?, expectedRevision: Int64, mutationId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
+        guard !serverAuthoritative else {
+            throw RepositoryError.unsupportedOperation("Account decisions require server confirmation.")
+        }
         let binding = binding
         return try database.write { db in
             var state = try Self.load(db, binding: binding)

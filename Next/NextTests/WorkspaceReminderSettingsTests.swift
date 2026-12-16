@@ -99,16 +99,27 @@ import XCTest
         XCTAssertTrue(model.connectionSummaries.isEmpty)
         let row = #"{"id":"assistant","provider":"chatgpt","workspaceId":"owner-workspace","status":"active","revokedAt":null,"grant":{"capabilities":["read"],"projects":{"includeInbox":false,"projectIds":["private"]}}}"#
         var response = row
+        var serviceError: Error?
         let client = NativeAccountClient(project: try XCTUnwrap(URL(string: "https://fixture.invalid")), publishableKey: "public") { request in
             XCTAssertEqual(request.url?.path, "/functions/v1/v2/connections")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fixture")
             XCTAssertTrue(request.url?.query?.contains("workspaceId=owner-workspace") == true)
+            if let serviceError { throw serviceError }
             return Data("{\"items\":[\(response)],\"nextPageToken\":null}".utf8)
         }
         model.loadConnections = { try await client.connections(binding: binding, token: "fixture") }
         await model.refreshConnections()
         XCTAssertEqual(model.ownerConnections?.first?.grant.projects.includeInbox, false)
         XCTAssertEqual(model.ownerConnections?.first?.grant.projects.projectIds.first?.rawValue, "private")
+        XCTAssertEqual(model.ownerConnections?.first?.active, true)
+        response = row.replacingOccurrences(of: "\"active\"", with: "\"revoked\"")
+        await model.refreshConnections()
+        XCTAssertEqual(model.ownerConnections?.first?.active, false)
+        serviceError = URLError(.notConnectedToInternet)
+        await model.refreshConnections()
+        XCTAssertNil(model.ownerConnections)
+        XCTAssertTrue(model.connectionsUnavailable)
+        serviceError = nil
         for invalid in [row + "," + row, row.replacingOccurrences(of: "owner-workspace", with: "other")] {
             response = invalid
             await model.refreshConnections()

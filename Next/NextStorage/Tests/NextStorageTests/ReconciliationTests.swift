@@ -39,6 +39,27 @@ struct ReconciliationTests {
         )
     }
 
+    @Test func accountRepositoryRefusesSyntheticOwnerDecisions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manager = AccountStorageManager(rootDirectory: root)
+        let repository = try await manager.repository(for: workspaceBinding)
+        let original = try DateOnly("2026-11-15")
+        let task = try makeTask(id: "account-task", title: "Review contract", due: .date(original))
+        try await repository.cacheConfirmed([.task(task)])
+        let before = try await repository.snapshot()
+        let failure = RepositoryError.unsupportedOperation("Account decisions require server confirmation.")
+        await #expect(throws: failure) {
+            try await repository.decideProposal(id: DomainID("proposal"), decision: .accept, mutationId: DomainID("decision"))
+        }
+        await #expect(throws: failure) {
+            try await repository.resolveDeadlineConflict(taskId: task.metadata.id, chosenDeadline: nil,
+                expectedRevision: 1, mutationId: DomainID("edit"), entryId: DomainID("entry"), createdAt: task.metadata.createdAt)
+        }
+        #expect(try await repository.snapshot() == before)
+        try await manager.closeAll()
+    }
+
     @Test("AC1: Conflicting deadlines remain visible for resolution")
     func conflictingDeadlinesRemainVisibleForResolution() async throws {
         let repo = InMemoryRepository(binding: workspaceBinding)
