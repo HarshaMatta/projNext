@@ -1,0 +1,13 @@
+{
+  "id": "205b63b2-55b3-4ef1-986c-5401a9b6340c",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:perf-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Scoped native storage reliability and measured optimizations; Schedule regressions",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T16:51:11.010863Z",
+  "revision": 432
+}
