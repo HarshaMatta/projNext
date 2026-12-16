@@ -6,6 +6,24 @@
 
 **Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The versioned Project View contract and the first Linear and Timeline implementations are in review. The signed device and hosted tests remain open. The separate UI checkout was preserved. Harsha approved immediate deletion and a separate 30-day recovery option. The backend lifecycle, verified recovery, purge and completion notice are still open. [Apple account guidance](https://developer.apple.com/design/human-interface-guidelines/managing-accounts).
 
+## Performance and reliability sprint · 16 December
+
+**HOLD.** The interrupted work was recovered at 5a0e0ca. The four previous local commits were intact, the earlier 138-case storage run and the two passing Schedule tests were confirmed, and the expired NX-066 assignment was reclaimed. The read-only [Phase 6 integration assessment](planning/next-v2/evidence/PHASE_6_INTEGRATION_ASSESSMENT.md) records where Antigravity's active work needs canonical save and review semantics before integration. This continuation changed storage, dedicated storage tests, benchmark tooling and evidence only.
+
+| Commit | Result |
+| --- | --- |
+| 681b712 | Use the loaded SQLite transaction as the before-state for persistence. Cursor and attempt updates touch only sync metadata. Two connections verified cursor, coverage and last-success retention. |
+| 5a0e0ca | Reuse the existing fractional and whole-second parsers independently on each thread. Concurrent tests preserve offsets, fractional precision and exact wire spellings. |
+| 9c5a15c | Saturate the persisted retry count. The original request can resume at Int64.max without wrapping. |
+| 8573b25 | Reject out-of-range proposal receipt revisions before arithmetic or queue removal. |
+| 5628642 | Reject exhausted outbox insertion order before mutating the candidate state. The existing entry can drain or be discarded and a fresh write can then stage. |
+| 03b96ea | Preserve the two existing Schedule regressions. iPhone verified explicit imported-time confirmation and cancel, identity and deadline retention, and the booking menu's Make Time handoff without staging a write. |
+| e5ac8ba, 2747c7b | Check in a synthetic benchmark with matched source archives, median and p95 timings, process peak RSS, logical parity and exact queued-byte and coverage digests. |
+
+[Performance results and reproduction](planning/next-v2/evidence/REL-03_BENCHMARK.md). The clean disposable PostgreSQL gateway passed at 5628642, including migration, historical completion credit and native replay. The storage suite reported 140 tests, with two live transport skips exercised separately through that gateway. Independent review verified the storage changes and caught the ordinal overflow before handoff. The red reliability runs terminated in the isolated test process and the repaired runs passed.
+
+REL-03 and REL-04 advance to Partial. Counts remain 19 outstanding P0 and 33 outstanding P1. Large stores still materialize and validate all records on a read. Further storage work would benefit from an agreed signed-candidate latency and memory target and focused profiling of the remaining decoding cost. Pause broad unattended work at this checkpoint. Signed Mac and iPhone acceptance, owner review of Phase 6 boundaries and signing configuration remain release gates. Structural work, recurrence and NX-070 retain their dependency gates.
+
 ## Schedule completion sprint · 16 December
 
 **HOLD.** The local FUNC-02 implementation adds a focused-day calendar to Week. Session blocks use elapsed time within the selected civil day, preserve their original IDs when clipped at midnight, and separate overlapping bookings into lanes. The seven-day agenda, Today, and Project View remain available. The day calendar supports Option-arrow navigation on macOS, explicit date and time edits, body and edge drags in 15-minute increments, and the existing Make Time flow. Calendar gestures open tentative drafts for confirmation. They do not stage a write.
