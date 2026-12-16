@@ -1,0 +1,15 @@
+{
+  "id": "44a871d2-12af-4107-882a-cfc037e0c196",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:perf-01a272c5",
+  "branch": null,
+  "next_action": "Resume after owner review of Phase 6 integration boundaries and access to authorized signed two-device acceptance. Keep NX-067, NX-068 and NX-070 gated.",
+  "note": "5628642 clean gateway and six GitHub checks passed; 140 storage tests reported. 77ba499 contains benchmark comparisons and the read-only Phase 6 assessment. No Antigravity UI edits.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T22:25:42.489999Z",
+  "revision": 436
+}
