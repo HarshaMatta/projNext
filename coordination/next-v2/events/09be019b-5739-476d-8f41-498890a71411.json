@@ -1,0 +1,13 @@
+{
+  "id": "09be019b-5739-476d-8f41-498890a71411",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:schedule-01a272c5",
+  "branch": null,
+  "next_action": "",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T16:29:06.460365Z",
+  "revision": 430
+}
