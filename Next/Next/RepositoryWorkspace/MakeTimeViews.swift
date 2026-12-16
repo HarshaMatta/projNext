@@ -25,6 +25,7 @@ struct WorkspaceSessionDraft {
     var end: Date
     var zone: String
     var review: MakeTimeReview?
+    private(set) var needsImportedTimeReview = false
 
     init(choice: MakeTimePlan.Choice) {
         taskId = choice.taskID
@@ -36,17 +37,22 @@ struct WorkspaceSessionDraft {
         review = choice.review
     }
 
-    init(taskId: DomainID, timeZone: TimeZone = .current) {
+    init(taskId: DomainID, timeZone: TimeZone = .current, start: Date = Date()) {
         self.taskId = taskId; sessionId = nil; revision = nil
-        start = Date(); end = start.addingTimeInterval(3600); zone = timeZone.identifier
+        self.start = start; end = start.addingTimeInterval(3600); zone = timeZone.identifier
     }
 
-    init(record: SessionProjection, revision: Int64?) {
+    init(record: SessionProjection, revision: Int64?, displayZone: TimeZone = .current) {
         sessionId = record.id; taskId = record.taskId; self.revision = revision
-        if case let .resolved(start, end, zone) = record.timing {
+        switch record.timing {
+        case let .resolved(start, end, zone):
             self.start = start.date; self.end = end.date; self.zone = zone
-        } else {
-            start = Date(); end = start.addingTimeInterval(3600); zone = TimeZone.current.identifier
+        case let .legacyLocalUnresolved(date, startMinute, endMinute, _):
+            let day = try? PlanningDay(date, timeZone: displayZone)
+            let start = day?.instant(at: Int(startMinute)) ?? day?.interval.start ?? .now
+            let end = day?.instant(at: Int(endMinute)) ?? start
+            self.start = start; self.end = max(start, end); zone = displayZone.identifier
+            needsImportedTimeReview = true
         }
     }
 }
@@ -59,6 +65,7 @@ struct WorkspaceSessionEditor: View {
     @State private var confirmLate = false
     @State private var reviewedDeadline: RepositoryWorkspaceModel.SessionDeadlineReview?
     @State private var reviewedWarning: String?
+    @State private var confirmImportedTime = false
     var projectTarget: DateOnly? = nil
     var confirmDeadlineWarning = false
 
@@ -75,6 +82,14 @@ struct WorkspaceSessionEditor: View {
     }
 
     private func beginSave() {
+        if draft.needsImportedTimeReview {
+            confirmImportedTime = true
+        } else {
+            reviewDeadlineAndSave()
+        }
+    }
+
+    private func reviewDeadlineAndSave() {
         if confirmDeadlineWarning, let task = model.tasks.first(where: { $0.id == draft.taskId }) {
             reviewedDeadline = .init(taskID: task.id, due: task.content.due,
                                      projectID: task.content.projectId, target: projectTarget)
@@ -156,6 +171,14 @@ struct WorkspaceSessionEditor: View {
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)
         #endif
+        .alert("Confirm imported session times?", isPresented: $confirmImportedTime) {
+            Button("Use these times") { reviewDeadlineAndSave() }
+            Button("Keep editing", role: .cancel) {}
+        } message: {
+            let style = Date.FormatStyle(date: .abbreviated, time: .shortened,
+                                         timeZone: TimeZone(identifier: draft.zone) ?? .gmt)
+            Text(draft.start.formatted(style) + " – " + draft.end.formatted(style) + " · " + draft.zone)
+        }
         .confirmationDialog("Delete this work session?", isPresented: $confirmDeletion) {
             Button("Delete work session", role: .destructive) {
                 Task { if let id = draft.sessionId, let revision = draft.revision,

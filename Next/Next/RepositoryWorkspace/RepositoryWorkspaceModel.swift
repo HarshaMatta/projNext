@@ -383,6 +383,13 @@ import NextStorage
             return snapshot.entity(task.id)?.draft == nil && writes[task.id] == nil
         }
     }
+    func projectTarget(for taskID: DomainID) -> DateOnly? {
+        guard let task = snapshot?.entity(taskID), case let .task(content) = task.visibleContent,
+              let projectID = content.projectId, let project = snapshot?.entity(projectID),
+              case let .project(details) = project.visibleContent else { return nil }
+        return details.planning?.target
+    }
+
     struct SessionDeadlineReview: Equatable, Sendable {
         let taskID: DomainID
         let due: DueValue?

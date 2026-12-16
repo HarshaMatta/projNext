@@ -169,6 +169,48 @@ import XCTest
         app.terminate()
     }
 
+    func testScheduleCalendarMovesAndResizesDraftsWithoutWriting() {
+        let app = launch("schedule-canvas-" + UUID().uuidString, reset: true)
+        section("Week", app: app)
+        screenshot("schedule-week")
+        let day = Calendar.current.startOfDay(for: Date())
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = app.buttons["schedule-day-" + formatter.string(from: day)]
+        tap(today, app: app)
+        let session = app.buttons["schedule-block-ui:session:timeline"]
+        reveal(session, app: app)
+        screenshot("schedule-day")
+        let preview = app.staticTexts["project-session-preview"]
+        func expectDraft(_ start: TimeInterval, _ end: TimeInterval) {
+            let expected = day.addingTimeInterval(start).ISO8601Format() + " to " +
+                day.addingTimeInterval(end).ISO8601Format()
+            wait(preview, "value == %@", value: expected)
+            tap(app.buttons["Cancel"], app: app)
+            wait(preview, "exists == false")
+        }
+        tap(session, app: app)
+        expectDraft(3600, 7200)
+        for (fraction, start, end) in [(0.5, 4500.0, 8100.0), (0.98, 3600.0, 8100.0)] {
+            let point = session.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
+            point.press(forDuration: 0.15, thenDragTo: point.withOffset(CGVector(dx: 19, dy: 0)))
+            expectDraft(start, end)
+        }
+        tap(session, app: app)
+        expectDraft(3600, 7200)
+        let nextDay = app.buttons["Next day"]
+        reveal(nextDay, app: app, preferTop: true)
+        tap(nextDay, app: app)
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: day)!
+        wait(app.buttons["schedule-day-" + formatter.string(from: tomorrow)], "selected == true")
+        let reset = app.buttons["reset-widget-schedule-date"]
+        reveal(reset, app: app, preferTop: true)
+        tap(reset, app: app)
+        reveal(session, app: app)
+        app.terminate()
+    }
+
     func testWeekDaySelectionNarrowsAndRestoresAgenda() {
         let app = launch("week-selector-" + UUID().uuidString, reset: true, uiFixtures: false)
         section("Week", app: app)

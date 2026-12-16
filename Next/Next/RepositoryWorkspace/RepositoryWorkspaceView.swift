@@ -21,6 +21,7 @@ struct RepositoryWorkspaceView: View {
     @Binding private var pendingAction: WorkspaceLaunchAction?
     @State private var selectedScheduleDay: DateOnly?
     @State private var filteredScheduleDay: DateOnly?
+    @State private var scheduleIssue: String?
     @State private var showAssistantShortcut = false
     private let showWorkspaceSettings: (() -> Void)?
 
@@ -118,14 +119,20 @@ struct RepositoryWorkspaceView: View {
             case .chooseTask:
                 NavigationStack {
                     List(model.sessionTaskChoices) { task in
-                        Button(task.content.title) { sessionSheet = .edit(WorkspaceSessionDraft(taskId: task.id, timeZone: planningZone)) }
+                        Button(task.content.title) {
+                            let start = filteredScheduleDay.flatMap { try? PlanningDay($0, timeZone: planningZone) }?
+                                .instant(at: 9 * 60)
+                            sessionSheet = .edit(WorkspaceSessionDraft(taskId: task.id, timeZone: planningZone,
+                                start: tab == .week ? start ?? Date() : Date()))
+                        }
                             .accessibilityIdentifier("session-task-\(task.id.rawValue)")
                     }
                     .navigationTitle("Choose a task")
                     .toolbar { Button("Cancel") { sessionSheet = nil } }
                 }
             case let .edit(draft):
-                WorkspaceSessionEditor(model: model, draft: draft)
+                WorkspaceSessionEditor(model: model, draft: draft,
+                    projectTarget: model.projectTarget(for: draft.taskId), confirmDeadlineWarning: tab == .week)
             }
         }
         #if os(macOS)
@@ -163,11 +170,12 @@ struct RepositoryWorkspaceView: View {
     }
 
     private func agenda(at now: Date) -> some View {
-        let tasks = model.tasks
+        let projections = model.snapshot?.taskAndScheduleProjections()
+        let tasks = projections?.tasks ?? []
         let titles = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0.content.title) })
         let openTasks = tasks.filter { $0.content.status == .open }
         let open = Set(openTasks.map(\.id))
-        let projection = model.snapshot?.scheduleProjection
+        let projection = projections?.schedule
         let eligible = Set(model.sessionTaskChoices.map(\.id))
         let bookings = PlanningBookings(sessions: projection?.sessions ?? [], now: now)
         let unbookedMinutes: [DomainID: Int] = Dictionary(uniqueKeysWithValues: openTasks.compactMap { task in
@@ -185,9 +193,13 @@ struct RepositoryWorkspaceView: View {
             guard let date = calendar.date(byAdding: .day, value: offset, to: pageStart) else { return nil }
             return try? PlanningDay(containing: date, timeZone: planningZone)
         }
+        let sessionOverlaps = projection?.overlappingSessionIDs ?? []
         let visibleDays = tab == .week && filteredScheduleDay != nil ? days.filter { $0.date == filteredScheduleDay } : days
         return List {
-            if tab == .week { weekNavigator(days: days, calendar: calendar) }
+            if tab == .week {
+                weekNavigator(days: days, calendar: calendar, now: now)
+                if let scheduleIssue { Text(scheduleIssue).foregroundStyle(.orange) }
+            }
             if !model.canScheduleSessions {
                 Text("Preview only. Sync this workspace once to enable saved work sessions. Other bookings may be missing.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -214,53 +226,67 @@ struct RepositoryWorkspaceView: View {
                         return cutoff <= now
                     }
                     let overdueIDs = Set(overdue.map(\.taskId))
-                    if !overdue.isEmpty {
-                        Section("Overdue") {
-                            ForEach(overdue) { item in
-                                HStack(alignment: .center, spacing: 8) {
-                                    Text("\(titles[item.taskId] ?? "Task") · \(RepositoryWorkspaceModel.deadlineText(item.due))")
-                                        .foregroundStyle(.orange)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                    if eligible.contains(item.taskId) {
-                                        Button("Make time") { sessionSheet = .makeTime(item.taskId) }
-                                            .font(.caption).buttonStyle(.borderless)
-                                            .disabled(model.isBusy || model.requiresReload)
-                                            .accessibilityIdentifier("make-time-overdue-\(item.taskId.rawValue)")
-                                    }
-                                    Button("Edit") { capture = model.beginTaskEditor(TaskPresentationID(rawValue: item.taskId.rawValue)) }
+                    let overdueSection = Section("Overdue") {
+                        ForEach(overdue) { item in
+                            HStack(alignment: .center, spacing: 8) {
+                                Text("\(titles[item.taskId] ?? "Task") · \(RepositoryWorkspaceModel.deadlineText(item.due))")
+                                    .foregroundStyle(.orange)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if eligible.contains(item.taskId) {
+                                    Button("Make time") { sessionSheet = .makeTime(item.taskId) }
                                         .font(.caption).buttonStyle(.borderless)
                                         .disabled(model.isBusy || model.requiresReload)
-                                        .accessibilityIdentifier("edit-overdue-\(item.taskId.rawValue)")
+                                        .accessibilityIdentifier("make-time-overdue-\(item.taskId.rawValue)")
                                 }
+                                Button("Edit") { capture = model.beginTaskEditor(TaskPresentationID(rawValue: item.taskId.rawValue)) }
+                                    .font(.caption).buttonStyle(.borderless)
+                                    .disabled(model.isBusy || model.requiresReload)
+                                    .accessibilityIdentifier("edit-overdue-\(item.taskId.rawValue)")
                             }
                         }
                     }
+                    let showsFocusedCalendar = tab == .week && filteredScheduleDay != nil
+                    if !showsFocusedCalendar && !overdue.isEmpty { overdueSection }
                     ForEach(visibleDays, id: \.date) { day in
-                        let agenda = projection.agenda(on: day, openTaskIDs: open, timeZone: planningZone)
+                        let agenda = projection.agenda(on: day, openTaskIDs: open, timeZone: planningZone,
+                            includeRetainedSessions: true)
+                        let layout = filteredScheduleDay != nil && tab == .week
+                            ? WorkspaceDayLayout(day: day, sessions: agenda.sessions) : nil
                         Section(day.interval.start.formatted(Date.FormatStyle(timeZone: planningZone).weekday(.wide).month().day())) {
                             if agenda.sessions.isEmpty && agenda.deadlines.allSatisfy({ overdueIDs.contains($0.taskId) }) {
                                 Text("No deadlines or work sessions").foregroundStyle(.secondary)
                             }
+                            if let layout {
+                                WorkspaceDaySchedule(layout: layout, titles: titles, overlaps: sessionOverlaps,
+                                    canAdjust: { canAdjustSchedule($0, eligible: eligible) }, edit: editSchedule)
+                            }
                             agendaRows(agenda, titles: titles, open: open, eligible: eligible, overdue: overdueIDs,
-                                       now: now, unbookedMinutes: unbookedMinutes, estimatedTaskIDs: estimatedTaskIDs, interactive: true)
+                                       now: now, unbookedMinutes: unbookedMinutes, estimatedTaskIDs: estimatedTaskIDs,
+                                       interactive: true, workspaceOverlaps: sessionOverlaps,
+                                       plottedSessions: Set(layout?.blocks.map(\.id) ?? []))
                         }
                     }
+                    if showsFocusedCalendar && !overdue.isEmpty { overdueSection }
                 }
             }
         }.listStyle(.plain)
     }
 
-    private func weekNavigator(days: [PlanningDay], calendar: Calendar) -> some View {
+    private func weekNavigator(days: [PlanningDay], calendar: Calendar, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Button { pageWeek(-7, days: days, calendar: calendar) } label: {
+                Button { stepSchedule(-1, days: days, calendar: calendar) } label: {
                     Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
-                }.accessibilityLabel("Previous seven days")
-                Button("Today") { selectedScheduleDay = nil; filteredScheduleDay = nil }
-                    .accessibilityIdentifier("reset-widget-schedule-date")
-                Button { pageWeek(7, days: days, calendar: calendar) } label: {
+                }.accessibilityLabel(filteredScheduleDay == nil ? "Previous seven days" : "Previous day")
+                    .keyboardShortcut(.leftArrow, modifiers: [.option])
+                Button("Today") {
+                    selectedScheduleDay = nil
+                    if filteredScheduleDay != nil { filteredScheduleDay = try? PlanningDay(containing: now, timeZone: planningZone).date }
+                }.accessibilityIdentifier("reset-widget-schedule-date")
+                Button { stepSchedule(1, days: days, calendar: calendar) } label: {
                     Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44)
-                }.accessibilityLabel("Next seven days")
+                }.accessibilityLabel(filteredScheduleDay == nil ? "Next seven days" : "Next day")
+                    .keyboardShortcut(.rightArrow, modifiers: [.option])
                 Spacer()
                 if filteredScheduleDay != nil {
                     Button("Show seven days") { filteredScheduleDay = nil }.accessibilityIdentifier("show-seven-days")
@@ -290,18 +316,50 @@ struct RepositoryWorkspaceView: View {
         }
     }
 
-    private func pageWeek(_ amount: Int, days: [PlanningDay], calendar: Calendar) {
-        guard let first = days.first, let start = calendar.date(byAdding: .day, value: amount, to: first.interval.start),
-              let day = try? PlanningDay(containing: start, timeZone: planningZone) else { return }
-        selectedScheduleDay = day.date
-        filteredScheduleDay = nil
+    private func stepSchedule(_ direction: Int, days: [PlanningDay], calendar: Calendar) {
+        let focused = filteredScheduleDay.flatMap { date in days.first { $0.date == date } }
+        guard let from = focused ?? days.first,
+              let instant = calendar.date(byAdding: .day, value: direction * (focused == nil ? 7 : 1), to: from.interval.start),
+              let day = try? PlanningDay(containing: instant, timeZone: planningZone) else { return }
+        if focused != nil { filteredScheduleDay = day.date }
+        if focused == nil || !days.contains(where: { $0.date == day.date }) { selectedScheduleDay = day.date }
+        scheduleIssue = nil
+    }
+
+    private func canAdjustSchedule(_ session: SessionProjection, eligible: Set<DomainID>) -> Bool {
+        model.canScheduleSessions && !model.isBusy && !model.requiresReload
+            && eligible.contains(session.taskId) && session.pendingState == nil && session.localActionStatus == nil
+            && model.snapshot?.entity(session.id)?.confirmedRevision != nil
+    }
+
+    private func editSchedule(_ session: SessionProjection, shift: TimeInterval, edge: WorkspaceScheduleEdge) {
+        guard let snapshot = model.snapshot, let revision = snapshot.entity(session.id)?.confirmedRevision,
+              snapshot.scheduleProjection.sessions.contains(session) else {
+            scheduleIssue = "This booking changed. Open it again to review the latest times."
+            return
+        }
+        let eligible = Set(model.sessionTaskChoices.map(\.id))
+        guard shift == 0 || canAdjustSchedule(session, eligible: eligible) else {
+            scheduleIssue = "Resolve this booking’s pending change before adjusting it."
+            return
+        }
+        var draft = WorkspaceSessionDraft(record: session, revision: revision)
+        guard let adjusted = WorkspaceDayLayout.adjusted(start: draft.start, end: draft.end, shift: shift, edge: edge) else {
+            scheduleIssue = "A session must end after it starts."
+            return
+        }
+        draft.start = adjusted.start
+        draft.end = adjusted.end
+        scheduleIssue = nil
+        sessionSheet = .edit(draft)
     }
 
     @ViewBuilder private func agendaRows(_ schedule: ScheduleProjection, titles: [DomainID: String],
                                         open: Set<DomainID>, eligible: Set<DomainID>, overdue: Set<DomainID> = [],
                                         now: Date, unbookedMinutes: [DomainID: Int], estimatedTaskIDs: Set<DomainID>,
-                                        interactive: Bool) -> some View {
-        let overlaps = schedule.overlappingSessionIDs
+                                        interactive: Bool, workspaceOverlaps: Set<DomainID>? = nil,
+                                        plottedSessions: Set<DomainID> = []) -> some View {
+        let overlaps = workspaceOverlaps ?? schedule.overlappingSessionIDs
         ForEach(schedule.deadlines) { deadline in
             if !overdue.contains(deadline.taskId) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -329,10 +387,11 @@ struct RepositoryWorkspaceView: View {
                 }
             }
         }
-        ForEach(schedule.sessions) { session in
+        ForEach(schedule.sessions.filter { !plottedSessions.contains($0.id) }) { session in
             VStack(alignment: .leading, spacing: 6) {
-                Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision)) } label: {
-                    Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing, displayZone: .current))")
+                Button { sessionSheet = .edit(WorkspaceSessionDraft(record: session, revision: model.snapshot?.entity(session.id)?.confirmedRevision,
+                        displayZone: planningZone)) } label: {
+                    Text("\(titles[session.taskId] ?? "Task") · \(RepositoryWorkspaceModel.sessionText(session.timing, displayZone: planningZone))")
                         .accessibilityIdentifier("session-\(session.id.rawValue)")
                 }.accessibilityIdentifier("session-open-\(session.id.rawValue)")
                 if overlaps.contains(session.id) {
