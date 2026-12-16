@@ -289,7 +289,10 @@ package struct RepositoryState: Sendable {
         guard var row = outbox[id.rawValue] else { throw RepositoryError.entryNotFound }
         let current = row.item.state
         switch (current, next) {
-        case (.pending, .inFlight): row.item.attempts += 1
+        case (.pending, .inFlight):
+            // The retry count is diagnostic. Keep a saturated persisted value
+            // usable without wrapping it or making the original request unsendable.
+            if row.item.attempts < Int64.max { row.item.attempts += 1 }
         case (.inFlight, .pending): break
         case (.pending, .conflict), (.inFlight, .conflict), (.pending, .permissionRequired), (.inFlight, .permissionRequired): break
         case (.conflict, .pending), (.permissionRequired, .pending): throw RepositoryError.pendingMutationRequiresReconciliation
