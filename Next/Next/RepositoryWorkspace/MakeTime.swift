@@ -85,10 +85,27 @@ extension ScheduleProjection {
             case let .legacyLocalUnresolved(date, a, b, _):
                 let day = try PlanningDay(date, timeZone: zone)
                 guard start < day.interval.end, end > day.interval.start else { continue }
-                guard let from = day.instant(at: Int(a)), let to = day.instant(at: Int(b)),
-                      start >= to || end <= from else { throw RepositoryError.invalidValue("occupied") }
+                try day.validateOutsideUnresolvedBooking(start: start, end: end, lower: a, upper: b)
             }
         }
+    }
+}
+
+private extension PlanningDay {
+    func validateOutsideUnresolvedBooking(start: Date, end: Date, lower: Int64, upper: Int64) throws {
+        // Unresolved wall-clock boundaries can occur twice after a fall-back.
+        // Reserve the full possible interval until the booking is resolved.
+        func boundary(_ minute: Int64, repeated: Calendar.RepeatedTimePolicy) -> Date? {
+            if minute == 1440 { return interval.end }
+            let label = DateComponents(hour: Int(minute / 60), minute: Int(minute % 60), second: 0)
+            guard let instant = calendar.nextDate(after: interval.start.addingTimeInterval(-1),
+                matching: label, matchingPolicy: .strict, repeatedTimePolicy: repeated),
+                instant < interval.end else { return nil }
+            return instant
+        }
+
+        guard let from = boundary(lower, repeated: .first), let to = boundary(upper, repeated: .last),
+              start >= to || end <= from else { throw RepositoryError.invalidValue("occupied") }
     }
 }
 
@@ -129,8 +146,7 @@ struct MakeTimeReview {
             case .resolved(let a, let b, _):
                 if start < b.date && end > a.date { throw RepositoryError.invalidValue("occupied") }
             case .legacyLocalUnresolved(let date, let a, let b, _) where date == day.date:
-                guard let from = day.instant(at: Int(a)), let to = day.instant(at: Int(b)),
-                      start >= to || end <= from else { throw RepositoryError.invalidValue("occupied") }
+                try day.validateOutsideUnresolvedBooking(start: start, end: end, lower: a, upper: b)
             default: break
             }
         }

@@ -171,6 +171,30 @@ final class MakeTimeTests: XCTestCase {
         XCTAssertEqual(model.snapshot?.outbox.map(\.request.entityId), [mine])
     }
 
+    func testUnresolvedBookingOccupiesBothOccurrencesOfRepeatedHour() async throws {
+        let repo = InMemoryRepository(binding: binding)
+        let day = try DateOnly("2026-11-01")
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let task = try DomainID("map")
+        let imported = WorkSessionRecord(metadata: try metadata("legacy"),
+            content: SessionContent(taskId: task, timing: .legacyLocalUnresolved(
+                localDate: day, startMinute: 75, endMinute: 105, timeZoneId: nil)))
+        try await repo.cacheConfirmed(records() + [.session(imported)])
+        let before = try await repo.snapshot()
+        let projection = before.scheduleProjection
+
+        for hour in ["05", "06"] {
+            let start = try Instant("2026-11-01T\(hour):20:00Z").date
+            let end = try Instant("2026-11-01T\(hour):40:00Z").date
+            XCTAssertThrowsError(try projection.validateManualBooking(id: nil, start: start, end: end, zone: zone))
+        }
+        let from = try Instant("2026-11-01T06:45:00Z").date
+        let to = try Instant("2026-11-01T07:00:00Z").date
+        XCTAssertNoThrow(try projection.validateManualBooking(id: nil, start: from, end: to, zone: zone))
+        let after = try await repo.snapshot()
+        XCTAssertEqual(before, after)
+    }
+
     func testRemoteOverlapsRemainVisibleAndZoneOnlyEditKeepsInstants() async throws {
         let repo = InMemoryRepository(binding: binding)
         let start = try Instant("2099-01-05T09:00:00.500Z").date
