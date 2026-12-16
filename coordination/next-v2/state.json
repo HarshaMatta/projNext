@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 424,
+  "revision": 425,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -426,7 +426,8 @@
     "54370548-2e28-40b4-a531-da3fbedd89d4",
     "ab4c9a88-97b4-4171-8af6-9b17d83b6f06",
     "bb32cd7b-32b7-4bfe-bb90-3bb6d2af9b6d",
-    "c4834e57-1021-4a04-8032-5f30b2b5e0f7"
+    "c4834e57-1021-4a04-8032-5f30b2b5e0f7",
+    "9e3ecfc1-de59-4051-adbd-db6323fc7e99"
   ],
   "tasks": {
     "NX-000": {
@@ -996,9 +997,9 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "HarshaMatta:targeted-p0-01a272c5",
-      "lease_until": "2026-12-16T07:25:30.993234Z",
+      "lease_until": "2026-12-16T07:25:40.416479Z",
       "branch": "codex/next-project-contract",
       "next_action": "Targeted storage and native verification, read-only signing preflight and audit closure",
       "blocker": "",
@@ -1006,7 +1007,7 @@
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-16T03:25:30.993234Z",
+      "updated_at": "2026-12-16T03:25:40.416479Z",
       "reviewer": null
     },
     "NX-067": {
