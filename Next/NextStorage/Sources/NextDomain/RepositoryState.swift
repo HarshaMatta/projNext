@@ -80,6 +80,7 @@ package struct RepositoryState: Sendable {
             return existing.item
         }
         guard outbox[entryId.rawValue] == nil else { throw RepositoryError.identityCollision }
+        guard nextOrder < Int64.max else { throw RepositoryError.invalidValue("outbox insertion order exhausted") }
         let key = request.entityId.rawValue
         if request.action.entityKind == .task, outbox.values.contains(where: { row in
             guard row.item.request.action.entityKind == .workSession else { return false }
