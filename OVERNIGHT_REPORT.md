@@ -6,6 +6,17 @@
 
 **Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The versioned Project View contract and the first Linear and Timeline implementations are in review. The signed device and hosted tests remain open. The separate UI checkout was preserved. Harsha approved immediate deletion and a separate 30-day recovery option. The backend lifecycle, verified recovery, purge and completion notice are still open. [Apple account guidance](https://developer.apple.com/design/human-interface-guidelines/managing-accounts).
 
+## Schedule completion sprint · 16 December
+
+**HOLD.** The local FUNC-02 implementation adds a focused-day calendar to Week. Session blocks use elapsed time within the selected civil day, preserve their original IDs when clipped at midnight, and separate overlapping bookings into lanes. The seven-day agenda, Today, and Project View remain available. The day calendar supports Option-arrow navigation on macOS, explicit date and time edits, body and edge drags in 15-minute increments, and the existing Make Time flow. Calendar gestures open tentative drafts for confirmation. They do not stage a write.
+
+- cbd7e4b implements the Schedule interactions, including selected-day capture, full-workspace overlap marking and retained sessions. 88181c2 preserves the existing Find another time action in the booking menu. Project Linear and Timeline sources were untouched.
+- 6024a87 verifies both possible occurrences of an unresolved fall-back booking before allowing any overlapping placement. The existing session editor also seeds unresolved imports from the historical day and requires separate confirmation. These advance DATA-12 and DATA-14. Neither finding closes fully.
+- Targeted Mac coverage passed 31 tests. The test-owned window handled both Option-arrow shortcuts and captured the date change. iPhone and iPad simulator runs passed Schedule move, resize, direct edit, cancel, day navigation and week navigation. The standalone storage run reported 135 tests with two transport cases skipped there. The clean disposable PostgreSQL run on 88181c2 covered the native replay and populated upgrade.
+- The first phone run exposed an off-screen navigation issue in the test. Revealing controls before interaction corrected the test. A separate concurrent simulator run was interrupted during the pre-existing work-session regression and was retried without another iPhone test on that destination.
+- Screenshots are synthetic native captures for visual review. [Mac](planning/next-v2/evidence/SCHEDULE_MAC.png) · [iPhone](planning/next-v2/evidence/SCHEDULE_IPHONE.png) · [iPad](planning/next-v2/evidence/SCHEDULE_IPAD.png) · [Seven-day overview](planning/next-v2/evidence/SCHEDULE_WEEK_IPHONE.png). A baseline screenshot from 4db19f9 was unavailable.
+- FUNC-02 advances locally and retains its Partial status pending signed-device verification and owner visual approval. Counts remain 19 outstanding P0 and 33 outstanding P1. Signed acceptance requires eligible Mac profiles and an authorized disposable account. VoiceOver hardware verification and simultaneous cross-device bookings remain open. NX-067, NX-068 and NX-070 retain their dependency gates.
+
 ## Targeted P0 closure sprint
 
 **HOLD.** The development-signed build targeting the connected physical iPhone passed. Signed two-device acceptance still requires eligible Mac profiles and an authorized disposable account.
