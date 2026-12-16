@@ -82,16 +82,40 @@ nonisolated enum SyntheticWorkspaceSeed {
         try task("edit", "Edit candidate", project: "edit")
         try task("completion", "Completion candidate", project: "edit")
         try task("timeline", "Map session", project: "timeline")
-        let testDay = Calendar.current.startOfDay(for: Date())
-        let start = Instant(date: testDay.addingTimeInterval(3600))
-        let end = Instant(date: testDay.addingTimeInterval(7200))
+        let cal = Calendar.current
+        let testDay = cal.startOfDay(for: Date())
+        let morningStart = Instant(date: cal.date(byAdding: .hour, value: 10, to: testDay)!)
+        let morningEnd = Instant(date: cal.date(byAdding: .hour, value: 11, to: testDay)!)
         extra.append(.session(try copy(sessionRecord, changes: [
             "id": .string("ui:session:timeline"), "taskId": .string("ui:task:timeline"),
-            "timing": .object(["kind": .string("resolved"), "startAt": .string(start.rawValue),
-                               "endAt": .string(end.rawValue), "timeZoneId": .string(TimeZone.current.identifier)])
+            "timing": .object(["kind": .string("resolved"), "startAt": .string(morningStart.rawValue),
+                               "endAt": .string(morningEnd.rawValue), "timeZoneId": .string(TimeZone.current.identifier)])
+        ])))
+        let afternoonStart = Instant(date: cal.date(byAdding: .minute, value: 13 * 60 + 30, to: testDay)!)
+        let afternoonEnd = Instant(date: cal.date(byAdding: .minute, value: 14 * 60 + 30, to: testDay)!)
+        extra.append(.session(try copy(sessionRecord, changes: [
+            "id": .string("ui:session:afternoon-target"), "taskId": .string("ui:task:target"),
+            "timing": .object(["kind": .string("resolved"), "startAt": .string(afternoonStart.rawValue),
+                               "endAt": .string(afternoonEnd.rawValue), "timeZoneId": .string(TimeZone.current.identifier)])
+        ])))
+        if let tomorrowDay = cal.date(byAdding: .day, value: 1, to: testDay) {
+            let tMorningStart = Instant(date: cal.date(byAdding: .hour, value: 11, to: tomorrowDay)!)
+            let tMorningEnd = Instant(date: cal.date(byAdding: .hour, value: 12, to: tomorrowDay)!)
+            extra.append(.session(try copy(sessionRecord, changes: [
+                "id": .string("ui:session:tomorrow-edit"), "taskId": .string("ui:task:edit"),
+                "timing": .object(["kind": .string("resolved"), "startAt": .string(tMorningStart.rawValue),
+                                   "endAt": .string(tMorningEnd.rawValue), "timeZoneId": .string(TimeZone.current.identifier)])
+            ])))
+        }
+        let moveMorningStart = Instant(date: cal.date(byAdding: .hour, value: 9, to: testDay)!)
+        let moveMorningEnd = Instant(date: cal.date(byAdding: .minute, value: 9 * 60 + 45, to: testDay)!)
+        extra.append(.session(try copy(sessionRecord, changes: [
+            "id": .string("ui:session:move-morning"), "taskId": .string("ui:task:move-root"),
+            "timing": .object(["kind": .string("resolved"), "startAt": .string(moveMorningStart.rawValue),
+                               "endAt": .string(moveMorningEnd.rawValue), "timeZoneId": .string(TimeZone.current.identifier)])
         ])))
         try task("recurring", "Recurring candidate", project: "edit", recurrence: .object(["kind": .string("legacy_unlinked"), "frequency": .string("daily"), "anchor": .string("scheduled"), "timeZoneId": .null]))
-        for key in ["move-root", "delete-root", "delete-child", "trash", "inbox", "edit"] {
+        for key in ["delete-root", "delete-child", "trash", "inbox", "edit"] {
             extra.append(.session(try copy(sessionRecord, changes: ["id": .string("ui:session:" + key), "taskId": .string("ui:task:" + key)])))
         }
         extra.append(.session(try copy(sessionRecord, changes: ["id": .string("ui:session:edit-second"), "taskId": .string("ui:task:edit")])))
@@ -101,6 +125,11 @@ nonisolated enum SyntheticWorkspaceSeed {
         let root = try configuration.prepareRunRoot()
         let repository = try SQLiteRepository(databaseURL: root.appendingPathComponent("workspace.sqlite"), binding: binding)
         try await repository.seedIfEmpty(configuration.uiFixtures ? taskUIRecords() : records())
+        if configuration.uiFixtures, configuration.reset {
+            await MainActor.run {
+                seedSyntheticGanttFixture(workspaceId: binding.workspaceId)
+            }
+        }
         if (try await repository.fetchProposals(status: nil)).isEmpty {
             let sampleProposal = ProposalRecord(
                 id: try DomainID("synthetic:prop:1"),
@@ -125,6 +154,28 @@ nonisolated enum SyntheticWorkspaceSeed {
             try await repository.recordProposal(sampleProposal)
         }
         return repository
+    }
+
+    @MainActor
+    private static func seedSyntheticGanttFixture(workspaceId: DomainID) {
+        let store = ProjectGanttStore(workspaceId: workspaceId)
+        let zone = TimeZone.current
+        guard let today = try? PlanningDay(containing: Date(), timeZone: zone).date,
+              let d1 = ProjectGanttStore.addingDays(-1, to: today, zone: zone),
+              let d2 = ProjectGanttStore.addingDays(1, to: today, zone: zone),
+              let d3 = ProjectGanttStore.addingDays(2, to: today, zone: zone),
+              let d4 = ProjectGanttStore.addingDays(4, to: today, zone: zone),
+              let d5 = ProjectGanttStore.addingDays(5, to: today, zone: zone),
+              let d6 = ProjectGanttStore.addingDays(8, to: today, zone: zone),
+              let rootID = DomainID(rawValue: "ui:task:move-root"),
+              let childID = DomainID(rawValue: "ui:task:move-child"),
+              let peerID = DomainID(rawValue: "ui:task:move-child-peer") else { return }
+
+        store.setSpan(taskID: rootID, start: d1, end: d2)
+        store.setSpan(taskID: childID, start: d3, end: d4)
+        store.setSpan(taskID: peerID, start: d5, end: d6)
+        store.setDependencies(taskID: childID, predecessors: [rootID])
+        store.setDependencies(taskID: peerID, predecessors: [childID])
     }
 }
 #endif

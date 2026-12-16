@@ -331,10 +331,20 @@ struct AppRepositoryWorkspaceRoot: View {
                                     await session.saveReminders($0, for: snapshot.binding)
                                 }
                             case .settings:
-                                WorkspaceSettingsSheet(value: model.planningPreferences ?? .init(),
+                                WorkspaceSettingsSheet(
+                                    value: model.planningPreferences ?? .init(),
+                                    model: model,
+                                    runID: "production",
+                                    isSynthetic: false,
                                     save: { session.savePlanning($0, for: snapshot.binding) },
                                     notifications: { notificationPrompt = .notifications },
-                                    export: { notificationPrompt = .export })
+                                    export: { notificationPrompt = .export },
+                                    onSignOut: {
+                                        notificationPrompt = nil
+                                        if model.pendingSyncCount > 0 { confirmSignOut = true }
+                                        else { Task { await session.signOut() } }
+                                    }
+                                )
                             case .export:
                                 WorkspaceExportSheet(model: model)
                             }

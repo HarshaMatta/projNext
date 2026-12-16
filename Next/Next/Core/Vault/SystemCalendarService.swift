@@ -2,6 +2,13 @@ import Foundation
 import Combine
 import EventKit
 
+struct ExternalCalendarEvent: Identifiable, Equatable, Sendable {
+    let id: String
+    let title: String
+    let start: Date
+    let end: Date
+}
+
 @MainActor
 final class SystemCalendarService: ObservableObject, @unchecked Sendable {
     static let shared = SystemCalendarService()
@@ -30,10 +37,14 @@ final class SystemCalendarService: ObservableObject, @unchecked Sendable {
 
     func refreshAuthorizationState() {
         let status = EKEventStore.authorizationStatus(for: .event)
+        let granted: Bool
         if #available(macOS 14.0, iOS 17.0, *) {
-            isAccessGranted = status == .fullAccess
+            granted = status == .fullAccess
         } else {
-            isAccessGranted = status == .authorized
+            granted = status == .authorized
+        }
+        if isAccessGranted != granted {
+            isAccessGranted = granted
         }
     }
 
@@ -52,6 +63,27 @@ final class SystemCalendarService: ObservableObject, @unchecked Sendable {
             self.isAccessGranted = false
             return false
         }
+    }
+
+    /// Read-only local UI events for timeline rendering. Never persisted or synced.
+    func visibleEvents(in range: DateInterval) -> [ExternalCalendarEvent]? {
+        guard isAccessGranted else { return nil }
+        let predicate = eventStore.predicateForEvents(withStart: range.start, end: range.end, calendars: nil)
+        return eventStore.events(matching: predicate).compactMap { event in
+            guard !event.isAllDay, event.status != .canceled, event.availability != .free,
+                  let start = event.startDate, let end = event.endDate else { return nil }
+            let clippedStart = max(range.start, start)
+            let clippedEnd = min(range.end, end)
+            guard clippedStart < clippedEnd else { return nil }
+            let rawID = event.eventIdentifier ?? event.calendarItemIdentifier
+            let title = (event.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return ExternalCalendarEvent(
+                id: "\(rawID)-\(Int(clippedStart.timeIntervalSince1970))",
+                title: title.isEmpty ? "Calendar event" : title,
+                start: clippedStart,
+                end: clippedEnd
+            )
+        }.sorted { $0.start < $1.start }
     }
 
     /// The account workspace only receives occupied instants. Event titles, notes,

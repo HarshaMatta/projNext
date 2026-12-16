@@ -24,10 +24,10 @@ enum PaperTheme {
         #endif
         return nil
     }
-    private static var usesSyntheticAppearance: Bool {
+    private static let usesSyntheticAppearance: Bool = {
         isolatedLocationTheme(for: RepositoryLaunchRoute.select(arguments: ProcessInfo.processInfo.arguments,
             environment: ProcessInfo.processInfo.environment)) != nil
-    }
+    }()
     private static var activeLocationTheme: LocationTheme {
         if usesSyntheticAppearance { return .cupertino }
         return AppearanceController.current?.locationTheme ?? AppearanceController.resolveLocationTheme()

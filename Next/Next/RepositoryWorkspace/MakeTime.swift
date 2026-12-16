@@ -589,3 +589,28 @@ struct MakeTimePlan {
         }
     }
 }
+
+/// Preview block rendered on the timeline as a dashed Layer 4 suggestion before the user accepts.
+struct MakeTimePreviewBlock: Identifiable, Equatable {
+    let id: UUID
+    let taskID: DomainID
+    let title: String
+    let projectID: DomainID?
+    let start: Date
+    let end: Date
+    let review: MakeTimeReview?
+
+    init(id: UUID = UUID(), taskID: DomainID, title: String, projectID: DomainID?, start: Date, end: Date, review: MakeTimeReview? = nil) {
+        self.id = id
+        self.taskID = taskID
+        self.title = title
+        self.projectID = projectID
+        self.start = start
+        self.end = end
+        self.review = review
+    }
+
+    static func == (lhs: MakeTimePreviewBlock, rhs: MakeTimePreviewBlock) -> Bool {
+        lhs.id == rhs.id && lhs.taskID == rhs.taskID && lhs.start == rhs.start && lhs.end == rhs.end
+    }
+}

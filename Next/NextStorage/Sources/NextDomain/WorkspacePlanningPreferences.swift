@@ -23,7 +23,7 @@ public struct WorkspacePlanningPreferences: Codable, Equatable, Sendable {
     public var weekdays: Set<Int> = [2, 3, 4, 5, 6]
     public var timeZoneIdentifier: String?
     public var overrides: [DateOverride] = []
-    public var externalCalendar = false
+    public var externalCalendar = true
 
     public init() {}
 

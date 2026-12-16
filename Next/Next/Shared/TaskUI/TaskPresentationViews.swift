@@ -21,14 +21,24 @@ struct PresentedTaskRow: View {
     let depth: Int, childCount: Int
     let expanded: Bool, selected: Bool, busy: Bool
     var reorderingEnabled = true
+    var showProjectTitle = false
     let palette: String?
     let select: () -> Void, edit: () -> Void, toggle: () -> Void
     let makeTime: (() -> Void)?
     let expand: () -> Void
     let reorder: (Int) -> Void, delete: (Bool) -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ScaledMetric(relativeTo: .body) private var titleSize = 16.0
     @ScaledMetric(relativeTo: .caption) private var detailSize = 12.0
+
+    private var showsSeparatePencilButton: Bool {
+        #if os(iOS)
+        return horizontalSizeClass != .compact
+        #else
+        return true
+        #endif
+    }
     var body: some View {
         let color = PaperTheme.color(for: ProjectPalette(rawValue: palette ?? "") ?? .slate, isLight: colorScheme != .dark)
         VStack(alignment: .leading, spacing: 5) {
@@ -52,31 +62,39 @@ struct PresentedTaskRow: View {
                             if !value.description.isEmpty { Text(value.description).font(.editorialSans(detailSize)).foregroundStyle(Color.inkSecondary).lineLimit(2).accessibilityIdentifier("task-description-\(value.id.rawValue)") }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
                     }.buttonStyle(.plain)
+                    .modifier(CompactEditIdentifierModifier(enabled: !showsSeparatePencilButton, identifier: "edit-\(value.id.rawValue)"))
                 } trailing: {
-                    Button(action: edit) { Image(systemName: "pencil").foregroundStyle(Color.inkSecondary).frame(width: 44, height: 44) }
-                        .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
-                    Menu {
-                        if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
-                        Group {
-                            Button("Move up") { reorder(-1) }.disabled(!reorderingEnabled)
-                            Button("Move down") { reorder(1) }.disabled(!reorderingEnabled)
-                            Divider()
-                            Button("Delete task only…", role: .destructive) { delete(false) }
-                            Button("Delete with subtasks…", role: .destructive) { delete(true) }
-                        }.disabled(value.blockedReason != nil)
-                    } label: { Image(systemName: "ellipsis").foregroundStyle(Color.inkSecondary).frame(width: 44, height: 44) }
-                        .disabled(busy || (value.blockedReason != nil && makeTime == nil)).accessibilityLabel("Actions for \(value.title)").accessibilityIdentifier("task-actions-\(value.id.rawValue)")
+                    if showsSeparatePencilButton {
+                        Button(action: edit) { Image(systemName: "pencil").foregroundStyle(Color.inkSecondary).frame(width: 34, height: 34) }
+                            .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
+                    }
+                    overflowMenu
                 } updateModelCompletion: { select(); toggle() }
             }
-            HStack(spacing: 8) {
-                Text(value.projectTitle).accessibilityIdentifier("task-project-\(value.id.rawValue)")
-                if let priority = value.priority { Text(priority) }
-                if let effort = value.effort { Text(effort) }
-                if childCount > 0 { Text("\(childCount) subtasks") }
-                Text(value.completed ? "completed" : "open").accessibilityIdentifier("task-status-\(value.id.rawValue)")
-                if selected { Text("Selected").accessibilityIdentifier("selection-\(value.id.rawValue)") }
-            }.font(.organicMono(10, weight: .medium)).foregroundStyle(Color.inkMuted)
-            if let deadline = value.deadline { Text(deadline).font(.caption).foregroundStyle(Color.inkSecondary) }
+            let hasMeta = showProjectTitle || value.effort != nil || childCount > 0 || value.deadline != nil
+            if hasMeta {
+                HStack(spacing: 6) {
+                    if showProjectTitle {
+                        Text(value.projectTitle)
+                            .foregroundStyle(Color.inkMuted)
+                            .accessibilityIdentifier("task-project-\(value.id.rawValue)")
+                    }
+                    if let effort = value.effort {
+                        if showProjectTitle { Text("·").foregroundStyle(Color.inkSubtle) }
+                        Text(effort).foregroundStyle(Color.inkMuted)
+                    }
+                    if childCount > 0 {
+                        if showProjectTitle || value.effort != nil { Text("·").foregroundStyle(Color.inkSubtle) }
+                        Text("\(childCount) subtask\(childCount == 1 ? "" : "s")").foregroundStyle(Color.inkMuted)
+                    }
+                    if let deadline = value.deadline {
+                        if showProjectTitle || value.effort != nil || childCount > 0 { Text("·").foregroundStyle(Color.inkSubtle) }
+                        Text(deadline)
+                            .foregroundStyle(value.isOverdue && !value.completed ? Color.warning : Color.inkMuted)
+                    }
+                }
+                .font(.organicMono(11, weight: .medium))
+            }
             if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption).foregroundStyle(Color.inkSecondary) }
             if let reason = value.blockedReason { Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("task-blocked-\(value.id.rawValue)") }
         }
@@ -98,6 +116,35 @@ struct PresentedTaskRow: View {
             Button("Delete task only…", role: .destructive) { delete(false) }.disabled(busy || value.blockedReason != nil)
             Button("Delete with subtasks…", role: .destructive) { delete(true) }.disabled(busy || value.blockedReason != nil)
         }
+    }
+
+    private var overflowMenu: some View {
+        let menu = Menu {
+            Button("Edit task", systemImage: "pencil", action: edit)
+            if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
+            Group {
+                Button("Move up") { reorder(-1) }.disabled(!reorderingEnabled)
+                Button("Move down") { reorder(1) }.disabled(!reorderingEnabled)
+                Divider()
+                Button("Delete task only…", role: .destructive) { delete(false) }
+                Button("Delete with subtasks…", role: .destructive) { delete(true) }
+            }.disabled(value.blockedReason != nil)
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Color.inkSecondary)
+                .frame(width: showsSeparatePencilButton ? 34 : 36, height: 36)
+        }
+        .disabled(busy || (value.blockedReason != nil && makeTime == nil))
+        .accessibilityLabel("Actions for \(value.title)")
+        .accessibilityIdentifier("task-actions-\(value.id.rawValue)")
+
+        #if os(macOS)
+        return menu
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+        #else
+        return menu
+        #endif
     }
 }
 
@@ -372,6 +419,18 @@ struct TaskActionInspectionDetails: View {
         }
         DisclosureGroup("Immutable stored action payload") {
             Text(verbatim: value.immutablePayload).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+    }
+}
+
+private struct CompactEditIdentifierModifier: ViewModifier {
+    let enabled: Bool
+    let identifier: String
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
         }
     }
 }
