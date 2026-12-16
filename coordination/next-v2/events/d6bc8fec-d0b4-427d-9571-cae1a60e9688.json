@@ -1,0 +1,15 @@
+{
+  "id": "d6bc8fec-d0b4-427d-9571-cae1a60e9688",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:targeted-p0-01a272c5",
+  "branch": null,
+  "next_action": "Resume signed acceptance once eligible Mac profiles and authorized disposable account are available. Require independent acceptance before structural and recurrence. Keep distribution on hold until eligible Store signing.",
+  "note": "4db19f9 passed all six checks, clean native PostgreSQL and 135 storage cases with two standalone skips. Physical iPhone development build passed. Signing preflight and audit updated.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T03:35:31.526615Z",
+  "revision": 426
+}
