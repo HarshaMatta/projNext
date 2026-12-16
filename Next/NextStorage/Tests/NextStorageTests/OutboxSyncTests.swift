@@ -1257,8 +1257,8 @@ func reducedTaskCoverageQuarantinesOnlyOrphanedSessions(incremental: Bool) async
 }
 
 
-@Test(arguments: ["create_project", "create_task", "create_session"], [false, true])
-func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, connectionLost: Bool) async throws {
+@Test(arguments: ["create_project", "create_task", "create_session"], ["restart", "disconnect", "malformed"])
+func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, interruption: String) async throws {
     let root = try tempStorageDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
     let binding = syncBinding()
@@ -1280,14 +1280,18 @@ func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, connec
     let original = try await initial.stage(request, entryId: makeId("entry"), createdAt: makeInstant())
     let transport = MockSyncTransport()
     let committed = try await MockSyncTransport().pushMutation(original.requestBytes, bearerToken: "fixture").get()
-    if connectionLost {
-        transport.pushResponses[request.mutationId] = .failure(.networkUnavailable("Response lost"))
-        let first = SyncEngine(repository: initial, transport: transport,
-            tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
-        let attempt = try await first.drainOutbox()
-        #expect(attempt.pushedCount == 0)
-    } else {
+    let first = SyncEngine(repository: initial, transport: transport,
+        tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    switch interruption {
+    case "restart":
         try await initial.transition(original.clientEntryId, to: .inFlight, error: nil)
+    case "disconnect":
+        transport.pushResponses[request.mutationId] = .failure(.networkUnavailable("Response lost"))
+        #expect(try await first.drainOutbox().pushedCount == 0)
+    default:
+        let malformed = SyncError.invalidPayload("Malformed acknowledgment")
+        transport.pushResponses[request.mutationId] = .failure(malformed)
+        await #expect(throws: malformed) { try await first.drainOutbox() }
     }
     let wire = try #require(committed.confirmedRecord)
     let record = try DomainRecord(json: wire)
@@ -1302,6 +1306,6 @@ func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, connec
     transport.pushResponses[request.mutationId] = .success(committed)
     let engine = SyncEngine(repository: recovered, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
     #expect(try await engine.drainOutbox().pushedCount == 1)
-    #expect(transport.pushedBytes == Array(repeating: original.requestBytes, count: connectionLost ? 2 : 1))
+    #expect(transport.pushedBytes == Array(repeating: original.requestBytes, count: interruption == "restart" ? 1 : 2))
     #expect(try await recovered.snapshot().outbox.isEmpty)
 }

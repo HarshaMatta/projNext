@@ -179,7 +179,11 @@ public actor SyncEngine {
                     }
                     try await repository.transition(item.clientEntryId, to: .pending, error: .object(diagnostics))
                     if !repeated { throw error }
-                case .cursorExpired, .unauthorized, .rateLimited, .serverError, .invalidPayload:
+                case .invalidPayload:
+                    // A malformed acknowledgment does not establish that the write failed.
+                    try await repository.transition(item.clientEntryId, to: .pending, error: interrupted)
+                    throw error
+                case .cursorExpired, .unauthorized, .rateLimited, .serverError:
                     try await repository.transition(item.clientEntryId, to: .pending, error: item.lastError)
                     throw error
                 }
