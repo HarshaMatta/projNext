@@ -1,0 +1,15 @@
+{
+  "id": "bb32cd7b-32b7-4bfe-bb90-3bb6d2af9b6d",
+  "task": "NX-066",
+  "action": "release",
+  "actor": "HarshaMatta:flight-review-01a272c5",
+  "branch": null,
+  "next_action": "Resume signed acceptance with eligible Mac profiles, online iPhone and authorized disposable account. Coordinate AD-05 with NX-077. Require independent acceptance before NX-067.",
+  "note": "16edca0 six checks and clean gateway passed. Development archive verified. Local distribution export missing identity and Store Apple login entitlement.",
+  "evidence": [
+    "https://github.com/HarshaMatta/projNext/pull/119"
+  ],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T03:22:55.171777Z",
+  "revision": 423
+}

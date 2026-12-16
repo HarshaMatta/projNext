@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 422,
+  "revision": 423,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -424,7 +424,8 @@
     "2097d207-0275-46a4-9fbf-92b95bca79ba",
     "896e95e6-4e0f-40b6-89a8-69879adb6f6a",
     "54370548-2e28-40b4-a531-da3fbedd89d4",
-    "ab4c9a88-97b4-4171-8af6-9b17d83b6f06"
+    "ab4c9a88-97b4-4171-8af6-9b17d83b6f06",
+    "bb32cd7b-32b7-4bfe-bb90-3bb6d2af9b6d"
   ],
   "tasks": {
     "NX-000": {
@@ -994,17 +995,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
-      "owner": "HarshaMatta:flight-review-01a272c5",
-      "lease_until": "2026-12-16T07:18:00.654288Z",
+      "status": "planned",
+      "owner": null,
+      "lease_until": null,
       "branch": "codex/next-project-contract",
-      "next_action": "Finish cooldown review and verification",
+      "next_action": "Resume signed acceptance with eligible Mac profiles, online iPhone and authorized disposable account. Coordinate AD-05 with NX-077. Require independent acceptance before NX-067.",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-16T03:18:00.654288Z",
+      "updated_at": "2026-12-16T03:22:55.171777Z",
       "reviewer": null
     },
     "NX-067": {
