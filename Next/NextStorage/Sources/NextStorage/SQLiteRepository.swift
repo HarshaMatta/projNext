@@ -192,8 +192,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                                arguments: [binding.subject.uuidString, binding.workspaceId.rawValue])
             }
             try Self.requireBinding(db, binding: binding)
-            var state = try Self.load(db, binding: binding)
-            if state.recoverUncertainSends() { try Self.save(state, db: db) }
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            if state.recoverUncertainSends() { try Self.save(state, replacing: previous, db: db) }
         }
         self.database = database; self.binding = binding
         self.serverAuthoritative = serverAuthoritative
@@ -207,7 +208,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func cacheConfirmed(_ records: [DomainRecord]) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding); try state.cache(records); try Self.save(state, db: db)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            try state.cache(records); try Self.save(state, replacing: previous, db: db)
         }
     }
 
@@ -215,10 +218,11 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func seedIfEmpty(_ records: [DomainRecord]) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             guard state.entities.isEmpty, state.identities.isEmpty, state.outbox.isEmpty else { return }
             try state.cache(records)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
@@ -235,10 +239,11 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                        validating check: (@Sendable (RepositorySnapshot) throws -> Void)?) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             if let check { try check(state.snapshot) }
             let item = try state.stage(request, entryId: entryId, createdAt: createdAt)
-            try Self.save(state, db: db) // Entity, identity registry and exact outbox payload commit together.
+            try Self.save(state, replacing: previous, db: db) // Entity, identity registry and exact outbox payload commit together.
             return item
         }
     }
@@ -246,91 +251,113 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
         let binding = binding
         try database.write { db in
-            var candidate = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var candidate = previous
             try candidate.resolveConflict(entryId: entryId, reviewedRevision: reviewedRevision, decision: decision)
-            try Self.save(candidate, db: db)
+            try Self.save(candidate, replacing: previous, db: db)
         }
     }
 
     public func transition(_ entryId: DomainID, to state: OutboxState, error: JSONValue?) throws {
         let binding = binding
         try database.write { db in
-            var candidate = try Self.load(db, binding: binding)
-            try candidate.transition(entryId, to: state, error: error); try Self.save(candidate, db: db)
+            let previous = try Self.load(db, binding: binding)
+            var candidate = previous
+            try candidate.transition(entryId, to: state, error: error); try Self.save(candidate, replacing: previous, db: db)
         }
     }
 
     public func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             try state.acknowledgeCanonical(entryId: entryId, receipt: receipt, records: records)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
     public func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding); try state.cache(records)
-            state.updateSyncCursor(cursor, acquiredAt: acquiredAt); try Self.save(state, db: db)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            try state.cache(records)
+            state.updateSyncCursor(cursor, acquiredAt: acquiredAt); try Self.save(state, replacing: previous, db: db)
         }
     }
     public func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             try state.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt, coverage: coverage)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
     public func fetchSyncState() throws -> SyncCursorState {
         let binding = binding
-        return try database.read { db in try Self.load(db, binding: binding).syncState }
+        return try database.read { db in
+            try Self.requireBinding(db, binding: binding)
+            return try Self.loadSyncMetadata(db).state
+        }
     }
 
     public func saveSyncCursor(_ cursor: String, acquiredAt: Instant) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
-            state.updateSyncCursor(cursor, acquiredAt: acquiredAt)
-            try Self.save(state, db: db)
+            try Self.requireBinding(db, binding: binding)
+            _ = try Self.loadSyncMetadata(db)
+            try db.execute(sql: """
+                INSERT INTO next_sync_state(singleton, cursor, cursor_acquired_at, last_sync_success_at)
+                VALUES (1, ?, ?, ?)
+                ON CONFLICT(singleton) DO UPDATE SET cursor=excluded.cursor,
+                    cursor_acquired_at=excluded.cursor_acquired_at, last_sync_success_at=excluded.last_sync_success_at
+                """, arguments: [cursor, acquiredAt.rawValue, acquiredAt.rawValue])
         }
     }
 
     public func recordSyncAttempt(at: Instant, success: Bool) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
-            state.recordSyncAttempt(at: at, success: success)
-            try Self.save(state, db: db)
+            try Self.requireBinding(db, binding: binding)
+            _ = try Self.loadSyncMetadata(db)
+            try db.execute(sql: """
+                INSERT INTO next_sync_state(singleton, last_sync_attempt_at, last_sync_success_at)
+                VALUES (1, ?, ?)
+                ON CONFLICT(singleton) DO UPDATE SET last_sync_attempt_at=excluded.last_sync_attempt_at,
+                    last_sync_success_at=COALESCE(excluded.last_sync_success_at, next_sync_state.last_sync_success_at)
+                """, arguments: [at.rawValue, success ? at.rawValue : nil])
         }
     }
 
     public func acknowledgeOutboxReceipt(entryId: DomainID, receipt: MutationReceipt, confirmedRecord: DomainRecord?) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             try state.acknowledgeReceipt(entryId: entryId, receipt: receipt, confirmedRecord: confirmedRecord)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
     public func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             try state.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
     public func createSession(taskId: DomainID, timing: SessionTiming, sessionId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let item = try state.createSession(taskId: taskId, timing: timing, sessionId: sessionId, entryId: entryId, createdAt: createdAt)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
             return item
         }
     }
@@ -338,9 +365,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func updateSession(sessionId: DomainID, timing: SessionTiming, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let item = try state.updateSession(sessionId: sessionId, timing: timing, entryId: entryId, createdAt: createdAt)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
             return item
         }
     }
@@ -348,9 +376,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func deleteSession(sessionId: DomainID, entryId: DomainID, createdAt: Instant) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let item = try state.deleteSession(sessionId: sessionId, entryId: entryId, createdAt: createdAt)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
             return item
         }
     }
@@ -366,7 +395,8 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     ) throws -> RecurrenceNextResult {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let result = try state.completeRecurringTask(
                 taskId: taskId,
                 completedAt: completedAt,
@@ -376,7 +406,7 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                 createEntryId: createEntryId,
                 createdAt: createdAt
             )
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
             return result
         }
     }
@@ -430,7 +460,8 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     func confirmDecision(_ pending: PendingProposalDecision, reply: ProposalDecisionReply) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let command = try JSONDecoder().decode(ProposalDecisionRequest.self, from: pending.requestBytes)
             let result = reply.record, receipt = reply.receipt
             guard let reviewed = state.proposals[pending.proposalId.rawValue], let effects = reviewed.reviewedEffects,
@@ -451,30 +482,32 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                            arguments: [result.id.rawValue, pending.requestBytes])
             guard db.changesCount == 1 else { throw RepositoryError.entryNotFound }
             state.recordProposal(result.record(preserving: reviewed))
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
     func cacheOwnerReviews(_ reviews: [ProposalRecord]) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let queued = Set(state.pendingProposalDecisions.keys)
             state.proposals = state.proposals.filter { queued.contains($0.value.id) }
             for review in reviews {
                 guard review.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
                 if !queued.contains(review.id) { state.recordProposal(review) }
             }
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
     public func recordProposal(_ proposal: ProposalRecord) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             state.recordProposal(proposal)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
@@ -484,9 +517,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
         }
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let receipt = try state.decideProposal(id: id, decision: decision, mutationId: mutationId)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
             return receipt
         }
     }
@@ -501,9 +535,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func updateConnectionAutoAddPreference(connectionId: DomainID, autoAdd: Bool) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             state.updateConnectionAutoAddPreference(connectionId: connectionId, autoAdd: autoAdd)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 
@@ -514,9 +549,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
         }
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let item = try state.resolveDeadlineConflict(taskId: taskId, chosenDeadline: chosenDeadline, expectedRevision: expectedRevision, mutationId: mutationId, entryId: entryId, createdAt: createdAt)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
             return item
         }
     }
@@ -524,8 +560,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant, guarding guardValue: TaskUIWriteGuard) throws -> OutboxItem {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
-            let result = try state.stageGuarded(request, entryId: entryId, createdAt: createdAt, guarding: guardValue); try Self.save(state, db: db); return result
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            let result = try state.stageGuarded(request, entryId: entryId, createdAt: createdAt, guarding: guardValue); try Self.save(state, replacing: previous, db: db); return result
         }
     }
     public func preview(_ action: TaskUIAction) throws -> TaskUIActionPreview {
@@ -540,8 +577,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                       afterSave: (@Sendable (Database) throws -> Void)? = nil) throws -> TaskUIActionJournal {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding); let result = try state.commitAction(preview, operationId: operationId)
-            try Self.save(state, db: db); try afterSave?(db); return result
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            let result = try state.commitAction(preview, operationId: operationId)
+            try Self.save(state, replacing: previous, db: db); try afterSave?(db); return result
         }
     }
     public func inspect(_ operationId: LocalTaskOperationID?) throws -> [TaskUIActionJournal] {
@@ -554,8 +593,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func cancel(_ operationId: LocalTaskOperationID) throws -> TaskUIActionJournal {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding); let result = try state.cancelAction(operationId)
-            try Self.save(state, db: db); return result
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            let result = try state.cancelAction(operationId)
+            try Self.save(state, replacing: previous, db: db); return result
         }
     }
 
@@ -673,19 +714,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
             let group = LocalTaskActionGroup(operationId: LocalTaskOperationID(try DomainID(id)), preview: preview, payloadBytes: bytes, localConfirmationHash: hash)
             state.uiActions[id] = TaskUIActionJournal(group: group, status: status)
         }
-        if let syncRow = try Row.fetchOne(db, sql: "SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at, entity_types FROM next_sync_state WHERE singleton=1") {
-            state.syncCoverage = try JSONDecoder().decode(Set<EntityKind>.self, from: Data((syncRow["entity_types"] as String).utf8))
-            let cursor: String? = syncRow["cursor"]
-            let acquired: String? = syncRow["cursor_acquired_at"]
-            let attempt: String? = syncRow["last_sync_attempt_at"]
-            let success: String? = syncRow["last_sync_success_at"]
-            state.syncState = SyncCursorState(
-                cursor: cursor,
-                cursorAcquiredAt: try acquired.map(Instant.init),
-                lastAttemptedAt: try attempt.map(Instant.init),
-                lastSuccessfulAt: try success.map(Instant.init)
-            )
-        }
+        let syncMetadata = try loadSyncMetadata(db)
+        state.syncCoverage = syncMetadata.coverage
+        state.syncState = syncMetadata.state
         for row in try Row.fetchAll(db, sql: "SELECT proposal_id, decision, refusal FROM next_proposal_decision") {
             let raw: String = row["decision"]
             guard let decision = ProposalDecisionType(rawValue: raw) else { throw RepositoryError.invalidValue("proposal decision") }
@@ -707,6 +738,23 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
         return state
     }
 
+    private static func loadSyncMetadata(_ db: Database) throws -> (state: SyncCursorState, coverage: Set<EntityKind>) {
+        guard let row = try Row.fetchOne(db, sql: """
+            SELECT cursor, cursor_acquired_at, last_sync_attempt_at, last_sync_success_at, entity_types
+            FROM next_sync_state WHERE singleton=1
+            """) else {
+            return (SyncCursorState(), [.task])
+        }
+        let coverage = try JSONDecoder().decode(Set<EntityKind>.self, from: Data((row["entity_types"] as String).utf8))
+        let acquired: String? = row["cursor_acquired_at"]
+        let attempt: String? = row["last_sync_attempt_at"]
+        let success: String? = row["last_sync_success_at"]
+        return (SyncCursorState(cursor: row["cursor"],
+                                cursorAcquiredAt: try acquired.map(Instant.init),
+                                lastAttemptedAt: try attempt.map(Instant.init),
+                                lastSuccessfulAt: try success.map(Instant.init)), coverage)
+    }
+
     private static func saveAssociations(_ row: StoredOutbox, db: Database) throws {
         for id in row.affectedIds.sorted() {
             try db.execute(sql: "INSERT INTO next_outbox_affected(entry_id, entity_id) VALUES(?, ?)",
@@ -714,31 +762,26 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
         }
     }
 
-    private static func save(_ state: RepositoryState, db: Database) throws {
+    private static func save(_ state: RepositoryState, replacing previous: RepositoryState, db: Database) throws {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         // Load/reduce/save all happen inside one SQLite write transaction, including between store instances.
-        for (id, kind) in state.identities {
+        for (id, kind) in state.identities where previous.identities[id] == nil {
             try db.execute(sql: "INSERT OR IGNORE INTO next_identity(id, kind) VALUES(?, ?)", arguments: [id, kind.rawValue])
         }
         // Preserve unchanged historical payload BLOBs byte-for-byte, including frozen outbox rows.
-        for row in try Row.fetchAll(db, sql: "SELECT entry_id FROM next_outbox") {
-            let id: String = row["entry_id"]
-            if state.outbox[id] == nil { try db.execute(sql: "DELETE FROM next_outbox WHERE entry_id = ?", arguments: [id]) }
+        for id in previous.outbox.keys where state.outbox[id] == nil {
+            try db.execute(sql: "DELETE FROM next_outbox WHERE entry_id = ?", arguments: [id])
         }
-        for row in try Row.fetchAll(db, sql: "SELECT id FROM next_entity") {
-            let id: String = row["id"]
-            if state.entities[id] == nil { try db.execute(sql: "DELETE FROM next_entity WHERE id = ?", arguments: [id]) }
+        for id in previous.entities.keys where state.entities[id] == nil {
+            try db.execute(sql: "DELETE FROM next_entity WHERE id = ?", arguments: [id])
         }
-        for entity in state.entities.values {
-            let current = try Data.fetchOne(db, sql: "SELECT payload FROM next_entity WHERE id = ?", arguments: [entity.id.rawValue])
-            if let current, try JSONDecoder().decode(CachedEntity.self, from: current) == entity { continue }
+        for (id, entity) in state.entities where previous.entities[id] != entity {
             try db.execute(sql: "INSERT INTO next_entity(id, kind, local_version, payload) VALUES(?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, local_version=excluded.local_version, payload=excluded.payload",
                            arguments: [entity.id.rawValue, entity.kind.rawValue, entity.localVersion, try encoder.encode(entity)])
         }
-        for row in state.outbox.values.sorted(by: { $0.order < $1.order }) {
+        let changedOutbox = state.outbox.values.filter { previous.outbox[$0.item.clientEntryId.rawValue] != $0 }
+        for row in changedOutbox.sorted(by: { $0.order < $1.order }) {
             let id = row.item.clientEntryId.rawValue
-            let current = try Data.fetchOne(db, sql: "SELECT payload FROM next_outbox WHERE entry_id = ?", arguments: [id])
-            if let current, try JSONDecoder().decode(StoredOutbox.self, from: current) == row { continue }
             try db.execute(sql: "DELETE FROM next_outbox WHERE entry_id = ?", arguments: [id])
             try db.execute(sql: "INSERT INTO next_outbox(entry_id, mutation_id, ordinal, state, attempts, payload) VALUES(?, ?, ?, ?, ?, ?)",
                 arguments: [id, row.item.request.mutationId.rawValue, row.order, row.item.state.rawValue, row.item.attempts, try encoder.encode(row)])
@@ -842,8 +885,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func prepareImport(_ bundle: LegacyImportBundle) throws -> LegacyImportJournal {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding); let result = try state.prepareImport(bundle)
-            try Self.save(state, db: db); return result
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            let result = try state.prepareImport(bundle)
+            try Self.save(state, replacing: previous, db: db); return result
         }
     }
     public func inspectImport(_ sessionId: DomainID?) throws -> [LegacyImportJournal] {
@@ -861,9 +906,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                      resuming: Bool = false, afterSave: (@Sendable (Database) throws -> Void)? = nil) throws -> LegacyImportJournal {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             let result = try state.applyImport(sessionId, approvedHash: approvedPreviewSha256, observedManifest: observedManifestSha256, resuming: resuming)
-            try Self.save(state, db: db); try afterSave?(db); return result
+            try Self.save(state, replacing: previous, db: db); try afterSave?(db); return result
         }
     }
     public func resumeImport(_ sessionId: DomainID, approvedPreviewSha256: String) throws -> LegacyImportJournal {
@@ -872,8 +918,10 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
     public func rollbackImport(_ sessionId: DomainID) throws -> LegacyImportJournal {
         let binding = binding
         return try database.write { db in
-            var state = try Self.load(db, binding: binding); let result = try state.rollbackImport(sessionId)
-            try Self.save(state, db: db); return result
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
+            let result = try state.rollbackImport(sessionId)
+            try Self.save(state, replacing: previous, db: db); return result
         }
     }
 }
@@ -883,9 +931,10 @@ extension SQLiteRepository: TaskSessionCaptureRepository {
                             sessionEntryId: DomainID, createdAt: Instant) throws {
         let binding = binding
         try database.write { db in
-            var state = try Self.load(db, binding: binding)
+            let previous = try Self.load(db, binding: binding)
+            var state = previous
             try state.captureTask(task, taskEntryId: taskEntryId, session: session, sessionEntryId: sessionEntryId, createdAt: createdAt)
-            try Self.save(state, db: db)
+            try Self.save(state, replacing: previous, db: db)
         }
     }
 }

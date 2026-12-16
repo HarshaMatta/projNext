@@ -1309,3 +1309,23 @@ func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, interr
     #expect(transport.pushedBytes == Array(repeating: original.requestBytes, count: interruption == "restart" ? 1 : 2))
     #expect(try await recovered.snapshot().outbox.isEmpty)
 }
+
+@Test func metadataUpdatesPreserveCoverageAndSuccessfulCursorAcrossConnections() async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("cursor.sqlite")
+    let writer = try SQLiteRepository(databaseURL: url, binding: binding)
+    let reader = try SQLiteRepository(databaseURL: url, binding: binding)
+    let acquired = makeInstant()
+    let attempt = makeInstant("2026-11-10T13:00:00Z")
+    let coverage: Set<EntityKind> = [.task, .project, .workSession]
+    try await writer.resetCoveredSnapshot(records: [], coverage: coverage, resumeCursor: "first", acquiredAt: acquired)
+    try await reader.recordSyncAttempt(at: attempt, success: false)
+    #expect(try await writer.fetchSyncState() == SyncCursorState(cursor: "first", cursorAcquiredAt: acquired,
+        lastAttemptedAt: attempt, lastSuccessfulAt: acquired))
+    try await writer.saveSyncCursor("second", acquiredAt: attempt)
+    #expect(try await reader.fetchSyncState() == SyncCursorState(cursor: "second", cursorAcquiredAt: attempt,
+        lastAttemptedAt: attempt, lastSuccessfulAt: attempt))
+    #expect(try await reader.snapshot().syncCoverage == coverage)
+}
