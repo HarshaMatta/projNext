@@ -1,0 +1,13 @@
+{
+  "id": "912d2b9f-f923-4885-9c7f-dee57bebe97b",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:schedule-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Complete the native interval Schedule and test session identity and offline safety",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T03:38:06.807781Z",
+  "revision": 427
+}
