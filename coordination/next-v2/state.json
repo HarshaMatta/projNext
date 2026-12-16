@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 428,
+  "revision": 429,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -430,7 +430,8 @@
     "9e3ecfc1-de59-4051-adbd-db6323fc7e99",
     "d6bc8fec-d0b4-427d-9571-cae1a60e9688",
     "912d2b9f-f923-4885-9c7f-dee57bebe97b",
-    "e69260dc-7fef-45d8-8e05-af47d63f297f"
+    "e69260dc-7fef-45d8-8e05-af47d63f297f",
+    "c15d0c54-1a61-4f14-8d02-ae003ed3b8d5"
   ],
   "tasks": {
     "NX-000": {
@@ -1000,17 +1001,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "in_progress",
+      "status": "claimed",
       "owner": "HarshaMatta:schedule-01a272c5",
-      "lease_until": "2026-12-16T07:38:20.740202Z",
+      "lease_until": "2026-12-16T20:29:00.246401Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Complete the native interval Schedule and test session identity and offline safety",
+      "next_action": "Verify and publish interval Schedule",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-16T03:38:20.740202Z",
+      "updated_at": "2026-12-16T16:29:00.246401Z",
       "reviewer": null
     },
     "NX-067": {

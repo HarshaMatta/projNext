@@ -1,0 +1,13 @@
+{
+  "id": "c15d0c54-1a61-4f14-8d02-ae003ed3b8d5",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:schedule-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Verify and publish interval Schedule",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T16:29:00.246401Z",
+  "revision": 429
+}
