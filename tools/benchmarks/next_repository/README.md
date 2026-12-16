@@ -9,7 +9,7 @@ swift build -c release --package-path tools/benchmarks/next_repository
 /usr/bin/time -l tools/benchmarks/next_repository/.build/release/Benchmark 5000 5000 7
 ```
 
-The arguments are task count, session count, and repetitions. Use the same values in each comparison. At least five times the repetitions plus ten tasks, and four times the repetitions in sessions, are required. Larger baselines can take several minutes. The 95th percentile uses nearest rank and equals the largest observation with fewer than 20 samples. Use 20 or more repetitions for a more informative tail. The program prints a deterministic SHA-256 over sorted entity payloads, ordered pending requests, and cursor state. Compare the hashes as well as timing.
+The arguments are task count, session count, and repetitions. Use the same values in each comparison. At least five times the repetitions plus ten tasks, and four times the repetitions in sessions, are required. Larger baselines can take several minutes. The 95th percentile uses nearest rank and equals the largest observation with fewer than 20 samples. Use 20 or more repetitions for a more informative tail. The program prints a deterministic SHA-256 over sorted entity payloads, ordered logical pending requests, and cursor state. It also prints a separate digest over exact queued request bytes and sorted snapshot coverage. Compare both hashes as well as timing.
 
 To compare revisions without altering either checkout, extract each revision's NextStorage package from git and build with separate paths. Replace the two revisions if comparing a different change.
 
