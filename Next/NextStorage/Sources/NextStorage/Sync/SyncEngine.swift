@@ -84,6 +84,8 @@ public actor SyncEngine {
             // Transition to inFlight before transmission
             try await repository.transition(item.clientEntryId, to: .inFlight, error: nil)
 
+            let interrupted: JSONValue? = item.request.action.creates
+                ? item.lastError ?? .object(["code": .string("interrupted_send")]) : item.lastError
             let result: Result<MutationReceipt, SyncError>
             do {
                 guard !invalidated else { throw CancellationError() }
@@ -91,7 +93,7 @@ public actor SyncEngine {
                 result = try await transport.pushMutation(item.requestBytes, bearerToken: token)
                 try Task.checkCancellation()
             } catch {
-                try await repository.transition(item.clientEntryId, to: .pending, error: item.lastError)
+                try await repository.transition(item.clientEntryId, to: .pending, error: interrupted)
                 throw error
             }
             switch result {
@@ -120,7 +122,7 @@ public actor SyncEngine {
                     try await repository.acknowledgeOutboxReceipt(entryId: item.clientEntryId, receipt: receipt, confirmedRecord: record)
                     }
                 } catch {
-                    try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                    try await repository.transition(item.clientEntryId, to: .pending, error: interrupted)
                     throw error
                 }
                 if item.request.action == .createProject { awaitingProjects.remove(item.request.entityId.rawValue) }
@@ -145,8 +147,8 @@ public actor SyncEngine {
                     firstBlocked = firstBlocked ?? .permissionRequired(entryId: item.clientEntryId, code: code, message: message)
 
                 case let .networkUnavailable(reason):
-                    // Recover back to pending for retry
-                    try await repository.transition(item.clientEntryId, to: .pending, error: nil)
+                    // The server may have accepted the write before the response was lost.
+                    try await repository.transition(item.clientEntryId, to: .pending, error: interrupted)
                     return (pushed, .offline(reason))
 
                 case let .serverError(status, _) where status == 400 || status == 422:

@@ -1257,8 +1257,8 @@ func reducedTaskCoverageQuarantinesOnlyOrphanedSessions(incremental: Bool) async
 }
 
 
-@Test(arguments: ["create_project", "create_task", "create_session"])
-func observedInterruptedCreateStillReplaysOriginalReceipt(action: String) async throws {
+@Test(arguments: ["create_project", "create_task", "create_session"], [false, true])
+func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, connectionLost: Bool) async throws {
     let root = try tempStorageDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
     let binding = syncBinding()
@@ -1278,10 +1278,17 @@ func observedInterruptedCreateStillReplaysOriginalReceipt(action: String) async 
     let request = try MutationRequest(mutationId: makeId("interrupted"), workspaceId: binding.workspaceId,
         entityId: makeId("created"), action: action, expectedRevision: 0, data: data)
     let original = try await initial.stage(request, entryId: makeId("entry"), createdAt: makeInstant())
-    try await initial.transition(original.clientEntryId, to: .inFlight, error: nil)
-
     let transport = MockSyncTransport()
-    let committed = try await transport.pushMutation(original.requestBytes, bearerToken: "fixture").get()
+    let committed = try await MockSyncTransport().pushMutation(original.requestBytes, bearerToken: "fixture").get()
+    if connectionLost {
+        transport.pushResponses[request.mutationId] = .failure(.networkUnavailable("Response lost"))
+        let first = SyncEngine(repository: initial, transport: transport,
+            tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+        let attempt = try await first.drainOutbox()
+        #expect(attempt.pushedCount == 0)
+    } else {
+        try await initial.transition(original.clientEntryId, to: .inFlight, error: nil)
+    }
     let wire = try #require(committed.confirmedRecord)
     let record = try DomainRecord(json: wire)
     try await initial.close()
@@ -1295,6 +1302,6 @@ func observedInterruptedCreateStillReplaysOriginalReceipt(action: String) async 
     transport.pushResponses[request.mutationId] = .success(committed)
     let engine = SyncEngine(repository: recovered, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
     #expect(try await engine.drainOutbox().pushedCount == 1)
-    #expect(transport.pushedBytes == [original.requestBytes, original.requestBytes])
+    #expect(transport.pushedBytes == Array(repeating: original.requestBytes, count: connectionLost ? 2 : 1))
     #expect(try await recovered.snapshot().outbox.isEmpty)
 }
