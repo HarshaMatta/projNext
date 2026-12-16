@@ -1201,3 +1201,100 @@ func queuedChildSurvivesRemoteParentLoss(snapshot: Bool) async throws {
     try await reopened.resolveConflict(entryId: row.clientEntryId, reviewedRevision: 0, decision: .discard)
     #expect(try await reopened.snapshot().outbox.isEmpty)
 }
+
+
+@Test(arguments: [false, true])
+func reducedTaskCoverageQuarantinesOnlyOrphanedSessions(incremental: Bool) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("coverage.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func metadata(_ id: String, deleted: Bool = false) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: deleted ? 2 : 1,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+    }
+    let orphanParent = DomainRecord.task(TaskRecord(metadata: metadata("parent"), content: TaskContent(title: "Parent")))
+    let survivor = DomainRecord.task(TaskRecord(metadata: metadata("survivor"), content: TaskContent(title: "Survivor")))
+    let timing = SessionTiming.resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC")
+    let orphan = DomainRecord.session(WorkSessionRecord(metadata: metadata("orphan"), content: SessionContent(taskId: makeId("parent"), timing: timing)))
+    let retained = DomainRecord.session(WorkSessionRecord(metadata: metadata("retained"), content: SessionContent(taskId: makeId("survivor"), timing: timing)))
+    let coverage: Set<EntityKind> = [.task, .project, .workSession]
+    try await repo.resetCoveredSnapshot(records: [orphanParent, survivor, orphan, retained], coverage: coverage,
+        resumeCursor: "full", acquiredAt: makeInstant())
+    let edit = try MutationRequest(mutationId: makeId("edit"), workspaceId: binding.workspaceId, entityId: makeId("orphan"),
+        action: "delete_session", expectedRevision: 1)
+    let queued = try await repo.stage(edit, entryId: makeId("queued"), createdAt: makeInstant())
+
+    // A malformed complete snapshot must roll back instead of silently pruning the orphan.
+    await #expect(throws: RepositoryError.missingReference) {
+        try await repo.resetCoveredSnapshot(records: [survivor, orphan, retained], coverage: coverage,
+            resumeCursor: "broken", acquiredAt: makeInstant())
+    }
+    #expect(try await repo.fetchSyncState().cursor == "full")
+
+    if incremental {
+        try await repo.resetCoveredSnapshot(records: [orphanParent, survivor], coverage: [.task],
+            resumeCursor: "task-only", acquiredAt: makeInstant())
+        let tombstone = DomainRecord.task(TaskRecord(metadata: metadata("parent", deleted: true), content: TaskContent(title: "Parent")))
+        try await repo.applyChangesPage(records: [tombstone], cursor: "after", acquiredAt: makeInstant())
+    } else {
+        try await repo.resetCoveredSnapshot(records: [survivor], coverage: [.task],
+            resumeCursor: "after", acquiredAt: makeInstant())
+    }
+
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let saved = try await reopened.snapshot()
+    #expect(try await reopened.fetchSyncState().cursor == "after")
+    #expect(saved.entity(makeId("orphan")) == nil)
+    #expect(saved.entity(makeId("retained"))?.confirmed == retained)
+    let conflict = try #require(saved.outbox.first)
+    #expect(conflict.state == .conflict)
+    #expect(conflict.requestBytes == queued.requestBytes)
+    try await reopened.resolveConflict(entryId: conflict.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+}
+
+
+@Test(arguments: ["create_project", "create_task", "create_session"])
+func observedInterruptedCreateStillReplaysOriginalReceipt(action: String) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("interrupted.sqlite")
+    let initial = try SQLiteRepository(databaseURL: url, binding: binding)
+    let parent = makeId("session-parent")
+    let metadata = RecordMetadata(id: parent, workspaceId: binding.workspaceId,
+        revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+    try await initial.cacheConfirmed([.task(TaskRecord(metadata: metadata, content: TaskContent(title: "Parent")))])
+    let data: JSONObject
+    if action == "create_session" {
+        let timing = SessionTiming.resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC")
+        data = SessionContent(taskId: parent, timing: timing).json
+    } else {
+        data = ["title": .string("New record")]
+    }
+    let request = try MutationRequest(mutationId: makeId("interrupted"), workspaceId: binding.workspaceId,
+        entityId: makeId("created"), action: action, expectedRevision: 0, data: data)
+    let original = try await initial.stage(request, entryId: makeId("entry"), createdAt: makeInstant())
+    try await initial.transition(original.clientEntryId, to: .inFlight, error: nil)
+
+    let transport = MockSyncTransport()
+    let committed = try await transport.pushMutation(original.requestBytes, bearerToken: "fixture").get()
+    let wire = try #require(committed.confirmedRecord)
+    let record = try DomainRecord(json: wire)
+    try await initial.close()
+    let recovered = try SQLiteRepository(databaseURL: url, binding: binding)
+    try await recovered.cacheConfirmed([record])
+
+    let pending = try #require(try await recovered.snapshot().outbox.first)
+    #expect(pending.state == .pending)
+    #expect(pending.requestBytes == original.requestBytes)
+    #expect(pending.attempts == 1)
+    transport.pushResponses[request.mutationId] = .success(committed)
+    let engine = SyncEngine(repository: recovered, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    #expect(try await engine.drainOutbox().pushedCount == 1)
+    #expect(transport.pushedBytes == [original.requestBytes, original.requestBytes])
+    #expect(try await recovered.snapshot().outbox.isEmpty)
+}

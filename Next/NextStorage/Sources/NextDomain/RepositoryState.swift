@@ -37,7 +37,7 @@ package struct RepositoryState: Sendable {
         guard item.state == .pending, item.request.action.creates,
               item.request.entityId == observed.metadata.id, observed.metadata.deletedAt == nil,
               case let .object(details)? = item.lastError else { return false }
-        return details["code"] == .string("temporary_server_error")
+        return details["code"] == .string("temporary_server_error") || details["code"] == .string("interrupted_send")
     }
 
     package mutating func cache(_ records: [DomainRecord]) throws {
@@ -66,6 +66,7 @@ package struct RepositoryState: Sendable {
                     "entityId": .string(key), "currentRevision": .integer(meta.revision)])
             }
         }
+        evictUncoveredOrphanSessions(preserving: Set(records.map { $0.metadata.id.rawValue }))
         reconcileTaskReferences()
         flagSessionCapturesWithoutParent()
         try validateReferences()
@@ -301,7 +302,9 @@ package struct RepositoryState: Sendable {
     package mutating func recoverUncertainSends() -> Bool {
         var changed = false
         for key in Array(outbox.keys) where outbox[key]!.item.state == .inFlight {
-            outbox[key]!.item.state = .pending; changed = true
+            outbox[key]!.item.state = .pending
+            outbox[key]!.item.lastError = .object(["code": .string("interrupted_send")])
+            changed = true
         }
         return changed
     }
@@ -460,10 +463,30 @@ package struct RepositoryState: Sendable {
             lastAttemptedAt: syncState.lastAttemptedAt,
             lastSuccessfulAt: acquiredAt
         )
+        evictUncoveredOrphanSessions()
         reconcileTaskReferences()
         flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
+    }
+
+    // A task-only feed cannot report the removal of a previously cached
+    // session. Drop that local projection when its parent leaves the scope,
+    // retaining identity and exact queued bytes for explicit review.
+    private mutating func evictUncoveredOrphanSessions(preserving incoming: Set<String> = []) {
+        guard syncCoverage.contains(.task), !syncCoverage.contains(.workSession) else { return }
+        let orphanIds = entities.compactMap { id, entity -> String? in
+            guard !incoming.contains(id), !entity.isDeleted, case let .session(session)? = entity.confirmed,
+                  entities[session.content.taskId.rawValue]?.isDeleted != false else { return nil }
+            return id
+        }
+        guard !orphanIds.isEmpty else { return }
+        let removed = Set(orphanIds)
+        for id in removed { entities.removeValue(forKey: id) }
+        for entry in outbox.keys where !outbox[entry]!.affectedIds.isDisjoint(with: removed) {
+            outbox[entry]!.item.state = .conflict
+            outbox[entry]!.item.lastError = .object(["code": .string("entity_outside_snapshot")])
+        }
     }
 
     private mutating func reconcileTaskReferences() {
