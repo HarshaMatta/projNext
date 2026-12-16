@@ -1,0 +1,13 @@
+{
+  "id": "ab4c9a88-97b4-4171-8af6-9b17d83b6f06",
+  "task": "NX-066",
+  "action": "start",
+  "actor": "HarshaMatta:flight-review-01a272c5",
+  "branch": null,
+  "next_action": "",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T03:18:00.654288Z",
+  "revision": 422
+}
