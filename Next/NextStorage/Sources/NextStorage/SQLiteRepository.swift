@@ -423,6 +423,7 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
         try database.write { db in
             let state = try Self.load(db, binding: binding)
             guard reviewed.workspaceId == binding.workspaceId, reviewed.status == .pending,
+                  reviewed.revision > 0, reviewed.revision < 9_007_199_254_740_991,
                   reviewed.reviewedEffects?.isEmpty == false,
                   state.proposals[reviewed.id.rawValue] == reviewed else { throw RepositoryError.revisionConflict }
             let request = ProposalDecisionRequest(mutationId: mutationId, expectedRevision: reviewed.revision,
@@ -464,7 +465,9 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
             var state = previous
             let command = try JSONDecoder().decode(ProposalDecisionRequest.self, from: pending.requestBytes)
             let result = reply.record, receipt = reply.receipt
-            guard let reviewed = state.proposals[pending.proposalId.rawValue], let effects = reviewed.reviewedEffects,
+            let maximumRevision: Int64 = 9_007_199_254_740_991
+            guard command.expectedRevision > 0, command.expectedRevision < maximumRevision,
+                  let reviewed = state.proposals[pending.proposalId.rawValue], let effects = reviewed.reviewedEffects,
                   result.id == reviewed.id, result.workspaceId == binding.workspaceId, result.planId == command.planId,
                   result.payloadSha256 == command.payloadSha256, result.targetEntityIds == reviewed.targetEntityIds,
                   result.status == (command.decision == .accept ? .accepted : .rejected),
@@ -473,7 +476,8 @@ public actor SQLiteRepository: ValidatedWriteRepository, CanonicalSyncRepository
                   receipt.afterRevision == command.expectedRevision + 1, result.revision == receipt.afterRevision,
                   reply.effects.count == (command.decision == .accept ? effects.count : 0) else { throw RepositoryError.payloadMismatch }
             for (effect, committed) in zip(effects, reply.effects) {
-                guard committed.workspaceId == binding.workspaceId, effect["action"] == .string(committed.action),
+                guard committed.beforeRevision >= 0, committed.beforeRevision < maximumRevision,
+                      committed.workspaceId == binding.workspaceId, effect["action"] == .string(committed.action),
                       effect["entityId"] == .string(committed.entityId.rawValue),
                       effect["expectedRevision"] == .integer(committed.beforeRevision),
                       committed.afterRevision == committed.beforeRevision + 1 else { throw RepositoryError.payloadMismatch }
