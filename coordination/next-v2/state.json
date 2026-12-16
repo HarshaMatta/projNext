@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "catalog_sha256": "98412a0319eb4363534d23994a050436f58ca7fbe67e0940adee743424199d1b",
-  "revision": 423,
+  "revision": 424,
   "event_ids": [
     "b2158d7f-4020-45d0-8307-0ad763061d62",
     "db76d9d3-2bf3-4b07-8123-1c43c18aada8",
@@ -425,7 +425,8 @@
     "896e95e6-4e0f-40b6-89a8-69879adb6f6a",
     "54370548-2e28-40b4-a531-da3fbedd89d4",
     "ab4c9a88-97b4-4171-8af6-9b17d83b6f06",
-    "bb32cd7b-32b7-4bfe-bb90-3bb6d2af9b6d"
+    "bb32cd7b-32b7-4bfe-bb90-3bb6d2af9b6d",
+    "c4834e57-1021-4a04-8032-5f30b2b5e0f7"
   ],
   "tasks": {
     "NX-000": {
@@ -995,17 +996,17 @@
       "reviewer": null
     },
     "NX-066": {
-      "status": "planned",
-      "owner": null,
-      "lease_until": null,
+      "status": "claimed",
+      "owner": "HarshaMatta:targeted-p0-01a272c5",
+      "lease_until": "2026-12-16T07:25:30.993234Z",
       "branch": "codex/next-project-contract",
-      "next_action": "Resume signed acceptance with eligible Mac profiles, online iPhone and authorized disposable account. Coordinate AD-05 with NX-077. Require independent acceptance before NX-067.",
+      "next_action": "Targeted storage and native verification, read-only signing preflight and audit closure",
       "blocker": "",
       "evidence": [
         "https://github.com/HarshaMatta/projNext/pull/118",
         "https://github.com/HarshaMatta/projNext/pull/119"
       ],
-      "updated_at": "2026-12-16T03:22:55.171777Z",
+      "updated_at": "2026-12-16T03:25:30.993234Z",
       "reviewer": null
     },
     "NX-067": {

@@ -1,0 +1,13 @@
+{
+  "id": "c4834e57-1021-4a04-8032-5f30b2b5e0f7",
+  "task": "NX-066",
+  "action": "claim",
+  "actor": "HarshaMatta:targeted-p0-01a272c5",
+  "branch": "codex/next-project-contract",
+  "next_action": "Targeted storage and native verification, read-only signing preflight and audit closure",
+  "note": "",
+  "evidence": [],
+  "lease_hours": 4,
+  "timestamp": "2026-12-16T03:25:30.993234Z",
+  "revision": 424
+}
