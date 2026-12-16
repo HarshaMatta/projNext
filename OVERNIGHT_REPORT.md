@@ -6,6 +6,17 @@
 
 **Outcome.** The First Codex Work Order is implemented in [draft #118](https://github.com/HarshaMatta/projNext/pull/118). Local and simulator evidence supports the offline repairs. There is no signed release candidate. The versioned Project View contract and the first Linear and Timeline implementations are in review. The signed device and hosted tests remain open. The separate UI checkout was preserved. Harsha approved immediate deletion and a separate 30-day recovery option. The backend lifecycle, verified recovery, purge and completion notice are still open. [Apple account guidance](https://developer.apple.com/design/human-interface-guidelines/managing-accounts).
 
+## Targeted P0 closure sprint
+
+**HOLD.** The development-signed build targeting the connected physical iPhone passed. Signed two-device acceptance still requires eligible Mac profiles and an authorized disposable account.
+
+- 11b74d6 bars synthetic proposal and deadline reducers from account SQLite storage. Direct calls now fail with no state change. Added native coverage for revoked grants and unavailable connection service.
+- 3e5cecd handles uncovered orphan sessions after task-only snapshots and tombstones. Pending bytes survive for discard and a malformed full snapshot still rolls back. Interrupted project, task and session creates preserve receipt replay across SQLite reopen when the committed record is observed first.
+- Standalone storage reported 135 tests with three PostgreSQL fixture skips. The Mac passed 34 settings, reminders and planning tests. The iPhone simulator passed 15 account and intent tests and two UI tests covering cold launch and installed links.
+- Run python3 -B tools/next_signing_preflight.py --archive /private/tmp/Next-16edca0.xcarchive. Five tests passed. The command exits 1 on the current machine because signing prerequisites are missing. It verified source platforms, shared group, iOS signing capabilities and packaged app, widget, GRDB and NextDomain manifests. The existing archive has valid public inputs. The active shell and optional local configuration need inputs for new archives. Verify widget gallery rendering and complete the export compliance review before distribution.
+- Three valid development identities and zero distribution identities were found. The physical iPhone is eligible for both development targets. The current Mac is excluded from both target profiles and the widget candidate lacks the group. Install the distribution certificate with its private key and renew both Store profiles with the shared App Group and Apple login on the app profile. Generate the eligible Mac profiles and supply an authorized disposable sign-in for the pair.
+- Of 31 P0 IDs, 12 are locally verified, up from 11, and 19 remain. P1 remains 33 outstanding after the same exclusions. Two P2 IDs remain deferred. [Remaining criteria by category](planning/next-v2/evidence/MVP_AUDIT_RECONCILIATION.md#outstanding-p0-acceptance-after-the-targeted-sprint).
+
 ## Stabilization sprint · 15 December
 
 **HOLD.** The active branch is codex/next-project-contract in draft #119 over #118. Baseline 3d64641 and the complete #117 specification were checked. NX-066 was reclaimed and started. The paired phone remained offline, the existing Mac profiles exclude this host and no authorized two-device disposable login was established. [Acceptance procedure and lifecycle scenarios](planning/next-v2/evidence/NX-066.md).
