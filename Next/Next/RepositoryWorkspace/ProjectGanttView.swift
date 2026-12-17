@@ -17,6 +17,7 @@ struct ProjectGanttView: View {
     let project: ProjectProjection?
     let tickets: [ProjectWorkProjection.Ticket]
     let accent: Color
+    var onEditProjectDates: (() -> Void)? = nil
 
     @Environment(\.timeZone) private var planningZone
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -169,6 +170,19 @@ struct ProjectGanttView: View {
             .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.line)
 
             Spacer(minLength: 0)
+
+            if let onEditProjectDates {
+                Button(action: onEditProjectDates) {
+                    Label("Project dates", systemImage: "calendar")
+                        .font(.editorialSans(12, weight: .medium))
+                        .foregroundStyle(Color.inkSecondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.line)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("gantt-project-dates")
+            }
 
             Text("Device-local")
                 .font(.organicMono(10, weight: .medium))

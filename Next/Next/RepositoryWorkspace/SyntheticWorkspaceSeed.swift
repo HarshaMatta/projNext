@@ -158,7 +158,7 @@ nonisolated enum SyntheticWorkspaceSeed {
 
     @MainActor
     private static func seedSyntheticGanttFixture(workspaceId: DomainID) {
-        let store = ProjectGanttStore(workspaceId: workspaceId)
+        let store = ProjectGanttStore(subject: binding.subject, workspaceId: workspaceId, legacyOwnerSubject: binding.subject)
         let zone = TimeZone.current
         guard let today = try? PlanningDay(containing: Date(), timeZone: zone).date,
               let d1 = ProjectGanttStore.addingDays(-1, to: today, zone: zone),

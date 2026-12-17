@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import NextDomain
+import NextStorage
 
 /// Persisted local Gantt span & predecessor links per task.
 /// Kept local cleanly outside `TaskContent` so strict V2 remote JSON schemas remain untouched.
@@ -25,10 +26,29 @@ final class ProjectGanttStore: ObservableObject {
     private let workspaceKey: String
     private let userDefaults: UserDefaults?
 
-    init(workspaceId: DomainID, userDefaults: UserDefaults? = .standard) {
-        self.workspaceKey = "next.v2.gantt." + workspaceId.rawValue
+    init(
+        subject: UUID? = nil,
+        workspaceId: DomainID,
+        userDefaults: UserDefaults? = .standard,
+        legacyOwnerSubject: UUID? = nil,
+        knownTaskIDs: Set<DomainID>? = nil,
+        accountStorageRoot: URL? = try? AccountStorageManager.defaultRootDirectory()
+    ) {
+        let legacyKey = "next.v2.gantt." + workspaceId.rawValue
+        if let subject {
+            self.workspaceKey = "next.v2.gantt." + subject.uuidString.lowercased() + "." + workspaceId.rawValue
+        } else {
+            self.workspaceKey = legacyKey
+        }
         self.userDefaults = userDefaults
-        load()
+        load(
+            subject: subject,
+            workspaceId: workspaceId,
+            legacyKey: legacyKey,
+            legacyOwnerSubject: legacyOwnerSubject,
+            knownTaskIDs: knownTaskIDs,
+            accountStorageRoot: accountStorageRoot
+        )
     }
 
     func record(for taskID: DomainID) -> GanttTaskSpanRecord {
@@ -226,13 +246,91 @@ final class ProjectGanttStore: ObservableObject {
         }
     }
 
-    private func load() {
-        guard let userDefaults,
-              let data = userDefaults.data(forKey: workspaceKey),
-              let decoded = try? JSONDecoder().decode([String: GanttTaskSpanRecord].self, from: data) else {
+    private func load(
+        subject: UUID?,
+        workspaceId: DomainID,
+        legacyKey: String,
+        legacyOwnerSubject: UUID?,
+        knownTaskIDs: Set<DomainID>?,
+        accountStorageRoot: URL?
+    ) {
+        guard let userDefaults else { return }
+        if let data = userDefaults.data(forKey: workspaceKey),
+           let decoded = try? JSONDecoder().decode([String: GanttTaskSpanRecord].self, from: data) {
+            records = decoded
             return
         }
-        records = decoded
+        guard let subject,
+              workspaceKey != legacyKey,
+              let legacyData = userDefaults.data(forKey: legacyKey),
+              let legacyDecoded = try? JSONDecoder().decode([String: GanttTaskSpanRecord].self, from: legacyData),
+              Self.canClaimLegacyRecordsUnambiguously(
+                subject: subject,
+                workspaceId: workspaceId,
+                userDefaults: userDefaults,
+                explicitOwner: legacyOwnerSubject,
+                accountStorageRoot: accountStorageRoot
+              ) else {
+            return
+        }
+        let filtered: [String: GanttTaskSpanRecord]
+        if let knownTaskIDs {
+            let allowed = Set(knownTaskIDs.map(\.rawValue))
+            filtered = legacyDecoded.filter { allowed.contains($0.key) }
+        } else {
+            filtered = legacyDecoded
+        }
+        records = filtered
+        persist()
+        userDefaults.removeObject(forKey: legacyKey)
+    }
+
+    static func canClaimLegacyRecordsUnambiguously(
+        subject: UUID,
+        workspaceId: DomainID,
+        userDefaults: UserDefaults,
+        explicitOwner: UUID? = nil,
+        accountStorageRoot: URL? = nil
+    ) -> Bool {
+        var discoveredSubjects = Set<UUID>()
+        if let explicitOwner {
+            discoveredSubjects.insert(explicitOwner)
+        }
+        let rawWorkspace = workspaceId.rawValue
+        for key in userDefaults.dictionaryRepresentation().keys {
+            if let uuid = parseSubject(fromScopedKey: key, prefix: "next.v2.gantt.", workspaceSuffix: "." + rawWorkspace) {
+                discoveredSubjects.insert(uuid)
+            } else if let uuid = parseSubject(fromScopedKey: key, prefix: "next.workspace.planning.", workspaceSuffix: "." + rawWorkspace) {
+                discoveredSubjects.insert(uuid)
+            } else if key.hasPrefix("project-v2-view.") {
+                let parts = key.split(separator: ".", omittingEmptySubsequences: false)
+                if parts.count >= 5,
+                   String(parts[3]) == rawWorkspace,
+                   let uuid = UUID(uuidString: String(parts[2])) {
+                    discoveredSubjects.insert(uuid)
+                }
+            }
+        }
+        if let accountStorageRoot,
+           let files = try? FileManager.default.contentsOfDirectory(atPath: accountStorageRoot.path) {
+            let safeWorkspace = rawWorkspace.replacingOccurrences(of: "/", with: "_")
+            let suffix = "_\(safeWorkspace).sqlite"
+            for file in files where file.hasSuffix(suffix) {
+                let rawUUID = String(file.dropLast(suffix.count))
+                if let uuid = UUID(uuidString: rawUUID) {
+                    discoveredSubjects.insert(uuid)
+                }
+            }
+        }
+        return discoveredSubjects == [subject]
+    }
+
+    private static func parseSubject(fromScopedKey key: String, prefix: String, workspaceSuffix: String) -> UUID? {
+        guard key.hasPrefix(prefix), key.hasSuffix(workspaceSuffix) else { return nil }
+        let start = key.index(key.startIndex, offsetBy: prefix.count)
+        let end = key.index(key.endIndex, offsetBy: -workspaceSuffix.count)
+        guard start < end else { return nil }
+        return UUID(uuidString: String(key[start..<end]))
     }
 
     private func persist() {

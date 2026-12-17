@@ -80,7 +80,10 @@ struct ProjectWorkspace: View {
         let account = binding?.subject.uuidString ?? "local"
         let workspace = binding?.workspaceId.rawValue ?? "workspace"
         _layout = AppStorage(wrappedValue: .schedule, "project-v2-view.\(preferences).\(account).\(workspace).\(projectID.rawValue)")
-        _ganttStore = StateObject(wrappedValue: ProjectGanttStore(workspaceId: binding?.workspaceId ?? (try! DomainID("local:workspace"))))
+        _ganttStore = StateObject(wrappedValue: ProjectGanttStore(
+            subject: binding?.subject,
+            workspaceId: binding?.workspaceId ?? (try! DomainID("local:workspace"))
+        ))
     }
 
     private var usesSplitShell: Bool {
@@ -177,7 +180,8 @@ struct ProjectWorkspace: View {
                         ganttStore: ganttStore,
                         project: projection.project,
                         tickets: projection.tickets,
-                        accent: accent
+                        accent: accent,
+                        onEditProjectDates: { sheet = .dates(projection.project) }
                     )
                     .environment(\.timeZone, timeZone)
                 } else {
@@ -213,7 +217,8 @@ struct ProjectWorkspace: View {
                         ganttStore: ganttStore,
                         project: projection.project,
                         tickets: projection.tickets,
-                        accent: accent
+                        accent: accent,
+                        onEditProjectDates: { sheet = .dates(projection.project) }
                     )
                     .environment(\.timeZone, timeZone)
                 }
@@ -284,6 +289,7 @@ struct ProjectWorkspace: View {
                     .foregroundStyle(Color.inkSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
+                    .accessibilityIdentifier("project-completed-effort")
 
                 if let target = work.project.content.planning?.target {
                     Text("· Target \(target.rawValue)")
@@ -585,15 +591,18 @@ struct ProjectWorkspace: View {
                     Button { stepTimeline(-3) } label: {
                         Image(systemName: "chevron.left").frame(width: 26, height: 26)
                     }
+                    .accessibilityIdentifier("project-timeline-prev")
                     Button("Today") {
                         timelineStart = Date()
                         scrollResetID = UUID()
                     }
                         .font(.editorialSans(12, weight: .medium))
                         .padding(.horizontal, 6)
+                        .accessibilityIdentifier("project-timeline-today")
                     Button { stepTimeline(3) } label: {
                         Image(systemName: "chevron.right").frame(width: 26, height: 26)
                     }
+                    .accessibilityIdentifier("project-timeline-next")
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.inkSecondary)
@@ -627,16 +636,24 @@ struct ProjectWorkspace: View {
                 },
                 metrics: ScheduleLayoutMetrics(),
                 onTapEmptySlot: { day, slotStart in
-                    guard model.canScheduleSessions else { return }
-                    if let selected,
-                       let targetTask = projection.tickets.first(where: { $0.id == selected })?.task,
-                       eligibleTaskIDs.contains(targetTask.id) {
-                        var draft = WorkspaceSessionDraft(taskId: targetTask.id, timeZone: timeZone, start: slotStart)
-                        let dur = TimeInterval(UnscheduledPlanningSupport.defaultDropDurationMinutes(for: targetTask, in: snapshot, now: Date()) * 60)
-                        draft.end = min(day.interval.end, slotStart.addingTimeInterval(dur))
+                    switch Self.emptySlotTapOutcome(
+                        selectedTaskID: selected,
+                        day: day,
+                        slotStart: slotStart,
+                        tickets: projection.tickets,
+                        eligibleTaskIDs: eligibleTaskIDs,
+                        canScheduleSessions: model.canScheduleSessions,
+                        in: snapshot,
+                        now: Date()
+                    ) {
+                    case let .edit(taskID, start, end):
+                        var draft = WorkspaceSessionDraft(taskId: taskID, timeZone: timeZone, start: start)
+                        draft.end = end
                         sheet = .session(draft)
-                    } else if projection.tickets.contains(where: { $0.task.content.status == .open && eligibleTaskIDs.contains($0.task.id) }) {
-                        sheet = .chooseTicket(slotStart, day.interval.end)
+                    case let .chooseTicket(start, dayEnd):
+                        sheet = .chooseTicket(start, dayEnd)
+                    case .none:
+                        break
                     }
                 },
                 onDropTask: { rawID, day, start in
@@ -998,6 +1015,36 @@ struct ProjectWorkspace: View {
                 .toolbar { Button("Cancel") { sheet = nil } }
             }
         }
+    }
+
+    enum EmptySlotTapOutcome: Equatable {
+        case edit(taskID: DomainID, start: Date, end: Date)
+        case chooseTicket(start: Date, dayEnd: Date)
+        case none
+    }
+
+    static func emptySlotTapOutcome(
+        selectedTaskID: DomainID?,
+        day: PlanningDay,
+        slotStart: Date,
+        tickets: [ProjectWorkProjection.Ticket],
+        eligibleTaskIDs: Set<DomainID>,
+        canScheduleSessions: Bool,
+        in snapshot: RepositorySnapshot,
+        now: Date = Date()
+    ) -> EmptySlotTapOutcome {
+        guard canScheduleSessions else { return .none }
+        if let selectedTaskID,
+           let targetTask = tickets.first(where: { $0.id == selectedTaskID })?.task,
+           eligibleTaskIDs.contains(targetTask.id) {
+            let dur = TimeInterval(UnscheduledPlanningSupport.defaultDropDurationMinutes(for: targetTask, in: snapshot, now: now) * 60)
+            let end = min(day.interval.end, slotStart.addingTimeInterval(dur))
+            return .edit(taskID: targetTask.id, start: slotStart, end: end)
+        }
+        if tickets.contains(where: { $0.task.content.status == .open && eligibleTaskIDs.contains($0.task.id) }) {
+            return .chooseTicket(start: slotStart, dayEnd: day.interval.end)
+        }
+        return .none
     }
 
     static func effort(_ value: TimeInterval) -> String {
