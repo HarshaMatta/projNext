@@ -15,22 +15,83 @@ import XCTest
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
+    private func usesSplitShell(_ app: XCUIApplication) -> Bool {
+        !app.buttons["dock-lists"].exists
+    }
+    private func dismissOverlaySheets(_ app: XCUIApplication) {
+        let allDaysDone = app.buttons["all-days-done"]
+        if allDaysDone.exists && allDaysDone.isHittable {
+            allDaysDone.tap()
+            _ = allDaysDone.waitForExistence(timeout: 0.2)
+        }
+        let closeSettings = app.buttons["Close settings"]
+        if closeSettings.exists && closeSettings.isHittable {
+            closeSettings.tap()
+        }
+    }
+    private func ensureSidebarVisible(_ app: XCUIApplication) {
+        guard usesSplitShell(app) else { return }
+        if !app.buttons["sidebar-lists"].isHittable {
+            let toggle = app.buttons["ToggleSidebar"].firstMatch
+            if toggle.exists && toggle.isHittable { toggle.tap() }
+        }
+    }
     private func section(_ name: String, app: XCUIApplication) {
-        if ["Today", "Week", "Lists"].contains(name) {
-            app.segmentedControls.buttons[name].tap()
-        } else {
-            app.buttons["workspace-more"].tap()
-            app.buttons[name].firstMatch.tap()
+        dismissOverlaySheets(app)
+        switch name {
+        case "Today", "Week", "Lists":
+            if usesSplitShell(app) {
+                ensureSidebarVisible(app)
+                let button = app.buttons["sidebar-" + name.lowercased()]
+                XCTAssertTrue(button.waitForExistence(timeout: 10))
+                button.tap()
+            } else {
+                let button = app.buttons["dock-" + name.lowercased()]
+                XCTAssertTrue(button.waitForExistence(timeout: 10))
+                button.tap()
+            }
+        case "Review":
+            if usesSplitShell(app) {
+                ensureSidebarVisible(app)
+                app.buttons["sidebar-review"].tap()
+            } else {
+                app.buttons["header-review-button"].tap()
+            }
+        case "All days":
+            section("Week", app: app)
+            let menu = app.buttons["week-options-menu"]
+            XCTAssertTrue(menu.waitForExistence(timeout: 10))
+            menu.tap()
+            let item = app.buttons["week-open-all-days"].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 10))
+            item.tap()
+            XCTAssertTrue(app.buttons["session-add"].waitForExistence(timeout: 10))
+        case "Outbox", "Import":
+            if usesSplitShell(app) {
+                ensureSidebarVisible(app)
+                app.buttons["sidebar-settings"].tap()
+            } else {
+                app.buttons["header-settings-button"].tap()
+            }
+            let targetID = name == "Outbox" ? "settings-sync-diagnostics" : "settings-legacy-import"
+            let link = app.buttons[targetID].firstMatch
+            reveal(link, app: app)
+            link.tap()
+        default:
+            XCTFail("Unknown section \(name)")
         }
     }
     private func reveal(_ element: XCUIElement, app: XCUIApplication) {
-        for _ in 0..<8 {
-            if element.isHittable { return }
-            app.swipeUp()
+        let surface = app.collectionViews.allElementsBoundByIndex.last(where: { $0.exists && $0.frame.height > 120 })
+            ?? app.scrollViews.allElementsBoundByIndex.last(where: { $0.exists && $0.frame.height > 120 })
+            ?? app
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { return }
+            surface.swipeUp()
         }
-        for _ in 0..<8 {
-            if element.isHittable { return }
-            app.swipeDown()
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { return }
+            surface.swipeDown()
         }
         if !element.isHittable {
             screenshot("missing-control")
@@ -48,14 +109,26 @@ import XCTest
     }
     func testPlannerSectionsKeepCaptureAndWeeklyPreviewAccessible() {
         let app = launch("ui-week-" + UUID().uuidString, reset: true)
-        for name in ["Today", "Week"] {
-            section(name, app: app)
-            XCTAssertTrue(app.buttons["add-task"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["make-time"].exists)
-        }
-        app.buttons["make-time"].tap()
+        section("Today", app: app)
+        XCTAssertTrue(app.buttons["add-task"].waitForExistence(timeout: 5))
+        let quickPlanID = usesSplitShell(app) ? "sidebar-quick-plan" : "header-quick-plan-button"
+        if usesSplitShell(app) { ensureSidebarVisible(app) }
+        XCTAssertTrue(app.buttons[quickPlanID].exists)
+        app.buttons[quickPlanID].tap()
+        XCTAssertTrue(app.staticTexts["Quick Plan"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+
+        section("Week", app: app)
+        XCTAssertTrue(app.buttons["add-task"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["week-unscheduled-button"].exists)
+        app.buttons["week-unscheduled-button"].tap()
+        XCTAssertTrue(app.buttons["unscheduled-close"].waitForExistence(timeout: 5))
+        app.buttons["unscheduled-close"].tap()
+        app.buttons["week-options-menu"].tap()
+        app.buttons["week-open-make-time"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Seven days"].waitForExistence(timeout: 5))
         app.buttons["make-time-close"].tap()
+
         section("Lists", app: app)
         XCTAssertTrue(app.staticTexts["task-title-synthetic:task:a"].waitForExistence(timeout: 5))
     }
@@ -65,12 +138,23 @@ import XCTest
         XCTAssertEqual(a.label, "Synthetic plan")
         XCTAssertEqual(b.label, "Synthetic Inbox task")
         XCTAssertGreaterThan(a.frame.minY, b.frame.minY, "Inbox precedes project groups; identity is stable within each group")
+        app.buttons["workspace-search-button"].tap()
+        let search = app.textFields["workspace-task-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Synthetic")
+        XCTAssertTrue(app.staticTexts["task-project-synthetic:task:a"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:a"].label, "Synthetic project")
         XCTAssertEqual(app.staticTexts["task-project-synthetic:task:b"].label, "Inbox")
+        app.buttons["Clear"].tap()
         screenshot("synthetic-tasks")
         section("All days", app: app)
-        XCTAssertTrue(app.staticTexts["deadline-synthetic:task:a"].label.contains("Synthetic plan · Due 2026-11-06"))
-        XCTAssertTrue(app.staticTexts["deadline-synthetic:task:b"].label.contains("Synthetic Inbox task · Due "))
+        let deadA = app.staticTexts["deadline-synthetic:task:a"]
+        reveal(deadA, app: app)
+        XCTAssertTrue(deadA.label.contains("Synthetic plan · Due 2026-11-06"))
+        let deadB = app.staticTexts["deadline-synthetic:task:b"]
+        reveal(deadB, app: app)
+        XCTAssertTrue(deadB.label.contains("Synthetic Inbox task · Due "))
         let resolved = app.buttons["session-open-synthetic:session:resolved"]
         let unresolved = app.buttons["session-open-synthetic:session:unresolved"]
         reveal(resolved, app: app)
@@ -93,15 +177,20 @@ import XCTest
             let tree = XCTAttachment(string: app.debugDescription); tree.name = "capture-save-AX"; tree.lifetime = .keepAlways; add(tree)
         }
         XCTAssertEqual(dismissal, .completed, "Editor error: \(app.staticTexts["editor-error"].exists ? app.staticTexts["editor-error"].label : "none")")
-        reveal(app.buttons["UI Inbox addition"], app: app)
-        XCTAssertTrue(app.buttons["UI Inbox addition"].exists)
+        let inboxCreated = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "UI Inbox addition")).firstMatch
+        reveal(inboxCreated, app: app)
+        XCTAssertTrue(inboxCreated.exists)
         app.buttons["add-task"].tap()
         app.textFields["task-editor-title"].tap(); app.textFields["task-editor-title"].typeText("UI project addition")
         app.buttons["task-editor-project"].tap()
-        app.buttons["Synthetic project"].tap()
+        let projectChoices = app.buttons.matching(NSPredicate(format: "label == %@", "Synthetic project"))
+        let projectChoice = projectChoices.element(boundBy: max(0, projectChoices.count - 1))
+        XCTAssertTrue(projectChoice.waitForExistence(timeout: 5))
+        projectChoice.tap()
         saveEditor(app)
-        reveal(app.buttons["UI project addition"], app: app)
-        XCTAssertTrue(app.buttons["UI project addition"].exists)
+        let projectCreated = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "UI project addition")).firstMatch
+        reveal(projectCreated, app: app)
+        XCTAssertTrue(projectCreated.exists)
         section("Outbox", app: app)
         XCTAssertTrue(app.staticTexts["outbox-states"].label.contains("permission_required"))
         let inboxRequest = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "UI Inbox addition", "\"projectId\":null")).firstMatch

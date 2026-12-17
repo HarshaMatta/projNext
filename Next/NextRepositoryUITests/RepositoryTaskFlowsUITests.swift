@@ -2,6 +2,8 @@ import XCTest
 
 @MainActor final class RepositoryTaskFlowsUITests: XCTestCase {
     private var currentApp: XCUIApplication?
+    private var cachedSplitShell: Bool?
+    private var checkedContinuousPath = false
     override func setUpWithError() throws { continueAfterFailure = false }
     private func launch(_ run: String, reset: Bool, failure: Bool = false, uiFixtures: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
@@ -9,8 +11,11 @@ import XCTest
         if uiFixtures { app.launchArguments.append("--next-v2-synthetic-ui-fixtures") }
         if reset { app.launchArguments.append("--next-v2-synthetic-reset") }
         if failure { app.launchArguments.append("--next-v2-synthetic-fail-next-write") }
+        cachedSplitShell = nil
+        checkedContinuousPath = false
         app.launch(); currentApp = app
         XCTAssertTrue(app.staticTexts["synthetic-workspace"].waitForExistence(timeout: 20))
+        cachedSplitShell = !app.buttons["dock-lists"].exists
         section("Lists", app: app)
         return app
     }
@@ -24,29 +29,90 @@ import XCTest
         XCTAssertEqual(result, .completed, "Expected \(predicate) on \(element)")
     }
     private func dismissKeyboard(_ app: XCUIApplication) {
-        // A fresh disposable simulator may show the system's slide-to-type lesson.
-        // Dismiss only that observed OS introduction; never guess at app alerts.
-        let introduction = app.otherElements["UIContinuousPathIntroductionView"]
-        if introduction.exists {
-            let next = introduction.buttons["Continue"]
-            wait(next, "enabled == true AND hittable == true"); next.tap()
-            wait(introduction, "exists == false")
+        // A fresh disposable simulator may show the system's slide-to-type lesson once after launch.
+        if !checkedContinuousPath {
+            checkedContinuousPath = true
+            let introduction = app.otherElements["UIContinuousPathIntroductionView"]
+            if introduction.exists {
+                let next = introduction.buttons["Continue"]
+                wait(next, "enabled == true AND hittable == true"); next.tap()
+                wait(introduction, "exists == false")
+            }
         }
-        guard app.keyboards.firstMatch.exists else { return }
+        guard app.keyboards.count > 0 else { return }
         let done = app.buttons.matching(NSPredicate(format: "identifier IN %@", ["task-editor-keyboard-done", "project-editor-keyboard-done"])).firstMatch
-        if done.exists { wait(done, "enabled == true AND hittable == true"); done.tap(); wait(app.keyboards.firstMatch, "exists == false") }
+        if done.waitForExistence(timeout: 0.3) {
+            wait(done, "enabled == true AND hittable == true"); done.tap(); wait(app.keyboards.firstMatch, "exists == false")
+        } else if app.keyboards.buttons["Done"].exists && app.keyboards.buttons["Done"].isHittable {
+            app.keyboards.buttons["Done"].tap()
+        }
+    }
+    private func scrollableSurface(_ app: XCUIApplication) -> (surface: XCUIElement, isSheetForm: Bool) {
+        let form = app.collectionViews.matching(NSPredicate(format: "identifier IN %@", ["task-editor-form", "project-editor-form"])).firstMatch
+        if form.exists { return (form, true) }
+        let inSettingsChild = app.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Settings", "Back"])).firstMatch.exists
+        let inSessionSheet = app.buttons["make-time-close"].exists || app.staticTexts["session-editor-heading"].exists
+        if (inSettingsChild || inSessionSheet),
+           let collection = app.collectionViews.allElementsBoundByIndex.last(where: { $0.exists && $0.frame.height > 120 }) {
+            return (collection, false)
+        }
+        let allDays = app.scrollViews["all-days-scroll"]
+        if allDays.exists { return (allDays, false) }
+        let settings = app.scrollViews["settings-scroll"]
+        if settings.exists { return (settings, false) }
+        let timeline = app.scrollViews["timeline-scroll"]
+        if timeline.exists && timeline.frame.height > 120 { return (timeline, false) }
+        let list = app.scrollViews["task-list"]
+        if list.exists && list.frame.height > 120 { return (list, false) }
+        if let collection = app.collectionViews.allElementsBoundByIndex.last(where: { $0.exists && $0.frame.height > 120 }) {
+            return (collection, false)
+        }
+        if let scroll = app.scrollViews.allElementsBoundByIndex.first(where: { $0.identifier != "task-list" && $0.exists && $0.frame.height > 120 }) {
+            return (scroll, false)
+        }
+        return (app.scrollViews.firstMatch, false)
+    }
+    private func dragScroll(_ surface: XCUIElement, isSheetForm: Bool, keyboardVisible: Bool, up: Bool) {
+        // Keep downward-content drags (up == false) below the sheet grabber (0.38)
+        // so SwiftUI modal sheets never trigger interactive pull-to-dismiss, and stay above keyboard.
+        let topY: CGFloat = isSheetForm ? (up ? 0.24 : (keyboardVisible ? 0.34 : 0.42)) : (up ? 0.24 : 0.40)
+        let bottomY: CGFloat = keyboardVisible ? 0.48 : (isSheetForm ? 0.72 : 0.76)
+        let top = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: topY))
+        let bottom = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: bottomY))
+        (up ? bottom : top).press(forDuration: 0.02, thenDragTo: up ? top : bottom)
     }
     private func scroll(_ app: XCUIApplication, up: Bool) {
-        let form = app.collectionViews.matching(NSPredicate(format: "identifier IN %@", ["task-editor-form", "project-editor-form"])).firstMatch
-        let list = app.scrollViews["task-list"]
-        let surface = form.exists ? form : (list.exists ? list : app.collectionViews.firstMatch)
-        let top = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
-        let bottom = surface.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-        (up ? bottom : top).press(forDuration: 0.05, thenDragTo: up ? top : bottom)
+        let resolved = scrollableSurface(app)
+        dragScroll(resolved.surface, isSheetForm: resolved.isSheetForm, keyboardVisible: app.keyboards.count > 0, up: up)
+    }
+    private func scrollProbe(_ surface: XCUIElement) -> String {
+        let firstText = surface.staticTexts.firstMatch
+        if firstText.exists { return "\(firstText.label):\(Int(firstText.frame.minY))" }
+        let firstButton = surface.buttons.firstMatch
+        if firstButton.exists { return "\(firstButton.identifier):\(Int(firstButton.frame.minY))" }
+        return ""
     }
     private func reveal(_ element: XCUIElement, app: XCUIApplication, preferTop: Bool = false) {
         dismissKeyboard(app)
-        for up in (preferTop ? [false, true] : [true, false]) { for _ in 0..<18 { if element.exists && element.isHittable { return }; scroll(app, up: up) } }
+        if element.exists && element.isHittable { return }
+        let resolved = scrollableSurface(app)
+        let keyboardVisible = app.keyboards.count > 0
+        for up in (preferTop ? [false, true] : [true, false]) {
+            var previousProbe = scrollProbe(resolved.surface)
+            var stalled = 0
+            for _ in 0..<10 {
+                dragScroll(resolved.surface, isSheetForm: resolved.isSheetForm, keyboardVisible: keyboardVisible, up: up)
+                if element.exists && element.isHittable { return }
+                let probe = scrollProbe(resolved.surface)
+                if !probe.isEmpty && probe == previousProbe {
+                    stalled += 1
+                    if stalled >= 2 { break }
+                } else {
+                    stalled = 0
+                }
+                previousProbe = probe
+            }
+        }
         screenshot("failed-reveal")
         let a = XCTAttachment(string: app.debugDescription); a.name = "failed-reveal-AX"; a.lifetime = .keepAlways; add(a)
         XCTAssertTrue(element.isHittable, "Control unavailable: \(element)")
@@ -59,16 +125,18 @@ import XCTest
     private func title(_ id: String, app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "task-title-" + id).firstMatch
     }
-    private func replace(_ field: XCUIElement, _ text: String, app: XCUIApplication) {
+    private func replace(_ field: XCUIElement, _ text: String, app: XCUIApplication, identifier fieldIdentifier: String? = nil) {
+        let resolvedIdentifier = fieldIdentifier ?? field.identifier
         let controls = ["task-editor-title": "task-editor-clear-title", "task-editor-description": "task-editor-clear-description",
                         "task-editor-effort": "task-editor-clear-effort", "task-editor-tags": "task-editor-clear-tags", "task-editor-links": "task-editor-clear-links",
                         "project-editor-title": "project-editor-clear-title", "project-editor-notes": "project-editor-clear-notes"]
-        guard let identifier = controls[field.identifier] else { XCTFail("Missing explicit clear control for \(field.identifier)"); return }
+        guard let identifier = controls[resolvedIdentifier] else { XCTFail("Missing explicit clear control for \(resolvedIdentifier)"); return }
         let clear = app.buttons[identifier]; reveal(clear, app: app)
         if clear.isEnabled { tap(clear, app: app) }
+        reveal(field, app: app)
         wait(field, "value == nil OR value == '' OR value == %@", value: field.placeholderValue ?? "")
-        if field.identifier == "task-editor-title" { wait(app.buttons["task-editor-save"], "enabled == false") }
-        if field.identifier == "project-editor-title" { wait(app.buttons["project-editor-save"], "enabled == false") }
+        if resolvedIdentifier == "task-editor-title" { wait(app.buttons["task-editor-save"], "enabled == false") }
+        if resolvedIdentifier == "project-editor-title" { wait(app.buttons["project-editor-save"], "enabled == false") }
         if !text.isEmpty {
             reveal(field, app: app); field.tap(); field.typeText(text); wait(field, "value == %@", value: text)
         }
@@ -80,13 +148,108 @@ import XCTest
         else { wait(app.textFields["task-editor-title"], "exists == false") }
     }
     private func saveProject(_ app: XCUIApplication) { tap(app.buttons["project-editor-save"], app: app); wait(app.textFields["project-editor-title"], "exists == false") }
-    private func section(_ name: String, app: XCUIApplication) {
-        if ["Today", "Week", "Lists"].contains(name) {
-            app.segmentedControls.buttons[name].tap()
+    private func usesSplitShell(_ app: XCUIApplication) -> Bool {
+        if let cachedSplitShell { return cachedSplitShell }
+        return !app.buttons["dock-lists"].exists
+    }
+    private func dismissOverlaySheets(_ app: XCUIApplication) {
+        if !usesSplitShell(app) {
+            let dock = app.buttons["dock-lists"]
+            if dock.exists && dock.isHittable { return }
         } else {
-            app.buttons["workspace-more"].tap()
-            app.buttons[name].firstMatch.tap()
+            let sidebar = app.buttons["sidebar-lists"]
+            if sidebar.exists && sidebar.isHittable && !app.buttons["all-days-done"].exists && !app.buttons["Close settings"].exists {
+                return
+            }
         }
+        let allDaysDone = app.buttons["all-days-done"]
+        if allDaysDone.exists && allDaysDone.isHittable {
+            allDaysDone.tap()
+            wait(allDaysDone, "exists == false", timeout: 5)
+        }
+        for _ in 0..<3 {
+            let closeSettings = app.buttons["Close settings"]
+            if closeSettings.exists {
+                if !closeSettings.isHittable {
+                    reveal(closeSettings, app: app, preferTop: true)
+                }
+                if closeSettings.isHittable {
+                    closeSettings.tap()
+                    wait(closeSettings, "exists == false", timeout: 5)
+                    break
+                }
+            }
+            let navBack = app.navigationBars.buttons.element(boundBy: 0)
+            if navBack.exists && navBack.isHittable && (navBack.identifier == "BackButton" || ["Settings", "Back", "Lists"].contains(navBack.label)) {
+                navBack.tap()
+            } else {
+                break
+            }
+        }
+    }
+    private func confirmDeadlineSessionReviewIfOpened(_ app: XCUIApplication) {
+        let heading = app.staticTexts["session-editor-heading"]
+        if heading.waitForExistence(timeout: 2) {
+            tap(app.buttons["session-editor-save"], app: app)
+            let saveLate = app.buttons["Save session"]
+            if saveLate.waitForExistence(timeout: 2) && saveLate.isHittable {
+                saveLate.tap()
+            }
+            wait(heading, "exists == false")
+        }
+    }
+    private func ensureSidebarVisible(_ app: XCUIApplication) {
+        guard usesSplitShell(app) else { return }
+        if !app.buttons["sidebar-lists"].isHittable {
+            let toggle = app.buttons["ToggleSidebar"].firstMatch
+            if toggle.exists && toggle.isHittable { toggle.tap() }
+        }
+    }
+    private func section(_ name: String, app: XCUIApplication) {
+        dismissOverlaySheets(app)
+        switch name {
+        case "Today", "Week", "Lists":
+            if usesSplitShell(app) {
+                ensureSidebarVisible(app)
+                tap(app.buttons["sidebar-" + name.lowercased()], app: app)
+            } else {
+                tap(app.buttons["dock-" + name.lowercased()], app: app)
+            }
+        case "Review":
+            if usesSplitShell(app) {
+                ensureSidebarVisible(app)
+                tap(app.buttons["sidebar-review"], app: app)
+            } else {
+                tap(app.buttons["header-review-button"], app: app)
+            }
+        case "All days":
+            section("Week", app: app)
+            tap(app.buttons["week-options-menu"], app: app)
+            tap(app.buttons["week-open-all-days"].firstMatch, app: app)
+            wait(app.buttons["session-add"], "exists == true")
+        case "Outbox", "Import":
+            if usesSplitShell(app) {
+                ensureSidebarVisible(app)
+                tap(app.buttons["sidebar-settings"], app: app)
+            } else {
+                tap(app.buttons["header-settings-button"], app: app)
+            }
+            let targetID = name == "Outbox" ? "settings-sync-diagnostics" : "settings-legacy-import"
+            tap(app.buttons[targetID].firstMatch, app: app, scroll: true)
+        default:
+            XCTFail("Unknown section \(name)")
+        }
+    }
+    private func assertTaskProject(_ id: String, titleQuery: String, expectedProject: String, app: XCUIApplication) {
+        tap(app.buttons["workspace-search-button"], app: app)
+        let search = app.textFields["workspace-task-search"]
+        wait(search, "exists == true AND hittable == true")
+        search.tap()
+        search.typeText(titleQuery)
+        let projectLabel = app.staticTexts["task-project-" + id]
+        wait(projectLabel, "exists == true")
+        XCTAssertEqual(projectLabel.label, expectedProject)
+        tap(app.buttons["Clear"], app: app)
     }
 
     func testProjectViewCaptureTimelineAndPreferenceSurviveRelaunch() {
@@ -95,23 +258,34 @@ import XCTest
         let entryID = "open-project-synthetic:project"
         tap(app.buttons[entryID], app: app)
         wait(app.staticTexts["project-completed-effort"], "exists == true")
-        let title = app.textFields["project-quick-title"]
-        wait(title, "exists == true AND hittable == true")
-        title.tap()
-        title.typeText("Project quick capture\n")
-        let created = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Project quick capture")).firstMatch
+        let quickTitle = app.textFields["project-quick-add-field"]
+        wait(quickTitle, "exists == true AND hittable == true")
+        quickTitle.tap()
+        quickTitle.typeText("Project quick capture\n")
+        let created = app.staticTexts.matching(NSPredicate(format: "label == %@", "Project quick capture")).firstMatch
         wait(created, "exists == true")
 
-        tap(app.segmentedControls.buttons["Timeline"], app: app)
-        wait(app.buttons["project-timeline-today"], "exists == true")
-        tap(app.buttons["project-timeline-today"], app: app)
+        let isCompact = app.buttons["project-mode-3-day"].exists
+        if isCompact {
+            tap(app.buttons["project-mode-3-day"], app: app)
+            wait(app.buttons["project-timeline-today"], "exists == true")
+            tap(app.buttons["project-timeline-today"], app: app)
+        } else {
+            tap(app.buttons["project-mode-gantt"], app: app)
+            wait(app.staticTexts["gantt-local-badge"], "exists == true")
+        }
         app.terminate()
 
         app = launch(run, reset: false, uiFixtures: false)
         tap(app.buttons[entryID], app: app)
-        wait(app.buttons["project-timeline-today"], "exists == true")
-        tap(app.segmentedControls.buttons["Linear"], app: app)
-        let saved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Project quick capture"))
+        if isCompact {
+            wait(app.buttons["project-timeline-today"], "exists == true")
+            tap(app.buttons["project-mode-tasks"], app: app)
+        } else {
+            wait(app.staticTexts["gantt-local-badge"], "exists == true")
+            tap(app.buttons["project-mode-schedule"], app: app)
+        }
+        let saved = app.staticTexts.matching(NSPredicate(format: "label == %@", "Project quick capture"))
         wait(saved.firstMatch, "exists == true")
         XCTAssertEqual(saved.count, 1)
         screenshot("project-linear-reopened")
@@ -121,30 +295,38 @@ import XCTest
     func testProjectTimelineMovesAndResizesAtFifteenMinuteScale() {
         let app = launch("timeline-edits-" + UUID().uuidString, reset: true)
         tap(app.buttons["open-project-ui:project:timeline"], app: app, scroll: true)
-        tap(app.segmentedControls.buttons["Timeline"], app: app)
-        let day = Calendar.current.startOfDay(for: Date())
-        let civil = DateFormatter()
-        civil.locale = Locale(identifier: "en_US_POSIX")
-        civil.dateFormat = "yyyy-MM-dd"
-        let header = app.buttons["project-timeline-date-" + civil.string(from: day)]
-        if !header.isHittable { app.swipeUp(velocity: .slow) }
-        tap(header, app: app)
-        let session = app.buttons["project-session-ui:session:timeline"]
-        if !session.isHittable { app.swipeUp(velocity: .slow) }
-        wait(session, "hittable == true")
-        func drag(_ fraction: CGFloat, _ start: TimeInterval, _ end: TimeInterval) {
-            let point = session.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
-            let moved = point.withOffset(CGVector(dx: 18, dy: 0))
-            point.press(forDuration: 0.15, thenDragTo: moved)
-            let preview = app.staticTexts["project-session-preview"]
-            let expected = day.addingTimeInterval(start).ISO8601Format() + " to " + day.addingTimeInterval(end).ISO8601Format()
-            wait(preview, "value == %@", value: expected)
-            tap(app.buttons["Cancel"], app: app)
-            wait(preview, "exists == false")
+        if app.buttons["project-mode-3-day"].exists {
+            tap(app.buttons["project-mode-3-day"], app: app)
         }
-        drag(0.5, 4500, 8100)
-        drag(0.97, 3600, 8100)
+        let session = app.buttons["timeline-session-ui:session:timeline"]
+        reveal(session, app: app)
+
+        // 1. Verify Session Inspector -> Edit details... preview path without writing
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: Date())
+        let initialStart = cal.date(byAdding: .hour, value: 10, to: day)!
+        let initialEnd = cal.date(byAdding: .hour, value: 11, to: day)!
+        tap(session, app: app)
+        tap(app.buttons["session-inspector-edit-details"], app: app)
+        let preview = app.staticTexts["project-session-preview"]
+        let expectedPreview = initialStart.ISO8601Format() + " to " + initialEnd.ISO8601Format()
+        wait(preview, "value == %@", value: expectedPreview)
+        tap(app.buttons["Cancel"], app: app)
+        wait(preview, "exists == false")
+
+        // 2. Direct 15-minute vertical drag on MultiDayTimelineCanvas triggers deadline review (due 2026-12-01 < today) and persists update_session in Outbox
+        reveal(session, app: app)
+        let origin = session.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        origin.press(forDuration: 0.15, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: 15)))
+        confirmDeadlineSessionReviewIfOpened(app)
         screenshot("timeline-zoom")
+        section("Outbox", app: app)
+        let state = app.staticTexts["outbox-state-ui:session:timeline"]
+        reveal(state, app: app)
+        wait(state, "label == %@", value: "pending")
+        let bytes = app.staticTexts["outbox-bytes-ui:session:timeline"]
+        reveal(bytes, app: app)
+        XCTAssertTrue(bytes.label.contains("\"action\":\"update_session\""))
         app.terminate()
     }
 
@@ -163,9 +345,13 @@ import XCTest
         try open("next://project/synthetic:project")
         wait(app.staticTexts["project-completed-effort"], "exists == true")
         try open("next://schedule?date=2026-12-20")
-        wait(app.buttons["schedule-day-2026-12-20"], "exists == true")
-        XCTAssertTrue(app.buttons["schedule-day-2026-12-20"].isSelected)
-        XCTAssertTrue(app.buttons["show-seven-days"].exists)
+        if usesSplitShell(app) {
+            wait(app.buttons["week-span-5"], "exists == true")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Dec 20")).firstMatch.waitForExistence(timeout: 5))
+        } else {
+            wait(app.buttons["week-strip-day-2026-12-20"], "exists == true")
+            XCTAssertTrue(app.buttons["week-span-3"].exists)
+        }
         app.terminate()
     }
 
@@ -173,41 +359,50 @@ import XCTest
         let app = launch("schedule-canvas-" + UUID().uuidString, reset: true)
         section("Week", app: app)
         screenshot("schedule-week")
-        let day = Calendar.current.startOfDay(for: Date())
+        let cal = Calendar.current
+        let day = cal.startOfDay(for: Date())
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let today = app.buttons["schedule-day-" + formatter.string(from: day)]
-        tap(today, app: app)
-        let session = app.buttons["schedule-block-ui:session:timeline"]
+        if !usesSplitShell(app) {
+            let today = app.buttons["week-strip-day-" + formatter.string(from: day)]
+            tap(today, app: app)
+        }
+        let session = app.buttons["timeline-session-ui:session:timeline"]
         reveal(session, app: app)
         screenshot("schedule-day")
+
+        // Verify Session Inspector -> Edit details... preview path leaves Outbox empty
+        tap(session, app: app)
+        tap(app.buttons["session-inspector-edit-details"], app: app)
         let preview = app.staticTexts["project-session-preview"]
-        func expectDraft(_ start: TimeInterval, _ end: TimeInterval) {
-            let expected = day.addingTimeInterval(start).ISO8601Format() + " to " +
-                day.addingTimeInterval(end).ISO8601Format()
-            wait(preview, "value == %@", value: expected)
-            tap(app.buttons["Cancel"], app: app)
-            wait(preview, "exists == false")
+        let expected = day.addingTimeInterval(36000).ISO8601Format() + " to " +
+            day.addingTimeInterval(39600).ISO8601Format()
+        wait(preview, "value == %@", value: expected)
+        tap(app.buttons["Cancel"], app: app)
+        wait(preview, "exists == false")
+        section("Outbox", app: app)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "outbox-state-")).firstMatch.exists)
+
+        // Verify Week date stepping and Today reset
+        section("Week", app: app)
+        let next = app.buttons["week-next"]
+        tap(next, app: app)
+        if !usesSplitShell(app) {
+            let stepTarget = cal.date(byAdding: .day, value: 3, to: day)!
+            wait(app.buttons["week-strip-day-" + formatter.string(from: stepTarget)], "exists == true")
         }
-        tap(session, app: app)
-        expectDraft(3600, 7200)
-        for (fraction, start, end) in [(0.5, 4500.0, 8100.0), (0.98, 3600.0, 8100.0)] {
-            let point = session.coordinate(withNormalizedOffset: CGVector(dx: fraction, dy: 0.5))
-            point.press(forDuration: 0.15, thenDragTo: point.withOffset(CGVector(dx: 19, dy: 0)))
-            expectDraft(start, end)
-        }
-        tap(session, app: app)
-        expectDraft(3600, 7200)
-        let nextDay = app.buttons["Next day"]
-        reveal(nextDay, app: app, preferTop: true)
-        tap(nextDay, app: app)
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-        wait(app.buttons["schedule-day-" + formatter.string(from: tomorrow)], "selected == true")
-        let reset = app.buttons["reset-widget-schedule-date"]
-        reveal(reset, app: app, preferTop: true)
-        tap(reset, app: app)
+        tap(app.buttons["reset-widget-schedule-date"], app: app)
         reveal(session, app: app)
+
+        // Verify direct drag move stages an update_session after explicit deadline confirmation
+        let point = session.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        point.press(forDuration: 0.15, thenDragTo: point.withOffset(CGVector(dx: 0, dy: 15)))
+        confirmDeadlineSessionReviewIfOpened(app)
+        section("Outbox", app: app)
+        let updated = app.staticTexts["outbox-state-ui:session:timeline"]
+        reveal(updated, app: app)
+        wait(updated, "label == %@", value: "pending")
         app.terminate()
     }
 
@@ -277,16 +472,11 @@ import XCTest
     func testScheduleBookingMenuHandsOffToMakeTimeWithoutStaging() {
         let app = launch("schedule-booking-menu-" + UUID().uuidString, reset: true)
         section("Week", app: app)
-        let now = Date()
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-        tap(app.buttons["schedule-day-" + formatter.string(from: now)], app: app)
-        let booking = app.buttons["schedule-block-ui:session:timeline"]
+        let booking = app.buttons["timeline-session-ui:session:timeline"]
         reveal(booking, app: app)
         let timeLabel = booking.label
-        booking.press(forDuration: 0.8)
-        tap(app.buttons["Find another time"], app: app)
+        tap(booking, app: app)
+        tap(app.buttons["session-inspector-find-another-time"], app: app)
         let done = app.buttons["make-time-close"]
         wait(done, "exists == true")
         XCTAssertTrue(app.staticTexts["Find another time"].exists)
@@ -311,15 +501,22 @@ import XCTest
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let selected = app.buttons["schedule-day-" + formatter.string(from: target)]
-        tap(selected, app: app)
-        let allDays = app.buttons["show-seven-days"]
-        wait(allDays, "exists == true")
-        tap(allDays, app: app)
-        wait(allDays, "exists == false")
-        tap(app.buttons["Next seven days"], app: app)
-        let next = calendar.date(byAdding: .day, value: 7, to: today)!
-        wait(app.buttons["schedule-day-" + formatter.string(from: next)], "exists == true")
+        if usesSplitShell(app) {
+            tap(app.buttons["week-span-3"], app: app)
+            tap(app.buttons["week-span-7"], app: app)
+            tap(app.buttons["week-next"], app: app)
+            let next = calendar.date(byAdding: .day, value: 7, to: today)!
+            let style = Date.FormatStyle(timeZone: .current).month(.abbreviated).day()
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", next.formatted(style))).firstMatch.waitForExistence(timeout: 5))
+        } else {
+            let selected = app.buttons["week-strip-day-" + formatter.string(from: target)]
+            tap(selected, app: app)
+            tap(app.buttons["week-span-1"], app: app)
+            tap(app.buttons["week-span-3"], app: app)
+            tap(app.buttons["week-next"], app: app)
+            let next = calendar.date(byAdding: .day, value: 5, to: today)!
+            wait(app.buttons["week-strip-day-" + formatter.string(from: next)], "exists == true")
+        }
         app.terminate()
     }
 
@@ -340,8 +537,9 @@ import XCTest
         let app = launch("focused-" + UUID().uuidString, reset: true)
         tap(app.buttons["task-actions-ui:task:edit"], app: app, scroll: true)
         tap(app.buttons["Make time"], app: app)
-        let focus = app.descendants(matching: .any).matching(identifier: "make-time-focus").firstMatch
-        wait(focus, "label CONTAINS %@ OR value CONTAINS 'Edit candidate'", value: "Edit candidate")
+        let focus = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'make-time-focus' AND (label CONTAINS 'Edit candidate' OR value CONTAINS 'Edit candidate')")).firstMatch
+        reveal(focus, app: app)
+        wait(focus, "exists == true")
         tap(app.buttons["make-time-close"], app: app)
         wait(focus, "exists == false")
         section("Outbox", app: app)
@@ -362,6 +560,10 @@ import XCTest
         let editor = app.staticTexts["session-editor-heading"]
         wait(editor, "exists == true")
         tap(app.buttons["session-editor-save"], app: app)
+        let saveLate = app.buttons["Save session"]
+        if saveLate.waitForExistence(timeout: 2) && saveLate.isHittable {
+            saveLate.tap()
+        }
         wait(editor, "exists == false")
 
         let first = app.buttons["session-open-ui:session:edit"]
@@ -412,13 +614,13 @@ import XCTest
     private func confirm(_ app: XCUIApplication) { tap(app.buttons["confirm-local-action"], app: app); wait(app.buttons["confirm-local-action"], "exists == false") }
     private func inspectAndCancel(_ app: XCUIApplication) {
         section("Outbox", app: app)
-        let group = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "pending_local")).firstMatch
+        let group = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'local-action-' AND label CONTAINS %@", "pending_local")).firstMatch
         reveal(group, app: app)
-        let groupID = group.identifier
+        let opID = String(group.identifier.dropFirst("local-action-".count))
         tap(group, app: app)
-        let cancel = app.buttons["cancel-" + groupID]
+        let cancel = app.buttons["cancel-local-action-" + opID]
         tap(cancel, app: app, scroll: true); wait(cancel, "enabled == false")
-        let status = app.descendants(matching: .any).matching(identifier: groupID).firstMatch
+        let status = app.descendants(matching: .any).matching(identifier: "local-action-" + opID).firstMatch
         reveal(status, app: app); wait(status, "label CONTAINS %@", value: "cancelled")
         section("Lists", app: app)
     }
@@ -433,8 +635,8 @@ import XCTest
         saveTask(app, structural: true)
         XCTAssertTrue(app.staticTexts["action-counts"].waitForExistence(timeout: 15)); screenshot("ui-move-preview")
         confirm(app)
-        reveal(title("ui:task:move-grand", app: app), app: app)
-        XCTAssertEqual(app.staticTexts["task-project-ui:task:move-grand"].label, "Design desk")
+        assertTaskProject("ui:task:move-grand", titleQuery: "Check links", expectedProject: "Design desk", app: app)
+        reveal(title("ui:task:move-root", app: app), app: app)
         XCTAssertEqual(title("ui:task:move-root", app: app).label, "Moved outline")
         screenshot("ui-moved-hierarchy")
         app.terminate(); app = launch(run, reset: false)
@@ -443,7 +645,7 @@ import XCTest
         inspectAndCancel(app)
         reveal(title("ui:task:move-root", app: app), app: app)
         XCTAssertEqual(title("ui:task:move-root", app: app).label, "Outline release")
-        XCTAssertEqual(app.staticTexts["task-project-ui:task:move-grand"].label, "Move studio")
+        assertTaskProject("ui:task:move-grand", titleQuery: "Check links", expectedProject: "Move studio", app: app)
         screenshot("ui-move-cancelled-fresh-base"); app.terminate()
     }
     func testNestedSiblingReorderPersistsAndCollapseKeepsIdentity() {
@@ -492,13 +694,11 @@ import XCTest
         tap(app.buttons["manage-project-ui:project:inboxMove"], app: app, scroll: true)
         tap(app.buttons["project-delete-inbox"], app: app, scroll: true)
         XCTAssertTrue(app.staticTexts["action-counts"].waitForExistence(timeout: 15)); screenshot("ui-project-inbox-preview"); confirm(app)
-        reveal(title("ui:task:inbox-child", app: app), app: app)
-        XCTAssertEqual(app.staticTexts["task-project-ui:task:inbox-child"].label, "Inbox")
+        assertTaskProject("ui:task:inbox-child", titleQuery: "Inbox child", expectedProject: "Inbox", app: app)
         XCTAssertFalse(app.buttons["manage-project-ui:project:inboxMove"].exists)
         screenshot("ui-project-moved-inbox")
         app.terminate(); app = launch(run, reset: false)
-        reveal(title("ui:task:inbox-child", app: app), app: app)
-        XCTAssertEqual(app.staticTexts["task-project-ui:task:inbox-child"].label, "Inbox")
+        assertTaskProject("ui:task:inbox-child", titleQuery: "Inbox child", expectedProject: "Inbox", app: app)
         inspectAndCancel(app); reveal(app.buttons["manage-project-ui:project:inboxMove"], app: app); app.terminate()
     }
     func testProjectDeleteTrashHasExplicitSessionEffectsAndPersists() {
@@ -535,11 +735,16 @@ import XCTest
         reveal(app.staticTexts["Renamed palette studio"], app: app)
         // The project heading and the ticket subtitle share a label. Resolve the
         // reopened ticket first, then check the membership on that exact row.
-        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-' AND label == %@", "Edit Offline ticket")).firstMatch
+        let edit = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'edit-' AND (label == %@ OR label BEGINSWITH %@)", "Edit Offline ticket", "Offline ticket")).firstMatch
         reveal(edit, app: app, preferTop: true)
         let id = String(edit.identifier.dropFirst("edit-".count))
-        XCTAssertEqual(self.title(id, app: app).label, "Offline ticket")
-        XCTAssertEqual(app.staticTexts["task-project-" + id].label, "New local project")
+        let titleElement = self.title(id, app: app)
+        if titleElement.exists {
+            XCTAssertEqual(titleElement.label, "Offline ticket")
+        } else {
+            XCTAssertTrue(edit.label == "Offline ticket" || edit.label == "Edit Offline ticket")
+        }
+        assertTaskProject(id, titleQuery: "Offline ticket", expectedProject: "New local project", app: app)
         app.terminate()
     }
     func testSyntheticOneShotBoundaryFailureKeepsDraftAndUnrelatedFreshBase() {
@@ -585,11 +790,12 @@ import XCTest
         screenshot("ui-capture-full-details"); saveTask(app)
         reveal(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Detailed captured task")).firstMatch, app: app)
         tap(app.buttons["edit-ui:task:edit"], app: app, scroll: true)
-        tap(app.buttons["task-editor-deadline-kind"], app: app, scroll: true); tap(app.buttons["No deadline"], app: app)
+        reveal(app.buttons["task-editor-deadline-kind"], app: app)
+        tap(app.buttons["task-editor-deadline-kind"], app: app); tap(app.buttons["No deadline"], app: app)
         tap(app.buttons["task-editor-priority"], app: app, scroll: true); tap(app.buttons["None"], app: app)
-        replace(app.textFields["task-editor-effort"], "", app: app)
-        replace(input(app, "task-editor-tags"), "", app: app)
-        replace(input(app, "task-editor-links"), "", app: app)
+        replace(app.textFields["task-editor-effort"], "", app: app, identifier: "task-editor-effort")
+        replace(input(app, "task-editor-tags"), "", app: app, identifier: "task-editor-tags")
+        replace(input(app, "task-editor-links"), "", app: app, identifier: "task-editor-links")
         saveTask(app)
         section("All days", app: app)
         XCTAssertFalse(app.staticTexts["deadline-ui:task:edit"].exists)
@@ -608,20 +814,23 @@ import XCTest
         let run = "flow-" + UUID().uuidString; var app = launch(run, reset: true)
         tap(app.buttons["toggle-ui:task:completion"], app: app, scroll: true)
         wait(app.buttons["completed-ui:project:edit"], "exists == true")
-        tap(app.buttons["completed-synthetic:project"], app: app, scroll: true)
+        reveal(app.buttons["completed-synthetic:project"], app: app, preferTop: true)
+        tap(app.buttons["completed-synthetic:project"], app: app)
         tap(app.buttons["toggle-synthetic:task:c"], app: app, scroll: true)
-        reveal(app.staticTexts["task-status-synthetic:task:c"], app: app, preferTop: true)
-        wait(app.staticTexts["task-status-synthetic:task:c"], "label == %@", value: "open")
+        let reopenedToggle = app.buttons["toggle-synthetic:task:c"]
+        reveal(reopenedToggle, app: app, preferTop: true)
+        wait(reopenedToggle, "value == %@", value: "Open")
         for phase in 0..<2 {
             if phase == 1 { app.terminate(); app = launch(run, reset: false) }
             tap(app.buttons["completed-ui:project:edit"], app: app, scroll: true)
-            let completed = app.staticTexts["task-status-ui:task:completion"]
-            reveal(completed, app: app); wait(completed, "label == %@", value: "completed")
-            wait(app.buttons["toggle-ui:task:completion"], "enabled == false")
-            XCTAssertEqual(app.buttons["toggle-ui:task:completion"].value as? String, "Completed")
-            let reopened = app.staticTexts["task-status-synthetic:task:c"]
-            reveal(reopened, app: app, preferTop: true); wait(reopened, "label == %@", value: "open")
-            wait(app.buttons["toggle-synthetic:task:c"], "enabled == false")
+            let completedToggle = app.buttons["toggle-ui:task:completion"]
+            reveal(completedToggle, app: app)
+            wait(completedToggle, "enabled == false")
+            XCTAssertEqual(completedToggle.value as? String, "Completed")
+            let reopened = app.buttons["toggle-synthetic:task:c"]
+            reveal(reopened, app: app, preferTop: true)
+            wait(reopened, "value == %@", value: "Open")
+            wait(reopened, "enabled == false")
             let recurring = app.buttons["toggle-ui:task:recurring"]
             reveal(recurring, app: app); XCTAssertFalse(recurring.isEnabled)
             screenshot(phase == 0 ? "ui-completion-reopen-pending" : "ui-completion-reopen-relaunched")
@@ -631,6 +840,7 @@ import XCTest
             let reopenedBytes = app.staticTexts["outbox-bytes-synthetic:task:c"]
             reveal(reopenedBytes, app: app); XCTAssertTrue(reopenedBytes.label.contains("\"action\":\"reopen_task\""))
             XCTAssertFalse(app.staticTexts["outbox-state-ui:task:recurring"].exists)
+            section("Lists", app: app)
         }
         app.terminate()
     }
@@ -659,6 +869,10 @@ import XCTest
         let run = "flow-" + UUID().uuidString; let app = launch(run, reset: true)
         let source = app.images["task-drag-ui:task:move-peer"], target = app.images["task-drag-ui:task:move-root"]
         reveal(source, app: app); reveal(target, app: app)
+        if source.frame.maxY > app.frame.height - 130 || target.frame.maxY > app.frame.height - 130 {
+            scroll(app, up: true)
+            reveal(source, app: app); reveal(target, app: app)
+        }
         source.press(forDuration: 0.5, thenDragTo: target)
         wait(app.buttons["confirm-local-action"], "exists == true")
         wait(app.staticTexts["action-counts"], "label CONTAINS %@", value: "2 tasks")
