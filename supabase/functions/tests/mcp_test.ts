@@ -111,6 +111,251 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
   }
 
   try {
+    await t.step(
+      "Closed devices: authenticated planning, isolation, DST, exact replay and two reconnecting clients",
+      async () => {
+        await resetDb();
+        await admin.unsafe(`
+            UPDATE next_private.connections SET provider='chatgpt',include_inbox=true;
+            DELETE FROM next_private.connection_projects;
+            UPDATE next_private.projects SET title='Research';
+            UPDATE next_private.tasks SET title='Application',due_kind='instant',due_at='2026-12-18 15:00Z' WHERE id='task-a';
+            UPDATE next_private.work_sessions SET start_at='2026-12-18 04:30Z',end_at='2026-12-18 05:30Z';
+            INSERT INTO next_private.entities(workspace_id,id,entity_type) VALUES
+              ('workspace-a','secret-project','project'),('workspace-a','secret-task','task'),('workspace-a','secret-session','work_session');
+            INSERT INTO next_private.projects(workspace_id,id,title) VALUES ('workspace-a','secret-project','Secret');
+            INSERT INTO next_private.tasks(workspace_id,id,project_id,sort_key,title) VALUES ('workspace-a','secret-task','secret-project','c','Secret');
+            INSERT INTO next_private.work_sessions(workspace_id,id,task_id,timing_kind,start_at,end_at,time_zone_id)
+              VALUES ('workspace-a','secret-session','secret-task','resolved','2026-12-18 19:00Z','2026-12-18 20:00Z','UTC');
+          `);
+        const owner = await token(), chat = await connectorToken();
+        const other = await token({
+          sub: "22222222-2222-4222-8222-222222222222",
+          session_id: "10000000-0000-4000-8000-000000000002",
+        });
+        const path = "/planning-access?connection=connection-a";
+        function request(t: string, path: string, body?: unknown, app = router) {
+          return app(
+            new Request("https://local.example.invalid/v2" + path, {
+              method: body ? "POST" : "GET",
+              headers: { authorization: "Bearer " + t, "content-type": "application/json" },
+              body: JSON.stringify(body),
+            }),
+          );
+        }
+        async function call(name: string, args: unknown = {}, app = router) {
+          const res = await request(chat, "/mcp", {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name, arguments: args },
+          }, app);
+          const rpc = await res.json();
+          assert(rpc.result, JSON.stringify(rpc));
+          const raw = rpc.result.content[0].text;
+          assert(!/secret|project-b/i.test(raw));
+          return JSON.parse(raw);
+        }
+        const day = { date: "2026-12-18", timeZone: "America/New_York" };
+        equal((await call("list_projects")).projects, []);
+        equal((await call("get_schedule", day)).error, "consent_required");
+        equal((await request(chat, path)).status, 403);
+        equal((await request(other, path)).status, 404);
+        const config = await (await request(owner, path)).json();
+        equal(config.projects.length, 3);
+        const settings = {
+          ...config.settings,
+          details: true,
+          projects: ["project-a", "project-other"],
+          timeZone: day.timeZone,
+          hours: [["09:00", "12:00"], ["13:00", "17:00"]],
+        };
+        const save = (version: number) =>
+          request(owner, path, { version, grantVersion: config.grantVersion, settings });
+        equal((await save(0)).status, 200);
+        equal((await save(0)).status, 409);
+        const first = await call("list_projects", { limit: 1 });
+        const second = await call("list_projects", { cursor: first.nextCursor });
+        equal(first.snapshotId, second.snapshotId);
+        equal((await call("list_projects", { cursor: first.nextCursor + "!" })).error, "restart_snapshot");
+        equal((await call("list_projects", { status: "closed" })).projects, []);
+        equal(
+          (await request(owner, path, {
+            version: 1,
+            grantVersion: config.grantVersion,
+            settings: { ...settings, projects: ["project-b"] },
+          })).status,
+          400,
+        );
+        equal(first.projects[0].name, second.projects[0].name);
+        assert(first.projects[0].id !== second.projects[0].id);
+        const limited = await call("get_schedule", day);
+        equal(limited.items.map((i: Record<string, string>) => i.kind), ["deadline", "session"]);
+        equal(limited.coverage.availability, "not shared");
+        settings.availability = true;
+        equal((await save(1)).status, 200);
+        const missing = await call("get_schedule", day);
+        equal(missing.coverage.calendar, "unavailable");
+        assert(!missing.items.some((i: Record<string, string>) => i.kind === "free"));
+        settings.calendar = "snapshot";
+        settings.snapshot = {
+          asOf: new Date().toISOString(),
+          from: "2026-12-18T05:00:00Z",
+          to: "2026-12-19T05:00:00Z",
+          busy: [["2026-12-18T15:00:00Z", "2026-12-18T15:30:00Z"]],
+        };
+        equal((await save(2)).status, 200);
+        const full = await call("get_schedule", day);
+        equal(full.items[0].title, "Application");
+        equal(new Date(full.items[0].at).toISOString(), "2026-12-18T15:00:00.000Z");
+        equal(full.items[1].id, "session-a");
+        assert(!JSON.stringify(full).includes("project-b"));
+        equal(full.coverage.calendar, "current");
+        const intervals = (kind: string) =>
+          full.items.filter((i: Record<string, string>) => i.kind === kind).map((
+            i: Record<string, string>,
+          ) => [i.start.slice(11, 16), i.end.slice(11, 16)]);
+        equal(intervals("free"), [["14:00", "15:00"], ["15:30", "17:00"], ["18:00", "19:00"], [
+          "20:00",
+          "22:00",
+        ]]);
+        equal(intervals("busy"), [["15:00", "15:30"], ["19:00", "20:00"]]);
+        const page = await call("get_schedule", { ...day, limit: 1 });
+        const rest = await call("get_schedule", { ...day, cursor: page.nextCursor });
+        equal(rest.snapshotId, page.snapshotId);
+        equal([...page.items, ...rest.items], full.items);
+        await admin`UPDATE next_private.tasks SET title='Revised' WHERE id='task-a'`;
+        equal((await call("get_schedule", { ...day, cursor: page.nextCursor })).error, "restart_snapshot");
+        await admin`UPDATE next_private.tasks SET title='Application' WHERE id='task-a'`;
+        settings.snapshot.asOf = new Date(Date.now() - 3600000).toISOString();
+        equal((await save(3)).status, 200);
+        const stale = await call("get_schedule", day);
+        equal(stale.coverage.calendar, "stale");
+        assert(!stale.items.some((i: Record<string, string>) => i.kind === "free"));
+        settings.calendar = "off";
+        delete settings.snapshot;
+        settings.overrides = { "2026-11-01": [["01:15", "01:45"]], "2026-03-08": [["02:00", "02:30"]] };
+        settings.details = false;
+        equal((await save(4)).status, 200);
+        equal((await call("get_schedule", { ...day, cursor: page.nextCursor })).error, "restart_snapshot");
+        for (const [date, hours] of [["2026-03-08", 23], ["2026-11-01", 25]]) {
+          const result = await call("get_schedule", { date });
+          equal(result.coverage.calendar, "Next only");
+          equal(
+            result.items.filter((i: Record<string, string>) => i.kind === "free").length,
+            hours === 25 ? 2 : 0,
+          );
+          equal((Date.parse(result.end) - Date.parse(result.start)) / 3600000, hours);
+        }
+        const anonymous = await call("get_schedule", day);
+        assert(!JSON.stringify(anonymous).includes("Application"));
+        equal(anonymous.coverage.next, "availability only");
+        equal(
+          (await request(chat, "/mcp", {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "get_task", arguments: { taskId: "task-a" } },
+          })).status,
+          403,
+        );
+        const create = { taskId: "offline-task", mutationId: "offline-create", title: "Offline capture" };
+        const original = await call("create_task", create);
+        equal(original.status, "created");
+        const restarted = createGatewayRouter(gateway("after-restart").auth);
+        const replay = await call("create_task", create, restarted);
+        equal(replay, original); // Inbox retries return the original receipt.
+        assert(typeof original.receiptId === "string" && original.receiptId === replay.receiptId);
+        equal((await call("get_task", { taskId: create.taskId }, restarted)).title, create.title);
+        equal((await call("get_schedule", day, restarted)).coverage.calendar, "Next only");
+        const update = {
+          taskId: create.taskId,
+          mutationId: "offline-update",
+          expectedRevision: 1,
+          title: "Offline revision",
+        };
+        const changed = await call("update_task", update, restarted);
+        equal(changed.status, "updated");
+        equal(await call("update_task", update), changed);
+        const deletion = {
+          taskId: create.taskId,
+          mutationId: "offline-delete",
+          expectedRevision: 2,
+          reason: "Synthetic review",
+        };
+        const proposed = await call("delete_task", deletion, restarted);
+        equal(proposed.status, "proposed_for_review");
+        equal((await call("delete_task", deletion)).proposalId, proposed.proposalId);
+        const clients = ["phone", "mac"].map((label) => createGatewayRouter(gateway(label).auth));
+        const snapshots = await Promise.all(
+          clients.map(async (client) =>
+            (await request(
+              owner,
+              "/snapshot?workspaceId=workspace-a&entityTypes=task,project,work_session",
+              undefined,
+              client,
+            )).json()
+          ),
+        );
+        equal(snapshots[0].records, snapshots[1].records);
+        equal(snapshots[0].records.filter((r: Record<string, string>) => r.id === create.taskId).length, 1);
+        equal(
+          snapshots[0].records.find((r: Record<string, string>) => r.id === create.taskId).title,
+          update.title,
+        );
+        const reviewPath =
+          "/proposals?workspaceId=workspace-a&connectionId=connection-a&view=owner_task_review&status=pending";
+        equal((await request(chat, reviewPath)).status, 403);
+        const review = (await (await request(owner, reviewPath)).json()).items[0];
+        equal(review.currentTask.title, update.title);
+        equal(review.reviewedEffects.length, 1);
+        equal(review.reviewedEffects[0].action, "delete_task");
+        equal(review.reviewedEffects[0].expectedRevision, review.currentTask.revision);
+        const decision = {
+          planId: review.planId,
+          mutationId: "offline-decision",
+          expectedRevision: review.revision,
+          payloadSha256: review.payloadSha256,
+          decision: "accept",
+        };
+        const decisionPath = "/proposals/" + review.id + "/decision";
+        equal((await request(chat, decisionPath, decision)).status, 403);
+        const approved = await (await request(owner, decisionPath, decision)).json();
+        equal(approved.effects[0].afterRevision, 3);
+        equal(
+          (await (await request(owner, decisionPath, decision, restarted)).json()).receipt.receiptId,
+          approved.receipt.receiptId,
+        );
+        for (const [index, client] of clients.entries()) {
+          const feed =
+            await (await request(
+              owner,
+              "/changes?workspaceId=workspace-a&entityTypes=task,project,work_session&cursor=" +
+                encodeURIComponent(snapshots[index].resumeCursor),
+              undefined,
+              client,
+            )).json();
+          equal(feed.changes.map((c: Record<string, string>) => c.entityId), [create.taskId]);
+          equal(feed.changes[0].kind, "tombstone");
+        }
+        settings.projects = [];
+        settings.availability = false;
+        equal((await save(5)).status, 200);
+        equal((await call("list_projects")).projects, []);
+        equal((await call("get_schedule", day)).error, "consent_required");
+        await admin`UPDATE next_private.connections SET status='revoked',revoked_at=now() WHERE id='connection-a'`;
+        equal(
+          (await request(chat, "/mcp", {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: "get_schedule", arguments: day },
+          })).status,
+          403,
+        );
+      },
+    );
+
     // 1. CORS preflight OPTIONS /v2/mcp
     await t.step("CORS preflight OPTIONS /v2/mcp returns 204", async () => {
       const req = new Request("https://local.example.invalid/v2/mcp", {

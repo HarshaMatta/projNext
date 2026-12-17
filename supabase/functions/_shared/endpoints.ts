@@ -1,3 +1,4 @@
+import { managePlanning } from "./planning.ts";
 import {
   type AuthorizedAccess,
   type AuthTransaction,
@@ -346,6 +347,9 @@ export function createGatewayRouter(
     }
 
     try {
+      if (pathname === "/v2/planning-access" && ["GET", "POST"].includes(method)) {
+        return await authenticator.protect(() => ({ action: "owner", mutation: method === "POST" }), managePlanning)(request);
+      }
       if (method === "GET" && pathname === "/v2/me") {
         const handler = authenticator.protect(
           () => ({ action: "list" }),

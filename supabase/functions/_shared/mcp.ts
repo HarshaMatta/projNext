@@ -1,3 +1,4 @@
+import { planningRead, planningTools } from "./planning.ts";
 import type { AccessRequest, AuthorizedAccess } from "./auth.ts";
 import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { conforms, type Json } from "./mutation_json.ts";
@@ -465,7 +466,7 @@ export async function handleMcpJsonRpc(
       jsonrpc: "2.0",
       id,
       result: {
-        tools: inboxPreview ? GEMINI_INBOX_TOOLS : MCP_TOOLS,
+        tools: inboxPreview ? GEMINI_INBOX_TOOLS : access.connectionProvider === "chatgpt" ? [...MCP_TOOLS, ...planningTools] : MCP_TOOLS,
       },
     };
   }
@@ -491,6 +492,13 @@ export async function handleMcpJsonRpc(
     }
 
     const args = (params.arguments === undefined ? {} : params.arguments) as Record<string, unknown>;
+    const planning = planningTools.find(tool => tool.name === toolName);
+    if (planning && access.connectionProvider === "chatgpt" && access.connectionId) {
+      if (!conforms(args as Json, planning.inputSchema)) {
+        return { jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid planning arguments" } };
+      }
+      return { jsonrpc: "2.0", id, result: await planningRead(toolName, args, access, tx) };
+    }
     if (inboxPreview) {
       const tool = GEMINI_INBOX_TOOLS.find((candidate) => candidate.name === toolName);
       if (!tool) return { jsonrpc: "2.0", id, error: { code: -32601, message: "Tool is unavailable for this connection" } };

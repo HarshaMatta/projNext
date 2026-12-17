@@ -35,7 +35,8 @@ export async function handleListProposals(
     throw new AuthorizationError("forbidden", 403);
   }
 
-  const ownerReview = url.searchParams.get("view") === "owner_review";
+  const taskReview = url.searchParams.get("view") === "owner_task_review";
+  const ownerReview = taskReview || url.searchParams.get("view") === "owner_review";
   if (ownerReview && access.actorKind !== "owner") throw new AuthorizationError("forbidden", 403);
 
   // Filter params
@@ -84,6 +85,13 @@ export async function handleListProposals(
       'approvedByUserId', t.approved_by_user_id
     ) || CASE WHEN ${ownerReview}::boolean THEN jsonb_build_object(
       'reviewedEffects', ep.effects, 'sourceConnectionId', ep.connection_id
+    ) ELSE '{}'::jsonb END || CASE WHEN ${taskReview}::boolean THEN jsonb_build_object(
+      'currentTask', (SELECT jsonb_build_object('title',task.title,'id',task.id,'revision',meta.revision,
+        'project',p.title,'due',coalesce(task.due_date::text,task.due_at::text))
+        FROM next_private.tasks task JOIN next_private.entities meta USING(workspace_id,id)
+        LEFT JOIN next_private.projects p ON p.workspace_id=task.workspace_id AND p.id=task.project_id
+        WHERE task.workspace_id=t.workspace_id AND task.id=ep.effects->0->>'entityId'
+          AND meta.deleted_at IS NULL AND meta.purged_at IS NULL)
     ) ELSE '{}'::jsonb END AS item, e.id AS cursor_id
     FROM next_private.proposals t
     JOIN next_private.entities e USING(workspace_id, id)
