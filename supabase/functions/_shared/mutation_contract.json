@@ -1085,5 +1085,379 @@
     ],
     "additionalProperties": false,
     "description": "Owner-authorized delegated connection. Effective capabilities and projects are loaded from current server state on every call; token claims cannot expand them. Revocation is immediate for mutations, reads, retries and cached receipt retrieval."
+  },
+  "CreateProject": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "create_project"
+      },
+      "expectedRevision": {
+        "const": 0
+      },
+      "data": {
+        "$ref": "#/components/schemas/CreateProjectData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "CreateProjectData": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "notesMarkdown": {
+        "type": "string"
+      },
+      "palette": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "title"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateProject": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "update_project"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "data": {
+        "$ref": "#/components/schemas/ProjectPatch"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "ProjectPatch": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "\\S"
+      },
+      "notesMarkdown": {
+        "type": "string"
+      },
+      "palette": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [],
+    "additionalProperties": false,
+    "minProperties": 1
+  },
+  "DeleteProject": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "delete_project"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "data": {
+        "$ref": "#/components/schemas/DeleteProjectData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "DeleteProjectData": {
+    "type": "object",
+    "properties": {
+      "impactHash": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "taskDisposition": {
+        "type": "string",
+        "enum": [
+          "move_to_inbox",
+          "trash_tasks"
+        ]
+      }
+    },
+    "required": [
+      "impactHash",
+      "taskDisposition"
+    ],
+    "additionalProperties": false,
+    "description": "No implicit cascade. Includes all affected member tasks/sessions as one guarded review unit; changed membership or revisions invalidates proposal and requires a fresh preview. All member tasks are explicitly moved to Inbox or trashed after review; session deletion is explicit in the sealed plan. No implicit cascade is allowed, and a changed preview invalidates the whole plan."
+  },
+  "RestoreProject": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "restore_project"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
+  },
+  "CreateSession": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "create_session"
+      },
+      "expectedRevision": {
+        "const": 0
+      },
+      "data": {
+        "$ref": "#/components/schemas/CreateSessionData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "CreateSessionData": {
+    "type": "object",
+    "properties": {
+      "taskId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "timing": {
+        "$ref": "#/components/schemas/ResolvedInterval"
+      }
+    },
+    "required": [
+      "taskId",
+      "timing"
+    ],
+    "additionalProperties": false,
+    "description": "Task must exist, be visible in the same authorized workspace, and not be tombstoned. Server rejects invalid local-zone/instant combinations."
+  },
+  "ResolvedInterval": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "const": "resolved"
+      },
+      "startAt": {
+        "$ref": "#/components/schemas/Instant"
+      },
+      "endAt": {
+        "$ref": "#/components/schemas/Instant"
+      },
+      "timeZoneId": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "kind",
+      "startAt",
+      "endAt",
+      "timeZoneId"
+    ],
+    "additionalProperties": false,
+    "description": "Server must validate endAt > startAt and a recognized time zone; JSON Schema does not compare instants."
+  },
+  "UpdateSession": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "update_session"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      },
+      "data": {
+        "$ref": "#/components/schemas/UpdateSessionData"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateSessionData": {
+    "type": "object",
+    "properties": {
+      "timing": {
+        "$ref": "#/components/schemas/ResolvedInterval"
+      }
+    },
+    "required": [
+      "timing"
+    ],
+    "additionalProperties": false
+  },
+  "DeleteSession": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "delete_session"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
+  },
+  "RestoreSession": {
+    "type": "object",
+    "properties": {
+      "mutationId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "workspaceId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "entityId": {
+        "$ref": "#/components/schemas/Id"
+      },
+      "action": {
+        "const": "restore_session"
+      },
+      "expectedRevision": {
+        "$ref": "#/components/schemas/Revision"
+      }
+    },
+    "required": [
+      "mutationId",
+      "workspaceId",
+      "entityId",
+      "action",
+      "expectedRevision"
+    ],
+    "additionalProperties": false
   }
 }

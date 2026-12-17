@@ -42,11 +42,10 @@ import NextStorage
 
     func testCaptureReportsPendingAndRejectsUnsupportedInputsBeforeStaging() async throws {
         let repo = try await provider.repository()
-        for unsupported in ["project", "date", "time"] {
+        for unsupported in ["project", "time"] {
             let intent = CreateTaskIntent(repositoryProvider: provider)
             intent.title = "Must not stage"
             if unsupported == "project" { intent.projectTitle = "Work" }
-            if unsupported == "date" { intent.scheduledDate = "2026-11-15" }
             if unsupported == "time" { intent.scheduledTimeWindow = "10:00-11:00" }
             do { _ = try await intent.perform(); XCTFail("Unsupported input staged") }
             catch let error as TaskIntentError {
@@ -65,6 +64,38 @@ import NextStorage
         XCTAssertEqual(after.outbox.count, 1)
         XCTAssertEqual(after.outbox.first?.request.data?["due"], .null)
         XCTAssertEqual(after.taskProjections.first?.pendingState, .pending)
+    }
+
+    func testSchedulingInputsPersistAsResolvedSessionAndAmbiguousProjectsFailBeforeCapture() async throws {
+        let repo = try await provider.repository()
+        let canonical = try XCTUnwrap(repo as? SQLiteRepository)
+        let now = try Instant("2026-11-15T12:00:00Z")
+        func project(_ id: String) throws -> DomainRecord {
+            .project(ProjectRecord(metadata: RecordMetadata(id: try DomainID(id), workspaceId: binding.workspaceId,
+                revision: 1, createdAt: now, updatedAt: now), content: ProjectContent(title: "Work")))
+        }
+        try await canonical.resetCoveredSnapshot(records: [project("work")], coverage: [.task, .project, .workSession], resumeCursor: "mixed", acquiredAt: now)
+        let intent = CreateTaskIntent(repositoryProvider: provider)
+        intent.title = "Scheduled capture"; intent.projectTitle = "Work"
+        intent.scheduledDate = "2027-01-15"; intent.scheduledTimeWindow = "10:00-11:00"; intent.scheduledTimeZone = "America/New_York"
+        _ = try await intent.perform()
+        let before = try await repo.snapshot()
+        XCTAssertEqual(before.outbox.map { $0.request.action }, [.createTask, .createSession])
+        XCTAssertEqual(before.taskProjections.first?.content.projectId, try DomainID("work"))
+        XCTAssertNil(before.taskProjections.first?.content.due)
+        XCTAssertEqual(before.outbox.last?.request.data?["timing"], .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T15:00:00Z"), "endAt": .string("2027-01-15T16:00:00Z"), "timeZoneId": .string("America/New_York")]))
+        try await manager.closeAll()
+        let reopened = try await provider.repository()
+        let after = try await reopened.snapshot()
+        XCTAssertEqual(after.outbox, before.outbox)
+        try await reopened.cacheConfirmed([project("same-name")])
+        let ambiguous = CreateTaskIntent(repositoryProvider: provider)
+        ambiguous.title = "Ambiguous"; ambiguous.projectTitle = "work"
+        do { _ = try await ambiguous.perform(); XCTFail("Ambiguous project must fail") } catch is TaskIntentError {}
+        let final = try await reopened.snapshot()
+        XCTAssertEqual(final.outbox, before.outbox)
+        XCTAssertThrowsError(try CreateTaskIntent.resolvedTiming(date: "2027-03-14", window: "02:15-03:15", zone: "America/New_York"))
     }
 
     func testCompletionAndReopenStayPendingUntilCanonicalAcknowledgment() async throws {
@@ -244,6 +275,33 @@ import NextStorage
         XCTAssertNil(session.model)
         XCTAssertTrue(session.needsSignIn)
         XCTAssertEqual(cleanupCount, 1)
+    }
+
+    func testSignOutCancelsAuthenticatedSyncBeforeNotificationCleanupSuspends() async throws {
+        var events: [String] = []
+        var paused: CheckedContinuation<Void, Never>?
+        let cleanupStarted = expectation(description: "Sign-out notification cleanup suspended")
+        var started = false
+        let effects = AccountRuntimeEffects(loadCredentials: { nil }, clearCredentials: { events.append("credentials") },
+            clearBinding: {}, clearProjection: {}, reloadWidgets: {},
+            invalidateEngine: { _ in events.append("sync retired") },
+            reconcileNotifications: { _ in
+                if !started { return }
+                events.append("notification cleanup")
+                await withCheckedContinuation {
+                    paused = $0
+                    cleanupStarted.fulfill()
+                }
+            })
+        let session = AppRepositoryWorkspaceSession(open: { try await self.provider.repository() }, effects: effects, usesAccount: true)
+        await session.start()
+        started = true
+        let signOut = Task { await session.signOut() }
+        await fulfillment(of: [cleanupStarted], timeout: 3)
+        XCTAssertEqual(events, ["credentials", "sync retired", "notification cleanup"])
+        paused?.resume()
+        await signOut.value
+        XCTAssertTrue(session.needsSignIn)
     }
 
     func testSignedOutStartupReachesSignInDespiteProjectionFailure() async throws {

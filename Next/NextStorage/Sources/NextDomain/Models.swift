@@ -4,7 +4,7 @@ public enum TaskStatus: String, Codable, Sendable { case open, completed }
 public enum Priority: String, Codable, Sendable { case p1 = "P1", p2 = "P2", p3 = "P3", p4 = "P4" }
 public enum RecurrenceFrequency: String, Codable, Sendable { case daily, weekly, monthly, yearly }
 public enum RecurrenceAnchor: String, Codable, Sendable { case scheduled, completion }
-public enum EntityKind: String, Codable, Sendable { case task, project, workSession = "work_session" }
+public enum EntityKind: String, Codable, Hashable, Sendable { case task, project, workSession = "work_session" }
 
 public enum DueValue: Equatable, Sendable, Codable {
     case date(DateOnly), instant(Instant)
@@ -126,6 +126,7 @@ public struct TaskContent: Equatable, Sendable, Codable {
     public let title: String, descriptionMarkdown: String, sortKey: String
     public let projectId: DomainID?, parentId: DomainID?
     public let status: TaskStatus
+    public let planning: TicketPlanning?
     public let completedAt: Instant?
     public let due: DueValue?
     public let priority: Priority?
@@ -155,6 +156,7 @@ public struct TaskContent: Equatable, Sendable, Codable {
         self.projectId = projectId
         self.parentId = parentId
         self.status = status
+        self.planning = nil
         self.completedAt = completedAt
         self.due = due
         self.priority = priority
@@ -165,7 +167,7 @@ public struct TaskContent: Equatable, Sendable, Codable {
         self.recurrence = recurrence
     }
     package init(json: JSONObject) throws {
-        try json.keysExactly(Self.keys)
+        try json.keysExactly(json["planning"] == nil ? Self.keys : Self.keys.union(["planning"]))
         title = try nonblank(json.text("title")); descriptionMarkdown = try json.text("descriptionMarkdown"); sortKey = try json.text("sortKey")
         guard !sortKey.isEmpty else { throw RepositoryError.invalidValue("sort key") }
         projectId = try json.nullable("projectId") { try DomainID($0.text) }; parentId = try json.nullable("parentId") { try DomainID($0.text) }
@@ -177,8 +179,15 @@ public struct TaskContent: Equatable, Sendable, Codable {
         tags = try json.required("tags").array.map { try $0.text }; links = try json.required("links").array.map { try $0.text }
         guard links.allSatisfy({ URL(string: $0)?.scheme != nil && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil }) else { throw RepositoryError.invalidValue("link") }
         recurrence = try json.nullable("recurrence") { try RecurrenceMembership(json: $0.object) }
+        planning = try json["planning"].map { try TicketPlanning(json: $0.object) }
+        if let planning, (planning.state == .completed) != (status == .completed) { throw RepositoryError.invalidValue("planning status") }
     }
     package var json: JSONObject {
+        var result = legacyJSON
+        if let planning { result["planning"] = .object(planning.json) }
+        return result
+    }
+    private var legacyJSON: JSONObject {
         ["title": .string(title), "descriptionMarkdown": .string(descriptionMarkdown), "sortKey": .string(sortKey),
          "projectId": optionalJSON(projectId) { .string($0.rawValue) }, "parentId": optionalJSON(parentId) { .string($0.rawValue) },
          "status": .string(status.rawValue), "completedAt": optionalJSON(completedAt) { .string($0.rawValue) },
@@ -190,20 +199,39 @@ public struct TaskContent: Equatable, Sendable, Codable {
     public func encode(to encoder: any Encoder) throws { try JSONValue.object(json).encode(to: encoder) }
 }
 
+public extension TaskContent {
+    /// Match user-visible workspace terms. Searches do not write fields or send them off-device.
+    func matchesSearch(_ query: String, projectTitle: String) -> Bool {
+        let terms = query.split(whereSeparator: \.isWhitespace)
+        let searchable = [title, projectTitle, descriptionMarkdown] + tags
+        return terms.allSatisfy { term in
+            searchable.contains { $0.range(of: term, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]) != nil }
+        }
+    }
+}
+
 public struct ProjectContent: Equatable, Sendable, Codable {
     public let title: String, notesMarkdown: String
     public let palette: String?
+    public let planning: ProjectDates?
     package static let keys: Set<String> = ["title", "notesMarkdown", "palette"]
     public init(title: String, notesMarkdown: String = "", palette: String? = nil) {
         self.title = title
         self.notesMarkdown = notesMarkdown
         self.palette = palette
+        self.planning = nil
     }
     package init(json: JSONObject) throws {
-        try json.keysExactly(Self.keys); title = try nonblank(json.text("title")); notesMarkdown = try json.text("notesMarkdown")
+        try json.keysExactly(json["planning"] == nil ? Self.keys : Self.keys.union(["planning"])); title = try nonblank(json.text("title")); notesMarkdown = try json.text("notesMarkdown")
         palette = try json.nullable("palette") { try $0.text }
+        planning = try json["planning"].map { try ProjectDates(json: $0.object) }
     }
-    package var json: JSONObject { ["title": .string(title), "notesMarkdown": .string(notesMarkdown), "palette": optionalJSON(palette, encode: JSONValue.string)] }
+    package var json: JSONObject {
+        var result = legacyJSON
+        if let planning { result["planning"] = .object(planning.json) }
+        return result
+    }
+    private var legacyJSON: JSONObject { ["title": .string(title), "notesMarkdown": .string(notesMarkdown), "palette": optionalJSON(palette, encode: JSONValue.string)] }
     public init(from decoder: any Decoder) throws { try self.init(json: JSONValue(from: decoder).object) }
     public func encode(to encoder: any Encoder) throws { try JSONValue.object(json).encode(to: encoder) }
 }

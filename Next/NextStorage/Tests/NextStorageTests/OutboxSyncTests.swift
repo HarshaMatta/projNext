@@ -6,20 +6,38 @@ import NextDomain
 private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     var pushResponses: [DomainID: Result<MutationReceipt, SyncError>] = [:]
     var pushedRequests: [MutationRequest] = []
+    var pushedBytes: [Data] = []
+    var requestedCoverage: Set<EntityKind>?
     var changesResponses: [String: Result<ChangesPage, SyncError>] = [:]
+    var snapshotRequests = 0
     var snapshotResponses: [String?: Result<SnapshotPage, SyncError>] = [:]
 
     func pushMutation(_ requestBytes: Data, bearerToken: String) async throws -> Result<MutationReceipt, SyncError> {
         let request = try JSONDecoder().decode(MutationRequest.self, from: requestBytes)
         pushedRequests.append(request)
+        pushedBytes.append(requestBytes)
         if let response = pushResponses[request.mutationId] {
             return response
         }
         let metadata = RecordMetadata(id: request.entityId, workspaceId: request.workspaceId,
                                       revision: request.expectedRevision + 1, createdAt: makeInstant(), updatedAt: makeInstant())
-        guard case let .string(title)? = request.data?["title"] else { throw SyncError.invalidPayload("Expected a title") }
-        let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title))
-        let wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+        let wire: JSONObject
+        if request.action == .createSession, let data = request.data {
+            let content = try JSONDecoder().decode(SessionContent.self, from: JSONEncoder().encode(data))
+            let canonical = WorkSessionRecord(metadata: metadata, content: content)
+            wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+        } else {
+            guard case let .string(title)? = request.data?["title"] else { throw SyncError.invalidPayload("Expected a title") }
+            if request.action == .createProject {
+                let record = ProjectRecord(metadata: metadata, content: ProjectContent(title: title))
+                wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(record))
+            } else {
+                var project: DomainID?
+                if case let .string(id)? = request.data?["projectId"] { project = try DomainID(id) }
+                let canonical = TaskRecord(metadata: metadata, content: TaskContent(title: title, projectId: project))
+                wire = try JSONDecoder().decode(JSONObject.self, from: JSONEncoder().encode(canonical))
+            }
+        }
         let receipt = MutationReceipt(
             receiptId: try! DomainID("receipt-\(request.mutationId.rawValue)"),
             mutationId: request.mutationId,
@@ -40,6 +58,7 @@ private final class MockSyncTransport: SyncTransport, @unchecked Sendable {
     }
 
     func fetchSnapshot(workspaceId: DomainID, pageToken: String?, limit: Int?, bearerToken: String) async throws -> Result<SnapshotPage, SyncError> {
+        snapshotRequests += 1
         if let response = snapshotResponses[pageToken] {
             return response
         }
@@ -315,6 +334,29 @@ private func syncBinding(_ workspace: String = "workspace-sync", subject: UUID =
 
 // MARK: - AC5: 410 Cursor Expiry and Snapshot Recovery
 
+@Test func snapshotRateLimitPausesRecoveryWithoutDroppingTheCursor() async throws {
+    let binding = syncBinding()
+    let repository = InMemoryRepository(binding: binding)
+    try await repository.saveSyncCursor("old", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    transport.changesResponses["old"] = .failure(.cursorExpired)
+    transport.snapshotResponses[nil] = .failure(.rateLimited)
+    let engine = SyncEngine(repository: repository, transport: transport,
+        tokenProvider: { "fixture" }, workspaceId: binding.workspaceId, clock: { makeInstant() })
+    for _ in 0..<2 {
+        await #expect(throws: SyncError.rateLimited) { try await engine.pullChanges() }
+    }
+    let independent = try MutationRequest(mutationId: makeId("cooldown-write"), workspaceId: binding.workspaceId,
+        entityId: makeId("cooldown-task"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Independent capture")])
+    try await repository.stage(independent, entryId: makeId("cooldown-entry"), createdAt: makeInstant())
+    await #expect(throws: SyncError.rateLimited) { try await engine.syncCycle() }
+    #expect(transport.pushedRequests.map(\.mutationId) == [independent.mutationId])
+    #expect(await repository.snapshot().outbox.isEmpty)
+    #expect(transport.snapshotRequests == 1)
+    #expect(await repository.fetchSyncState().cursor == "old")
+}
+
 @Test func cursorExpiryTriggersSnapshotFallbackPreservingDrafts() async throws {
     let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
     let dbURL = root.appendingPathComponent("sync.sqlite")
@@ -532,4 +574,758 @@ func conflictReviewUsesDisplayedRevisionAndSurvivesReopen(deleted: Bool) async t
         #expect(try await repository.snapshot().outbox.isEmpty)
     }
     try await repository.close()
+}
+
+@Test(arguments: [false, true])
+func offlineSessionWaitsForItsTaskButIndependentTasksProceed(rejected: Bool) async throws {
+    let binding = syncBinding()
+    let repo = InMemoryRepository(binding: binding)
+    let transport = MockSyncTransport()
+    func add(_ id: String) async throws {
+        let request = try MutationRequest(mutationId: makeId("m-" + id), workspaceId: binding.workspaceId,
+            entityId: makeId(id), action: "create_task", expectedRevision: 0, data: ["title": .string(id)])
+        try await repo.stage(request, entryId: makeId("e-" + id), createdAt: makeInstant())
+    }
+    try await add("research")
+    let session = try MutationRequest(mutationId: makeId("m-work"), workspaceId: binding.workspaceId,
+        entityId: makeId("work"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string("research"), "timing": .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T10:00:00Z"), "endAt": .string("2027-01-15T11:00:00Z"),
+            "timeZoneId": .string("UTC")])])
+    try await repo.stage(session, entryId: makeId("e-work"), createdAt: makeInstant())
+    try await add("errand")
+    if rejected {
+        transport.pushResponses[makeId("m-research")] = .failure(.conflict(code: "conflict", message: "Rejected", deletedRevision: nil))
+    }
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    _ = try await engine.drainOutbox()
+    _ = try await engine.drainOutbox()
+    let sent = transport.pushedRequests.map(\.entityId.rawValue)
+    #expect(sent == (rejected ? ["research", "errand"] : ["research", "work", "errand"]))
+    let remaining = await repo.snapshot().outbox
+    #expect(remaining.map(\.state) == (rejected ? [.conflict, .pending] : []))
+}
+
+@Test(arguments: [false, true])
+func discardingRejectedTaskDoesNotSendSessionsToCollidingRecord(collision: Bool) async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("collision.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let task = try MutationRequest(mutationId: makeId("m-create"), workspaceId: binding.workspaceId,
+        entityId: makeId("draft"), action: "create_task", expectedRevision: 0, data: ["title": .string("Local")])
+    let session = try MutationRequest(mutationId: makeId("m-work"), workspaceId: binding.workspaceId,
+        entityId: makeId("work"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string("draft"), "timing": .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T10:00:00Z"), "endAt": .string("2027-01-15T11:00:00Z"),
+            "timeZoneId": .string("UTC")])])
+    try await repo.captureTask(task, taskEntryId: makeId("e-create"), session: session,
+        sessionEntryId: makeId("e-work"), createdAt: makeInstant())
+    let bytes = try await repo.snapshot().outbox.last?.requestBytes
+    try await repo.transition(makeId("e-create"), to: .conflict, error: nil)
+    if collision {
+        let metadata = RecordMetadata(id: task.entityId, workspaceId: binding.workspaceId,
+            revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+        try await repo.cacheConfirmed([.task(TaskRecord(metadata: metadata, content: TaskContent(title: "Other")))])
+    }
+    try await repo.resolveConflict(entryId: makeId("e-create"), reviewedRevision: collision ? 1 : 0, decision: .discard)
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let after = try await reopened.snapshot()
+    #expect(after.taskProjections.map(\.content.title) == (collision ? ["Other"] : []))
+    #expect(after.scheduleProjection.sessions.isEmpty)
+    #expect(after.outbox.count == 1)
+    #expect(after.outbox.first?.requestBytes == bytes)
+    #expect(after.outbox.first?.hasUnavailableSessionTask == true)
+    try await reopened.resolveConflict(entryId: makeId("e-work"), reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+    try await reopened.close()
+}
+
+@Test(arguments: [false, true])
+func offlineProjectHoldsTicketAndSessionAcrossRelaunch(permissionDenied: Bool) async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("offline-project.sqlite")
+    let binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let transport = MockSyncTransport()
+    func request(_ id: String, _ action: String, _ fields: JSONObject) throws -> MutationRequest {
+        try MutationRequest(mutationId: makeId("m-" + id), workspaceId: binding.workspaceId,
+            entityId: makeId(id), action: action, expectedRevision: 0, data: fields)
+    }
+    let project = try request("research", "create_project", ["title": .string("Research")])
+    let ticket = try request("map", "create_task", ["title": .string("Map"), "projectId": .string("research")])
+    let block = try request("block", "create_session", ["taskId": .string("map"), "timing": .object([
+        "kind": .string("resolved"), "startAt": .string("2027-01-15T10:00:00Z"),
+        "endAt": .string("2027-01-15T11:00:00Z"), "timeZoneId": .string("UTC")])])
+    let errand = try request("errand", "create_task", ["title": .string("Errand")])
+    try await repo.stage(project, entryId: makeId("e-project"), createdAt: makeInstant())
+    try await repo.captureTask(ticket, taskEntryId: makeId("e-map"), session: block,
+        sessionEntryId: makeId("e-block"), createdAt: makeInstant())
+    try await repo.stage(errand, entryId: makeId("e-errand"), createdAt: makeInstant())
+    let original = try await repo.snapshot().outbox
+    transport.pushResponses[project.mutationId] = .failure(permissionDenied
+        ? .permissionRequired(code: "denied", message: "Access required")
+        : .conflict(code: "conflict", message: "Rejected", deletedRevision: nil))
+    func engine(_ store: SQLiteRepository) -> SyncEngine {
+        SyncEngine(repository: store, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    }
+    let first = try await engine(repo).drainOutbox()
+    #expect(first.pushedCount == 1 && first.blockedReason != nil)
+    #expect(transport.pushedRequests == [project, errand])
+    try await repo.close()
+
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let sync = engine(reopened)
+    _ = try await sync.drainOutbox()
+    #expect(transport.pushedRequests == [project, errand])
+    let held = try await reopened.snapshot()
+    #expect(held.outbox.map(\.state) == [permissionDenied ? .permissionRequired : .conflict, .pending, .pending])
+    #expect(held.outbox.map(\.attempts) == [1, 0, 0])
+    #expect(held.outbox.map(\.requestBytes) == original.prefix(3).map(\.requestBytes))
+    #expect(held.scheduleProjection.sessions.count == 1)
+
+    transport.pushResponses[project.mutationId] = nil
+    try await reopened.resolveConflict(entryId: makeId("e-project"), reviewedRevision: 0, decision: .retryProjectCreation)
+    #expect(try await sync.drainOutbox().pushedCount == 3)
+    #expect(try await sync.drainOutbox().pushedCount == 0)
+    #expect(transport.pushedRequests == [project, errand, project, ticket, block])
+    #expect(Array(transport.pushedBytes.suffix(3)) == original.prefix(3).map(\.requestBytes))
+    let done = try await reopened.snapshot()
+    #expect(done.outbox.isEmpty)
+    #expect(done.entities.count == 4)
+    #expect(done.entities.allSatisfy { $0.confirmedRevision == 1 && $0.draft == nil })
+    #expect(done.taskProjections.first { $0.id == ticket.entityId }?.content.projectId == project.entityId)
+    #expect(done.scheduleProjection.sessions.map(\.taskId) == [ticket.entityId])
+    try await reopened.close()
+}
+
+@Test func expandedCoverageReplacesTaskOnlyCursorAfterUpgrade() async throws {
+    let binding = syncBinding()
+    let repo = InMemoryRepository(binding: binding)
+    let pending = try MutationRequest(mutationId: makeId("new"), workspaceId: binding.workspaceId, entityId: makeId("local"),
+        action: "create_task", expectedRevision: 0, data: ["title": .string("Keep")])
+    let item = try await repo.stage(pending, entryId: makeId("entry"), createdAt: makeInstant())
+    await repo.saveSyncCursor("task-only", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    let full: Set<EntityKind> = [.task, .project, .workSession]
+    transport.requestedCoverage = full
+    transport.changesResponses["task-only"] = .failure(.permissionRequired(code: "scope", message: "Wrong cursor scope"))
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    // A partial response cannot replace the old position or grant full coverage.
+    await #expect(throws: SyncError.self) { try await sync.pullChanges() }
+    #expect(await repo.fetchSyncState().cursor == "task-only")
+    transport.snapshotResponses[nil] = .success(SnapshotPage(records: [], nextPageToken: nil, resumeCursor: "full", coverage: full))
+    #expect(try await sync.pullChanges().snapshotRecovered)
+    #expect(await repo.snapshot().syncCoverage == full)
+    #expect(await repo.snapshot().outbox == [item])
+    #expect(await repo.fetchSyncState().cursor == "full")
+    #expect(try await sync.pullChanges().snapshotRecovered == false)
+}
+
+@Test func deletionSplitAcrossPagesNeverCommitsDanglingReferences() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("pages.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func metadata(_ id: String, deleted: Bool) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: deleted ? 2 : 1,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+    }
+    func records(deleted: Bool) -> [DomainRecord] {
+        [.task(TaskRecord(metadata: metadata("ticket", deleted: deleted), content: TaskContent(title: "Map"))),
+         .session(WorkSessionRecord(metadata: metadata("session", deleted: deleted), content: SessionContent(
+            taskId: makeId("ticket"), timing: .resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC"))))]
+    }
+    try await repo.resetCoveredSnapshot(records: records(deleted: false), coverage: [.task, .project, .workSession],
+        resumeCursor: "before", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    let removed = records(deleted: true)
+    let events = removed.enumerated().map { ChangeEvent(sequence: Int64($0.offset + 1), entityId: $0.element.metadata.id, kind: .tombstone, record: $0.element) }
+    transport.changesResponses["before"] = .success(ChangesPage(changes: [events[0]], nextCursor: "between", hasMore: true))
+    transport.changesResponses["between"] = .failure(.networkUnavailable("interrupted"))
+    await #expect(throws: SyncError.networkUnavailable("interrupted")) { try await sync.pullChanges() }
+    #expect(try await repo.fetchSyncState().cursor == "before")
+    #expect(try await repo.snapshot().scheduleProjection.sessions.count == 1)
+    transport.changesResponses["between"] = .success(ChangesPage(changes: [events[1]], nextCursor: "after", hasMore: false))
+    #expect(try await sync.pullChanges().pulledCount == 2)
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    #expect(try await reopened.fetchSyncState().cursor == "after")
+    #expect(try await reopened.snapshot().entities.filter(\.isDeleted).count == 2)
+    try await reopened.close()
+}
+
+@Test(arguments: [false, true])
+func repeatedChangePositionCannotRewindCursor(repeatedSequence: Bool) async throws {
+    let binding = syncBinding()
+    let repo = InMemoryRepository(binding: binding)
+    await repo.saveSyncCursor("a", acquiredAt: makeInstant())
+    let transport = MockSyncTransport()
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    func page(_ position: Int64, _ next: String, more: Bool) -> Result<ChangesPage, SyncError> {
+        let meta = RecordMetadata(id: makeId("task"), workspaceId: binding.workspaceId,
+            revision: position, createdAt: makeInstant(), updatedAt: makeInstant())
+        let record = DomainRecord.task(TaskRecord(metadata: meta, content: TaskContent(title: "Ticket")))
+        return .success(ChangesPage(changes: [ChangeEvent(sequence: position, entityId: meta.id, kind: .upsert, record: record)],
+            nextCursor: next, hasMore: more))
+    }
+    transport.changesResponses["a"] = page(1, "b", more: true)
+    transport.changesResponses["b"] = page(repeatedSequence ? 1 : 2, repeatedSequence ? "c" : "a", more: false)
+    await #expect(throws: SyncError.self) { try await sync.pullChanges() }
+    #expect(await repo.fetchSyncState().cursor == "b")
+    #expect(await repo.snapshot().entity(makeId("task"))?.confirmedRevision == 1)
+}
+
+@Test(arguments: [false, true])
+func deletedProjectPreservesConflictingTaskEditAcrossReopen(snapshotReset: Bool) async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding(), url = root.appendingPathComponent("deleted-project.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func metadata(_ id: String, revision: Int64, deleted: Bool = false) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: revision,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+    }
+    let project = DomainRecord.project(ProjectRecord(metadata: metadata("p", revision: 1), content: ProjectContent(title: "Project")))
+    let ticket = DomainRecord.task(TaskRecord(metadata: metadata("t", revision: 1), content: TaskContent(title: "Original", projectId: makeId("p"))))
+    let coverage: Set<EntityKind> = [.task, .project, .workSession]
+    try await repo.resetCoveredSnapshot(records: [project, ticket], coverage: coverage, resumeCursor: "old", acquiredAt: makeInstant())
+    let request = try MutationRequest(mutationId: makeId("m-edit"), workspaceId: binding.workspaceId,
+        entityId: makeId("t"), action: "update_task", expectedRevision: 1, data: ["title": .string("My draft")])
+    let edit = try await repo.stage(request, entryId: makeId("e-edit"), createdAt: makeInstant())
+    let removed = DomainRecord.project(ProjectRecord(metadata: metadata("p", revision: 2, deleted: true), content: ProjectContent(title: "Project")))
+    let moved = DomainRecord.task(TaskRecord(metadata: metadata("t", revision: 2), content: TaskContent(title: "Remote")))
+    let transport = MockSyncTransport()
+    if snapshotReset {
+        transport.changesResponses["old"] = .failure(.cursorExpired)
+        transport.snapshotResponses[nil] = .success(SnapshotPage(records: [moved], nextPageToken: nil,
+            resumeCursor: "new", coverage: coverage))
+    } else {
+        transport.changesResponses["old"] = .success(ChangesPage(changes: [
+            ChangeEvent(sequence: 2, entityId: makeId("p"), kind: .tombstone, record: removed)
+        ], nextCursor: "between", hasMore: true))
+        transport.changesResponses["between"] = .success(ChangesPage(changes: [
+            ChangeEvent(sequence: 3, entityId: makeId("t"), kind: .upsert, record: moved)
+        ], nextCursor: "new", hasMore: false))
+    }
+    let sync = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    _ = try await sync.pullChanges()
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let saved = try await reopened.snapshot()
+    #expect(try await reopened.fetchSyncState().cursor == "new")
+    #expect(saved.entity(makeId("t"))?.confirmed == moved)
+    #expect(saved.taskProjections.first?.content.projectId == nil)
+    #expect(saved.outbox.count == 1)
+    #expect(saved.outbox.first?.state == .conflict)
+    #expect(saved.outbox.first?.requestBytes == edit.requestBytes)
+    try await reopened.resolveConflict(entryId: edit.clientEntryId, reviewedRevision: 2,
+        decision: .reapply(mutationId: makeId("reviewed"), entryId: makeId("reviewed-entry"), createdAt: makeInstant()))
+    let reviewed = try await reopened.snapshot()
+    #expect(reviewed.taskProjections.first?.content.title == "My draft")
+    #expect(reviewed.taskProjections.first?.content.projectId == nil)
+    #expect(reviewed.outbox.first?.request.expectedRevision == 2)
+    try await reopened.close()
+}
+
+@Test func collidingProjectNeverInheritsLocalTicketsOrSessions() async throws {
+    let root = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding(), url = root.appendingPathComponent("collision.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let project = try MutationRequest(mutationId: makeId("m-p"), workspaceId: binding.workspaceId,
+        entityId: makeId("p"), action: "create_project", expectedRevision: 0, data: ["title": .string("Local")])
+    let ticket = try MutationRequest(mutationId: makeId("m-t"), workspaceId: binding.workspaceId,
+        entityId: makeId("t"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Private draft"), "projectId": .string("p")])
+    let block = try MutationRequest(mutationId: makeId("m-s"), workspaceId: binding.workspaceId,
+        entityId: makeId("s"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string("t"), "timing": .object(["kind": .string("resolved"),
+            "startAt": .string("2027-01-15T10:00:00Z"), "endAt": .string("2027-01-15T11:00:00Z"),
+            "timeZoneId": .string("UTC")])])
+    try await repo.stage(project, entryId: makeId("p-entry"), createdAt: makeInstant())
+    try await repo.captureTask(ticket, taskEntryId: makeId("t-entry"), session: block, sessionEntryId: makeId("s-entry"), createdAt: makeInstant())
+    let originals = try await repo.snapshot().outbox.dropFirst().map(\.requestBytes)
+    let metadata = RecordMetadata(id: makeId("p"), workspaceId: binding.workspaceId, revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+    try await repo.cacheConfirmed([.project(ProjectRecord(metadata: metadata, content: ProjectContent(title: "Unrelated")))])
+    await #expect(throws: RepositoryError.invalidTransition) {
+        try await repo.resolveConflict(entryId: makeId("p-entry"), reviewedRevision: 0, decision: .retryProjectCreation)
+    }
+    try await repo.resolveConflict(entryId: makeId("p-entry"), reviewedRevision: 1, decision: .discard)
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let transport = MockSyncTransport()
+    let sync = SyncEngine(repository: reopened, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    _ = try await sync.drainOutbox()
+    #expect(transport.pushedRequests.isEmpty)
+    let saved = try await reopened.snapshot()
+    #expect(saved.taskProjections.isEmpty)
+    #expect(saved.scheduleProjection.sessions.isEmpty)
+    #expect(saved.outbox.map(\.requestBytes) == originals)
+    #expect(saved.outbox.first?.hasUnavailableProject == true)
+    #expect(saved.outbox.last?.hasUnavailableSessionTask == true)
+    for item in saved.outbox {
+        try await reopened.resolveConflict(entryId: item.clientEntryId, reviewedRevision: 0, decision: .discard)
+    }
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+    try await reopened.close()
+}
+
+@Test(arguments: [false, true])
+func permissionRecoveryAfterRestartRequiresExplicitRetry(edit: Bool) async throws {
+    let dir = try tempStorageDirectory(); defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appendingPathComponent("access.sqlite"), binding = syncBinding()
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let id = makeId("task"), entry = makeId("entry")
+    if edit {
+        let meta = RecordMetadata(id: id, workspaceId: binding.workspaceId, revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+        try await repo.cacheConfirmed([.task(TaskRecord(metadata: meta, content: TaskContent(title: "Original")))])
+    }
+    try await repo.saveSyncCursor("stable", acquiredAt: makeInstant())
+    let request = try MutationRequest(mutationId: makeId("mutation"), workspaceId: binding.workspaceId, entityId: id,
+        action: edit ? "update_task" : "create_task", expectedRevision: edit ? 1 : 0, data: ["title": .string("Local")])
+    let original = try await repo.stage(request, entryId: entry, createdAt: makeInstant())
+    let transport = MockSyncTransport()
+    transport.pushResponses[request.mutationId] = .failure(.permissionRequired(code: "permission_denied", message: "Denied"))
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    guard case .permissionRequired = try await engine.syncCycle() else { Issue.record("Missing initial denial"); return }
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let next = SyncEngine(repository: reopened, transport: transport, tokenProvider: { "restored" }, workspaceId: binding.workspaceId)
+    transport.pushResponses.removeAll()
+    if case .permissionRequired = try await next.syncCycle() {} else { Issue.record("Foreground poll hid a blocked change") }
+    #expect(transport.pushedBytes == [original.requestBytes])
+    await #expect(throws: RepositoryError.self) {
+        try await reopened.resolveConflict(entryId: entry, reviewedRevision: 99, decision: .retryAfterPermission)
+    }
+    try await reopened.resolveConflict(entryId: entry, reviewedRevision: request.expectedRevision, decision: .retryAfterPermission)
+    let queued = try #require(try await reopened.snapshot().outbox.first)
+    #expect(queued.state == .pending && queued.attempts == 1 && queued.lastError == nil)
+    #expect(queued.requestBytes == original.requestBytes && queued.clientEntryId == entry)
+    #expect(try await next.syncCycle() == .completed(pushedCount: 1, pulledCount: 0))
+    #expect(try await next.syncCycle() == .completed(pushedCount: 0, pulledCount: 0))
+    #expect(transport.pushedBytes == [original.requestBytes, original.requestBytes])
+    let result = try await reopened.snapshot()
+    #expect(result.outbox.isEmpty && result.entity(id)?.draft == nil)
+    #expect(result.entity(id)?.confirmedRevision == request.expectedRevision + 1)
+    try await reopened.close()
+}
+
+@Test func deniedCaptureDiscardPreservesDependentSession() async throws {
+    let binding = syncBinding(), repo = InMemoryRepository(binding: binding)
+    let task = try MutationRequest(mutationId: makeId("mt"), workspaceId: binding.workspaceId, entityId: makeId("task"),
+        action: "create_task", expectedRevision: 0, data: ["title": .string("Offline")])
+    let session = try MutationRequest(mutationId: makeId("ms"), workspaceId: binding.workspaceId, entityId: makeId("session"),
+        action: "create_session", expectedRevision: 0, data: ["taskId": .string("task"), "timing": .object([
+            "kind": .string("resolved"), "startAt": .string("2027-01-15T10:00:00Z"),
+            "endAt": .string("2027-01-15T11:00:00Z"), "timeZoneId": .string("UTC")])])
+    try await repo.captureTask(task, taskEntryId: makeId("et"), session: session, sessionEntryId: makeId("es"), createdAt: makeInstant())
+    let before = try #require(try await repo.snapshot().outbox.last)
+    try await repo.transition(makeId("et"), to: .permissionRequired, error: nil)
+    try await repo.resolveConflict(entryId: makeId("et"), reviewedRevision: 0, decision: .discard)
+    let result = try await repo.snapshot()
+    #expect(result.entities.isEmpty && result.outbox.count == 1)
+    #expect(result.outbox.first?.requestBytes == before.requestBytes)
+    #expect(result.outbox.first?.hasUnavailableSessionTask == true)
+}
+
+private final class DeniedMutationProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host == "denied.invalid" }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let url = request.url!
+        let status = Int(url.pathComponents[1]) ?? 409
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let body: String
+        if url.path.contains("/retired/") {
+            body = #"{"code":"invalid_request","snapshotRequired":true,"retryable":false}"#
+        } else if url.path.contains("/missing-route/") {
+            body = #"{"code":"not_found","message":"Route not found","retryable":false}"#
+        } else if status == 404 {
+            body = #"{"code":"not_found","message":"Resource unavailable","retryable":false}"#
+        } else {
+            body = #"{"code":"private-diagnostic","message":"private-diagnostic","deletedRevision":3}"#
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@Test(arguments: ["400/retired", "400/invalid", "403/retired"])
+func onlyExplicitCursorResetStartsRecovery(path: String) async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/\(path)")!, session: session)
+    let response = try await transport.fetchChanges(workspaceId: syncBinding().workspaceId,
+        cursor: "old", limit: 100, bearerToken: "fixture")
+    guard case let .failure(error) = response else { Issue.record("Expected rejected position"); return }
+    #expect((error == .cursorExpired) == (path == "400/retired"))
+}
+
+@Test func missingGatewayRoutePreservesPendingMutation() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/404/missing-route")!, session: session)
+    let binding = syncBinding(), repo = InMemoryRepository(binding: binding)
+    let request = try MutationRequest(mutationId: makeId("route"), workspaceId: binding.workspaceId,
+        entityId: makeId("route-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Saved")])
+    let entry = try await repo.stage(request, entryId: makeId("route-entry"), createdAt: makeInstant())
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    await #expect(throws: SyncError.serverError(statusCode: 404, message: "HTTP 404")) { try await engine.drainOutbox() }
+    let row = try #require(await repo.snapshot().outbox.first)
+    #expect(row.state == .pending)
+    #expect(row.requestBytes == entry.requestBytes)
+}
+
+@Test func missingProposalOnlyTerminatesTheQueuedDecision() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/404")!, session: session)
+    let pending = PendingProposalDecision(proposalId: makeId("removed"), requestBytes: Data("{}".utf8))
+    do {
+        _ = try await transport.proposalDecisions(pending, bearerToken: "fixture")
+        Issue.record("Expected a missing proposal")
+    } catch SyncError.conflict(let code, _, _) {
+        #expect(code == "not_found")
+    }
+    do {
+        _ = try await transport.ownerReviews(workspaceId: syncBinding().workspaceId, bearerToken: "fixture")
+        Issue.record("Expected a failed list request")
+    } catch SyncError.serverError(let status, _) {
+        #expect(status == 404)
+    }
+}
+
+@Test(arguments: [403, 404, 409])
+func rejectedMutationDoesNotCacheGatewayDiagnostics(status: Int) async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [DeniedMutationProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let binding = syncBinding(), repo = InMemoryRepository(binding: binding)
+    let request = try MutationRequest(mutationId: makeId("test"), workspaceId: binding.workspaceId, entityId: makeId("test-task"),
+        action: "create_task", expectedRevision: 0, data: ["title": .string("Saved")])
+    try await repo.stage(request, entryId: makeId("entry"), createdAt: makeInstant())
+    let transport = URLSessionSyncTransport(baseURL: URL(string: "https://denied.invalid/\(status)")!, session: session)
+    let engine = SyncEngine(repository: repo, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    let result = try #require(try await engine.drainOutbox().blockedReason)
+    let row = try #require(try await repo.snapshot().outbox.first)
+    #expect(row.state == (status == 403 ? OutboxState.permissionRequired : .conflict))
+    #expect(!String(describing: result).contains("private-diagnostic"))
+    let stored = try #require(row.lastError)
+    #expect(!String(describing: stored).contains("private-diagnostic"))
+}
+
+@Test(arguments: [400, 422])
+func permanentRejectionDoesNotWedgeUnrelatedWork(status: Int) async throws {
+    let binding = syncBinding(), store = InMemoryRepository(binding: binding)
+    let transport = MockSyncTransport()
+    let engine = SyncEngine(repository: store, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    try await store.saveSyncCursor("before", acquiredAt: makeInstant())
+    transport.changesResponses["before"] = .success(ChangesPage(changes: [], nextCursor: "after", hasMore: false))
+    for key in ["bad", "good"] {
+        let command = try MutationRequest(mutationId: makeId(key), workspaceId: binding.workspaceId, entityId: makeId(key),
+            action: "create_task", expectedRevision: 0, data: ["title": .string(key)])
+        try await store.stage(command, entryId: makeId("e-" + key), createdAt: makeInstant())
+    }
+    let original = try #require(try await store.snapshot().outbox.first)
+    transport.pushResponses[makeId("bad")] = .failure(.serverError(statusCode: status, message: "invalid"))
+    for _ in 0..<2 {
+        guard case .conflictEncountered = try await engine.syncCycle() else { Issue.record("No review status"); return }
+    }
+    #expect(transport.pushedRequests.map(\.entityId) == [makeId("bad"), makeId("good")])
+    #expect(try await store.fetchSyncState().cursor == "after")
+    let held = try #require(try await store.snapshot().outbox.first)
+    #expect(held.state == .conflict && held.requestBytes == original.requestBytes && held.attempts == 1)
+    try await store.resolveConflict(entryId: held.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await store.snapshot().outbox.isEmpty)
+}
+
+@Test(arguments: ["none", "feed", "snapshot"])
+func repeatedServerErrorDefersOnlyParentAndKeepsExactRequestsDurable(observation: String) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("bounded-retry.sqlite")
+    let binding = syncBinding()
+    let initial = makeInstant()
+    var repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let project = makeId("retry-project"), ticket = makeId("retry-ticket")
+    let projectRequest = try MutationRequest(mutationId: makeId("retry-project-once"), workspaceId: binding.workspaceId,
+        entityId: project, action: "create_project", expectedRevision: 0, data: ["title": .string("Project")])
+    let task = try MutationRequest(mutationId: makeId("retry-ticket-once"), workspaceId: binding.workspaceId,
+        entityId: ticket, action: "create_task", expectedRevision: 0, data: ["title": .string("Ticket"), "projectId": .string(project.rawValue)])
+    let timing: JSONObject = ["kind": .string("resolved"), "startAt": .string("2026-11-11T12:00:00Z"),
+        "endAt": .string("2026-11-11T13:00:00Z"), "timeZoneId": .string("UTC")]
+    let session = try MutationRequest(mutationId: makeId("retry-session-once"), workspaceId: binding.workspaceId,
+        entityId: makeId("retry-session"), action: "create_session", expectedRevision: 0,
+        data: ["taskId": .string(ticket.rawValue), "timing": .object(timing)])
+    let unrelated = try MutationRequest(mutationId: makeId("retry-errand-once"), workspaceId: binding.workspaceId,
+        entityId: makeId("retry-errand"), action: "create_task", expectedRevision: 0, data: ["title": .string("Errand")])
+    for command in [projectRequest, task, session, unrelated] {
+        _ = try await repo.stage(command, entryId: command.mutationId, createdAt: initial)
+    }
+    let bytes = try await repo.snapshot().outbox.map(\.requestBytes)
+    let transport = MockSyncTransport()
+    transport.pushResponses[projectRequest.mutationId] = .failure(.serverError(statusCode: 503, message: "Synthetic failure"))
+    let first = SyncEngine(repository: repo, transport: transport, tokenProvider: { "token" }, workspaceId: binding.workspaceId, clock: { initial })
+    await #expect(throws: SyncError.self) { try await first.drainOutbox() }
+    let isolated = try await first.drainOutbox()
+    #expect(isolated.pushedCount == 1)
+    guard case .retryDeferred = isolated.blockedReason else { Issue.record("Expected a scheduled retry"); return }
+    #expect(transport.pushedRequests.map(\.entityId) == [project, project, unrelated.entityId])
+    // A response can be lost after commit. Observing the same ID does not
+    // prove ownership of the create. Only its idempotent receipt can do that.
+    let observed = DomainRecord.project(ProjectRecord(metadata: RecordMetadata(
+        id: project, workspaceId: binding.workspaceId, revision: 1, createdAt: initial, updatedAt: initial),
+        content: ProjectContent(title: "Project")))
+    if observation == "feed" {
+        try await repo.cacheConfirmed([observed])
+    } else if observation == "snapshot" {
+        try await repo.resetCoveredSnapshot(records: [observed], coverage: [.project],
+            resumeCursor: "observed", acquiredAt: initial)
+    }
+    let deferred = try await repo.snapshot()
+    #expect(deferred.outbox.first?.state == .pending)
+    #expect(deferred.outbox.map(\.requestBytes) == Array(bytes.prefix(3)))
+    try await repo.close()
+    repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    let restarted = SyncEngine(repository: repo, transport: transport, tokenProvider: { "token" }, workspaceId: binding.workspaceId, clock: { initial })
+    #expect(try await restarted.drainOutbox().pushedCount == 0)
+    #expect(transport.pushedRequests.count == 3)
+
+    transport.pushResponses.removeValue(forKey: projectRequest.mutationId)
+    let later = Instant(date: initial.date.addingTimeInterval(600))
+    let recovered = SyncEngine(repository: repo, transport: transport, tokenProvider: { "token" },
+                               workspaceId: binding.workspaceId, clock: { later })
+    #expect(try await recovered.drainOutbox().pushedCount == 3)
+    #expect(transport.pushedRequests.map(\.entityId) == [project, project, unrelated.entityId, project, ticket, session.entityId])
+    #expect(transport.pushedBytes == [bytes[0], bytes[0], bytes[3], bytes[0], bytes[1], bytes[2]])
+    #expect(try await repo.snapshot().outbox.isEmpty)
+    try await repo.close()
+}
+
+@Test func expiredCanonicalReceiptStaysInReviewWhileUnrelatedWriteDrains() async throws {
+    let binding = syncBinding()
+    let repository = InMemoryRepository(binding: binding)
+    let transport = MockSyncTransport()
+    let expired = try MutationRequest(mutationId: makeId("expired-operation"), workspaceId: binding.workspaceId,
+        entityId: makeId("unknown-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Unknown outcome")])
+    let independent = try MutationRequest(mutationId: makeId("independent-operation"), workspaceId: binding.workspaceId,
+        entityId: makeId("new-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("New task")])
+    let queued = try await repository.stage(expired, entryId: expired.mutationId, createdAt: makeInstant())
+    _ = try await repository.stage(independent, entryId: independent.mutationId, createdAt: makeInstant())
+    transport.pushResponses[expired.mutationId] = .failure(.serverError(statusCode: 410, message: "Synthetic expired receipt"))
+    let sync = SyncEngine(repository: repository, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    let result = try await sync.drainOutbox()
+    #expect(result.pushedCount == 1)
+    guard case .conflictEncountered(expired.mutationId, "receipt_expired", _) = result.blockedReason else {
+        Issue.record("Expired receipt needs explicit review")
+        return
+    }
+    let snapshot = await repository.snapshot()
+    #expect(snapshot.outbox.first?.requestBytes == queued.requestBytes)
+    #expect(snapshot.outbox.first?.state == .conflict)
+    await sync.invalidate()
+    await #expect(throws: CancellationError.self) { try await sync.drainOutbox() }
+    #expect(transport.pushedRequests.count == 2)
+}
+
+private actor SyncRenewalCount {
+    var value = 0
+    func record() { value += 1 }
+}
+
+@Test(arguments: [true, false])
+func unauthorizedSyncRenewsOnceAndReusesOriginalBytes(recovers: Bool) async throws {
+    let binding = syncBinding()
+    let repository = InMemoryRepository(binding: binding)
+    let command = try MutationRequest(mutationId: makeId("renew-mutation"), workspaceId: binding.workspaceId,
+        entityId: makeId("renew-task"), action: "create_task", expectedRevision: 0, data: ["title": .string("Pending after 401")])
+    let saved = try await repository.stage(command, entryId: command.mutationId, createdAt: makeInstant())
+    let transport = MockSyncTransport()
+    transport.pushResponses[command.mutationId] = .failure(.unauthorized)
+    let renewal = SyncRenewalCount()
+    let sync = SyncEngine(repository: repository, transport: transport, tokenProvider: { "synthetic" },
+                          workspaceId: binding.workspaceId, renewCredentials: {
+        await renewal.record()
+        if recovers { transport.pushResponses.removeValue(forKey: command.mutationId) }
+    })
+    if recovers {
+        _ = try await sync.syncCycle()
+        #expect(await repository.snapshot().outbox.isEmpty)
+    } else {
+        await #expect(throws: SyncError.unauthorized) { try await sync.syncCycle() }
+        let draft = await repository.snapshot().outbox.first
+        #expect(draft?.state == .pending)
+        #expect(draft?.requestBytes == saved.requestBytes)
+    }
+    #expect(await renewal.value == 1)
+    #expect(transport.pushedBytes == [saved.requestBytes, saved.requestBytes])
+}
+
+@Test(arguments: [false, true])
+func queuedChildSurvivesRemoteParentLoss(snapshot: Bool) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("child.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func parent(deleted: Bool) -> DomainRecord {
+        .task(TaskRecord(metadata: RecordMetadata(id: makeId("parent"), workspaceId: binding.workspaceId,
+            revision: deleted ? 2 : 1, createdAt: makeInstant(), updatedAt: makeInstant(),
+            deletedAt: deleted ? makeInstant() : nil), content: TaskContent(title: "Parent")))
+    }
+    try await repo.cacheConfirmed([parent(deleted: false)])
+    let request = try MutationRequest(mutationId: makeId("child-once"), workspaceId: binding.workspaceId,
+        entityId: makeId("child"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Child"), "parentId": .string("parent")])
+    let entry = try await repo.stage(request, entryId: makeId("child-entry"), createdAt: makeInstant())
+    if snapshot {
+        try await repo.resetCoveredSnapshot(records: [], coverage: [.task, .project, .workSession],
+            resumeCursor: "after", acquiredAt: makeInstant())
+    } else {
+        try await repo.cacheConfirmed([parent(deleted: true)])
+    }
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let row = try #require(try await reopened.snapshot().outbox.first)
+    #expect(row.state == .conflict)
+    #expect(row.requestBytes == entry.requestBytes)
+    try await reopened.resolveConflict(entryId: row.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+}
+
+
+@Test(arguments: [false, true])
+func reducedTaskCoverageQuarantinesOnlyOrphanedSessions(incremental: Bool) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("coverage.sqlite")
+    let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+    func metadata(_ id: String, deleted: Bool = false) -> RecordMetadata {
+        RecordMetadata(id: makeId(id), workspaceId: binding.workspaceId, revision: deleted ? 2 : 1,
+            createdAt: makeInstant(), updatedAt: makeInstant(), deletedAt: deleted ? makeInstant() : nil)
+    }
+    let orphanParent = DomainRecord.task(TaskRecord(metadata: metadata("parent"), content: TaskContent(title: "Parent")))
+    let survivor = DomainRecord.task(TaskRecord(metadata: metadata("survivor"), content: TaskContent(title: "Survivor")))
+    let timing = SessionTiming.resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC")
+    let orphan = DomainRecord.session(WorkSessionRecord(metadata: metadata("orphan"), content: SessionContent(taskId: makeId("parent"), timing: timing)))
+    let retained = DomainRecord.session(WorkSessionRecord(metadata: metadata("retained"), content: SessionContent(taskId: makeId("survivor"), timing: timing)))
+    let coverage: Set<EntityKind> = [.task, .project, .workSession]
+    try await repo.resetCoveredSnapshot(records: [orphanParent, survivor, orphan, retained], coverage: coverage,
+        resumeCursor: "full", acquiredAt: makeInstant())
+    let edit = try MutationRequest(mutationId: makeId("edit"), workspaceId: binding.workspaceId, entityId: makeId("orphan"),
+        action: "delete_session", expectedRevision: 1)
+    let queued = try await repo.stage(edit, entryId: makeId("queued"), createdAt: makeInstant())
+
+    // A malformed complete snapshot must roll back instead of silently pruning the orphan.
+    await #expect(throws: RepositoryError.missingReference) {
+        try await repo.resetCoveredSnapshot(records: [survivor, orphan, retained], coverage: coverage,
+            resumeCursor: "broken", acquiredAt: makeInstant())
+    }
+    #expect(try await repo.fetchSyncState().cursor == "full")
+
+    if incremental {
+        try await repo.resetCoveredSnapshot(records: [orphanParent, survivor], coverage: [.task],
+            resumeCursor: "task-only", acquiredAt: makeInstant())
+        let tombstone = DomainRecord.task(TaskRecord(metadata: metadata("parent", deleted: true), content: TaskContent(title: "Parent")))
+        try await repo.applyChangesPage(records: [tombstone], cursor: "after", acquiredAt: makeInstant())
+    } else {
+        try await repo.resetCoveredSnapshot(records: [survivor], coverage: [.task],
+            resumeCursor: "after", acquiredAt: makeInstant())
+    }
+
+    try await repo.close()
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    let saved = try await reopened.snapshot()
+    #expect(try await reopened.fetchSyncState().cursor == "after")
+    #expect(saved.entity(makeId("orphan")) == nil)
+    #expect(saved.entity(makeId("retained"))?.confirmed == retained)
+    let conflict = try #require(saved.outbox.first)
+    #expect(conflict.state == .conflict)
+    #expect(conflict.requestBytes == queued.requestBytes)
+    try await reopened.resolveConflict(entryId: conflict.clientEntryId, reviewedRevision: 0, decision: .discard)
+    #expect(try await reopened.snapshot().outbox.isEmpty)
+}
+
+
+@Test(arguments: ["create_project", "create_task", "create_session"], ["restart", "disconnect", "malformed"])
+func observedInterruptedCreateStillReplaysOriginalReceipt(action: String, interruption: String) async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("interrupted.sqlite")
+    let initial = try SQLiteRepository(databaseURL: url, binding: binding)
+    let parent = makeId("session-parent")
+    let metadata = RecordMetadata(id: parent, workspaceId: binding.workspaceId,
+        revision: 1, createdAt: makeInstant(), updatedAt: makeInstant())
+    try await initial.cacheConfirmed([.task(TaskRecord(metadata: metadata, content: TaskContent(title: "Parent")))])
+    let data: JSONObject
+    if action == "create_session" {
+        let timing = SessionTiming.resolved(startAt: makeInstant(), endAt: makeInstant("2026-11-10T13:00:00Z"), timeZoneId: "UTC")
+        data = SessionContent(taskId: parent, timing: timing).json
+    } else {
+        data = ["title": .string("New record")]
+    }
+    let request = try MutationRequest(mutationId: makeId("interrupted"), workspaceId: binding.workspaceId,
+        entityId: makeId("created"), action: action, expectedRevision: 0, data: data)
+    let original = try await initial.stage(request, entryId: makeId("entry"), createdAt: makeInstant())
+    let transport = MockSyncTransport()
+    let committed = try await MockSyncTransport().pushMutation(original.requestBytes, bearerToken: "fixture").get()
+    let first = SyncEngine(repository: initial, transport: transport,
+        tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    switch interruption {
+    case "restart":
+        try await initial.transition(original.clientEntryId, to: .inFlight, error: nil)
+    case "disconnect":
+        transport.pushResponses[request.mutationId] = .failure(.networkUnavailable("Response lost"))
+        #expect(try await first.drainOutbox().pushedCount == 0)
+    default:
+        let malformed = SyncError.invalidPayload("Malformed acknowledgment")
+        transport.pushResponses[request.mutationId] = .failure(malformed)
+        await #expect(throws: malformed) { try await first.drainOutbox() }
+    }
+    let wire = try #require(committed.confirmedRecord)
+    let record = try DomainRecord(json: wire)
+    try await initial.close()
+    let recovered = try SQLiteRepository(databaseURL: url, binding: binding)
+    try await recovered.cacheConfirmed([record])
+
+    let pending = try #require(try await recovered.snapshot().outbox.first)
+    #expect(pending.state == .pending)
+    #expect(pending.requestBytes == original.requestBytes)
+    #expect(pending.attempts == 1)
+    transport.pushResponses[request.mutationId] = .success(committed)
+    let engine = SyncEngine(repository: recovered, transport: transport, tokenProvider: { "fixture" }, workspaceId: binding.workspaceId)
+    #expect(try await engine.drainOutbox().pushedCount == 1)
+    #expect(transport.pushedBytes == Array(repeating: original.requestBytes, count: interruption == "restart" ? 1 : 2))
+    #expect(try await recovered.snapshot().outbox.isEmpty)
+}
+
+@Test func metadataUpdatesPreserveCoverageAndSuccessfulCursorAcrossConnections() async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let binding = syncBinding()
+    let url = root.appendingPathComponent("cursor.sqlite")
+    let writer = try SQLiteRepository(databaseURL: url, binding: binding)
+    let reader = try SQLiteRepository(databaseURL: url, binding: binding)
+    let acquired = makeInstant()
+    let attempt = makeInstant("2026-11-10T13:00:00Z")
+    let coverage: Set<EntityKind> = [.task, .project, .workSession]
+    try await writer.resetCoveredSnapshot(records: [], coverage: coverage, resumeCursor: "first", acquiredAt: acquired)
+    try await reader.recordSyncAttempt(at: attempt, success: false)
+    #expect(try await writer.fetchSyncState() == SyncCursorState(cursor: "first", cursorAcquiredAt: acquired,
+        lastAttemptedAt: attempt, lastSuccessfulAt: acquired))
+    try await writer.saveSyncCursor("second", acquiredAt: attempt)
+    #expect(try await reader.fetchSyncState() == SyncCursorState(cursor: "second", cursorAcquiredAt: attempt,
+        lastAttemptedAt: attempt, lastSuccessfulAt: attempt))
+    #expect(try await reader.snapshot().syncCoverage == coverage)
 }

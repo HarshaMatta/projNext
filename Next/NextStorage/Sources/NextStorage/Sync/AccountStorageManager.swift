@@ -40,7 +40,7 @@ public actor AccountStorageManager {
         let url = databaseURL(for: binding)
         try FileManager.default.createDirectory(at: rootDirectory, withIntermediateDirectories: true)
 
-        let repo = try SQLiteRepository(databaseURL: url, binding: binding)
+        let repo = try SQLiteRepository(databaseURL: url, binding: binding, serverAuthoritative: true, afterV2Backfill: nil)
         openRepositories[binding] = repo
         return repo
     }

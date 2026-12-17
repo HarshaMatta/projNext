@@ -5,7 +5,7 @@ import NextStorage
 
 /// Explicit opt-in boundary fault for synthetic UI verification. This is not a physical
 /// SQLite disk-failure experiment and never acknowledges or unlocks the failed operation.
-actor SyntheticFailureRepository: TaskUIActionRepository, LegacyImportRepository {
+actor SyntheticFailureRepository: ValidatedWriteRepository, TaskUIActionRepository, LegacyImportRepository {
     private let base: SQLiteRepository
     private var shouldFail = true
     init(base: SQLiteRepository) { self.base = base }
@@ -22,6 +22,11 @@ actor SyntheticFailureRepository: TaskUIActionRepository, LegacyImportRepository
     }
     func snapshot() async throws -> RepositorySnapshot { try await base.snapshot() }
     func cacheConfirmed(_ records: [DomainRecord]) async throws { try await base.cacheConfirmed(records) }
+    func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant,
+               validating check: @escaping @Sendable (RepositorySnapshot) throws -> Void) async throws -> OutboxItem {
+        try await interceptWrite()
+        return try await base.stage(request, entryId: entryId, createdAt: createdAt, validating: check)
+    }
     func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant) async throws -> OutboxItem {
         try await interceptWrite(); return try await base.stage(request, entryId: entryId, createdAt: createdAt)
     }

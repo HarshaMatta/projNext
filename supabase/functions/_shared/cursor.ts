@@ -11,17 +11,18 @@ type Scope = Pick<
 >;
 type KeyRing = { current: string; previous?: string };
 
-export function cursorScope(access: Scope) {
+export function cursorScope(access: Scope, entityTypes: readonly string[] = ["task"], planning = false) {
   return {
     w: access.workspaceId,
     subject: access.subjectUserId,
     connection: access.connectionId,
     grant: access.grantVersion,
     filter: JSON.stringify([
-      "task",
+      entityTypes.length === 1 && entityTypes[0] === "task" ? "task" : [...entityTypes].sort(),
       access.projectScope.allOwned,
       access.projectScope.includeInbox,
       [...access.projectScope.projectIds].sort(),
+      ...(planning ? [1] : []),
     ]),
   };
 }
@@ -108,7 +109,19 @@ async function verify(
   if (
     !await verifies(keys.current) &&
     !(keys.previous && await verifies(keys.previous))
-  ) invalid();
+  ) {
+    // Never trust the offset. A client holding a retired signature must
+    // request a new snapshot under its current authenticated scope.
+    if (kind === "changes") {
+      throw new DomainError(400, {
+        code: "invalid_request",
+        message: "Invalid sync cursor",
+        snapshotRequired: true,
+        retryable: false,
+      });
+    }
+    invalid();
+  }
   const payload = JSON.parse(new TextDecoder().decode(data)) as
     & Binding
     & Position;

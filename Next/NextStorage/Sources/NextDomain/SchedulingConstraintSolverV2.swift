@@ -49,74 +49,45 @@ public struct AvailabilitySchedule: Hashable, Codable, Sendable {
     /// Computes available unblocked time slots (in minutes since midnight) for a given date.
     public func freeTimeWindows(
         on date: DateOnly,
-        existingSessions: [SessionProjection]
+        existingSessions: [SessionProjection],
+        openings: [Range<Int>]? = nil,
+        externalBusy: [DateInterval] = []
     ) -> [(start: Int, end: Int)] {
-        let workStart = workStartMinute
-        let workEnd = workEndMinute
-        guard workEnd > workStart else { return [] }
+        guard (0...1440).contains(workStartMinute), (0...1440).contains(workEndMinute),
+              workStartMinute < workEndMinute,
+              let zone = TimeZone(identifier: defaultTimeZoneIdentifier),
+              let day = try? PlanningDay(date, timeZone: zone) else { return [] }
 
-        var busyRanges: [(start: Int, end: Int)] = []
+        let work = workStartMinute..<workEndMinute
+        var busy = existingSessions.compactMap { day.busyMinutes($0.timing) }
+        busy.append(contentsOf: externalBusy.compactMap { day.busyMinutes(in: $0) })
+        if let change = day.clockChangeMinutes { busy.append(change) }
+        if let start = lunchStartMinute, let end = lunchEndMinute, start < end {
+            busy.append(start..<end)
+        }
+        for window in protectedWindows where window.startMinutes < window.endMinutes {
+            busy.append(window.startMinutes..<window.endMinutes)
+        }
 
-        // Lunch block
-        if let lunchStart = lunchStartMinute, let lunchEnd = lunchEndMinute, lunchEnd > lunchStart {
-            if lunchEnd > workStart && lunchStart < workEnd {
-                busyRanges.append((start: max(workStart, lunchStart), end: min(workEnd, lunchEnd)))
+        // The complement of the union is protected. Overlapping inputs never add capacity.
+        if let openings {
+            var cursor = work.lowerBound
+            for range in openings.sorted(by: { $0.lowerBound < $1.lowerBound }) where range.overlaps(work) {
+                let clipped = range.clamped(to: work)
+                if clipped.lowerBound > cursor { busy.append(cursor..<clipped.lowerBound) }
+                cursor = max(cursor, clipped.upperBound)
             }
+            if cursor < work.upperBound { busy.append(cursor..<work.upperBound) }
         }
-
-        // Protected windows
-        for window in protectedWindows where window.endMinutes > window.startMinutes {
-            if window.endMinutes > workStart && window.startMinutes < workEnd {
-                busyRanges.append((start: max(workStart, window.startMinutes), end: min(workEnd, window.endMinutes)))
-            }
+        var free: [(start: Int, end: Int)] = []
+        var cursor = work.lowerBound
+        for range in busy.sorted(by: { $0.lowerBound < $1.lowerBound }) where range.overlaps(work) {
+            let clipped = range.clamped(to: work)
+            if clipped.lowerBound > cursor { free.append((cursor, clipped.lowerBound)) }
+            cursor = max(cursor, clipped.upperBound)
         }
-
-        // Existing sessions on this date
-        let timeZone = TimeZone(identifier: defaultTimeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)!
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-
-        for session in existingSessions {
-            switch session.timing {
-            case let .resolved(startAt, endAt, _):
-                let sessionComps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: startAt.date)
-                let endComps = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: endAt.date)
-                let sessionDateStr = String(format: "%04d-%02d-%02d", sessionComps.year ?? 0, sessionComps.month ?? 0, sessionComps.day ?? 0)
-                if sessionDateStr == date.rawValue {
-                    let startMin = (sessionComps.hour ?? 0) * 60 + (sessionComps.minute ?? 0)
-                    let endMin = (endComps.hour ?? 0) * 60 + (endComps.minute ?? 0)
-                    busyRanges.append((start: max(workStart, startMin), end: min(workEnd, endMin)))
-                }
-            case let .legacyLocalUnresolved(localDate, startMinute, endMinute, _):
-                if localDate == date {
-                    busyRanges.append((start: max(workStart, Int(startMinute)), end: min(workEnd, Int(endMinute))))
-                }
-            }
-        }
-
-        busyRanges.sort { $0.start < $1.start }
-        var mergedBusy: [(start: Int, end: Int)] = []
-        for range in busyRanges {
-            if let last = mergedBusy.last, range.start <= last.end {
-                mergedBusy[mergedBusy.count - 1] = (start: last.start, end: max(last.end, range.end))
-            } else {
-                mergedBusy.append(range)
-            }
-        }
-
-        var freeRanges: [(start: Int, end: Int)] = []
-        var current = workStart
-        for busy in mergedBusy {
-            if busy.start > current {
-                freeRanges.append((start: current, end: busy.start))
-            }
-            current = max(current, busy.end)
-        }
-        if current < workEnd {
-            freeRanges.append((start: current, end: workEnd))
-        }
-
-        return freeRanges
+        if cursor < work.upperBound { free.append((cursor, work.upperBound)) }
+        return free
     }
 }
 
@@ -152,155 +123,172 @@ public enum SchedulingConstraintSolverV2 {
         targetDates: [DateOnly],
         availability: AvailabilitySchedule = .default,
         projectFilter: DomainID? = nil,
-        maximumTasks: Int? = nil
+        maximumTasks: Int? = nil,
+        notBefore: Date? = nil,
+        blockLimit: Int? = nil,
+        openings: [DateOnly: [Range<Int>]]? = nil,
+        splitWork: Bool = false,
+        projectTargets: [DomainID: DateOnly] = [:],
+        externalBusy: [DateInterval] = []
     ) throws -> [SessionPlacementProposal] {
-        let timeZone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) ?? TimeZone(secondsFromGMT: 0)!
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-
-        let targetDateStrings = Set(targetDates.map(\.rawValue))
-        let tasksWithExistingSessionsOnTargetDates = Set(existingSessions.compactMap { session -> DomainID? in
-            switch session.timing {
-            case let .resolved(startAt, _, _):
-                let comps = calendar.dateComponents([.year, .month, .day], from: startAt.date)
-                let dateStr = String(format: "%04d-%02d-%02d", comps.year ?? 0, comps.month ?? 0, comps.day ?? 0)
-                return targetDateStrings.contains(dateStr) ? session.taskId : nil
-            case let .legacyLocalUnresolved(localDate, _, _, _):
-                return targetDateStrings.contains(localDate.rawValue) ? session.taskId : nil
-            }
-        })
-
-        let eligibleTasks = tasks.filter { task in
-            task.content.status == .open &&
-            !tasksWithExistingSessionsOnTargetDates.contains(task.id) &&
-            (projectFilter == nil || task.content.projectId == projectFilter)
+        guard let zone = TimeZone(identifier: availability.defaultTimeZoneIdentifier) else {
+            throw RepositoryError.invalidValue("time zone")
         }
-
-        let sortedTasks = prioritizedTasks(eligibleTasks)
-        let limit = maximumTasks.map { max(0, $0) }
-        guard limit != 0 else { return [] }
-
+        let days = try Set(targetDates).sorted { $0.rawValue < $1.rawValue }.map { try PlanningDay($0, timeZone: zone) }
+        guard let first = days.first else { return [] }
+        let now = notBefore ?? first.interval.start
+        let limit = max(0, maximumTasks ?? tasks.count)
+        let bookings = PlanningBookings(sessions: existingSessions, now: now)
+        let candidates = tasks.filter {
+            $0.content.status == .open && (projectFilter == nil || $0.content.projectId == projectFilter)
+        }
+        // Protect deadlines inside the selected horizon, even if earlier days' time is
+        // needed to finish them. Distant deadlines with plenty of slack wait behind priority.
+        var outstanding: [DomainID: Int] = [:]
+        var cutoffs: [DomainID: Date] = [:]
+        for task in candidates {
+            let target = task.content.projectId.flatMap { projectTargets[$0] }
+            let cutoff = try effectiveCutoff(task.content.due, projectTarget: target, in: zone)
+            cutoffs[task.id] = cutoff
+            let needed = bookings.minutesToPlace(task, before: cutoff)
+            outstanding[task.id] = min(needed, blockLimit ?? needed)
+        }
         var proposals: [SessionPlacementProposal] = []
-        var scheduledSessions = existingSessions
-
-        for task in sortedTasks {
-            if let limit, proposals.count >= limit { break }
-            let durationMinutes: Int
-            if let estimate = task.content.estimateSeconds, estimate > 0 {
-                durationMinutes = max(15, Int(estimate / 60))
-            } else {
-                durationMinutes = 30
-            }
-
-            var scheduled = false
-            for date in targetDates {
-                guard !scheduled else { break }
-                guard isActiveDate(date, availability: availability, calendar: calendar) else { continue }
-
-                let freeWindows = availability.freeTimeWindows(on: date, existingSessions: scheduledSessions)
-
-                for window in freeWindows {
-                    let capacity = window.end - window.start
-                    if capacity >= durationMinutes {
-                        let slotStart = window.start
-                        let slotEnd = slotStart + durationMinutes
-
-                        let parts = date.rawValue.split(separator: "-").compactMap { Int($0) }
-                        var startComps = DateComponents()
-                        startComps.year = parts[0]; startComps.month = parts[1]; startComps.day = parts[2]
-                        startComps.hour = slotStart / 60; startComps.minute = slotStart % 60; startComps.second = 0
-                        startComps.timeZone = timeZone
-
-                        var endComps = DateComponents()
-                        endComps.year = parts[0]; endComps.month = parts[1]; endComps.day = parts[2]
-                        endComps.hour = slotEnd / 60; endComps.minute = slotEnd % 60; endComps.second = 0
-                        endComps.timeZone = timeZone
-
-                        guard let startDate = calendar.date(from: startComps),
-                              let endDate = calendar.date(from: endComps) else { continue }
-
-                        let isoFormatter = ISO8601DateFormatter()
-                        isoFormatter.timeZone = timeZone
-                        isoFormatter.formatOptions = [.withInternetDateTime]
-
-                        let startInstant = try Instant(isoFormatter.string(from: startDate))
-                        let endInstant = try Instant(isoFormatter.string(from: endDate))
-
-                        let timing = SessionTiming.resolved(
-                            startAt: startInstant,
-                            endAt: endInstant,
-                            timeZoneId: availability.defaultTimeZoneIdentifier
-                        )
-
-                        let proposal = SessionPlacementProposal(
-                            taskId: task.id,
-                            taskTitle: task.content.title,
-                            date: date,
-                            startMinute: slotStart,
-                            endMinute: slotEnd,
-                            timing: timing
-                        )
-                        proposals.append(proposal)
-
-                        let pseudoSession = SessionProjection(
-                            id: try DomainID("proposal-\(task.id.rawValue)"),
-                            taskId: task.id,
-                            timing: timing,
-                            pendingState: nil,
-                            localActionStatus: nil,
-                            importProvenance: nil
-                        )
-                        scheduledSessions.append(pseudoSession)
-                        scheduled = true
-                        break
-                    }
+        var selected = Set<DomainID>()
+        var dayGaps: [(day: PlanningDay, gaps: [(start: Int, end: Int)])] = []
+        for day in days where day.interval.end > now {
+            guard availability.activeWeekdayIndexes.contains(day.calendar.component(.weekday, from: day.interval.start)) else { continue }
+            let gaps = availability.freeTimeWindows(on: day.date, existingSessions: existingSessions,
+                openings: openings.map { $0[day.date] ?? [] }, externalBusy: externalBusy)
+            dayGaps.append((day, gaps))
+        }
+        for index in dayGaps.indices {
+            let day = dayGaps[index].day
+            var gaps = dayGaps[index].gaps
+            let earliest = day.minute(now, roundUp: true)
+            let urgentOnDay = urgentTasksOnDay(
+                dayIndex: index,
+                dayGaps: dayGaps,
+                candidates: candidates,
+                outstanding: outstanding,
+                cutoffs: cutoffs
+            )
+            let ordered = prioritizedTasks(candidates, on: day, urgentIDs: urgentOnDay)
+            for task in ordered {
+                guard selected.count < limit || selected.contains(task.id),
+                      var needed = outstanding[task.id], needed > 0,
+                      let cutoff = cutoffs[task.id], cutoff > max(now, day.interval.start) else { continue }
+                let latest = day.minute(cutoff)
+                for index in gaps.indices {
+                    let start = max(earliest, gaps[index].start)
+                    let room = min(latest, gaps[index].end) - start
+                    guard room > 0 else { continue }
+                    let canSplit = splitWork && task.content.ticketPlanning.outstandingSeconds != nil
+                    let minutes = canSplit ? min(needed, room) : needed
+                    // Avoid tiny fragments unless they finish the work.
+                    guard minutes <= room, minutes >= 15 || minutes == needed else { continue }
+                    let end = start + minutes
+                    // A gap may end exactly at a missing spring label. Its duration is
+                    // still valid because freeTimeWindows removed transition minutes.
+                    guard let from = day.instant(at: start), from >= now else { continue }
+                    let to = from.addingTimeInterval(Double(minutes * 60))
+                    guard to <= cutoff, to <= day.interval.end else { continue }
+                    let timing = try SessionTiming.resolved(startAt: Instant(date: from),
+                        endAt: Instant(date: to), timeZoneId: zone.identifier)
+                    proposals.append(SessionPlacementProposal(taskId: task.id, taskTitle: task.content.title,
+                        date: day.date, startMinute: start, endMinute: end, timing: timing))
+                    gaps[index].start = end
+                    selected.insert(task.id)
+                    needed -= minutes
+                    if needed == 0 { break }
                 }
+                outstanding[task.id] = needed
             }
         }
-
         return proposals
     }
 
-    public static func prioritizedTasks(_ tasks: [TaskProjection]) -> [TaskProjection] {
-        tasks.sorted { lhs, rhs in
-            let lhsDeadline = lhs.content.due.map(deadlineSortKey) ?? "9999-12-31"
-            let rhsDeadline = rhs.content.due.map(deadlineSortKey) ?? "9999-12-31"
-            if lhsDeadline != rhsDeadline { return lhsDeadline < rhsDeadline }
-
-            let lhsPriority = priorityRank(lhs.content.priority)
-            let rhsPriority = priorityRank(rhs.content.priority)
-            if lhsPriority != rhsPriority { return lhsPriority < rhsPriority }
-
-            let lhsEst = lhs.content.estimateSeconds ?? 0
-            let rhsEst = rhs.content.estimateSeconds ?? 0
-            if lhsEst != rhsEst { return lhsEst > rhsEst }
-
-            return lhs.content.sortKey == rhs.content.sortKey ? lhs.id < rhs.id : lhs.content.sortKey < rhs.content.sortKey
-        }
+    public static func effectiveCutoff(_ due: DueValue?, projectTarget: DateOnly?, in zone: TimeZone) throws -> Date {
+        try min(deadline(due, in: zone), deadline(projectTarget.map(DueValue.date), in: zone))
     }
 
-    private static func deadlineSortKey(_ due: DueValue) -> String {
+    public static func deadline(_ due: DueValue?, in zone: TimeZone) throws -> Date {
         switch due {
-        case let .date(d): return d.rawValue
-        case let .instant(i): return i.rawValue
+        case .date(let date): return try PlanningDay(date, timeZone: zone).interval.end
+        case .instant(let at): return at.date
+        case nil: return .distantFuture
         }
     }
 
-    private static func priorityRank(_ priority: Priority?) -> Int {
-        switch priority {
-        case .p1: return 1
-        case .p2: return 2
-        case .p3: return 3
-        case .p4: return 4
-        case nil: return 5
-        }
+    /// Only the union of future bookings before the deadline counts. Time elapsed isn't progress.
+    public static func minutesToPlace(_ task: TaskProjection, sessions: [SessionProjection], now: Date, cutoff: Date) -> Int {
+        PlanningBookings(sessions: sessions, now: now).minutesToPlace(task, before: cutoff)
     }
 
-    private static func isActiveDate(_ date: DateOnly, availability: AvailabilitySchedule, calendar: Calendar) -> Bool {
-        let parts = date.rawValue.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return false }
-        guard let d = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) else { return false }
-        return availability.activeWeekdayIndexes.contains(calendar.component(.weekday, from: d))
+    /// Protect deadlines on the chosen day and any future deadline whose remaining
+    /// slack cannot cover it without starting earlier.
+    private static func urgentTasksOnDay(
+        dayIndex: Int,
+        dayGaps: [(day: PlanningDay, gaps: [(start: Int, end: Int)])],
+        candidates: [TaskProjection],
+        outstanding: [DomainID: Int],
+        cutoffs: [DomainID: Date]
+    ) -> Set<DomainID> {
+        let day = dayGaps[dayIndex].day
+        let horizonEnd = dayGaps.last?.day.interval.end ?? day.interval.end
+        var urgent = Set<DomainID>()
+        var laterDeadlines: [(id: DomainID, cutoff: Date, needed: Int)] = []
+        for task in candidates {
+            guard let needed = outstanding[task.id], needed > 0,
+                  let cutoff = cutoffs[task.id] else { continue }
+            if cutoff <= day.interval.end {
+                urgent.insert(task.id)
+            } else if cutoff <= horizonEnd {
+                laterDeadlines.append((task.id, cutoff, needed))
+            }
+        }
+        guard !laterDeadlines.isEmpty, dayIndex + 1 < dayGaps.count else { return urgent }
+        laterDeadlines.sort { $0.cutoff < $1.cutoff }
+        var cumulativeAfterDay = 0
+        var seenIDs: [DomainID] = []
+        for item in laterDeadlines {
+            cumulativeAfterDay += item.needed
+            seenIDs.append(item.id)
+            let futureCapacity = dayGaps[(dayIndex + 1)...].reduce(0) { sum, entry in
+                guard item.cutoff > entry.day.interval.start else { return sum }
+                let limit = entry.day.minute(item.cutoff)
+                return sum + entry.gaps.reduce(0) { gapSum, gap in
+                    gapSum + max(0, min(limit, gap.end) - gap.start)
+                }
+            }
+            if cumulativeAfterDay > futureCapacity {
+                urgent.formUnion(seenIDs)
+            }
+        }
+        return urgent
+    }
+
+    /// Protect deadlines on the chosen day. For later work, prefer importance over a distant date.
+    public static func prioritizedTasks(
+        _ tasks: [TaskProjection],
+        on day: PlanningDay? = nil,
+        urgentIDs: Set<DomainID>? = nil
+    ) -> [TaskProjection] {
+        let ranked = tasks.map { task in
+            let due = (try? deadline(task.content.due, in: day?.calendar.timeZone ?? .gmt)) ?? .distantFuture
+            let isUrgent = urgentIDs?.contains(task.id) ?? (due <= (day?.interval.end ?? .distantFuture))
+            return (task: task, due: due, urgent: isUrgent)
+        }
+        return ranked.sorted { lhs, rhs in
+            if lhs.urgent != rhs.urgent { return lhs.urgent }
+            if lhs.urgent && lhs.due != rhs.due { return lhs.due < rhs.due }
+            let left = lhs.task.content.priority?.rawValue ?? "P5"
+            let right = rhs.task.content.priority?.rawValue ?? "P5"
+            if left != right { return left < right }
+            if lhs.due != rhs.due { return lhs.due < rhs.due }
+            if lhs.task.content.sortKey != rhs.task.content.sortKey { return lhs.task.content.sortKey < rhs.task.content.sortKey }
+            return lhs.task.id < rhs.task.id
+        }.map(\.task)
     }
 }
 

@@ -11,6 +11,7 @@ struct TaskRowValue: Identifiable, Equatable {
     let title: String, description: String, projectTitle: String
     let completed: Bool
     let deadline: String?, priority: String?, effort: String?, recurrence: String?
+    let isOverdue: Bool
     let sessions: [String]
     let blockedReason: String?
 }
@@ -21,9 +22,32 @@ struct TaskProjectGroupValue: Identifiable, Equatable {
     let blockedReason: String?
     let rows: [TaskRowValue]
 }
+/// A number alone means minutes. Keep sub-minute values from old records lossless.
+enum TaskEffort {
+    static func label(_ seconds: Int64) -> String {
+        if seconds == 0 { return "0 min" }
+        let parts = [(seconds / 3600, "h"), (seconds / 60 % 60, "m"), (seconds % 60, "s")]
+        return parts.filter { $0.0 > 0 }.map { "\($0.0)\($0.1)" }.joined(separator: " ")
+    }
+
+    static func seconds(_ text: String) -> Int64? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let limit: Int64 = 9_007_199_254_740_991
+        if let minutes = Int64(value), minutes > 0, minutes <= limit / 60 { return minutes * 60 }
+        guard let match = value.wholeMatch(of: #/(?:([0-9]+)h)?\s*(?:([0-9]+)m)?\s*(?:([0-9]+)s)?/#) else { return nil }
+        var total: Int64 = 0
+        for (digits, scale) in [(match.1, Int64(3600)), (match.2, 60), (match.3, 1)] {
+            guard let digits else { continue }
+            guard let amount = Int64(digits), amount <= (limit - total) / scale else { return nil }
+            total += amount * scale
+        }
+        return total > 0 ? total : nil
+    }
+}
+
 struct TaskEditorValues: Equatable {
     var title = "", description = "", projectID = "", parentID = ""
-    var deadlineKind = "none", deadline = "", priority = "", estimateSeconds = ""
+    var deadlineKind = "none", deadline = "", priority = "", estimate = ""
     var tags = "", links = ""
 }
 struct TaskEditorDraft: Identifiable {

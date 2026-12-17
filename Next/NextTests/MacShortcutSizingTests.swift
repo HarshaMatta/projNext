@@ -222,7 +222,7 @@ final class MacShortcutSizingTests: XCTestCase {
             close: {}
         )
         let reviewBounds = NSRect(x: 0, y: 0, width: 620, height: 680)
-        let reviewBitmap = try XCTUnwrap(renderedBitmap(for: review, size: reviewBounds.size))
+        let reviewBitmap = try XCTUnwrap(renderedWindowBitmap(for: review, size: reviewBounds.size))
         XCTAssertTrue(regionContainsInk(NSRect(x: 0, y: 540, width: 620, height: 140), in: reviewBitmap, viewBounds: reviewBounds), "Proposal review header did not render")
         XCTAssertTrue(regionContainsInk(NSRect(x: 0, y: 120, width: 620, height: 420), in: reviewBitmap, viewBounds: reviewBounds), "Proposal review rows did not render")
         XCTAssertTrue(regionContainsInk(NSRect(x: 0, y: 0, width: 620, height: 120), in: reviewBitmap, viewBounds: reviewBounds), "Proposal review footer did not render")
@@ -236,6 +236,30 @@ final class MacShortcutSizingTests: XCTestCase {
         guard let image = renderer.nsImage,
               let data = image.tiffRepresentation else { return nil }
         return NSBitmapImageRep(data: data)
+    }
+
+    @MainActor
+    private func renderedWindowBitmap<Content: View>(for content: Content, size: NSSize) -> NSBitmapImageRep? {
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .aqua)
+        defer { window.close() }
+        let hostingController = NSHostingController(rootView: content.frame(width: size.width, height: size.height))
+        window.contentViewController = hostingController
+        window.setContentSize(size)
+        hostingController.view.frame = NSRect(origin: .zero, size: size)
+        window.makeKeyAndOrderFront(nil)
+        window.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        let renderedView = hostingController.view
+        guard let bitmap = renderedView.bitmapImageRepForCachingDisplay(in: renderedView.bounds) else { return nil }
+        renderedView.cacheDisplay(in: renderedView.bounds, to: bitmap)
+        return bitmap
     }
 
     private func regionContainsInk(

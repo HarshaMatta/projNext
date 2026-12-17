@@ -208,6 +208,17 @@
               "$ref": "#/components/schemas/Id"
             },
             "description": "Required for connector/scheduled direct mutations; optional for owner. Selector only: server verifies caller/connection/run binding, current grant, exact canonical payload and mutation ID, and that the sealed plan has exactly this one effect. Multi-effect plans use their apply route; omitting the header cannot bypass review."
+          },
+          {
+            "name": "X-Next-Sync-Version",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2"
+              ]
+            },
+            "description": "Returns CanonicalDomainMutation for all supported domain kinds."
           }
         ]
       }
@@ -286,6 +297,16 @@
               "maximum": 500,
               "default": 100
             }
+          },
+          {
+            "name": "entityTypes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "task,project,work_session"
+            },
+            "description": "Omit for task-only compatibility. Signed cursors bind to this exact set; changing coverage requires a fresh snapshot."
           }
         ],
         "x-allowed-principals": [
@@ -371,6 +392,16 @@
               "maximum": 500,
               "default": 50
             }
+          },
+          {
+            "name": "entityTypes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "task,project,work_session"
+            },
+            "description": "Omit for task-only compatibility. Signed cursors bind to this exact set; changing coverage requires a fresh snapshot."
           }
         ],
         "x-allowed-principals": [
@@ -6540,16 +6571,24 @@
             "type": "object",
             "properties": {
               "entityTypes": {
-                "const": [
-                  "task"
-                ]
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "task",
+                    "project",
+                    "work_session"
+                  ]
+                },
+                "minItems": 1,
+                "uniqueItems": true
               }
             },
             "required": [
               "entityTypes"
             ],
             "additionalProperties": false,
-            "description": "Only tasks are replaced. Earlier task-only snapshots omit coverage."
+            "description": "Exactly these record kinds are replaced atomically. Missing coverage means task-only for older servers."
           }
         },
         "required": [
@@ -9941,6 +9980,129 @@
           "nextPageToken"
         ],
         "additionalProperties": false
+      },
+      "CanonicalDomainMutation": {
+        "type": "object",
+        "properties": {
+          "receiptId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "mutationId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "workspaceId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "actorId": {
+            "$ref": "#/components/schemas/ActorId"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "create_task",
+              "update_task",
+              "complete_task",
+              "reopen_task",
+              "delete_task",
+              "create_session",
+              "delete_session",
+              "create_project",
+              "update_project",
+              "delete_project",
+              "restore_project",
+              "restore_task",
+              "restore_session",
+              "update_session",
+              "set_field_protection",
+              "create_recurrence",
+              "update_recurrence",
+              "create_connection",
+              "update_connection_grant",
+              "revoke_connection",
+              "add_source_reference",
+              "prepare_effect_plan",
+              "apply_effect_plan",
+              "submit_proposal",
+              "decide_proposal",
+              "configure_schedule",
+              "start_run",
+              "report_run_outcome",
+              "prepare_import",
+              "commit_import",
+              "legacy_import"
+            ]
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "task",
+              "project",
+              "work_session",
+              "recurrence_rule",
+              "connection",
+              "source_reference",
+              "effect_plan",
+              "proposal",
+              "run",
+              "import_session"
+            ]
+          },
+          "entityId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "beforeRevision": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "afterRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "changeId": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "committedAt": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "outcome": {
+            "const": "applied"
+          },
+          "payloadSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "canonicalChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeEvent"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "receiptId",
+          "mutationId",
+          "workspaceId",
+          "actorId",
+          "action",
+          "entityType",
+          "entityId",
+          "beforeRevision",
+          "afterRevision",
+          "changeId",
+          "sequence",
+          "committedAt",
+          "outcome",
+          "payloadSha256",
+          "canonicalChanges"
+        ],
+        "additionalProperties": false,
+        "description": "Opt-in X-Next-Sync-Version: 2 flat receipt with every canonical effect, including session parent-task metadata. Apply as one cache transaction. No local draft is authoritative."
       }
     },
     "securitySchemes": {

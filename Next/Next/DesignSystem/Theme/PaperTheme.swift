@@ -24,10 +24,10 @@ enum PaperTheme {
         #endif
         return nil
     }
-    private static var usesSyntheticAppearance: Bool {
+    private static let usesSyntheticAppearance: Bool = {
         isolatedLocationTheme(for: RepositoryLaunchRoute.select(arguments: ProcessInfo.processInfo.arguments,
             environment: ProcessInfo.processInfo.environment)) != nil
-    }
+    }()
     private static var activeLocationTheme: LocationTheme {
         if usesSyntheticAppearance { return .cupertino }
         return AppearanceController.current?.locationTheme ?? AppearanceController.resolveLocationTheme()
@@ -53,31 +53,78 @@ enum PaperTheme {
         activeLocationTheme.themeTokens(for: activeColorScheme)
     }
 
-    static var canvas: Color { Color(hex: tokens.canvas) }
-    static var surface: Color { Color(hex: tokens.surface) }
-    static var surfaceMuted: Color { Color(hex: tokens.surfaceMuted) }
-    static var surfaceElevated: Color { Color(hex: tokens.surfaceElevated) }
-    static var surfaceOverlay: Color { Color(hex: tokens.surfaceOverlay) }
-    static var surfaceEditor: Color { Color(hex: tokens.surfaceEditor) }
-    static var surfaceAccentSelected: Color { Color(hex: tokens.surfaceSelected) }
-    static var ink: Color { Color(hex: tokens.inkPrimary) }
-    static var graphite: Color { Color(hex: tokens.inkSecondary) }
-    static var inkMuted: Color { Color(hex: tokens.inkMuted) }
-    static var inkSubtle: Color { Color(hex: tokens.inkSubtle) }
-    static var inkFaint: Color { Color(hex: tokens.inkSubtle) }
-    static var disabledInk: Color { Color(hex: tokens.inkMuted) }
-    static var selectionAccent: Color { Color(hex: tokens.accent) }
-    static var accentProposed: Color { Color(hex: tokens.accent) }
-    static var line: Color { Color(hex: tokens.line) }
-    static var softLine: Color { Color(hex: tokens.softLine) }
-    static var emphasisLine: Color { Color(hex: tokens.emphasisLine) }
-    static var shadow: Color { .black.opacity(activeColorScheme == .dark ? 0.32 : 0.10) }
-    static var surfaceSuccess: Color { Color(hex: tokens.success) }
-    static var warning: Color { Color(hex: tokens.warning) }
-    static var warningSurface: Color { Color(hex: tokens.warningSurface) }
-    static var sidebarShade: Color { Color(hex: tokens.sidebarShade) }
-    static var destructive: Color { Color(hex: tokens.destructive) }
-    static var destructiveStroke: Color { Color(hex: tokens.destructiveStroke) }
+    #if os(macOS)
+    private static func platformColor(hex: UInt32) -> NSColor {
+        let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+        let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+        let b = CGFloat(hex & 0xFF) / 255.0
+        return NSColor(srgbRed: r, green: g, blue: b, alpha: 1.0)
+    }
+    #elseif canImport(UIKit)
+    private static func platformColor(hex: UInt32) -> UIColor {
+        let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+        let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+        let b = CGFloat(hex & 0xFF) / 255.0
+        return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+    }
+    #endif
+
+    private static func dynamicColor(_ keyPath: KeyPath<PaperThemeTokens, UInt32>) -> Color {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let scheme: ColorScheme = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
+            let resolved = activeLocationTheme.themeTokens(for: scheme)
+            return platformColor(hex: resolved[keyPath: keyPath])
+        })
+        #elseif canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            let scheme: ColorScheme = traits.userInterfaceStyle == .dark ? .dark : .light
+            let resolved = activeLocationTheme.themeTokens(for: scheme)
+            return platformColor(hex: resolved[keyPath: keyPath])
+        })
+        #else
+        Color(hex: tokens[keyPath: keyPath])
+        #endif
+    }
+
+    static let canvas: Color = dynamicColor(\.canvas)
+    static let surface: Color = dynamicColor(\.surface)
+    static let surfaceMuted: Color = dynamicColor(\.surfaceMuted)
+    static let surfaceElevated: Color = dynamicColor(\.surfaceElevated)
+    static let surfaceOverlay: Color = dynamicColor(\.surfaceOverlay)
+    static let surfaceEditor: Color = dynamicColor(\.surfaceEditor)
+    static let surfaceAccentSelected: Color = dynamicColor(\.surfaceSelected)
+    static let ink: Color = dynamicColor(\.inkPrimary)
+    static let graphite: Color = dynamicColor(\.inkSecondary)
+    static let inkMuted: Color = dynamicColor(\.inkMuted)
+    static let inkSubtle: Color = dynamicColor(\.inkSubtle)
+    static let inkFaint: Color = inkSubtle
+    static let disabledInk: Color = inkMuted
+    static let selectionAccent: Color = dynamicColor(\.accent)
+    static let accentProposed: Color = selectionAccent
+    static let line: Color = dynamicColor(\.line)
+    static let softLine: Color = dynamicColor(\.softLine)
+    static let emphasisLine: Color = dynamicColor(\.emphasisLine)
+    static let shadow: Color = {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor.black.withAlphaComponent(isDark ? 0.32 : 0.10)
+        })
+        #elseif canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            UIColor.black.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.32 : 0.10)
+        })
+        #else
+        .black.opacity(0.10)
+        #endif
+    }()
+    static let surfaceSuccess: Color = dynamicColor(\.success)
+    static let warning: Color = dynamicColor(\.warning)
+    static let warningSurface: Color = dynamicColor(\.warningSurface)
+    static let sidebarShade: Color = dynamicColor(\.sidebarShade)
+    static let destructive: Color = dynamicColor(\.destructive)
+    static let destructiveStroke: Color = dynamicColor(\.destructiveStroke)
 
     // Compatibility names are semantic aliases, not independent asset colors.
     static var matcha: Color { selectionAccent }

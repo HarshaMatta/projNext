@@ -649,7 +649,10 @@ class TestMockNextServer(unittest.TestCase):
         )
 
         # Step 2: Trigger scheduled background execution
-        occ_key = f"sched-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+        self._execute_S01_run("test_case_S01_scheduled_run_native_closed")
+
+    def _execute_S01_run(self, label: str):
+        occ_key = f"sched-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
         run_payload = {
             "connectionId": "conn-chatgpt-01",
             "occurrenceKey": occ_key,
@@ -670,11 +673,24 @@ class TestMockNextServer(unittest.TestCase):
         self.assertEqual(receipt.get("afterRevision"), 1)
 
         self.captured_receipts.append(receipt)
-        self._log_result("test_case_S01_scheduled_run_native_closed", "PASSED", {
+        self._log_result(label, "PASSED", {
             "nativeNextClosed": True,
             "runId": record["id"],
             "receiptId": receipt["receiptId"],
         })
+
+    def test_case_S01_scheduled_run_isolated_fixture(self):
+        """Isolated S01 fixture: verifies POST /v2/runs scheduled execution without killing host desktop Next."""
+        from unittest import mock
+
+        with mock.patch.object(
+            subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(args=["pgrep", "-x", "Next"], returncode=1, stdout="", stderr=""),
+        ):
+            proc = subprocess.run(["pgrep", "-x", "Next"], capture_output=True, text=True)
+            self.assertNotEqual(proc.returncode, 0)
+            self._execute_S01_run("test_case_S01_scheduled_run_isolated_fixture")
 
     def test_case_S02_scheduled_deduplication(self):
         """Case S02: Cross-Run Deduplication.

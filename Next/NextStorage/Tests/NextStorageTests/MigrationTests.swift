@@ -31,7 +31,7 @@ private func associations(_ db: Database) throws -> [String] {
     #expect(try snapshot.outbox == JSONDecoder().decode([OutboxItem].self, from: Data(contentsOf: storageFixture("next-storage-v1-outbox", extension: "json"))))
     try await inspector.read { (db: Database) throws -> Void in
         #expect(try rawOutbox(db) == before)
-        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4", "next_storage_v5", "next_storage_v6", "next_storage_v7"])
+        #expect(try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations ORDER BY identifier") == ["next_storage_v1", "next_storage_v2", "next_storage_v3", "next_storage_v4", "next_storage_v5", "next_storage_v6", "next_storage_v7", "next_storage_v8"])
         let tables = try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
         #expect(tables.contains("next_sync_state"))
         #expect(try associations(db) == ["entry-legacy:task-legacy", "entry-project:project-local", "entry-session:session-demo", "entry-session:task-demo-1"])
@@ -179,4 +179,34 @@ func historicalV5UpgradeIsAtomicAndDurable(layout: String) async throws {
         try SQLiteRepository(databaseURL: url, binding: binding)
     }
     try inspector.close()
+}
+
+@Test func retryCounterAtPersistedMaximumCanResumeWithoutWrapping() async throws {
+    let root = try tempStorageDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let url = root.appendingPathComponent("counter.sqlite")
+    let binding = WorkspaceBinding(subject: UUID(), workspaceId: try DomainID("workspace-counter"))
+    let entryID = try DomainID("entry-counter")
+    let request = try MutationRequest(mutationId: DomainID("mutation-counter"), workspaceId: binding.workspaceId,
+        entityId: DomainID("ticket-counter"), action: "create_task", expectedRevision: 0,
+        data: ["title": .string("Original draft")])
+    let initial = try SQLiteRepository(databaseURL: url, binding: binding)
+    let staged = try await initial.stage(request, entryId: entryID, createdAt: Instant("2026-12-16T10:00:00Z"))
+    try await initial.close()
+    let inspector = try DatabaseQueue(path: url.path)
+    try await inspector.write { db in
+        let bytes = try #require(try Data.fetchOne(db, sql: "SELECT payload FROM next_outbox"))
+        var payload = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        var item = try #require(payload["item"] as? [String: Any])
+        item["attempts"] = NSNumber(value: Int64.max)
+        payload["item"] = item
+        try db.execute(sql: "UPDATE next_outbox SET attempts=?, payload=?",
+            arguments: [Int64.max, try JSONSerialization.data(withJSONObject: payload)])
+    }
+    let reopened = try SQLiteRepository(databaseURL: url, binding: binding)
+    try await reopened.transition(entryID, to: .inFlight, error: nil)
+    let after = try #require(try await reopened.snapshot().outbox.first)
+    #expect(after.attempts == Int64.max)
+    #expect(after.state == .inFlight)
+    #expect(after.requestBytes == staged.requestBytes)
 }

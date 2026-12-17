@@ -10,6 +10,7 @@ struct BatchScheduleTasksIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         await MainActor.run {
+            WorkspaceIntentMailbox.shared.offer(.weekPlanning)
             NotificationCenter.default.post(name: .nextBatchScheduleRequested, object: nil)
         }
         return .result(dialog: "Opening your week plan in Next. Nothing has been scheduled yet. Automated background scheduling is not yet supported.")

@@ -9,6 +9,28 @@ import NextStorage
 /// Native keys target only test-owned windows. SwiftUI's virtual AX identifiers are
 /// verified by XCUI on iOS; in-process Mac AX traversal is not a reliable test API.
 @MainActor final class RepositoryTaskWindowTests: XCTestCase {
+    func testSignedOutStartupAndSuccessfulSignOutAreNormalStates() async throws {
+        let effects = AccountRuntimeEffects(loadCredentials: { nil }, clearCredentials: {},
+            clearBinding: {}, clearProjection: {}, reloadWidgets: {}, invalidateEngine: { _ in })
+        let session = AppRepositoryWorkspaceSession(open: {
+            XCTFail("A signed-out user cannot open cached account data")
+            return InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        }, effects: effects, usesAccount: true)
+        await session.start()
+        XCTAssertTrue(session.needsSignIn)
+        XCTAssertNil(session.failure)
+        XCTAssertNil(session.model)
+        let active = AppRepositoryWorkspaceSession(open: {
+            InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        }, effects: effects)
+        await active.start()
+        XCTAssertNotNil(active.model)
+        await active.signOut()
+        XCTAssertTrue(active.needsSignIn)
+        XCTAssertNil(active.failure)
+        XCTAssertNil(active.model)
+    }
+
     private var observedModel: RepositoryWorkspaceModel?
     private var focusReceipt: [String: Any]?
     private static var interactiveFocusReleased = false
@@ -32,7 +54,8 @@ import NextStorage
         try JSONSerialization.data(withJSONObject: receipt, options: [.prettyPrinted, .sortedKeys]).write(to: focusReceiptURL, options: .atomic)
         focusReceipt = receipt
     }
-    private func open(existing: RepositoryWorkspaceModel? = nil, accessible: Bool = false) async throws -> (NSWindow, RepositoryWorkspaceModel) {
+    private func open(existing: RepositoryWorkspaceModel? = nil, accessible: Bool = false,
+                      scheduleDay: DateOnly? = nil) async throws -> (NSWindow, RepositoryWorkspaceModel) {
         let model: RepositoryWorkspaceModel
         if let existing { model = existing }
         else {
@@ -43,7 +66,10 @@ import NextStorage
         observedModel = model
         let window = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 1100, height: 850), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(model: model, runID: "hosted-keyboard").environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large))
+        let action = scheduleDay.map(WorkspaceLaunchAction.schedule)
+        window.contentViewController = NSHostingController(rootView: RepositoryWorkspaceView(
+            model: model, runID: "hosted-keyboard", initialSection: scheduleDay == nil ? .lists : .week,
+            pendingAction: .constant(action)).environment(\.dynamicTypeSize, accessible ? .accessibility3 : .large))
         window.setContentSize(NSSize(width: 1100, height: 850))
         window.contentViewController?.view.frame = NSRect(x: 0, y: 0, width: 1100, height: 850)
         do {
@@ -139,6 +165,28 @@ import NextStorage
         let image = NSImage(size: view.bounds.size); image.addRepresentation(bitmap)
         let attachment = XCTAttachment(image: image); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
+    func testActualScheduleWindowRendersAndAcceptsDayKeyboardShortcuts() async throws {
+        let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        try await repo.cacheConfirmed(SyntheticWorkspaceSeed.taskUIRecords())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        let date = try PlanningDay(containing: .now, timeZone: .current).date
+        let (window, _) = try await open(existing: model, scheduleDay: date)
+        defer { close(window) }
+        try capture(window, name: "mac-schedule-day")
+        let before = await repo.snapshot()
+        let left = String(UnicodeScalar(NSLeftArrowFunctionKey)!)
+        let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
+        let advance = try event(window, code: 124, characters: right, modifiers: [.option])
+        XCTAssertTrue(window.performKeyEquivalent(with: advance))
+        try await Task.sleep(for: .milliseconds(200))
+        try capture(window, name: "mac-schedule-next-day")
+        let returnKey = try event(window, code: 123, characters: left, modifiers: [.option])
+        XCTAssertTrue(window.performKeyEquivalent(with: returnKey))
+        let after = await repo.snapshot()
+        XCTAssertEqual(before, after)
+    }
+
     func testActualWindowArrowReturnEscapeCompletionAndFocus() async throws {
         let (window, model) = try await open(); defer { close(window) }
         try key(window, code: 125, characters: String(UnicodeScalar(NSDownArrowFunctionKey)!))

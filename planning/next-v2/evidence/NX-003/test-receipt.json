@@ -1,10 +1,10 @@
 {
   "task_id": "NX-003",
-  "timestamp": "2026-11-06T04:03:43.092363+00:00",
-  "started_at": "2026-11-06T04:03:42.280638+00:00",
-  "tested_sha": "a9b158e5d0cc140d9caab35aac8fa2118ef41c8d",
+  "timestamp": "2026-12-13T17:26:12.459257+00:00",
+  "started_at": "2026-12-13T17:26:11.850197+00:00",
+  "tested_sha": "75a9c723b25e9026dd8fc4a93d8e9f6df7840cec",
   "python_version": "3.14.5",
-  "platform": "macOS 27.0.1",
+  "platform": "macOS 27.2.1",
   "suite": "tools.tests.test_muse_connector",
   "tests_run": 10,
   "tests_passed": 10,
@@ -56,7 +56,7 @@
           "task_tracking_support": false
         }
       },
-      "timestamp": "2026-11-06T04:03:42.381254+00:00"
+      "timestamp": "2026-12-13T17:26:11.906994+00:00"
     },
     {
       "case_id": "M02",
@@ -73,74 +73,74 @@
           "delete_task"
         ]
       },
-      "timestamp": "2026-11-06T04:03:42.443960+00:00"
+      "timestamp": "2026-12-13T17:26:11.908664+00:00"
     },
     {
       "case_id": "M03",
       "name": "Persistent Ordinary Write (Create)",
       "status": "PASSED",
       "details": {
-        "task_id": "task-muse-41d997",
-        "receipt_id": "rcpt-6c08c6277389",
+        "task_id": "task-muse-c84751",
+        "receipt_id": "rcpt-4d0d3dfd9377",
         "revision": 1
       },
-      "timestamp": "2026-11-06T04:03:42.446231+00:00"
+      "timestamp": "2026-12-13T17:26:11.909746+00:00"
     },
     {
       "case_id": "M04",
       "name": "Persistent Ordinary Write Progression",
       "status": "PASSED",
       "details": {
-        "task_id": "task-muse-prog-383439",
+        "task_id": "task-muse-prog-617f3e",
         "final_revision": 3,
         "status": "completed"
       },
-      "timestamp": "2026-11-06T04:03:42.449512+00:00"
+      "timestamp": "2026-12-13T17:26:11.911990+00:00"
     },
     {
       "case_id": "M05",
       "name": "Sensitive Write Mandatory Approval",
       "status": "PASSED",
       "details": {
-        "task_id": "task-muse-del-0cfa77",
-        "deletion_receipt": "rcpt-a59ac0b34638"
+        "task_id": "task-muse-del-f31cde",
+        "deletion_receipt": "rcpt-0cb0ca2ee4da"
       },
-      "timestamp": "2026-11-06T04:03:42.458565+00:00"
+      "timestamp": "2026-12-13T17:26:11.914705+00:00"
     },
     {
       "case_id": "M06",
       "name": "Scheduled Run Native Closed",
       "status": "PASSED",
       "details": {
-        "occurrence_key": "sched-muse-20261106T040342Z",
-        "run_id": "run-27c46936448e",
-        "receipt_id": "rcpt-981e536e29e5"
+        "occurrence_key": "sched-muse-20261213T172611Z",
+        "run_id": "run-96af9385bee4",
+        "receipt_id": "rcpt-22579c720a0d"
       },
-      "timestamp": "2026-11-06T04:03:42.521159+00:00"
+      "timestamp": "2026-12-13T17:26:11.938680+00:00"
     },
     {
       "case_id": "M07",
       "name": "Tracker ID Mapping & Idempotency",
       "status": "PASSED",
       "details": {
-        "task_id": "task-muse-trkr-5974d8",
+        "task_id": "task-muse-trkr-cdd1d1",
         "links": [
           "muse:tracker:8842"
         ],
-        "receipt_id": "rcpt-fa5161e6a6fd"
+        "receipt_id": "rcpt-2f83757ba6a7"
       },
-      "timestamp": "2026-11-06T04:03:42.533399+00:00"
+      "timestamp": "2026-12-13T17:26:11.939924+00:00"
     },
     {
       "case_id": "M08",
       "name": "Stale Revision Conflict Protection",
       "status": "PASSED",
       "details": {
-        "task_id": "task-muse-stale-9403d1",
+        "task_id": "task-muse-stale-0a025f",
         "expected_rev": 1,
         "current_rev": 2
       },
-      "timestamp": "2026-11-06T04:03:42.546501+00:00"
+      "timestamp": "2026-12-13T17:26:11.941119+00:00"
     },
     {
       "case_id": "M09",
@@ -150,7 +150,7 @@
         "read_status": 403,
         "write_status": 403
       },
-      "timestamp": "2026-11-06T04:03:42.549419+00:00"
+      "timestamp": "2026-12-13T17:26:11.941812+00:00"
     },
     {
       "case_id": "M10",
@@ -160,89 +160,89 @@
         "boundary_status": 403,
         "invented_push_api_status": 404
       },
-      "timestamp": "2026-11-06T04:03:42.564177+00:00"
+      "timestamp": "2026-12-13T17:26:11.942784+00:00"
     }
   ],
   "receipts": [
     {
-      "receiptId": "rcpt-6c08c6277389",
-      "mutationId": "mut-create-f5a028",
+      "receiptId": "rcpt-4d0d3dfd9377",
+      "mutationId": "mut-create-25b4a2",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "create_task",
       "entityType": "task",
-      "entityId": "task-muse-41d997",
+      "entityId": "task-muse-c84751",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-1",
       "sequence": 1,
-      "committedAt": "2026-11-06T04:03:42Z",
+      "committedAt": "2026-12-13T17:26:11Z",
       "outcome": "applied",
-      "payloadSha256": "bddb3eca41de42e9b2b185d9ad677b762006a112cd68a2d7477a7985d18f079a"
+      "payloadSha256": "6b7a7302b8dd026ef8c9dfa0f60a0321ccf55d306bfbd08055719222284100e4"
     },
     {
-      "receiptId": "rcpt-8340eab9b69b",
-      "mutationId": "mut-upd-f00066",
+      "receiptId": "rcpt-198b556330a8",
+      "mutationId": "mut-upd-7291d8",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "update_task",
       "entityType": "task",
-      "entityId": "task-muse-prog-383439",
+      "entityId": "task-muse-prog-617f3e",
       "beforeRevision": 1,
       "afterRevision": 2,
       "changeId": "chg-3",
       "sequence": 3,
-      "committedAt": "2026-11-06T04:03:42Z",
+      "committedAt": "2026-12-13T17:26:11Z",
       "outcome": "applied",
-      "payloadSha256": "4d89151d3418163e319824ca65790e7f4ee7871a1195704860e66b88fda98411"
+      "payloadSha256": "a93d5340c6c2c6ef4341b7063fa7ec7c8ec754fef5ba38907cd2498e759e4e30"
     },
     {
-      "receiptId": "rcpt-ef0cc41ad04c",
-      "mutationId": "mut-comp-439b51",
+      "receiptId": "rcpt-8d61fe6975a4",
+      "mutationId": "mut-comp-a5f62e",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "complete_task",
       "entityType": "task",
-      "entityId": "task-muse-prog-383439",
+      "entityId": "task-muse-prog-617f3e",
       "beforeRevision": 2,
       "afterRevision": 3,
       "changeId": "chg-4",
       "sequence": 4,
-      "committedAt": "2026-11-06T04:03:42Z",
+      "committedAt": "2026-12-13T17:26:11Z",
       "outcome": "applied",
-      "payloadSha256": "003c1dfebfd693066d5baa99850d83cf1b50525b65cf1d76d4d72d6fa22a024f"
+      "payloadSha256": "f8ca0b451826c5344a51a97a2fb29ea7c21aac687bfbcce262576568e0411865"
     },
     {
-      "receiptId": "rcpt-a59ac0b34638",
-      "mutationId": "mut-del-dfcc9a",
+      "receiptId": "rcpt-0cb0ca2ee4da",
+      "mutationId": "mut-del-8e8a1a",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "delete_task",
       "entityType": "task",
-      "entityId": "task-muse-del-0cfa77",
+      "entityId": "task-muse-del-f31cde",
       "beforeRevision": 1,
       "afterRevision": 2,
       "changeId": "chg-6",
       "sequence": 6,
-      "committedAt": "2026-11-06T04:03:42Z",
+      "committedAt": "2026-12-13T17:26:11Z",
       "outcome": "applied",
-      "payloadSha256": "36e82b3f9347f4e10b99073f5ed80d1758ebc104b82b657b56c369fdcf72e952"
+      "payloadSha256": "f827dce25fa7e1e7c154f7d9d26db7034a6a8e2f8bedc6e66a2f8a19437a92f2"
     },
     {
-      "receiptId": "rcpt-981e536e29e5",
-      "mutationId": "mut-run-ae30597cfd30",
+      "receiptId": "rcpt-22579c720a0d",
+      "mutationId": "mut-run-49feeab35dc3",
       "workspaceId": "ws-synthetic-01",
       "actorId": "actor-chatgpt-01",
       "action": "start_run",
       "entityType": "run",
-      "entityId": "run-27c46936448e",
+      "entityId": "run-96af9385bee4",
       "beforeRevision": 0,
       "afterRevision": 1,
       "changeId": "chg-7",
       "sequence": 7,
-      "committedAt": "2026-11-06T04:03:42Z",
+      "committedAt": "2026-12-13T17:26:11Z",
       "outcome": "applied",
-      "payloadSha256": "a9cd189a4e86d383fa16168cc4cd7b5ab9b36fa473e751591b87b4f330a27232"
+      "payloadSha256": "94bb46a015bc4b5c4cdf1f405e2525a186724cc03c3edc0ac1e3a9b128a71ac4"
     }
   ]
 }

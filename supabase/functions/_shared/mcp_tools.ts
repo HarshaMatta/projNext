@@ -1,7 +1,7 @@
 import { handleStartRun, handleReportRunOutcome } from "./runs_endpoints.ts";
 import type { AuthorizedAccess } from "./auth.ts";
 import { DomainError } from "./domain_error.ts";
-import { type Json, type ObjectValue, validateMutation } from "./mutation_json.ts";
+import { type Json, type ObjectValue, payloadHash, validateMutation } from "./mutation_json.ts";
 import { TaskMutationEngine } from "./task_mutations.ts";
 import { PostgresAuthTransaction, type TransactionQuery } from "./postgres_auth.ts";
 
@@ -442,195 +442,12 @@ export async function executeCreateTask(
     return toolError("invalid_request", "mutationId, taskId, and non-empty title are required");
   }
 
-  const workspaceId = access.workspaceId;
-
-  if (args.projectId == null) return await inboxMutation(args, "create_task", 0, access, tx, inboxPreview);
-
-  // Idempotency check: see if receipt already exists
-  const existingReceipts = await tx.sql`
-    SELECT * FROM next_private.mutation_receipts
-    WHERE workspace_id = ${workspaceId}
-      AND principal_id = ${access.actorId}
-      AND mutation_id = ${mutationId}
-  `;
-  if (existingReceipts.length === 1) {
-    const existing = existingReceipts[0];
-    if (existing.payload_sha256 !== await sha256Hex(JSON.stringify(args))) {
-      return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
-    }
-    return toolSuccess({
-      status: "idempotent_replayed",
-      receiptId: existing.receipt_id,
-      mutationId: existing.mutation_id,
-      sequence: Number(existing.sequence),
-      afterRevision: Number(existing.after_revision),
-      taskId: existing.entity_id,
-    });
-  }
-
-  const projectId = typeof args.projectId === "string" && args.projectId.trim()
-    ? args.projectId.trim()
-    : null;
-
-  // Scope check for project
-  if (access.actorKind === "connector") {
-    if (projectId === null && !access.projectScope.includeInbox) {
-      return toolError("forbidden", "Inbox creation is not permitted for this connection");
-    }
-    if (projectId !== null && !access.projectScope.projectIds.includes(projectId)) {
-      return toolError("forbidden", `Project ${projectId} is not in granted scope`);
-    }
-  }
-
-  // Verify project exists if specified
-  if (projectId !== null) {
-    const projCheck = await tx.sql`
-      SELECT id FROM next_private.projects
-      WHERE workspace_id = ${workspaceId} AND id = ${projectId}
-    `;
-    if (projCheck.length === 0) {
-      return toolError("not_found", `Project ${projectId} not found`);
-    }
-  }
-
-  const scheduledDate = typeof args.scheduledDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(args.scheduledDate)
-    ? args.scheduledDate
-    : null;
-
-  const priority = ["P1", "P2", "P3", "P4"].includes(args.priority as string)
-    ? (args.priority as "P1" | "P2" | "P3" | "P4")
-    : null;
-
-  const notes = typeof args.notes === "string" ? args.notes : "";
-  const links = Array.isArray(args.links) ? args.links.filter((l) => typeof l === "string") : [];
-  const sortKey = typeof args.sortKey === "string" && args.sortKey.trim()
-    ? args.sortKey.trim()
-    : `k_${Date.now()}_${taskId.slice(0, 8)}`;
-
-  // 1. Insert entity row
-  await tx.sql`
-    INSERT INTO next_private.entities (
-      workspace_id, id, entity_type, revision, scope_inbox
-    ) VALUES (
-      ${workspaceId}, ${taskId}, 'task', 1, ${projectId === null}
-    )
-  `;
-
-  // 2. Insert task body row
-  if (scheduledDate) {
-    await tx.sql`
-      INSERT INTO next_private.tasks (
-        workspace_id, id, project_id, sort_key, title, description_markdown,
-        status, due_kind, due_date, priority, links
-      ) VALUES (
-        ${workspaceId}, ${taskId}, ${projectId}, ${sortKey}, ${title}, ${notes},
-        'open', 'date', ${scheduledDate}::date, ${priority}, ${tx.sql.array(links)}::text[]
-      )
-    `;
-  } else {
-    await tx.sql`
-      INSERT INTO next_private.tasks (
-        workspace_id, id, project_id, sort_key, title, description_markdown,
-        status, priority, links
-      ) VALUES (
-        ${workspaceId}, ${taskId}, ${projectId}, ${sortKey}, ${title}, ${notes},
-        'open', ${priority}, ${tx.sql.array(links)}::text[]
-      )
-    `;
-  }
-
-  // 3. Optional sourceRef attachment
-  let sourceRefId: string | null = null;
-  const sourceRefArg = args.sourceRef as Record<string, unknown> | undefined;
-  if (sourceRefArg && typeof sourceRefArg === "object") {
-    const provider = typeof sourceRefArg.provider === "string" ? sourceRefArg.provider.trim() : "";
-    const containerId = typeof sourceRefArg.containerId === "string" ? sourceRefArg.containerId.trim() : "";
-    const itemId = typeof sourceRefArg.itemId === "string" ? sourceRefArg.itemId.trim() : "";
-    const url = typeof sourceRefArg.url === "string" ? sourceRefArg.url.trim() : null;
-
-    if (provider && containerId && itemId) {
-      sourceRefId = crypto.randomUUID();
-      await tx.sql`
-        INSERT INTO next_private.entities (
-          workspace_id, id, entity_type, revision
-        ) VALUES (
-          ${workspaceId}, ${sourceRefId}, 'source_reference', 1
-        )
-      `;
-      await tx.sql`
-        INSERT INTO next_private.source_refs (
-          workspace_id, id, target_entity_id, target_entity_type, provider,
-          source_container_id, source_item_id, url, observed_at
-        ) VALUES (
-          ${workspaceId}, ${sourceRefId}, ${taskId}, 'task', ${provider},
-          ${containerId}, ${itemId}, ${url}, clock_timestamp()
-        )
-      `;
-    }
-  }
-
-  // 4. Allocate sequence
-  const [seqRow] = await tx.sql`SELECT next_private.allocate_sequence(${workspaceId}) AS seq`;
-  const sequence = Number(seqRow.seq);
-
-  // 5. Record mutation receipt
-  const receiptId = crypto.randomUUID();
-  const changeId = crypto.randomUUID();
-  const payloadSha256 = await sha256Hex(JSON.stringify(args));
-
-  await tx.sql`
-    INSERT INTO next_private.mutation_receipts (
-      workspace_id, principal_id, mutation_id, receipt_id, actor_id, action,
-      entity_id, entity_type, before_revision, after_revision, change_id,
-      sequence, outcome, payload_sha256
-    ) VALUES (
-      ${workspaceId}, ${access.actorId}, ${mutationId}, ${receiptId}, ${access.actorId}, 'create_task',
-      ${taskId}, 'task', 0, 1, ${changeId},
-      ${sequence}, 'applied', ${payloadSha256}
-    )
-  `;
-
-  // 6. Record change event
-  const nowIso = new Date().toISOString();
-
-  const taskRecord = {
-    id: taskId,
-    workspaceId,
-    projectId,
-    sortKey,
-    title,
-    notes,
-    status: "open",
-    dueDate: scheduledDate,
-    priority,
-    links,
-    revision: 1,
-  };
-
-  await tx.sql`
-    INSERT INTO next_private.change_events (
-      workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at
-    ) VALUES (
-      ${workspaceId}, ${changeId}, ${sequence}, ${taskId}, 1, 'upsert',
-      ${tx.sql.json(taskRecord)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
-    )
-  `;
-
-  return toolSuccess({
-    status: "created",
-    receiptId,
-    mutationId,
-    sequence,
-    taskId,
-    revision: 1,
-    title,
-    projectId,
-    sourceRefId,
-  });
+  if (inboxPreview && args.projectId != null) return toolError("forbidden", "Only Inbox capture is available");
+  return await canonicalMutation(args, "create_task", 0, access, tx, inboxPreview);
 }
 
 // Both adapters submit the same normalized command to the transactional service.
-async function inboxMutation(
+async function canonicalMutation(
   args: Record<string, unknown>, action: string, expectedRevision: number,
   access: AuthorizedAccess, tx: PostgresAuthTransaction,
   inboxPreview = false,
@@ -640,10 +457,11 @@ async function inboxMutation(
     const data: ObjectValue = {};
     for (const [field, value] of Object.entries(args)) {
       if (["mutationId", "taskId", "expectedRevision"].includes(field)) continue;
+      if (field === "sourceRef" && action === "create_task") continue;
       if (field === "reason" && action === "delete_task") continue;
       if (field === "status" && action === "update_task") {
         if (value !== "completed" && value !== "open") return toolError("invalid_request", "Unsupported status");
-        action = value === "completed" ? "complete_task" : "reopen_task";
+        data.status = value;
       } else if (field === "scheduledDate") {
         data.due = value === null ? null : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
           ? { kind: "date", date: value } : { kind: "instant", at: value as Json };
@@ -651,14 +469,47 @@ async function inboxMutation(
         data[field === "notes" ? "descriptionMarkdown" : field] = value as Json;
       }
     }
+    const status = data.status;
+    delete data.status;
+    if (status && !Object.keys(data).length) action = status === "completed" ? "complete_task" : "reopen_task";
     const command = validateMutation({
       workspaceId, mutationId, entityId: taskId, expectedRevision, action,
       ...(Object.keys(data).length ? { data } : {}),
     });
+    // A combined MCP title/status edit is one reviewed effect, one revision.
+    if (status && action === "update_task") data.status = status;
     const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, mutationId]));
     const planId = "mcp-title-plan:" + key;
     return await tx.sql.savepoint(async (sql) => {
-      const engine = new TaskMutationEngine(new PostgresAuthTransaction(sql as TransactionQuery), access);
+      const child = new PostgresAuthTransaction(sql as TransactionQuery);
+      const engine = new TaskMutationEngine(child, access);
+      const [prior] = await child.sql`SELECT r.*, c.record AS original, t.id AS current_task_id, t.project_id AS current_project
+        FROM next_private.mutation_receipts r LEFT JOIN next_private.change_events c USING(workspace_id,change_id)
+        LEFT JOIN next_private.tasks t ON t.workspace_id=r.workspace_id AND t.id=r.entity_id
+        WHERE r.workspace_id=${workspaceId} AND r.principal_id=${access.actorId} AND r.mutation_id=${mutationId}`;
+      // Pre-canonical MCP receipts hashed the original tool arguments. Only
+      // return minimal metadata when both project scopes are still provable.
+      if (prior && prior.payload_sha256 === await sha256Hex(JSON.stringify(args)) &&
+          prior.entity_type === "task" && prior.entity_id === taskId && prior.actor_id === access.actorId &&
+          prior.action === (expectedRevision > 0 && action !== "delete_task" ? "update_task" : action) &&
+          Number(prior.before_revision) === expectedRevision && prior.original?.id === taskId &&
+          typeof prior.original.projectId === "string" && !Object.hasOwn(prior.original, "fieldStates")) {
+        const allowed = (project: string | null) => access.projectScope.allOwned ||
+          (project == null ? access.projectScope.includeInbox : access.projectScope.projectIds.includes(project));
+        if (!prior.current_task_id || !allowed(prior.original.projectId) || !allowed(prior.current_project)) {
+          return toolError("forbidden", "Access changed");
+        }
+        return toolSuccess({ status: "idempotent_replayed", receiptId: prior.receipt_id, mutationId,
+          sequence: Number(prior.sequence), afterRevision: Number(prior.after_revision), taskId });
+      }
+      if (prior && args.projectId != null && prior.payload_sha256 !== await payloadHash(command)) {
+        return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to another request");
+      }
+      if (prior && action === "create_task") {
+        const [source] = await child.sql`SELECT id FROM next_private.source_refs
+          WHERE workspace_id=${workspaceId} AND id=${"mcp-source-ref:" + key}`;
+        if (Boolean(source) !== Boolean(args.sourceRef)) return toolError("idempotency_payload_mismatch", "Source differs");
+      }
       if (access.actorKind === "connector") {
         const prepared = await engine.prepare({
           workspaceId, planId, mutationId: "mcp-title-prepare:" + key,
@@ -670,7 +521,13 @@ async function inboxMutation(
       }
       const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null);
       const committed = inboxPreview ? result : await engine.canonicalTaskResult(result);
-      return toolSuccess({ ...committed.body, status: action === "create_task" ? "created" :
+      const sourceRefId = args.sourceRef && action === "create_task" ? "mcp-source-ref:" + key : null;
+      if (sourceRefId) {
+        const attached = await attachReference(child, access, taskId, sourceRefId, args.sourceRef as Record<string, unknown>);
+        if (attached.status !== 200) throw new DomainError(409, { code: "source_review_required" });
+      }
+      return toolSuccess({ ...committed.body, ...(sourceRefId ? { sourceRefId } : {}),
+        status: prior && args.projectId != null ? "idempotent_replayed" : action === "create_task" ? "created" :
         action === "delete_task" ? "deleted" : "updated", taskId, revision: result.body.afterRevision });
 
     });
@@ -705,187 +562,8 @@ export async function executeUpdateTask(
   const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
     WHERE workspace_id=${workspaceId} AND id=${taskId}`;
   if (inboxPreview && target?.project_id !== null) return toolError("forbidden", "Task is outside the Next Inbox");
-  if (target?.project_id === null || (Object.hasOwn(args, "projectId") && args.projectId === null)) {
-    return await inboxMutation(args, "update_task", expectedRevision, access, tx, inboxPreview);
-  }
-
-  // Preserve exact retries of receipts issued by the original MCP adapter.
-  const existingReceipts = await tx.sql`
-    SELECT * FROM next_private.mutation_receipts
-    WHERE workspace_id = ${workspaceId}
-      AND principal_id = ${access.actorId}
-      AND mutation_id = ${mutationId}
-  `;
-  const existing = existingReceipts[0];
-  if (existing?.action === "update_task" && existing.entity_id === taskId &&
-      existing.payload_sha256 === await sha256Hex(JSON.stringify(args))) {
-    return toolSuccess({
-      status: "idempotent_replayed",
-      receiptId: existing.receipt_id,
-      mutationId: existing.mutation_id,
-      sequence: Number(existing.sequence),
-      afterRevision: Number(existing.after_revision),
-      taskId: existing.entity_id,
-    });
-  }
-
-  // A legacy field update must not consume a mutation ID already reserved for a reviewed edit.
-  const [reserved] = await tx.sql`SELECT 1 FROM next_private.plan_operation_bindings
-    WHERE workspace_id=${workspaceId} AND principal_id=${access.actorId}
-      AND (mutation_id=${mutationId} OR child_mutation_id=${mutationId})`;
-  if (existing || reserved) {
-    return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
-  }
-
-  // Lock existing entity and task
-  const rows = await tx.sql`
-    SELECT e.revision, e.deleted_at, t.*
-    FROM next_private.entities e
-    JOIN next_private.tasks t ON t.workspace_id = e.workspace_id AND t.id = e.id
-    WHERE e.workspace_id = ${workspaceId} AND e.id = ${taskId}
-    FOR UPDATE OF e, t
-  `;
-
-  if (rows.length === 0 || rows[0].deleted_at !== null) {
-    return toolError("not_found", `Task ${taskId} not found or deleted`);
-  }
-
-  const currentTask = rows[0];
-  const currentRev = Number(currentTask.revision);
-
-  // Revision conflict check
-  if (currentRev !== expectedRevision) {
-    return toolError("conflict", `Revision mismatch: expected ${expectedRevision}, current is ${currentRev}`);
-  }
-
-  // Destination project check if moving
-  const currentProjectId: string | null = (currentTask.project_id as string | null) ?? null;
-  let newProjectId: string | null = currentProjectId;
-  if ("projectId" in args) {
-    newProjectId = typeof args.projectId === "string" && args.projectId.trim()
-      ? args.projectId.trim()
-      : null;
-    if (access.actorKind === "connector") {
-      if (newProjectId === null && !access.projectScope.includeInbox) {
-        return toolError("forbidden", "Destination project (inbox) not in granted scope");
-      }
-      if (newProjectId !== null && !access.projectScope.projectIds.includes(newProjectId)) {
-        return toolError("forbidden", `Destination project ${newProjectId} not in granted scope`);
-      }
-    }
-    if (newProjectId !== null) {
-      const pCheck = await tx.sql`SELECT id FROM next_private.projects WHERE workspace_id = ${workspaceId} AND id = ${newProjectId}`;
-      if (pCheck.length === 0) {
-        return toolError("not_found", `Project ${newProjectId} not found`);
-      }
-    }
-  }
-
-  const newTitle = typeof args.title === "string" && args.title.trim()
-    ? args.title.trim()
-    : (currentTask.title as string);
-
-  const newNotes = typeof args.notes === "string"
-    ? args.notes
-    : (currentTask.description_markdown as string);
-
-  const newStatus = args.status === "completed" || args.status === "open"
-    ? args.status
-    : (currentTask.status as string);
-
-  const newPriority = ["P1", "P2", "P3", "P4"].includes(args.priority as string)
-    ? args.priority
-    : ("priority" in args && args.priority === null ? null : currentTask.priority);
-
-  // 1. Advance entity revision
-  const nextRev = expectedRevision + 1;
-  await tx.sql`
-    UPDATE next_private.entities
-    SET revision = ${nextRev}, updated_at = clock_timestamp(), scope_inbox = ${newProjectId === null}
-    WHERE workspace_id = ${workspaceId} AND id = ${taskId}
-  `;
-
-  // 2. Update task fields
-  if (newStatus === "completed") {
-    await tx.sql`
-      UPDATE next_private.tasks SET
-        title = ${newTitle},
-        description_markdown = ${newNotes},
-        status = ${newStatus},
-        completed_at = COALESCE(completed_at, clock_timestamp()),
-        project_id = ${newProjectId},
-        priority = ${newPriority}
-      WHERE workspace_id = ${workspaceId} AND id = ${taskId}
-    `;
-  } else {
-    await tx.sql`
-      UPDATE next_private.tasks SET
-        title = ${newTitle},
-        description_markdown = ${newNotes},
-        status = ${newStatus},
-        completed_at = NULL,
-        project_id = ${newProjectId},
-        priority = ${newPriority}
-      WHERE workspace_id = ${workspaceId} AND id = ${taskId}
-    `;
-  }
-
-  // 3. Allocate sequence
-  const [seqRow] = await tx.sql`SELECT next_private.allocate_sequence(${workspaceId}) AS seq`;
-  const sequence = Number(seqRow.seq);
-
-  // 4. Record mutation receipt
-  const receiptId = crypto.randomUUID();
-  const changeId = crypto.randomUUID();
-  const payloadSha256 = await sha256Hex(JSON.stringify(args));
-
-  await tx.sql`
-    INSERT INTO next_private.mutation_receipts (
-      workspace_id, principal_id, mutation_id, receipt_id, actor_id, action,
-      entity_id, entity_type, before_revision, after_revision, change_id,
-      sequence, outcome, payload_sha256
-    ) VALUES (
-      ${workspaceId}, ${access.actorId}, ${mutationId}, ${receiptId}, ${access.actorId}, 'update_task',
-      ${taskId}, 'task', ${expectedRevision}, ${nextRev}, ${changeId},
-      ${sequence}, 'applied', ${payloadSha256}
-    )
-  `;
-
-  // 5. Change event
-  const nowIso = new Date().toISOString();
-
-  const updatedRecord = {
-    id: taskId,
-    workspaceId,
-    projectId: newProjectId,
-    title: newTitle,
-    notes: newNotes,
-    status: newStatus,
-    priority: newPriority,
-    revision: nextRev,
-  };
-
-  await tx.sql`
-    INSERT INTO next_private.change_events (
-      workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at
-    ) VALUES (
-      ${workspaceId}, ${changeId}, ${sequence}, ${taskId}, ${nextRev}, 'upsert',
-      ${tx.sql.json(updatedRecord)}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
-    )
-  `;
-
-  return toolSuccess({
-    status: "updated",
-    receiptId,
-    mutationId,
-    sequence,
-    taskId,
-    beforeRevision: expectedRevision,
-    afterRevision: nextRev,
-    title: newTitle,
-    taskStatus: newStatus,
-    projectId: newProjectId,
-  });
+  if (inboxPreview && args.projectId != null) return toolError("forbidden", "Only Inbox updates are available");
+  return await canonicalMutation(args, "update_task", expectedRevision, access, tx, inboxPreview);
 }
 
 /**
@@ -906,184 +584,7 @@ export async function executeDeleteTask(
     return toolError("invalid_request", "mutationId, taskId, and valid expectedRevision are required");
   }
 
-  const workspaceId = access.workspaceId;
-
-  const [target] = await tx.sql`SELECT project_id FROM next_private.tasks
-    WHERE workspace_id=${workspaceId} AND id=${taskId}`;
-  if (target?.project_id === null) return await inboxMutation(args, "delete_task", expectedRevision, access, tx);
-
-  // Idempotency check
-  const existingReceipts = await tx.sql`
-    SELECT * FROM next_private.mutation_receipts
-    WHERE workspace_id = ${workspaceId}
-      AND principal_id = ${access.actorId}
-      AND mutation_id = ${mutationId}
-  `;
-  if (existingReceipts.length === 1) {
-    const existing = existingReceipts[0];
-    if (existing.payload_sha256 !== await sha256Hex(JSON.stringify(args))) {
-      return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to a different operation");
-    }
-    return toolSuccess({
-      status: "idempotent_replayed",
-      receiptId: existing.receipt_id,
-      mutationId: existing.mutation_id,
-      sequence: Number(existing.sequence),
-      afterRevision: Number(existing.after_revision),
-      taskId: existing.entity_id,
-    });
-  }
-
-  // Lock existing entity
-  const rows = await tx.sql`
-    SELECT e.revision, e.deleted_at, t.project_id
-    FROM next_private.entities e
-    JOIN next_private.tasks t ON t.workspace_id = e.workspace_id AND t.id = e.id
-    WHERE e.workspace_id = ${workspaceId} AND e.id = ${taskId}
-    FOR UPDATE OF e
-  `;
-
-  if (rows.length === 0 || rows[0].deleted_at !== null) {
-    return toolError("not_found", `Task ${taskId} not found or already deleted`);
-  }
-
-  const currentRev = Number(rows[0].revision);
-  if (currentRev !== expectedRevision) {
-    return toolError("conflict", `Revision mismatch: expected ${expectedRevision}, current is ${currentRev}`);
-  }
-
-  const payloadSha256 = await sha256Hex(JSON.stringify(args));
-  const reason = typeof args.reason === "string" ? args.reason : "assistant_task_deletion";
-
-  // If connector: Next V2 Safety Specification requires proposal submission, NOT unattended destructive delete
-  if (access.actorKind === "connector") {
-    const planId = crypto.randomUUID();
-    const proposalId = crypto.randomUUID();
-
-    // 1. Insert effect_plan entity
-    await tx.sql`
-      INSERT INTO next_private.entities (workspace_id, id, entity_type, revision)
-      VALUES (${workspaceId}, ${planId}, 'effect_plan', 1)
-    `;
-
-    // 2. Insert effect_plan body
-    const effects = [
-      {
-        action: "delete_task",
-        taskId,
-        expectedRevision,
-        reason,
-      },
-    ];
-
-    await tx.sql`
-      INSERT INTO next_private.effect_plans (
-        workspace_id, id, payload_sha256, origin, connection_id, requires_review,
-        review_reasons, status, effects
-      ) VALUES (
-        ${workspaceId}, ${planId}, ${payloadSha256}, 'connector', ${access.connectionId}, true,
-        ARRAY['assistant_task_deletion']::text[], 'awaiting_review', ${tx.sql.json(effects)}
-      )
-    `;
-
-    // 3. Insert proposal entity
-    await tx.sql`
-      INSERT INTO next_private.entities (workspace_id, id, entity_type, revision)
-      VALUES (${workspaceId}, ${proposalId}, 'proposal', 1)
-    `;
-
-    // 4. Insert proposal body
-    await tx.sql`
-      INSERT INTO next_private.proposals (
-        workspace_id, id, plan_id, payload_sha256, status, review_reasons
-      ) VALUES (
-        ${workspaceId}, ${proposalId}, ${planId}, ${payloadSha256}, 'pending',
-        ARRAY['assistant_task_deletion']::text[]
-      )
-    `;
-
-    // 5. Link plan target
-    await tx.sql`
-      INSERT INTO next_private.plan_targets (workspace_id, plan_id, target_id)
-      VALUES (${workspaceId}, ${planId}, ${taskId})
-    `;
-
-    // Allocate sequence and record receipt
-    const [seqRow] = await tx.sql`SELECT next_private.allocate_sequence(${workspaceId}) AS seq`;
-    const sequence = Number(seqRow.seq);
-    const receiptId = crypto.randomUUID();
-    const changeId = crypto.randomUUID();
-
-    await tx.sql`
-      INSERT INTO next_private.mutation_receipts (
-        workspace_id, principal_id, mutation_id, receipt_id, actor_id, action,
-        entity_id, entity_type, before_revision, after_revision, change_id,
-        sequence, outcome, payload_sha256
-      ) VALUES (
-        ${workspaceId}, ${access.actorId}, ${mutationId}, ${receiptId}, ${access.actorId}, 'propose_delete_task',
-        ${proposalId}, 'proposal', 0, 1, ${changeId},
-        ${sequence}, 'applied', ${payloadSha256}
-      )
-    `;
-
-    return toolSuccess({
-      status: "proposed_for_review",
-      message: "Destructive task deletion submitted as proposal requiring owner review",
-      proposalId,
-      planId,
-      receiptId,
-      sequence,
-      taskId,
-    });
-  }
-
-  // If owner: perform direct soft delete
-  const nextRev = expectedRevision + 1;
-  const nowIso = new Date().toISOString();
-  await tx.sql`
-    UPDATE next_private.entities SET
-      revision = ${nextRev},
-      updated_at = ${nowIso}::timestamptz,
-      deleted_at = ${nowIso}::timestamptz,
-      purge_after = ${nowIso}::timestamptz + interval '720 hours'
-    WHERE workspace_id = ${workspaceId} AND id = ${taskId}
-  `;
-
-  const [seqRow] = await tx.sql`SELECT next_private.allocate_sequence(${workspaceId}) AS seq`;
-  const sequence = Number(seqRow.seq);
-  const receiptId = crypto.randomUUID();
-  const changeId = crypto.randomUUID();
-
-  await tx.sql`
-    INSERT INTO next_private.mutation_receipts (
-      workspace_id, principal_id, mutation_id, receipt_id, actor_id, action,
-      entity_id, entity_type, before_revision, after_revision, change_id,
-      sequence, outcome, payload_sha256
-    ) VALUES (
-      ${workspaceId}, ${access.actorId}, ${mutationId}, ${receiptId}, ${access.actorId}, 'delete_task',
-      ${taskId}, 'task', ${expectedRevision}, ${nextRev}, ${changeId},
-      ${sequence}, 'applied', ${payloadSha256}
-    )
-  `;
-
-  await tx.sql`
-    INSERT INTO next_private.change_events (
-      workspace_id, change_id, sequence, entity_id, revision, kind, record, committed_at, expires_at
-    ) VALUES (
-      ${workspaceId}, ${changeId}, ${sequence}, ${taskId}, ${nextRev}, 'tombstone',
-      ${tx.sql.json({ id: taskId, deletedAt: nowIso })}, ${nowIso}::timestamptz, ${nowIso}::timestamptz + interval '2160 hours'
-    )
-  `;
-
-  return toolSuccess({
-    status: "deleted",
-    receiptId,
-    mutationId,
-    sequence,
-    taskId,
-    beforeRevision: expectedRevision,
-    afterRevision: nextRev,
-  });
+  return await canonicalMutation(args, "delete_task", expectedRevision, access, tx);
 }
 
 /**
@@ -1105,55 +606,44 @@ export async function executeAttachSource(
     return toolError("invalid_request", "sourceRefId, taskId, provider, containerId, and itemId are required");
   }
 
+  try {
+    const result = await tx.sql.savepoint(async (sql) => {
+      const child = new PostgresAuthTransaction(sql as TransactionQuery);
+      return await attachReference(child, access, taskId, sourceRefId, { provider, containerId, itemId, url });
+    });
+    if (result.status === 202) return toolSuccess({ ...result.body, status: "proposed_for_review" });
+    return toolSuccess({ status: "source_attached", sourceRefId, taskId, provider, containerId, itemId, url });
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    return toolError(String(error.body.code), error.message);
+  }
+}
+
+async function attachReference(tx: PostgresAuthTransaction, access: AuthorizedAccess, taskId: string,
+  sourceRefId: string, ref: Record<string, unknown>) {
   const workspaceId = access.workspaceId;
-
-  // Check task exists
-  const taskRows = await tx.sql`
-    SELECT id, project_id FROM next_private.tasks
-    WHERE workspace_id = ${workspaceId} AND id = ${taskId}
-  `;
-  if (taskRows.length === 0) {
-    return toolError("not_found", `Task ${taskId} not found`);
+  const [target] = await tx.sql`SELECT t.project_id FROM next_private.tasks t JOIN next_private.entities e USING(workspace_id,id)
+    WHERE t.workspace_id=${workspaceId} AND t.id=${taskId} AND e.deleted_at IS NULL AND e.purged_at IS NULL`;
+  if (!target || (!access.projectScope.allOwned && (target.project_id == null
+      ? !access.projectScope.includeInbox : !access.projectScope.projectIds.includes(target.project_id)))) {
+    throw new DomainError(403, { code: "forbidden" });
   }
-
-  // Check if sourceRef entity already exists
-  const existingEntities = await tx.sql`
-    SELECT id FROM next_private.entities
-    WHERE workspace_id = ${workspaceId} AND id = ${sourceRefId}
-  `;
-
-  if (existingEntities.length === 0) {
-    await tx.sql`
-      INSERT INTO next_private.entities (workspace_id, id, entity_type, revision)
-      VALUES (${workspaceId}, ${sourceRefId}, 'source_reference', 1)
-    `;
+  const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, sourceRefId]));
+  const planId = "mcp-source-plan:" + key;
+  const [previous] = await tx.sql`SELECT observed_at FROM next_private.source_refs
+    WHERE workspace_id=${workspaceId} AND id=${sourceRefId} AND target_entity_id=${taskId}`;
+  const command = validateMutation({ workspaceId, action: "add_source_reference", mutationId: "mcp-source:" + key,
+    entityId: sourceRefId, expectedRevision: 0, data: { entityType: "task", entityId: taskId,
+      provider: ref.provider as Json, sourceAccountId: null, sourceContainerId: ref.containerId as Json,
+      sourceItemId: ref.itemId as Json, url: (ref.url ?? null) as Json,
+      observedAt: previous ? new Date(previous.observed_at).toISOString() : new Date().toISOString() } });
+  const engine = new TaskMutationEngine(tx, access);
+  if (access.actorKind === "connector") {
+    const plan = await engine.prepare({ workspaceId, planId, expectedRevision: 0,
+      mutationId: "mcp-source-prepare:" + key, effects: [command] });
+    if (plan.status === 202) return plan;
   }
-
-  // Insert or update source reference
-  await tx.sql`
-    INSERT INTO next_private.source_refs (
-      workspace_id, id, target_entity_id, target_entity_type, provider,
-      source_container_id, source_item_id, url, observed_at
-    ) VALUES (
-      ${workspaceId}, ${sourceRefId}, ${taskId}, 'task', ${provider},
-      ${containerId}, ${itemId}, ${url}, clock_timestamp()
-    )
-    ON CONFLICT (workspace_id, provider, source_account_id, source_container_id, source_item_id)
-    DO UPDATE SET
-      target_entity_id = EXCLUDED.target_entity_id,
-      url = EXCLUDED.url,
-      observed_at = EXCLUDED.observed_at
-  `;
-
-  return toolSuccess({
-    status: "source_attached",
-    sourceRefId,
-    taskId,
-    provider,
-    containerId,
-    itemId,
-    url,
-  });
+  return await engine.mutate(command, access.actorKind === "connector" ? planId : null);
 }
 
 /**

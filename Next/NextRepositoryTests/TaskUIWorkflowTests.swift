@@ -52,7 +52,7 @@ import NextStorage
     func testExplicitClearsAreNullOrEmptyArraysAndNeverSessionOrRecurrenceWrites() async throws {
         for sqlite in [false, true] { try await withModel(sqlite) { model, _ in
             var draft = try XCTUnwrap(model.beginTaskEditor(self.id("ui:task:edit")))
-            draft.values.deadlineKind = "none"; draft.values.priority = ""; draft.values.estimateSeconds = ""; draft.values.tags = ""; draft.values.links = ""; draft.values.description = ""
+            draft.values.deadlineKind = "none"; draft.values.priority = ""; draft.values.estimate = ""; draft.values.tags = ""; draft.values.links = ""; draft.values.description = ""
             self.saved(await model.saveTaskEditor(draft))
             let data = try XCTUnwrap(model.snapshot?.outbox.first?.request.data)
             XCTAssertEqual(data["due"], .null); XCTAssertEqual(data["priority"], .null); XCTAssertEqual(data["estimateSeconds"], .null)
@@ -148,7 +148,7 @@ import NextStorage
             XCTAssertTrue(model.taskGroups.contains { $0.projectID?.rawValue == "ui:project:trash" })
         } } }
     }
-    func testProjectManagementPersistsPaletteAndPendingProjectBlocksDependentCapture() async throws {
+    func testProjectManagementPersistsPaletteAndAllowsOnlyCaptureIntoNewProject() async throws {
         for sqlite in [false, true] { try await withModel(sqlite) { model, _ in
             var draft = try XCTUnwrap(model.beginProjectEditor(self.id("ui:project:project")))
             draft.title = "Renamed palette"; draft.notes = "**Project notes**"; draft.palette = "indigoIris"
@@ -159,8 +159,10 @@ import NextStorage
             let pending = try XCTUnwrap(model.snapshot?.projectProjections.first { $0.content.title == "Pending project" })
             XCTAssertNil(pending.confirmedRevision); XCTAssertFalse(try XCTUnwrap(model.projectChoices.first { $0.id == pending.id.rawValue }).enabled)
             var capture = try XCTUnwrap(model.beginTaskEditor(projectID: self.id(pending.id.rawValue))); capture.values.title = "Dependent capture"
-            self.failed(await model.saveTaskEditor(capture)); XCTAssertFalse(model.tasks.contains { $0.content.title == "Dependent capture" })
-            XCTAssertEqual(model.snapshot?.outbox.count, 2)
+            XCTAssertTrue(try XCTUnwrap(model.projectChoices(forCapture: true).first { $0.id == pending.id.rawValue }).enabled)
+            self.saved(await model.saveTaskEditor(capture))
+            XCTAssertEqual(model.tasks.first { $0.content.title == "Dependent capture" }?.content.projectId, pending.id)
+            XCTAssertEqual(model.snapshot?.outbox.count, 3)
         } }
     }
     func testFailedWritePreservesOwnDraftAndPublishesUnrelatedFreshBase() async throws {

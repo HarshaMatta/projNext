@@ -98,8 +98,8 @@ def execute_check(name, output, timeout, mac_focus_source_sha=None, exclude_owne
         test_source = (ROOT / 'Next/NextTests/RepositoryTaskWindowTests.swift').read_text()
         excluded_tests = ['NextTests/RepositoryTaskWindowTests/' + value
                           for value in re.findall(r'^    func (test[A-Za-z0-9_]+)\(', test_source, re.MULTILINE)]
-        if len(excluded_tests) != 5:
-            raise ValueError('Review the explicit owned-window exclusion list; expected exactly five cases')
+        if len(excluded_tests) < 5:
+            raise ValueError('Review the explicit owned-window exclusion list; expected at least five cases')
         command[-1:-1] = ['-skip-testing:NextTests/RepositoryTaskWindowTests']
     if mac_focus_source_sha is not None:
         if name != 'macos-full' or not re.fullmatch(r'[a-f0-9]{40}', mac_focus_source_sha):

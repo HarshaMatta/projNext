@@ -55,19 +55,49 @@ public struct DateOnly: Hashable, Codable, Sendable {
 /// Preserve the wire spelling/precision; this value never silently chooses a device timezone.
 public struct Instant: Hashable, Codable, Sendable, Comparable {
     public let rawValue: String
-    public var date: Date { Self.parse(rawValue)! }
+    public let date: Date
     public init(_ value: String) throws {
         guard value.range(of: "(Z|[+-][0-9]{2}:[0-9]{2})$", options: .regularExpression) != nil,
-              Self.parse(value) != nil else { throw RepositoryError.invalidValue("instant") }
+              let parsed = Self.parse(value) else { throw RepositoryError.invalidValue("instant") }
         rawValue = value
+        date = parsed
     }
+    public init(date: Date, fractionalSeconds: Bool = false) {
+        rawValue = date.ISO8601Format(Date.ISO8601FormatStyle(includingFractionalSeconds: fractionalSeconds))
+        // Use the same resolution as the wire value, including whole-second writes.
+        self.date = Self.parse(rawValue) ?? date
+    }
+    public static func now(fractionalSeconds: Bool = false) -> Instant {
+        Instant(date: Date(), fractionalSeconds: fractionalSeconds)
+    }
+    private final class Parsers {
+        let fractional = ISO8601DateFormatter()
+        let whole = ISO8601DateFormatter()
+
+        init() {
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            whole.formatOptions = [.withInternetDateTime]
+        }
+    }
+
     private static func parse(_ value: String) -> Date? {
-        let parser = ISO8601DateFormatter(); parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = parser.date(from: value) { return date }
-        parser.formatOptions = [.withInternetDateTime]; return parser.date(from: value)
+        // SQLite decodes many instants in one repository operation. Retain the
+        // exact Foundation parsers per thread so formatting state is not shared.
+        let cache = Thread.current.threadDictionary
+        let key = "NextDomain.Instant.parsers"
+        let parsers: Parsers
+        if let existing = cache[key] as? Parsers {
+            parsers = existing
+        } else {
+            parsers = Parsers()
+            cache[key] = parsers
+        }
+        return parsers.fractional.date(from: value) ?? parsers.whole.date(from: value)
     }
     public init(from decoder: any Decoder) throws { try self.init(decoder.singleValueContainer().decode(String.self)) }
     public func encode(to encoder: any Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    public static func == (lhs: Instant, rhs: Instant) -> Bool { lhs.rawValue == rhs.rawValue }
+    public func hash(into hasher: inout Hasher) { hasher.combine(rawValue) }
     public static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.date < rhs.date }
 }
 

@@ -35,6 +35,7 @@ def main():
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--mutations", action="store_true", help="Also run NX-012 mutation and transaction scenarios")
     parser.add_argument("--forward-upgrade", action="store_true", help="Seed the pre-NX065 schema and verify additive migration preservation")
+    parser.add_argument("--domain-sync", action="store_true", help="Also run project/session canonical synchronization scenarios")
     parser.add_argument("--native-title-replay", action="store_true", help="Exercise the Swift engine against the local PostgreSQL-backed router (macOS)")
     parser.add_argument("--image", default=IMAGE, help="Pinned local PostgreSQL image; never pulled by this harness")
     parser.add_argument("--hosted-profile", action="store_true", help="Model hosted roles and use the explicit fresh-install Auth variant")
@@ -100,17 +101,23 @@ def main():
             report["provider_policy_sha256"] = hashlib.sha256(provider_policy.read_bytes()).hexdigest()
         report["migrations"] = []
         upgrade_before = None
+        planning_upgrade = False
         def upgrade_snapshot():
             return sql(b"SELECT jsonb_build_object('entities',(SELECT jsonb_agg(to_jsonb(t) ORDER BY workspace_id,id) FROM next_private.entities t),'tasks',(SELECT jsonb_agg(to_jsonb(t) ORDER BY workspace_id,id) FROM next_private.tasks t),'connections',(SELECT jsonb_agg(to_jsonb(t) ORDER BY workspace_id,id) FROM next_private.connections t));")
 
         for migration in sorted(((bundle or ROOT) / "supabase/migrations").glob("*.sql")):
-            if args.forward_upgrade and migration.name == '20261118010000_durable_oauth_consent.sql':
+            if args.forward_upgrade and migration.name == ('20261120010000_domain_sync.sql' if args.domain_sync else '20261118010000_durable_oauth_consent.sql'):
                 if args.supabase_cli:
                     raise RuntimeError("Use direct migration mode for the populated forward-upgrade rehearsal")
                 # Entity/body consistency is deferred until the whole seed is loaded.
                 seed = ROOT / "supabase/functions/tests/fixtures/postgres_auth_seed.sql"
                 sql(b"BEGIN;\n" + seed.read_bytes() + b"\nCOMMIT;\n")
+                if args.domain_sync:
+                    sql(b"""UPDATE next_private.tasks SET status='completed',estimate_seconds=2700 WHERE id='task-a';
+UPDATE next_private.tasks SET status='completed' WHERE id='task-b';""")
                 upgrade_before = upgrade_snapshot()
+            if migration.name == '20261214020000_project_planning.sql':
+                planning_upgrade = True
             variant = ROOT / "supabase/hosted/migrations" / migration.name
             selected = variant if args.hosted_profile and not bundle and variant.exists() else migration
             data = selected.read_bytes()
@@ -122,6 +129,16 @@ def main():
                 raise RuntimeError("Populated forward upgrade changed existing entities/tasks/connections")
             report['populated_forward_upgrade_preserved'] = True
             report['preupgrade_snapshot_sha256'] = hashlib.sha256(upgrade_before).hexdigest()
+            if args.domain_sync and planning_upgrade:
+                values = sql(b"""SELECT jsonb_object_agg(entity_id, next_private.planning_record(workspace_id,entity_id))
+FROM next_private.project_planning WHERE entity_id IN ('task-a','task-b','task-inbox');""")
+                if json.loads(values) != {
+                    'task-a': {'version': 1, 'state': 'completed', 'remainingSeconds': 2700, 'creditSeconds': 2700, 'creditBasis': 'historical'},
+                    'task-b': {'version': 1, 'state': 'completed', 'remainingSeconds': None, 'creditSeconds': None, 'creditBasis': 'unknown'},
+                    'task-inbox': {'version': 1, 'state': 'todo', 'remainingSeconds': None, 'creditSeconds': None, 'creditBasis': 'none'},
+                }:
+                    raise RuntimeError("Project planning backfill changed historical credit")
+                report['historical_completion_credit_verified'] = True
         if args.supabase_cli:
             if not bundle:
                 raise RuntimeError("CLI rollout verification requires an exact hosted bundle")
@@ -192,8 +209,13 @@ def main():
         }
         commands["oauth_connection"] = [*commands["postgres"][:-1], "tests/oauth_connection_test.ts"]
         commands["browser_consent"] = [deno, "test", "--frozen", "tests/browser_consent_test.ts"]
+        if args.domain_sync:
+            commands["domain_sync"] = [*commands["postgres"][:-1], "tests/postgres_domain_sync_test.ts"]
         if args.native_title_replay:
             env["NEXT_NATIVE_TITLE_REPLAY"] = "1"
+            if args.domain_sync:
+                commands["domain_sync"].insert(-1, "--allow-run=swift")
+                commands["domain_sync"].insert(-1, "--allow-env=NEXT_NATIVE_TITLE_REPLAY")
             commands["mcp"].insert(-1, "--allow-run=swift")
             commands["mcp"].insert(-1, "--allow-env=NEXT_NATIVE_TITLE_REPLAY,NEXT_AUTH_DATABASE_URL")
         if args.mutations:
@@ -204,7 +226,7 @@ def main():
         report["logs"] = {}
         for name, command in commands.items():
             log = run(command, cwd=functions, env=env, log_path=output / (name + ".log"),
-                      timeout=600 if name == "mcp" and args.native_title_replay else 120)
+                      timeout=600 if name in {"mcp", "domain_sync"} and args.native_title_replay else 120)
             (output / (name + ".log")).write_bytes(log)
             report["logs"][name] = hashlib.sha256(log).hexdigest()
             if name == "mcp" and args.mutations:

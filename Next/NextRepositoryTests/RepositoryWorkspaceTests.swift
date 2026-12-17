@@ -6,6 +6,24 @@ import NextStorage
 @testable import Next
 
 @MainActor final class RepositoryWorkspaceTests: XCTestCase {
+    func testOrdinarySessionActionsAllowTwoPendingSessionsAndKeepDeadline() async throws {
+        let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        let records = try SyntheticWorkspaceSeed.records()
+        try await repo.resetCoveredSnapshot(records: records, coverage: [.task, .project, .workSession], resumeCursor: "mixed", acquiredAt: Instant("2026-11-15T12:00:00Z"))
+        let model = RepositoryWorkspaceModel(repository: repo, accountWorkspace: true)
+        await model.refresh()
+        let taskId = try DomainID("synthetic:task:a")
+        let start = try Instant("2027-01-15T15:00:00Z").date, end = try Instant("2027-01-15T16:00:00Z").date
+        let due = model.snapshot?.taskProjections.first(where: { $0.id == taskId })?.content.due
+        let first = await model.saveWorkSession(id: nil, taskId: taskId, start: start, end: end, timeZoneId: "America/New_York", reviewedRevision: nil)
+        XCTAssertTrue(first, model.errorMessage ?? "")
+        let second = await model.saveWorkSession(id: nil, taskId: taskId, start: start.addingTimeInterval(7200), end: end.addingTimeInterval(7200), timeZoneId: "America/New_York", reviewedRevision: nil)
+        XCTAssertTrue(second, model.errorMessage ?? "")
+        XCTAssertEqual(model.snapshot?.outbox.count, 2)
+        XCTAssertEqual(model.snapshot?.taskProjections.first(where: { $0.id == taskId })?.content.due, due)
+        XCTAssertEqual(model.snapshot?.outbox.map { $0.request.action }, [.createSession, .createSession])
+    }
+
     func testInterruptedAppleSignInRequiresFreshMatchingCallback() throws {
         let provider = ASAuthorizationAppleIDProvider()
         var challenge = AppleSignInChallenge()
@@ -164,6 +182,26 @@ import NextStorage
         let saved = await first.value
         XCTAssertTrue(saved); XCTAssertEqual(model.tasks[0].content.title, "Durable only")
         XCTAssertEqual(model.snapshot?.outbox.count, 1)
+    }
+
+    func testPermissionRetryPreservesIdentityAndRejectsStaleReview() async throws {
+        let repo = InMemoryRepository(binding: SyntheticWorkspaceSeed.binding)
+        try await repo.cacheConfirmed(SyntheticWorkspaceSeed.records())
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+        _ = await model.edit(SyntheticWorkspaceSeed.conflictTaskID, title: "Local title", description: "")
+        let item = try XCTUnwrap(model.snapshot?.outbox.first)
+        try await repo.transition(item.clientEntryId, to: .permissionRequired, error: nil)
+        await model.refresh()
+        let denied = try XCTUnwrap(model.snapshot?.outbox.first)
+        await model.retryAfterPermission(denied)
+        XCTAssertEqual(model.snapshot?.outbox.first?.state, .pending)
+        XCTAssertEqual(model.snapshot?.outbox.first?.requestBytes, item.requestBytes)
+        await model.ingestSyntheticConflict()
+        await model.retryAfterPermission(denied)
+        XCTAssertEqual(model.snapshot?.outbox.first?.state, .conflict)
+        XCTAssertEqual(model.snapshot?.outbox.first?.requestBytes, item.requestBytes)
+        XCTAssertNotNil(model.errorMessage)
     }
 
     func testAllOutboxStatesArePreservedAndBlockEdits() async throws {

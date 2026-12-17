@@ -21,7 +21,8 @@ struct LocationThemeCarouselPicker: View {
             }
 
             HStack(spacing: 12) {
-                Text(selectedTheme == appearanceController.locationTheme
+                let isCurrent = selectedTheme == appearanceController.locationTheme
+                Text(isCurrent
                     ? "This theme is active."
                     : "Apply \(selectedTheme.displayName) to refresh the workspace.")
                     .font(.editorialSans(13))
@@ -36,10 +37,11 @@ struct LocationThemeCarouselPicker: View {
                         .font(.editorialSans(13, weight: .semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .background(selectedTheme.palette.accent, in: Capsule())
-                        .foregroundStyle(.white)
+                        .background(isCurrent ? Color.surfaceMuted : selectedTheme.palette.accent, in: Capsule())
+                        .foregroundStyle(isCurrent ? Color.inkMuted : .white)
                 }
                 .buttonStyle(.plain)
+                .disabled(isCurrent)
                 .accessibilityHint("Refreshes the workspace using the selected color theme")
             }
         }

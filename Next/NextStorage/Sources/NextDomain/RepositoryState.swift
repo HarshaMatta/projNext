@@ -14,6 +14,7 @@ package struct RepositoryState: Sendable {
     package var nextOrder: Int64 = 0
     package var imports: [String: LegacyImportJournal] = [:]
     package var uiActions: [String: TaskUIActionJournal] = [:]
+    package var syncCoverage: Set<EntityKind> = [.task]
     package var syncState: SyncCursorState = SyncCursorState()
     package var refusedProposalDecisions: [DomainID: String] = [:]
     package var pendingProposalDecisions: [DomainID: ProposalDecisionType] = [:]
@@ -26,8 +27,17 @@ package struct RepositoryState: Sendable {
         RepositorySnapshot(binding: binding, entities: entities.values.sorted { $0.id < $1.id },
                            outbox: outbox.values.sorted { $0.order < $1.order }.map(\.item),
                            actionGroups: uiActions.values.sorted { $0.group.operationId < $1.group.operationId },
-                           proposals: proposals.values.sorted { $0.createdAt < $1.createdAt },
+                           proposals: proposals.values.sorted { $0.createdAt < $1.createdAt }, syncCoverage: syncCoverage,
                            refusedProposalDecisions: refusedProposalDecisions, pendingProposalDecisions: pendingProposalDecisions, connectionSummaries: fetchConnectionSummaries())
+    }
+
+    // A feed or snapshot can observe an accepted create while its receipt is
+    // still in backoff. Keep dependants held until the original bytes replay.
+    private func awaitsCreateReceipt(_ item: OutboxItem, observed: DomainRecord) -> Bool {
+        guard item.state == .pending, item.request.action.creates,
+              item.request.entityId == observed.metadata.id, observed.metadata.deletedAt == nil,
+              case let .object(details)? = item.lastError else { return false }
+        return details["code"] == .string("temporary_server_error") || details["code"] == .string("interrupted_send")
     }
 
     package mutating func cache(_ records: [DomainRecord]) throws {
@@ -50,11 +60,15 @@ package struct RepositoryState: Sendable {
                     confirmed: record, draft: nil, localVersion: 1)
             }
             for entryId in Array(outbox.keys) where outbox[entryId]!.affectedIds.contains(key) {
+                if awaitsCreateReceipt(outbox[entryId]!.item, observed: record) { continue }
                 outbox[entryId]!.item.state = .conflict
                 outbox[entryId]!.item.lastError = .object(["code": .string("revision_conflict"),
                     "entityId": .string(key), "currentRevision": .integer(meta.revision)])
             }
         }
+        evictUncoveredOrphanSessions(preserving: Set(records.map { $0.metadata.id.rawValue }))
+        reconcileTaskReferences()
+        flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
     }
@@ -66,7 +80,13 @@ package struct RepositoryState: Sendable {
             return existing.item
         }
         guard outbox[entryId.rawValue] == nil else { throw RepositoryError.identityCollision }
+        guard nextOrder < Int64.max else { throw RepositoryError.invalidValue("outbox insertion order exhausted") }
         let key = request.entityId.rawValue
+        if request.action.entityKind == .task, outbox.values.contains(where: { row in
+            guard row.item.request.action.entityKind == .workSession else { return false }
+            if case let .session(value)? = entities[row.item.request.entityId.rawValue]?.visibleContent { return value.taskId.rawValue == key }
+            return false
+        }) { throw RepositoryError.pendingMutationRequiresReconciliation }
         let existing = entities[key]
         if request.action.creates {
             guard identities[key] == nil else { throw RepositoryError.identityCollision }
@@ -77,7 +97,8 @@ package struct RepositoryState: Sendable {
             guard existing.confirmedRevision == request.expectedRevision else { throw RepositoryError.revisionConflict }
         }
 
-        var affected: Set<String> = [key]
+        let affected: Set<String> = [key]
+        var references: Set<String> = []
         let content: EntityContent
         switch request.action {
         case .createTask:
@@ -90,12 +111,31 @@ package struct RepositoryState: Sendable {
         case .updateTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             let data = request.data!
-            try allowed(data, keys: TaskContent.keys.subtracting(["status", "completedAt", "recurrence"]), required: [], nonempty: true)
-            content = .task(try TaskContent(json: current.json.merging(data) { _, new in new }))
+            try allowed(data, keys: TaskContent.keys.subtracting(["status", "completedAt", "recurrence"]).union(["planning"]), required: [], nonempty: true)
+            var fields = current.json.merging(data) { _, new in new }
+            if let value = data["planning"] {
+                guard data.count == 1 else { throw RepositoryError.invalidValue("planning patch") }
+                let proposed = try TicketPlanning(json: value.object)
+                let original = current.ticketPlanning
+                guard current.status == .completed
+                    ? (proposed.state == .completed && proposed.remainingSeconds == original.remainingSeconds && proposed.creditBasis == .manual)
+                    : (proposed.state != .completed && proposed.creditSeconds == original.creditSeconds && proposed.creditBasis == original.creditBasis)
+                else { throw RepositoryError.invalidValue("planning transition") }
+            } else if let plan = current.planning, let estimate = data["estimateSeconds"], plan.remainingSeconds == current.estimateSeconds {
+                var revised = plan.json
+                revised["remainingSeconds"] = estimate
+                fields["planning"] = .object(revised)
+            }
+            content = .task(try TaskContent(json: fields))
         case .completeTask, .reopenTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             var fields = current.json; fields["status"] = .string(request.action == .completeTask ? "completed" : "open")
-            fields["completedAt"] = .null // Unknown until the authoritative result arrives; never forge a server timestamp.
+            fields["completedAt"] = .null // Only the server assigns the instant.
+            if current.planning != nil {
+                let next = try current.ticketPlanning.transitioning(to: request.action == .completeTask ? .completed : .todo,
+                                                                   estimate: current.estimateSeconds)
+                fields["planning"] = .object(next.json)
+            }
             content = .task(try TaskContent(json: fields))
         case .createProject:
             let data = request.data!; try allowed(data, keys: ProjectContent.keys, required: ["title"])
@@ -103,28 +143,36 @@ package struct RepositoryState: Sendable {
             content = .project(try ProjectContent(json: fields.merging(data) { _, new in new }))
         case .updateProject:
             guard case let .project(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
-            let data = request.data!; try allowed(data, keys: ProjectContent.keys, required: [], nonempty: true)
+            let data = request.data!; try allowed(data, keys: ProjectContent.keys.union(["planning"]), required: [], nonempty: true)
+            if data["planning"] != nil && data.count != 1 { throw RepositoryError.invalidValue("planning patch") }
             content = .project(try ProjectContent(json: current.json.merging(data) { _, new in new }))
         case .createSession:
             let data = request.data!; try data.keysExactly(SessionContent.keys)
             let session = try SessionContent(json: data)
             guard case .resolved = session.timing else { throw RepositoryError.unsupportedOperation("legacy session creation requires import") }
-            content = .session(session); affected.insert(session.taskId.rawValue)
+            content = .session(session); references.insert(session.taskId.rawValue)
         case .updateSession:
             guard case let .session(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             let data = request.data!; try data.keysExactly(["timing"])
             let session = try SessionContent(json: current.json.merging(data) { _, new in new })
             guard case .resolved = session.timing else { throw RepositoryError.unsupportedOperation("legacy session mutation requires import") }
-            content = .session(session); affected.insert(session.taskId.rawValue)
+            content = .session(session); references.insert(session.taskId.rawValue)
         case .deleteTask:
             guard case let .task(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
             content = .task(current)
         case .deleteProject:
             guard case let .project(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
+            let data = request.data!
+            try data.keysExactly(["impactHash", "taskDisposition"])
+            guard try data.text("taskDisposition") == "move_to_inbox" || data.text("taskDisposition") == "trash_tasks",
+                  !entities.values.contains(where: { entity in
+                      if case let .task(task) = entity.visibleContent { return !entity.isDeleted && task.projectId == request.entityId }
+                      return false
+                  }) else { throw RepositoryError.unsupportedOperation("project members require structural review") }
             content = .project(current)
         case .deleteSession:
             guard case let .session(current) = existing!.visibleContent else { throw RepositoryError.missingReference }
-            content = .session(current); affected.insert(current.taskId.rawValue)
+            content = .session(current); references.insert(current.taskId.rawValue)
         }
         // Preserve immutable server preconditions: NX-022 must explicitly reconcile/rebase causal edits.
         guard !outbox.values.contains(where: { !$0.affectedIds.isDisjoint(with: affected) }) else {
@@ -135,9 +183,9 @@ package struct RepositoryState: Sendable {
         identities[key] = request.action.entityKind
         entities[key] = CachedEntity(id: request.entityId, workspaceId: binding.workspaceId, kind: request.action.entityKind,
             confirmed: existing?.confirmed, draft: content, localVersion: (existing?.localVersion ?? 0) + 1)
-        for parent in affected where parent != key {
+        for parent in references {
             guard var task = entities[parent], task.kind == .task, !task.isDeleted else { throw RepositoryError.missingReference }
-            guard task.importProvenance == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
+            guard task.importProvenance == nil, task.confirmed == nil || task.draft == nil else { throw RepositoryError.pendingMutationRequiresReconciliation }
             task.localVersion += 1; entities[parent] = task
         }
         try validateReferences()
@@ -149,13 +197,59 @@ package struct RepositoryState: Sendable {
     }
 
     package mutating func resolveConflict(entryId: DomainID, reviewedRevision: Int64, decision: TaskConflictDecision) throws {
-        guard let row = outbox[entryId.rawValue], row.item.state == .conflict else {
-            throw RepositoryError.invalidTransition
+        guard var row = outbox[entryId.rawValue] else { throw RepositoryError.invalidTransition }
+        if case .retryProjectCreation = decision {
+            // Recheck the reviewed state in the write transaction. A colliding
+            // server identity must never inherit a local project's tickets.
+            guard reviewedRevision == 0, row.item.isRejectedProjectCreation,
+                  let entity = entities[row.item.request.entityId.rawValue],
+                  entity.confirmed == nil, case .project? = entity.draft else {
+                throw RepositoryError.invalidTransition
+            }
+            row.item.state = .pending
+            row.item.lastError = nil
+            outbox[entryId.rawValue] = row
+            return
         }
         let request = row.item.request
         let key = request.entityId.rawValue
-        guard row.affectedIds == [key], var entity = entities[key], case let .task(current) = entity.confirmed,
-              current.metadata.revision == reviewedRevision, request.action.entityKind == .task else {
+        if case .retryAfterPermission = decision {
+            // Never turn a permission retry into a rebase. The server checks
+            // access again using the same mutation ID, bytes and precondition.
+            guard row.item.state == .permissionRequired,
+                  reviewedRevision == request.expectedRevision,
+                  let entity = entities[key], !entity.isDeleted,
+                  entity.kind == request.action.entityKind,
+                  (entity.confirmedRevision ?? 0) == reviewedRevision,
+                  !request.action.creates || entity.draft != nil else {
+                throw RepositoryError.invalidTransition
+            }
+            row.item.state = .pending
+            row.item.lastError = nil
+            outbox[entryId.rawValue] = row
+            return
+        }
+        if row.item.state == .permissionRequired {
+            guard case .discard = decision else { throw RepositoryError.invalidTransition }
+        } else if row.item.state != .conflict { throw RepositoryError.invalidTransition }
+        if request.action.creates, case .discard = decision,
+           reviewedRevision == 0, let entity = entities[key], entity.confirmed == nil {
+            outbox.removeValue(forKey: entryId.rawValue)
+            entities.removeValue(forKey: key)
+            if request.action == .createProject { flagTaskCapturesMissingReferences(discardedProject: request.entityId) }
+            flagSessionCapturesWithoutParent(discardedTask: request.action == .createTask ? request.entityId : nil)
+            try validateReferences()
+            invalidateUIActions()
+            return
+        }
+        if row.item.hasUnavailableProject || row.item.hasUnavailableParent || row.item.hasUnavailableSessionTask || row.item.wasRemovedFromSnapshot, entities[key] == nil, reviewedRevision == 0,
+           case .discard = decision {
+            outbox.removeValue(forKey: entryId.rawValue)
+            invalidateUIActions()
+            return
+        }
+        guard row.affectedIds == [key], var entity = entities[key], let current = entity.confirmed,
+              current.metadata.revision == reviewedRevision, request.action.entityKind == current.kind else {
             throw RepositoryError.revisionConflict
         }
         outbox.removeValue(forKey: entryId.rawValue)
@@ -163,12 +257,24 @@ package struct RepositoryState: Sendable {
         entity.localVersion += 1
         entities[key] = entity
         switch decision {
+        case .retryProjectCreation, .retryAfterPermission:
+            throw RepositoryError.invalidTransition
         case .discard:
+            if request.action == .createProject {
+                // Keep the dependent bytes for review instead of sending them
+                // to the unrelated server project after a collision.
+                flagTaskCapturesMissingReferences(discardedProject: request.entityId)
+                flagSessionCapturesWithoutParent()
+            }
+            if request.action == .createTask {
+                // A colliding canonical task does not own the discarded draft's sessions.
+                flagSessionCapturesWithoutParent(discardedTask: request.entityId)
+            }
             try validateReferences()
             invalidateUIActions()
         case let .reapply(mutationId, newEntryId, createdAt):
             guard !entity.isDeleted else { throw RepositoryError.entityDeleted }
-            guard [.updateTask, .completeTask, .reopenTask].contains(request.action),
+            guard [.updateTask, .completeTask, .reopenTask, .updateProject, .updateSession].contains(request.action),
                   reviewedRevision > request.expectedRevision,
                   mutationId != request.mutationId, newEntryId != entryId,
                   !outbox.values.contains(where: { $0.item.request.mutationId == mutationId }) else {
@@ -184,7 +290,10 @@ package struct RepositoryState: Sendable {
         guard var row = outbox[id.rawValue] else { throw RepositoryError.entryNotFound }
         let current = row.item.state
         switch (current, next) {
-        case (.pending, .inFlight): row.item.attempts += 1
+        case (.pending, .inFlight):
+            // The retry count is diagnostic. Keep a saturated persisted value
+            // usable without wrapping it or making the original request unsendable.
+            if row.item.attempts < Int64.max { row.item.attempts += 1 }
         case (.inFlight, .pending): break
         case (.pending, .conflict), (.inFlight, .conflict), (.pending, .permissionRequired), (.inFlight, .permissionRequired): break
         case (.conflict, .pending), (.permissionRequired, .pending): throw RepositoryError.pendingMutationRequiresReconciliation
@@ -197,7 +306,9 @@ package struct RepositoryState: Sendable {
     package mutating func recoverUncertainSends() -> Bool {
         var changed = false
         for key in Array(outbox.keys) where outbox[key]!.item.state == .inFlight {
-            outbox[key]!.item.state = .pending; changed = true
+            outbox[key]!.item.state = .pending
+            outbox[key]!.item.lastError = .object(["code": .string("interrupted_send")])
+            changed = true
         }
         return changed
     }
@@ -237,7 +348,7 @@ package struct RepositoryState: Sendable {
                 }
                 entity.confirmed = updated
             } else if let draft = entity.draft {
-                let now = try Instant(ISO8601DateFormatter().string(from: Date()))
+                let now = Instant.now()
                 let meta = RecordMetadata(
                     id: receipt.entityId,
                     workspaceId: binding.workspaceId,
@@ -267,25 +378,59 @@ package struct RepositoryState: Sendable {
         invalidateUIActions()
     }
 
-    package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant) throws {
+    package mutating func acknowledgeCanonical(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) throws {
+        guard let item = outbox[entryId.rawValue]?.item,
+              item.request.mutationId == receipt.mutationId, item.request.entityId == receipt.entityId,
+              item.request.action == receipt.action, item.request.expectedRevision == receipt.beforeRevision,
+              receipt.afterRevision == receipt.beforeRevision + 1,
+              let target = records.first(where: { $0.metadata.id == receipt.entityId }),
+              target.kind == item.request.action.entityKind, target.metadata.revision == receipt.afterRevision,
+              !item.request.action.creates || target.metadata.deletedAt == nil,
+              Set(records.map { $0.metadata.id }).count == records.count else { throw RepositoryError.payloadMismatch }
+        outbox.removeValue(forKey: entryId.rawValue)
+        if var entity = entities[receipt.entityId.rawValue] { entity.draft = nil; entities[receipt.entityId.rawValue] = entity }
+        // Older committed receipts can still be retried after content negotiation.
+        // The original event predates planning. Preserve newer compatible content
+        // at the same revision and still reject any difference in the base record.
+        try cache(records.map { record in
+            guard let current = entities[record.metadata.id.rawValue]?.confirmed, current.metadata == record.metadata else { return record }
+            switch (record, current) {
+            case let (.task(legacy), .task(upgraded))
+                where legacy.content.planning == nil && upgraded.content.planning != nil
+                    && legacy.fieldStates == upgraded.fieldStates
+                    && legacy.content.json == upgraded.content.json.filter({ $0.key != "planning" }):
+                return current
+            case let (.project(legacy), .project(upgraded))
+                where legacy.content.planning == nil && upgraded.content.planning != nil
+                    && legacy.content.json == upgraded.content.json.filter({ $0.key != "planning" }):
+                return current
+            default:
+                return record
+            }
+        })
+    }
+
+    package mutating func resetToSnapshot(records: [DomainRecord], resumeCursor: String, acquiredAt: Instant, coverage: Set<EntityKind> = [.task]) throws {
+        guard !coverage.isEmpty, Set(records.map { $0.metadata.id }).count == records.count else { throw RepositoryError.invalidValue("snapshot coverage or duplicate identity") }
         for record in records {
-            guard record.kind == .task else { throw RepositoryError.invalidValue("unexpected non-task in task snapshot") }
+            guard coverage.contains(record.kind) else { throw RepositoryError.invalidValue("record outside snapshot coverage") }
             guard record.metadata.workspaceId == binding.workspaceId else { throw RepositoryError.bindingMismatch }
+            if let kind = identities[record.metadata.id.rawValue], kind != record.kind { throw RepositoryError.identityCollision }
         }
+        syncCoverage = coverage
         let recordIds = Set(records.map { $0.metadata.id.rawValue })
         let pendingAffected = Set(outbox.values.flatMap(\.affectedIds))
-        for (id, entity) in entities where entity.kind == .task && !recordIds.contains(id) {
+        for (id, entity) in entities where coverage.contains(entity.kind) && !recordIds.contains(id) {
             // A local capture has no server version to revoke. An omitted confirmed task
             // must disappear even when an uncertain edit still needs reconciliation.
             if entity.confirmed == nil && pendingAffected.contains(id) { continue }
             entities.removeValue(forKey: id)
             if pendingAffected.contains(id) {
                 for key in outbox.keys where outbox[key]!.affectedIds.contains(id) {
-                    outbox[key]!.item.state = .permissionRequired
-                    outbox[key]!.item.lastError = .object(["code": .string("task_outside_snapshot")])
+                    let isTask = entity.kind == .task
+                    outbox[key]!.item.state = isTask ? .permissionRequired : .conflict
+                    outbox[key]!.item.lastError = .object(["code": .string(isTask ? "task_outside_snapshot" : "entity_outside_snapshot")])
                 }
-            } else {
-                identities.removeValue(forKey: id)
             }
         }
         for record in records {
@@ -302,8 +447,9 @@ package struct RepositoryState: Sendable {
         }
         for entryId in Array(outbox.keys) {
             let item = outbox[entryId]!
-            for affectedId in item.affectedIds {
+            for affectedId in [item.item.request.entityId.rawValue] {
                 if let entity = entities[affectedId], let rev = entity.confirmedRevision {
+                    if let observed = entity.confirmed, awaitsCreateReceipt(item.item, observed: observed) { continue }
                     if item.item.request.expectedRevision < rev {
                         outbox[entryId]!.item.state = .conflict
                         outbox[entryId]!.item.lastError = .object([
@@ -321,8 +467,90 @@ package struct RepositoryState: Sendable {
             lastAttemptedAt: syncState.lastAttemptedAt,
             lastSuccessfulAt: acquiredAt
         )
+        evictUncoveredOrphanSessions()
+        reconcileTaskReferences()
+        flagSessionCapturesWithoutParent()
         try validateReferences()
         invalidateUIActions()
+    }
+
+    // A task-only feed cannot report the removal of a previously cached
+    // session. Drop that local projection when its parent leaves the scope,
+    // retaining identity and exact queued bytes for explicit review.
+    private mutating func evictUncoveredOrphanSessions(preserving incoming: Set<String> = []) {
+        guard syncCoverage.contains(.task), !syncCoverage.contains(.workSession) else { return }
+        let orphanIds = entities.compactMap { id, entity -> String? in
+            guard !incoming.contains(id), !entity.isDeleted, case let .session(session)? = entity.confirmed,
+                  entities[session.content.taskId.rawValue]?.isDeleted != false else { return nil }
+            return id
+        }
+        guard !orphanIds.isEmpty else { return }
+        let removed = Set(orphanIds)
+        for id in removed { entities.removeValue(forKey: id) }
+        for entry in outbox.keys where !outbox[entry]!.affectedIds.isDisjoint(with: removed) {
+            outbox[entry]!.item.state = .conflict
+            outbox[entry]!.item.lastError = .object(["code": .string("entity_outside_snapshot")])
+        }
+    }
+
+    private mutating func reconcileTaskReferences() {
+        // A draft includes the old membership even for a title-only edit. If
+        // the server moved the task, show its canonical location. The original
+        // request stays in conflict for explicit review, never applied silently.
+        for row in outbox.values where row.item.state == .conflict {
+            let key = row.item.request.entityId.rawValue
+            guard var entity = entities[key], case let .task(draft)? = entity.draft,
+                  case let .task(current)? = entity.confirmed,
+                  draft.projectId != current.content.projectId || draft.parentId != current.content.parentId else { continue }
+            entity.draft = nil
+            entity.localVersion += 1
+            entities[key] = entity
+        }
+        flagTaskCapturesMissingReferences()
+    }
+
+    private mutating func flagTaskCapturesMissingReferences(discardedProject: DomainID? = nil) {
+        // Removing a draft can invalidate another queued child regardless of outbox order.
+        var removed: Bool
+        repeat {
+            removed = false
+            for entryId in Array(outbox.keys) {
+                guard var entry = outbox[entryId], entry.item.request.action == .createTask else { continue }
+                let id = entry.item.request.entityId.rawValue
+                guard let task = entities[id], task.confirmed == nil,
+                      case let .task(content) = task.draft else { continue }
+                let code: String
+                if let project = content.projectId,
+                   project == discardedProject || entities[project.rawValue]?.isDeleted != false {
+                    code = "task_project_unavailable"
+                } else if let parent = content.parentId, entities[parent.rawValue]?.isDeleted != false {
+                    code = "task_parent_unavailable"
+                } else {
+                    continue
+                }
+                entities.removeValue(forKey: id)
+                entry.item.state = .conflict
+                entry.item.lastError = .object(["code": .string(code)])
+                outbox[entryId] = entry
+                removed = true
+            }
+        } while removed
+    }
+
+    private mutating func flagSessionCapturesWithoutParent(discardedTask: DomainID? = nil) {
+        for entryId in Array(outbox.keys) {
+            guard var entry = outbox[entryId], entry.item.request.action == .createSession else { continue }
+            let sessionId = entry.item.request.entityId.rawValue
+            guard let session = entities[sessionId], session.confirmed == nil,
+                  case let .session(content) = session.draft else { continue }
+            if content.taskId != discardedTask, let task = entities[content.taskId.rawValue], task.kind == .task, !task.isDeleted { continue }
+
+            // Keep the original capture in the outbox for review and remove its invalid projection.
+            entities.removeValue(forKey: sessionId)
+            entry.item.state = .conflict
+            entry.item.lastError = .object(["code": .string("session_task_unavailable")])
+            outbox[entryId] = entry
+        }
     }
 
     package mutating func updateSyncCursor(_ cursor: String, acquiredAt: Instant) {
@@ -516,8 +744,7 @@ package struct RepositoryState: Sendable {
         }
 
         let newStatus: ProposalStatus = (decision == .accept ? .accepted : .rejected)
-        let nowStr = ISO8601DateFormatter().string(from: Date())
-        let nowInstant = try Instant(nowStr)
+        let nowInstant = Instant.now()
 
         proposal = ProposalRecord(
             id: proposal.id,
@@ -602,7 +829,7 @@ package struct RepositoryState: Sendable {
 
         let chatgptId = try! DomainID("conn:chatgpt")
         let museId = try! DomainID("conn:muse")
-        let now = try! Instant(ISO8601DateFormatter().string(from: Date()))
+        let now = Instant.now()
 
         return [
             ConnectionSummary(
@@ -701,7 +928,7 @@ package struct RepositoryState: Sendable {
 }
 
 /// Uses the same domain reducer as SQLite; it is an actual repository, not a replacement parser/model.
-public actor InMemoryRepository: TaskConflictResolving, TaskRepository, LegacyImportRepository {
+public actor InMemoryRepository: TaskConflictResolving, CanonicalSyncRepository, LegacyImportRepository {
     package var state: RepositoryState
     public init(binding: WorkspaceBinding) { state = RepositoryState(binding: binding) }
     public func snapshot() -> RepositorySnapshot { state.snapshot }
@@ -718,6 +945,15 @@ public actor InMemoryRepository: TaskConflictResolving, TaskRepository, LegacyIm
     }
     public func transition(_ entryId: DomainID, to next: OutboxState, error: JSONValue?) throws {
         var candidate = state; try candidate.transition(entryId, to: next, error: error); state = candidate
+    }
+    public func acknowledgeCanonicalReceipt(entryId: DomainID, receipt: MutationReceipt, records: [DomainRecord]) throws {
+        var candidate = state; try candidate.acknowledgeCanonical(entryId: entryId, receipt: receipt, records: records); state = candidate
+    }
+    public func applyChangesPage(records: [DomainRecord], cursor: String, acquiredAt: Instant) throws {
+        var candidate = state; try candidate.cache(records); candidate.updateSyncCursor(cursor, acquiredAt: acquiredAt); state = candidate
+    }
+    public func resetCoveredSnapshot(records: [DomainRecord], coverage: Set<EntityKind>, resumeCursor: String, acquiredAt: Instant) throws {
+        var candidate = state; try candidate.resetToSnapshot(records: records, resumeCursor: resumeCursor, acquiredAt: acquiredAt, coverage: coverage); state = candidate
     }
     public func fetchSyncState() -> SyncCursorState { state.syncState }
     public func saveSyncCursor(_ cursor: String, acquiredAt: Instant) {
@@ -829,5 +1065,32 @@ public extension InMemoryRepository {
     }
     func rollbackImport(_ sessionId: DomainID) throws -> LegacyImportJournal {
         var candidate = state; let result = try candidate.rollbackImport(sessionId); state = candidate; return result
+    }
+}
+
+extension InMemoryRepository: TaskSessionCaptureRepository {
+    public func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                            sessionEntryId: DomainID, createdAt: Instant) throws {
+        var candidate = state
+        try candidate.captureTask(task, taskEntryId: taskEntryId, session: session, sessionEntryId: sessionEntryId, createdAt: createdAt)
+        state = candidate
+    }
+}
+
+package extension RepositoryState {
+    mutating func captureTask(_ task: MutationRequest, taskEntryId: DomainID, session: MutationRequest,
+                             sessionEntryId: DomainID, createdAt: Instant) throws {
+        guard task.action == .createTask, session.action == .createSession,
+              session.data?["taskId"] == .string(task.entityId.rawValue) else { throw RepositoryError.invalidValue("capture session parent") }
+        _ = try stage(task, entryId: taskEntryId, createdAt: createdAt)
+        _ = try stage(session, entryId: sessionEntryId, createdAt: createdAt)
+    }
+}
+
+extension InMemoryRepository: ValidatedWriteRepository {
+    public func stage(_ request: MutationRequest, entryId: DomainID, createdAt: Instant,
+                      validating check: @escaping @Sendable (RepositorySnapshot) throws -> Void) throws -> OutboxItem {
+        try check(state.snapshot)
+        return try stage(request, entryId: entryId, createdAt: createdAt)
     }
 }

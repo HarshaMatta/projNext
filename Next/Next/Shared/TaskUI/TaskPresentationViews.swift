@@ -20,18 +20,31 @@ struct PresentedTaskRow: View {
     let value: TaskRowValue
     let depth: Int, childCount: Int
     let expanded: Bool, selected: Bool, busy: Bool
+    var reorderingEnabled = true
+    var showProjectTitle = false
     let palette: String?
-    let select: () -> Void, edit: () -> Void, toggle: () -> Void, expand: () -> Void
+    let select: () -> Void, edit: () -> Void, toggle: () -> Void
+    let makeTime: (() -> Void)?
+    let expand: () -> Void
     let reorder: (Int) -> Void, delete: (Bool) -> Void
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @ScaledMetric(relativeTo: .body) private var titleSize = 16.0
     @ScaledMetric(relativeTo: .caption) private var detailSize = 12.0
+
+    private var showsSeparatePencilButton: Bool {
+        #if os(iOS)
+        return horizontalSizeClass != .compact
+        #else
+        return true
+        #endif
+    }
     var body: some View {
         let color = PaperTheme.color(for: ProjectPalette(rawValue: palette ?? "") ?? .slate, isLight: colorScheme != .dark)
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 2) {
                 if childCount > 0 {
-                    Button(action: expand) { Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 28, height: 44) }
+                    Button(action: expand) { Image(systemName: expanded ? "chevron.down" : "chevron.right").foregroundStyle(Color.inkSecondary).frame(width: 28, height: 44) }
                         .buttonStyle(.plain).accessibilityLabel(expanded ? "Collapse subtasks" : "Expand subtasks")
                         .accessibilityValue("\(childCount) subtasks").accessibilityIdentifier("expand-\(value.id.rawValue)")
                 }
@@ -49,29 +62,40 @@ struct PresentedTaskRow: View {
                             if !value.description.isEmpty { Text(value.description).font(.editorialSans(detailSize)).foregroundStyle(Color.inkSecondary).lineLimit(2).accessibilityIdentifier("task-description-\(value.id.rawValue)") }
                         }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 5)
                     }.buttonStyle(.plain)
+                    .modifier(CompactEditIdentifierModifier(enabled: !showsSeparatePencilButton, identifier: "edit-\(value.id.rawValue)"))
                 } trailing: {
-                    Button(action: edit) { Image(systemName: "pencil").frame(width: 44, height: 44) }
-                        .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
-                    Menu {
-                        Button("Move up") { reorder(-1) }
-                        Button("Move down") { reorder(1) }
-                        Divider()
-                        Button("Delete task only…", role: .destructive) { delete(false) }
-                        Button("Delete with subtasks…", role: .destructive) { delete(true) }
-                    } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
-                        .disabled(busy || value.blockedReason != nil).accessibilityLabel("Actions for \(value.title)").accessibilityIdentifier("task-actions-\(value.id.rawValue)")
+                    if showsSeparatePencilButton {
+                        Button(action: edit) { Image(systemName: "pencil").foregroundStyle(Color.inkSecondary).frame(width: 34, height: 34) }
+                            .buttonStyle(.plain).accessibilityLabel("Edit \(value.title)").accessibilityIdentifier("edit-\(value.id.rawValue)")
+                    }
+                    overflowMenu
                 } updateModelCompletion: { select(); toggle() }
             }
-            HStack(spacing: 8) {
-                Text(value.projectTitle).accessibilityIdentifier("task-project-\(value.id.rawValue)")
-                if let priority = value.priority { Text(priority) }
-                if let effort = value.effort { Text(effort) }
-                if childCount > 0 { Text("\(childCount) subtasks") }
-                Text(value.completed ? "completed" : "open").accessibilityIdentifier("task-status-\(value.id.rawValue)")
-                if selected { Text("Selected").accessibilityIdentifier("selection-\(value.id.rawValue)") }
-            }.font(.organicMono(10, weight: .medium)).foregroundStyle(Color.inkMuted)
-            if let deadline = value.deadline { Text(deadline).font(.caption).foregroundStyle(Color.inkSecondary) }
-            if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption) }
+            let hasMeta = showProjectTitle || value.effort != nil || childCount > 0 || value.deadline != nil
+            if hasMeta {
+                HStack(spacing: 6) {
+                    if showProjectTitle {
+                        Text(value.projectTitle)
+                            .foregroundStyle(Color.inkMuted)
+                            .accessibilityIdentifier("task-project-\(value.id.rawValue)")
+                    }
+                    if let effort = value.effort {
+                        if showProjectTitle { Text("·").foregroundStyle(Color.inkSubtle) }
+                        Text(effort).foregroundStyle(Color.inkMuted)
+                    }
+                    if childCount > 0 {
+                        if showProjectTitle || value.effort != nil { Text("·").foregroundStyle(Color.inkSubtle) }
+                        Text("\(childCount) subtask\(childCount == 1 ? "" : "s")").foregroundStyle(Color.inkMuted)
+                    }
+                    if let deadline = value.deadline {
+                        if showProjectTitle || value.effort != nil || childCount > 0 { Text("·").foregroundStyle(Color.inkSubtle) }
+                        Text(deadline)
+                            .foregroundStyle(value.isOverdue && !value.completed ? Color.warning : Color.inkMuted)
+                    }
+                }
+                .font(.organicMono(11, weight: .medium))
+            }
+            if value.recurrence != nil { Label("Recurring · completion unavailable", systemImage: "repeat").font(.caption).foregroundStyle(Color.inkSecondary) }
             if let reason = value.blockedReason { Text(reason).font(.caption).foregroundStyle(Color.inkSecondary).accessibilityIdentifier("task-blocked-\(value.id.rawValue)") }
         }
         .padding(.leading, CGFloat(min(depth, 12)) * 18 + 8).padding(.trailing, 8).padding(.vertical, 8)
@@ -85,12 +109,42 @@ struct PresentedTaskRow: View {
         .accessibilityAction(named: "Delete task only") { delete(false) }
         .contextMenu {
             Button("Edit task", action: edit)
-            Button("Move up") { reorder(-1) }.disabled(busy || value.blockedReason != nil)
-            Button("Move down") { reorder(1) }.disabled(busy || value.blockedReason != nil)
+            if let makeTime { Button("Make time", action: makeTime).disabled(busy) }
+            Button("Move up") { reorder(-1) }.disabled(!reorderingEnabled).disabled(busy || value.blockedReason != nil)
+            Button("Move down") { reorder(1) }.disabled(!reorderingEnabled).disabled(busy || value.blockedReason != nil)
             Divider()
             Button("Delete task only…", role: .destructive) { delete(false) }.disabled(busy || value.blockedReason != nil)
             Button("Delete with subtasks…", role: .destructive) { delete(true) }.disabled(busy || value.blockedReason != nil)
         }
+    }
+
+    private var overflowMenu: some View {
+        let menu = Menu {
+            Button("Edit task", systemImage: "pencil", action: edit)
+            if let makeTime { Button("Make time", systemImage: "calendar.badge.plus", action: makeTime) }
+            Group {
+                Button("Move up") { reorder(-1) }.disabled(!reorderingEnabled)
+                Button("Move down") { reorder(1) }.disabled(!reorderingEnabled)
+                Divider()
+                Button("Delete task only…", role: .destructive) { delete(false) }
+                Button("Delete with subtasks…", role: .destructive) { delete(true) }
+            }.disabled(value.blockedReason != nil)
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Color.inkSecondary)
+                .frame(width: showsSeparatePencilButton ? 34 : 36, height: 36)
+        }
+        .disabled(busy || (value.blockedReason != nil && makeTime == nil))
+        .accessibilityLabel("Actions for \(value.title)")
+        .accessibilityIdentifier("task-actions-\(value.id.rawValue)")
+
+        #if os(macOS)
+        return menu
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+        #else
+        return menu
+        #endif
     }
 }
 
@@ -130,7 +184,21 @@ struct TaskEditorSheet: View {
     let save: (TaskEditorDraft) async -> TaskEditorSaveResult
     let confirm: (UUID) async -> Bool, discardReview: (UUID) -> Void, cancel: (UUID) -> Void
     @State private var review: TaskActionConfirmation?
-    private enum Input: Hashable { case title, description, deadline, effort, tags, links }
+    @State private var showDetails = false
+    private var expanded: Bool { draft.taskID != nil || showDetails }
+    private var deadlineKind: Binding<String> {
+        Binding(get: { draft.values.deadlineKind }, set: { kind in
+            guard kind != draft.values.deadlineKind else { return }
+            let date = draft.values.deadlineDate(in: .current) ?? Date().addingTimeInterval(kind == "instant" ? 3600 : 0)
+            draft.values.setDeadline(date, kind: kind, in: .current)
+        })
+    }
+    private var deadlineDate: Binding<Date> {
+        Binding(get: { draft.values.deadlineDate(in: .current) ?? Date() }, set: { date in
+            draft.values.setDeadline(date, kind: draft.values.deadlineKind, in: .current)
+        })
+    }
+    private enum Input: Hashable { case title, description, effort, tags, links }
     @FocusState private var focusedInput: Input?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
@@ -141,47 +209,62 @@ struct TaskEditorSheet: View {
                         TextField("Title", text: $draft.values.title).focused($focusedInput, equals: .title).accessibilityIdentifier("task-editor-title")
                         EditorFieldClearButton(label: "Clear title", identifier: "task-editor-clear-title", empty: draft.values.title.isEmpty) { draft.values.title = "" }
                     }.filledEditorCaption("Title", filled: !draft.values.title.isEmpty)
-                    HStack(alignment: .top) {
-                        TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
-                        EditorFieldClearButton(label: "Clear Markdown description", identifier: "task-editor-clear-description", empty: draft.values.description.isEmpty) { draft.values.description = "" }
-                    }.filledEditorCaption("Markdown description", filled: !draft.values.description.isEmpty)
                     TaskChoiceMenu(title: "Project", selection: $draft.values.projectID, choices: projects, identifier: "task-editor-project")
-                    TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
-                        .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
-                    if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
-                }.disabled(busy || draft.readOnlyReason != nil)
-                Section("Deadline · independent of work sessions") {
-                    Picker("Deadline kind", selection: $draft.values.deadlineKind) {
-                        Text("No deadline").tag("none"); Text("Date only").tag("date"); Text("Instant (UTC or explicit offset)").tag("instant")
-                    }.accessibilityIdentifier("task-editor-deadline-kind")
-                    if draft.values.deadlineKind != "none" {
-                        TextField("Deadline", text: $draft.values.deadline).focused($focusedInput, equals: .deadline).literalTaskInput().accessibilityIdentifier("task-editor-deadline")
-                        Text(draft.values.deadlineKind == "date" ? "Use YYYY-MM-DD. No time zone is inferred." : "Use an ISO instant ending in Z or an explicit offset.").font(.caption).fixedSize(horizontal: false, vertical: true)
+                    if !expanded {
+                        Button("Add deadline, effort or details") { showDetails = true }
+                            .accessibilityIdentifier("task-editor-details")
+                    } else {
+                        HStack(alignment: .top) {
+                            TextField("Markdown description", text: $draft.values.description, axis: .vertical).focused($focusedInput, equals: .description).lineLimit(3...8).accessibilityIdentifier("task-editor-description")
+                            EditorFieldClearButton(label: "Clear Markdown description", identifier: "task-editor-clear-description", empty: draft.values.description.isEmpty) { draft.values.description = "" }
+                        }.filledEditorCaption("Markdown description", filled: !draft.values.description.isEmpty)
+                        TaskChoiceMenu(title: "Parent", selection: $draft.values.parentID, choices: parents(draft), identifier: "task-editor-parent")
+                            .disabled(draft.taskID != nil && draft.values.projectID != draft.original.projectID)
+                        if draft.taskID != nil && draft.values.projectID != draft.original.projectID { Text("Moving projects places the selected subtree at the project root.").font(.caption) }
                     }
                 }.disabled(busy || draft.readOnlyReason != nil)
-                Section("Details") {
-                    Picker("Priority", selection: $draft.values.priority) {
-                        Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
-                    }.accessibilityIdentifier("task-editor-priority")
-                    HStack(alignment: .top) {
-                        TextField("Estimated effort in seconds", text: $draft.values.estimateSeconds).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
-                        EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimateSeconds.isEmpty) { draft.values.estimateSeconds = "" }
-                    }.filledEditorCaption("Estimated effort (seconds)", filled: !draft.values.estimateSeconds.isEmpty)
-                    HStack(alignment: .top) {
-                        TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
-                        EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }
-                    }.filledEditorCaption("Tags · one per line", filled: !draft.values.tags.isEmpty)
-                    HStack(alignment: .top) {
-                        TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
-                        EditorFieldClearButton(label: "Clear links", identifier: "task-editor-clear-links", empty: draft.values.links.isEmpty) { draft.values.links = "" }
-                    }.filledEditorCaption("Links · one URL per line", filled: !draft.values.links.isEmpty)
-                }.disabled(busy || draft.readOnlyReason != nil)
-                Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
+                if expanded {
+                    Section("Deadline") {
+                        Picker("Due", selection: deadlineKind) {
+                            Text("No deadline").tag("none")
+                            Text("Date only").tag("date")
+                            Text("Date and time").tag("instant")
+                        }.accessibilityIdentifier("task-editor-deadline-kind")
+                        if draft.values.deadlineKind != "none" {
+                            DatePicker("Deadline", selection: deadlineDate,
+                                displayedComponents: draft.values.deadlineKind == "date" ? [.date] : [.date, .hourAndMinute])
+                                .accessibilityIdentifier("task-editor-deadline")
+                            if draft.values.deadlineKind == "instant" {
+                                Text("Local time · \(TimeZone.current.identifier)").font(.caption)
+                            }
+                        }
+                    }.disabled(busy || draft.readOnlyReason != nil)
+                    Section("Details") {
+                        Picker("Priority", selection: $draft.values.priority) {
+                            Text("None").tag(""); ForEach(["P1", "P2", "P3", "P4"], id: \.self) { Text($0).tag($0) }
+                        }.accessibilityIdentifier("task-editor-priority")
+                        HStack(alignment: .top) {
+                            TextField("Minutes or duration (45, 1h 30m)", text: $draft.values.estimate).focused($focusedInput, equals: .effort).accessibilityIdentifier("task-editor-effort")
+                            EditorFieldClearButton(label: "Clear estimated effort", identifier: "task-editor-clear-effort", empty: draft.values.estimate.isEmpty) { draft.values.estimate = "" }
+                        }.filledEditorCaption("Estimated effort", filled: !draft.values.estimate.isEmpty)
+                        HStack(alignment: .top) {
+                            TextField("Tags · one per line", text: $draft.values.tags, axis: .vertical).focused($focusedInput, equals: .tags).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-tags")
+                            EditorFieldClearButton(label: "Clear tags", identifier: "task-editor-clear-tags", empty: draft.values.tags.isEmpty) { draft.values.tags = "" }
+                        }.filledEditorCaption("Tags · one per line", filled: !draft.values.tags.isEmpty)
+                        HStack(alignment: .top) {
+                            TextField("Links · one URL per line", text: $draft.values.links, axis: .vertical).focused($focusedInput, equals: .links).literalTaskInput().lineLimit(1...4).accessibilityIdentifier("task-editor-links")
+                            EditorFieldClearButton(label: "Clear links", identifier: "task-editor-clear-links", empty: draft.values.links.isEmpty) { draft.values.links = "" }
+                        }.filledEditorCaption("Links · one URL per line", filled: !draft.values.links.isEmpty)
+                    }.disabled(busy || draft.readOnlyReason != nil)
+                }
+                if draft.taskID != nil {
+                    Section("Recorded effort · read only") { Text(draft.recordedEffort).accessibilityIdentifier("task-recorded-effort") }
+                }
                 if let recurrence = draft.recurrence { Section("Recurrence · read only") { Text(recurrence); Text("Recurring completion is unavailable. Recurrence and work sessions are read only.") } }
                 if !draft.sessions.isEmpty { Section("Work sessions · read only") { ForEach(draft.sessions, id: \.self) { Text($0).fixedSize(horizontal: false, vertical: true) } } }
                 if let reason = draft.readOnlyReason { Text(reason).accessibilityIdentifier("editor-read-only") }
                 if let error { Text(error).foregroundStyle(.red).accessibilityIdentifier("editor-error") }
-                Text("Changes stay pending until synchronization. Clear optional values to remove them. Empty descriptions and lists stay empty.").font(.caption)
+                if expanded { Text("Changes are saved locally until sync.").font(.caption) }
             }.formStyle(.grouped).scrollDismissesKeyboard(.interactively).accessibilityIdentifier("task-editor-form")
             .navigationTitle(draft.taskID == nil ? "Add task" : "Edit task")
             .toolbar {
@@ -336,6 +419,18 @@ struct TaskActionInspectionDetails: View {
         }
         DisclosureGroup("Immutable stored action payload") {
             Text(verbatim: value.immutablePayload).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+        }
+    }
+}
+
+private struct CompactEditIdentifierModifier: ViewModifier {
+    let enabled: Bool
+    let identifier: String
+    func body(content: Content) -> some View {
+        if enabled {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
         }
     }
 }

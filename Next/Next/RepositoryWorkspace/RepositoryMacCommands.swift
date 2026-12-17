@@ -6,6 +6,8 @@ struct RepositoryCommandActions {
     let capture: () -> Void
     let edit: (() -> Void)?
     let toggle: (() -> Void)?
+    var undo: (() -> Void)? = nil
+    var quickPlan: (() -> Void)? = nil
 }
 
 private struct RepositoryCommandsKey: FocusedValueKey {
@@ -24,11 +26,21 @@ struct RepositoryMacCommands: Commands {
     var body: some Commands {
         CommandMenu("Inbox") {
             Button("Capture Task") { actions?.capture() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(actions == nil)
             Button("Edit Selected Task") { actions?.edit?() }
                 .disabled(actions?.edit == nil)
             Button("Complete or Reopen Selected Task") { actions?.toggle?() }
                 .disabled(actions?.toggle == nil)
+            if let undo = actions?.undo {
+                Divider()
+                Button("Undo Last Action", action: undo)
+                    .keyboardShortcut("z", modifiers: .command)
+            }
+            if let quickPlan = actions?.quickPlan {
+                Button("Quick Plan...", action: quickPlan)
+                    .keyboardShortcut("k", modifiers: .command)
+            }
         }
     }
 }

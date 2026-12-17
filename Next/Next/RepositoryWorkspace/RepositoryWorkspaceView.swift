@@ -1,256 +1,757 @@
-import SwiftUI
 import NextDomain
+import SwiftUI
 
 struct RepositoryWorkspaceView: View {
     @ObservedObject var model: RepositoryWorkspaceModel
     let isSynthetic: Bool
     let runID: String
-    @State private var tab = 0
-    @State private var approvedImportHash: String?
 
-    init(model: RepositoryWorkspaceModel, runID: String = "production", isSynthetic: Bool = false) {
+    enum SectionName: String, Hashable {
+        case today = "Today", week = "Week", lists = "Lists", review = "Review"
+        case history = "All days", outbox = "Outbox", imports = "Import", reconciliation = "Reconciliation"
+
+        var normalizedPrimary: SectionName {
+            switch self {
+            case .reconciliation: return .review
+            case .history, .outbox, .imports: return .today
+            default: return self
+            }
+        }
+    }
+
+    private enum SidebarDestination: Hashable {
+        case section(SectionName)
+        case inbox
+        case project(DomainID)
+    }
+
+    @Environment(\.timeZone) private var planningZone
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("next.workspace.landing") private var landing = SectionName.today
+
+    @State private var tab: SectionName
+    @State private var sidebarSelection: SidebarDestination?
+    @State private var capture: TaskEditorDraft?
+    @State private var sessionSheet: WorkspaceSessionSheet?
+    @State private var projectPath: [DomainID] = []
+    @State private var exportPresented = false
+    @State private var settingsPresented = false
+    @State private var notificationsPresented = false
+    @Binding private var pendingAction: WorkspaceLaunchAction?
+    @State private var selectedScheduleDay: DateOnly?
+    @State private var filteredScheduleDay: DateOnly?
+    @State private var scheduleIssue: String?
+    @State private var showAssistantShortcut = false
+    @State private var quickPlanPresented = false
+    @State private var spanDays: Int = 5
+    @State private var iosSpanDays: Int = 3
+    @ObservedObject private var calendarService = SystemCalendarService.shared
+    private let showWorkspaceSettings: (() -> Void)?
+    private let initialWeekTrayPresented: Bool
+
+    init(
+        model: RepositoryWorkspaceModel,
+        runID: String = "production",
+        isSynthetic: Bool = false,
+        initialSection: SectionName? = nil,
+        initialWeekTrayPresented: Bool = false,
+        pendingAction: Binding<WorkspaceLaunchAction?> = .constant(nil),
+        showWorkspaceSettings: (() -> Void)? = nil
+    ) {
+        _pendingAction = pendingAction
+        self.showWorkspaceSettings = showWorkspaceSettings
+        self.initialWeekTrayPresented = initialWeekTrayPresented
         self.model = model
         self.runID = runID
         self.isSynthetic = isSynthetic
+        let saved = UserDefaults.standard.string(forKey: "next.workspace.landing").flatMap(SectionName.init(rawValue:))
+        let initial = (initialSection ?? saved ?? .today).normalizedPrimary
+        _tab = State(initialValue: initial)
+        _sidebarSelection = State(initialValue: .section(initial))
     }
 
-    var body: some View {
-        NavigationStack {
-            VStack(spacing: 8) {
-                if runID == "production" || runID.isEmpty {
-                    Text("Next Workspace")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("synthetic-workspace")
-                } else {
-                    Text("Synthetic workspace (\(runID))")
-                        .font(.caption)
-                        .accessibilityIdentifier("synthetic-workspace")
-                }
-
-                Picker("Workspace section", selection: $tab) {
-                    Text("Tasks").tag(0); Text("Schedule").tag(1); Text("Outbox").tag(2); Text("Import").tag(3)
-                    Text("Reconciliation\(model.deadlineConflicts.isEmpty && model.proposals.filter { $0.status == .pending }.isEmpty ? "" : " (\(model.deadlineConflicts.count + model.proposals.filter { $0.status == .pending }.count))")").tag(4)
-                }.pickerStyle(.segmented).accessibilityIdentifier("workspace-section")
-
-                if let error = model.errorMessage {
-                    Text(error).foregroundStyle(.red).accessibilityIdentifier("repository-error")
-                    if model.requiresReload {
-                        Button("Reload saved changes") { Task { await model.refresh() } }
-                            .disabled(model.isBusy).accessibilityIdentifier("repository-reload")
-                    }
-                }
-                if tab == 0 { tasks }
-                else if tab == 1 { schedule }
-                else if tab == 2 { outbox }
-                else if tab == 3 { importSection }
-                else { reconciliation }
-            }.padding(.horizontal)
-            .navigationTitle(tab == 0 ? "To-do" : (tab == 4 ? "Reconciliation" : "Workspace diagnostics"))
-        }
+    private var usesSplitShell: Bool {
         #if os(macOS)
-        .frame(minWidth: 720, minHeight: 600)
+        true
+        #else
+        horizontalSizeClass == .regular
         #endif
     }
 
+    private var activeProjectID: DomainID? {
+        if case let .project(id) = sidebarSelection, usesSplitShell {
+            return id
+        }
+        return projectPath.last
+    }
+
+    var body: some View {
+        Group {
+            if usesSplitShell {
+                splitShell
+            } else {
+                compactShell
+            }
+        }
+        .background(Color.canvas)
+        .overlay(alignment: usesSplitShell ? .bottomLeading : .bottom) {
+            WorkspaceUndoToast(controller: model.undoController)
+                .padding(.leading, usesSplitShell ? 24 : 0)
+                .padding(.bottom, usesSplitShell ? 18 : 88)
+        }
+        .onChange(of: pendingAction, initial: true) { _, value in
+            if let value { open(value); pendingAction = nil }
+        }
+        .onOpenURL { url in
+            if isSynthetic, let action = WorkspaceLaunchAction(url: url) { open(action) }
+        }
+        .alert("Assistant shortcut", isPresented: $showAssistantShortcut) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The native AI screen is unavailable from this shortcut. Approved assistant connections are unchanged.")
+        }
+        .sheet(isPresented: $exportPresented) { WorkspaceExportSheet(model: model) }
+        .sheet(isPresented: $quickPlanPresented) {
+            QuickPlanSheet(model: model) { previews, target in
+                model.setPreviewBlocks(previews)
+                tab = target
+                sidebarSelection = .section(target)
+            }
+        }
+        .sheet(isPresented: $settingsPresented) {
+            WorkspaceSettingsSheet(
+                value: model.planningPreferences ?? .init(),
+                model: model,
+                runID: runID,
+                isSynthetic: isSynthetic,
+                save: { updated in
+                    model.planningPreferences = updated
+                    if let binding = model.snapshot?.binding {
+                        return WorkspacePlanningStore().save(updated, for: binding)
+                    }
+                    return true
+                },
+                notifications: { notificationsPresented = true },
+                export: { exportPresented = true }
+            )
+            .environmentObject(AppearanceController.current ?? AppearanceController())
+        }
+        .sheet(isPresented: $notificationsPresented) {
+            if let snapshot = model.snapshot {
+                WorkspaceNotificationSettings(snapshot: snapshot, onboarding: false) { _ in true }
+            }
+        }
+        .sheet(item: $capture) { value in
+            TaskEditorSheet(
+                draft: value,
+                projects: model.projectChoices(forCapture: value.taskID == nil),
+                parents: model.parentChoices,
+                busy: model.isBusy,
+                error: model.errorMessage,
+                save: model.saveTaskEditor,
+                confirm: model.confirmAction,
+                discardReview: model.discardAction,
+                cancel: model.discardEditor
+            )
+        }
+        .sheet(item: $sessionSheet) { sheet in
+            switch sheet {
+            case .makeTime(let taskID):
+                MakeTimeSheet(model: model, focus: taskID, weekly: tab == .week)
+            case .move(let move):
+                MakeTimeSheet(model: model, focus: move.session.taskId, move: move, weekly: tab == .week)
+            case .chooseTask:
+                NavigationStack {
+                    List(model.sessionTaskChoices) { task in
+                        Button(task.content.title) {
+                            let start = filteredScheduleDay.flatMap { try? PlanningDay($0, timeZone: planningZone) }?
+                                .instant(at: 9 * 60)
+                            sessionSheet = .edit(WorkspaceSessionDraft(
+                                taskId: task.id,
+                                timeZone: planningZone,
+                                start: tab == .week ? start ?? Date() : Date()
+                            ))
+                        }
+                        .accessibilityIdentifier("session-task-\(task.id.rawValue)")
+                    }
+                    .navigationTitle("Choose a task")
+                    .toolbar { Button("Cancel") { sessionSheet = nil } }
+                }
+            case let .edit(draft):
+                WorkspaceSessionEditor(
+                    model: model,
+                    draft: draft,
+                    projectTarget: model.projectTarget(for: draft.taskId),
+                    confirmDeadlineWarning: true
+                )
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 780, minHeight: 600)
+        .focusedSceneValue(\.repositoryCommands, RepositoryCommandActions(
+            capture: { capture = model.beginTaskEditor(projectID: activeProjectID.map { TaskPresentationID(rawValue: $0.rawValue) }) },
+            edit: nil,
+            toggle: nil,
+            undo: model.undoController.canUndo ? { Task { await model.performUndo() } } : nil,
+            quickPlan: { quickPlanPresented = true }
+        ))
+        #endif
+    }
+
+    // MARK: - macOS / Regular Split Shell
+
+    private var splitShell: some View {
+        NavigationSplitView {
+            VStack(spacing: 0) {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        sidebarSectionTitle("Workspace")
+                        sidebarPrimaryRow(.today, icon: "sun.max")
+                        sidebarPrimaryRow(.week, icon: "calendar")
+                        sidebarPrimaryRow(.lists, icon: "list.bullet")
+                        sidebarReviewRow
+
+                        sidebarSectionTitle("Projects")
+                            .padding(.top, 14)
+
+                        let inboxSelected = sidebarSelection == .inbox
+                        Button {
+                            sidebarSelection = .inbox
+                            tab = .lists
+                        } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: "tray")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(inboxSelected ? Color.inkPrimary : Color.inkSecondary)
+                                    .frame(width: 20)
+                                Text("Inbox")
+                                    .font(.editorialSans(14, weight: inboxSelected ? .semibold : .medium))
+                                    .foregroundStyle(Color.inkPrimary)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(
+                                inboxSelected ? Color.surfaceAccentSelected : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(inboxSelected ? Color.selectionAccent.opacity(0.6) : Color.clear, lineWidth: 0.75)
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("sidebar-inbox")
+
+                        ForEach(model.snapshot?.projectProjections ?? []) { project in
+                            let palette = ProjectPalette(rawValue: project.content.palette ?? "") ?? .slate
+                            let color = PaperTheme.color(for: palette, isLight: colorScheme != .dark)
+                            let isSelected = sidebarSelection == .project(project.id)
+                            Button {
+                                sidebarSelection = .project(project.id)
+                            } label: {
+                                HStack(spacing: 9) {
+                                    Circle()
+                                        .fill(color)
+                                        .frame(width: 8, height: 8)
+                                        .frame(width: 20)
+                                    Text(project.content.title)
+                                        .font(.editorialSans(14, weight: isSelected ? .semibold : .medium))
+                                        .foregroundStyle(Color.inkPrimary)
+                                        .lineLimit(1)
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
+                                .background(
+                                    isSelected ? Color.surfaceAccentSelected : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .stroke(isSelected ? Color.selectionAccent.opacity(0.6) : Color.clear, lineWidth: 0.75)
+                                )
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("sidebar-project-\(project.id.rawValue)")
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                }
+
+                Divider()
+
+                Button {
+                    quickPlanPresented = true
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                            .foregroundStyle(Color.inkSecondary)
+                        Text("Quick Plan")
+                            .font(.editorialSans(14, weight: .medium))
+                            .foregroundStyle(Color.inkPrimary)
+                        Spacer()
+                        #if os(macOS)
+                        Text("⌘K")
+                            .font(.organicMono(10, weight: .medium))
+                            .foregroundStyle(Color.inkMuted)
+                        #endif
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sidebar-quick-plan")
+
+                Button {
+                    openSettings()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "gearshape")
+                            .foregroundStyle(Color.inkSecondary)
+                        Text("Settings")
+                            .font(.editorialSans(14, weight: .medium))
+                            .foregroundStyle(Color.inkPrimary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sidebar-settings")
+            }
+            .background(Color.sidebarShade)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 290)
+        } detail: {
+            Group {
+                if case let .project(projectID) = sidebarSelection {
+                    ProjectWorkspace(model: model, projectID: projectID, preferences: runID)
+                } else {
+                    NavigationStack(path: $projectPath) {
+                        mainSectionContent(showHeader: true)
+                            .navigationDestination(for: DomainID.self) {
+                                ProjectWorkspace(model: model, projectID: $0, preferences: runID)
+                            }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.canvas)
+        }
+        .onChange(of: sidebarSelection) { _, selection in
+            if !projectPath.isEmpty {
+                projectPath.removeAll()
+            }
+            if case let .section(section) = selection {
+                tab = section
+            }
+        }
+    }
+
+    private func sidebarSectionTitle(_ title: String) -> some View {
+        Text(title)
+            .font(.editorialSans(11, weight: .semibold))
+            .foregroundStyle(Color.inkMuted)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+    }
+
+    private func sidebarPrimaryRow(_ section: SectionName, icon: String) -> some View {
+        let isSelected = sidebarSelection == .section(section)
+        return Button {
+            sidebarSelection = .section(section)
+            tab = section
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(isSelected ? Color.inkPrimary : Color.inkSecondary)
+                    .frame(width: 20)
+                Text(section.rawValue)
+                    .font(.editorialSans(14, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(Color.inkPrimary)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                isSelected ? Color.surfaceAccentSelected : Color.clear,
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(isSelected ? Color.selectionAccent.opacity(0.6) : Color.clear, lineWidth: 0.75)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("sidebar-\(section.rawValue.lowercased())")
+    }
+
+    private var sidebarReviewRow: some View {
+        let isSelected = sidebarSelection == .section(.review)
+        return Button {
+            sidebarSelection = .section(.review)
+            tab = .review
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(isSelected ? Color.inkPrimary : Color.inkSecondary)
+                    .frame(width: 20)
+                Text("Review")
+                    .font(.editorialSans(14, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(Color.inkPrimary)
+                Spacer()
+                if model.reviewCount > 0 {
+                    Text("\(model.reviewCount)")
+                        .font(.organicMono(11, weight: .semibold))
+                        .foregroundStyle(Color.inkSecondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Color.surfaceMuted, in: Capsule())
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                isSelected ? Color.surfaceAccentSelected : Color.clear,
+                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(isSelected ? Color.selectionAccent.opacity(0.6) : Color.clear, lineWidth: 0.75)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("sidebar-review")
+    }
+
+    // MARK: - iOS Compact Shell
+
+    private var compactShell: some View {
+        NavigationStack(path: $projectPath) {
+            VStack(spacing: 10) {
+                compactHeader
+                mainSectionContent(showHeader: false)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .background(Color.canvas)
+            #if os(iOS)
+            .toolbar(projectPath.isEmpty ? .hidden : .visible, for: .navigationBar)
+            #endif
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if projectPath.isEmpty {
+                    V2PaperDock(
+                        activeTab: $tab,
+                        onQuickCapture: {
+                            capture = model.beginTaskEditor(projectID: activeProjectID.map { TaskPresentationID(rawValue: $0.rawValue) })
+                        }
+                    )
+                    .padding(.horizontal, 18)
+                    .padding(.top, 10)
+                    .padding(.bottom, 8)
+                    .background(
+                        LinearGradient(
+                            stops: [
+                                .init(color: Color.canvas.opacity(0.0), location: 0.0),
+                                .init(color: Color.canvas, location: 0.14),
+                                .init(color: Color.canvas, location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .ignoresSafeArea(edges: .bottom)
+                    )
+                }
+            }
+            .navigationDestination(for: DomainID.self) {
+                ProjectWorkspace(model: model, projectID: $0, preferences: runID)
+            }
+        }
+    }
+
+    private var compactHeader: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tab.normalizedPrimary.rawValue)
+                    .font(.literarySerif(28, weight: .semibold))
+                    .foregroundStyle(Color.inkPrimary)
+
+                if isSynthetic {
+                    Text("Synthetic (\(runID))")
+                        .font(.organicMono(10))
+                        .foregroundStyle(Color.inkMuted)
+                        .accessibilityIdentifier("synthetic-workspace")
+                }
+            }
+
+            Spacer()
+
+            HeaderActionButton(
+                systemName: "sparkles",
+                accessibilityLabel: "Quick Plan"
+            ) {
+                quickPlanPresented = true
+            }
+            .accessibilityIdentifier("header-quick-plan-button")
+
+            Button {
+                tab = .review
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: tab == .review ? "checkmark.circle.fill" : "checkmark.circle")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(tab == .review ? Color.selectionAccent : Color.inkMuted)
+                        .frame(width: 38, height: 38)
+                        .background(tab == .review ? Color.surfaceAccentSelected : Color.surfaceEditor)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .paperControlBorder(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous),
+                            stroke: tab == .review ? Color.selectionAccent : PaperTheme.emphasisLine
+                        )
+
+                    if model.reviewCount > 0 {
+                        Text("\(model.reviewCount)")
+                            .font(.organicMono(9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.warning, in: Capsule())
+                            .offset(x: 5, y: -5)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Review")
+            .accessibilityIdentifier("header-review-button")
+
+            HeaderActionButton(
+                systemName: "gearshape.fill",
+                accessibilityLabel: "Settings"
+            ) {
+                openSettings()
+            }
+            .accessibilityIdentifier("header-settings-button")
+        }
+    }
+
+    // MARK: - Main Section Content
+
+    @ViewBuilder
+    private func mainSectionContent(showHeader: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if showHeader {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tab.normalizedPrimary.rawValue)
+                            .font(.literarySerif(28, weight: .semibold))
+                            .foregroundStyle(Color.inkPrimary)
+                        if isSynthetic {
+                            Text("Synthetic workspace (\(runID))")
+                                .font(.organicMono(10))
+                                .foregroundStyle(Color.inkMuted)
+                                .accessibilityIdentifier("synthetic-workspace")
+                        }
+                    }
+
+                    Spacer()
+                }
+                .padding(.top, 12)
+            }
+
+            if let error = model.errorMessage {
+                HStack {
+                    Text(error)
+                        .font(.editorialSans(13))
+                        .foregroundStyle(Color.destructive)
+                        .accessibilityIdentifier("repository-error")
+                    if model.requiresReload {
+                        Spacer()
+                        Button("Reload saved changes") { Task { await model.refresh() } }
+                            .disabled(model.isBusy)
+                            .accessibilityIdentifier("repository-reload")
+                    }
+                }
+                .padding(10)
+                .paperSurface(fill: Color.warningSurface, stroke: Color.destructiveStroke)
+            }
+
+            switch tab.normalizedPrimary {
+            case .lists:
+                tasks
+            case .today:
+                TodayWorkspaceView(
+                    model: model,
+                    usesSplitShell: usesSplitShell,
+                    canEditSession: canAdjustSchedule,
+                    onOpenTaskCapture: { capture = model.beginTaskEditor() },
+                    onOpenSessionSheet: { sessionSheet = $0 }
+                )
+            case .week:
+                WeekWorkspaceView(
+                    model: model,
+                    usesSplitShell: usesSplitShell,
+                    selectedScheduleDay: $selectedScheduleDay,
+                    spanDays: $spanDays,
+                    iosSpanDays: $iosSpanDays,
+                    canEditSession: canAdjustSchedule,
+                    onOpenTaskCapture: { capture = model.beginTaskEditor() },
+                    onOpenSessionSheet: { sessionSheet = $0 },
+                    initialTrayPresented: initialWeekTrayPresented
+                )
+            case .review:
+                reconciliation
+            default:
+                tasks
+            }
+        }
+        .padding(.horizontal, usesSplitShell ? 20 : 0)
+        .padding(.bottom, usesSplitShell ? 16 : 0)
+    }
+
+    // MARK: - Subviews & Routing
+
+    @ViewBuilder
     private var reconciliation: some View {
-        ReconciliationInboxView(model: model)
+        if usesSplitShell {
+            ReconciliationInboxView(model: model)
+        } else {
+            ReconciliationInboxView(model: model)
+                .contentMargins(.bottom, 86, for: .scrollContent)
+        }
     }
 
     private var tasks: some View {
-        RepositoryTodoWorkspace(model: model, showLocalActions: { tab = 2 })
+        RepositoryTodoWorkspace(
+            model: model,
+            showLocalActions: { openSettings() },
+            openQuickPlan: { quickPlanPresented = true }
+        ) { id in
+            guard let taskID = DomainID(rawValue: id.rawValue) else { return }
+            sessionSheet = .makeTime(taskID)
+        }
     }
 
-    private var schedule: some View {
-        List {
-            Section("Deadlines · task facts") {
-                ForEach(model.snapshot?.scheduleProjection.deadlines ?? []) { deadline in
-                    Text("\(deadline.taskId.rawValue) · \(dueText(deadline.due))")
-                        .accessibilityIdentifier("deadline-\(deadline.taskId.rawValue)")
-                }
-            }
-            Section("Work sessions · read only") {
-                ForEach(model.snapshot?.scheduleProjection.sessions ?? []) { session in
-                    Text("\(session.taskId.rawValue) · \(timingText(session.timing))")
-                        .accessibilityIdentifier("session-\(session.id.rawValue)")
-                }
-            }
-        }.listStyle(.plain)
-    }
-
-    private var importSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if model.importJournal == nil {
-
-                #if os(macOS)
-                Button("Choose Legacy Vault Folder...") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = true
-                    panel.canChooseFiles = false
-                    panel.allowsMultipleSelection = false
-                    panel.prompt = "Select Vault"
-                    if panel.runModal() == .OK, let url = panel.url {
-                        Task { await model.previewVaultImport(folderURL: url) }
-                    }
-                }
-                .accessibilityIdentifier("import-choose-folder")
-                #endif
-                if isSynthetic {
-                    Button("Preview baseline fixture") { Task { await model.previewBundledImport() } }
-                        .accessibilityIdentifier("import-preview-baseline")
-                    Button("Preview 205-task resume fixture") { Task { await model.previewBundledImport(resumeFixture: true) } }
-                        .accessibilityIdentifier("import-preview-resume")
-                }
-                #if os(iOS)
-                if !isSynthetic { Text("Folder import is available on Mac.") }
-                #endif
-                Spacer()
-            }
-            if let journal = model.importJournal {
-                Text("\(journal.bundle.records.filter { $0.entityType == .task }.count) tasks · \(journal.bundle.records.filter { $0.entityType == .project }.count) projects · \(journal.bundle.records.filter { $0.entityType == .workSession }.count) unresolved sessions")
-                    .font(.caption).accessibilityIdentifier("import-counts")
-                Text("\(journal.status.rawValue) · \(journal.nextBatch)/\(journal.batches.count) batches · \(journal.appliedEntityCount) applied entities")
-                    .font(.caption).accessibilityIdentifier("import-progress")
-                if journal.status == .prepared || journal.status == .applying {
-                    HStack {
-                        Button("Confirm this exact preview") { approvedImportHash = journal.previewSha256 }
-                            .accessibilityIdentifier("import-confirm")
-                            .disabled(journal.bundle.hasBlockingExceptions)
-                        Button(journal.nextBatch == 0 ? "Apply first batch" : "Resume next batch") {
-                            Task { await model.applyImport(approvedHash: approvedImportHash ?? "") }
-                        }.disabled(approvedImportHash != journal.previewSha256 || journal.bundle.hasBlockingExceptions)
-                            .accessibilityIdentifier("import-apply")
-                    }
-                    Text(approvedImportHash == journal.previewSha256 ? "Exact preview confirmed" : "Review counts and evidence, then confirm this preview")
-                        .font(.caption).accessibilityIdentifier("import-confirmation")
-                }
-                if journal.bundle.hasBlockingExceptions {
-                    Text("Import blocked by unsafe source metadata. Original files and individual exception evidence are archived.")
-                        .font(.caption).accessibilityIdentifier("import-blocking-exceptions")
-                }
-                HStack {
-                    Button("Reconcile counts and source hashes") { Task { await model.reconcileImport() } }
-                        .accessibilityIdentifier("import-reconcile")
-                    if journal.status != .rolledBack {
-                        Button("Roll back unchanged local import") { Task { await model.rollbackImport() } }
-                            .accessibilityIdentifier("import-rollback")
-                    }
-                }
-                if let warning = model.importSourceWarning {
-                    Text(warning).font(.caption).accessibilityIdentifier("import-source-warning")
-                }
-                if let reconciliation = model.importReconciliation {
-                    Text(reconciliation).font(.caption).accessibilityIdentifier("import-reconciliation")
-                }
-                List {
-                    Text("Manifest SHA256: \((try? journal.bundle.manifestSha256) ?? "unreadable")").font(.caption)
-                        .accessibilityIdentifier("import-source-hash")
-                    Text("Preview SHA256: \(journal.previewSha256)").font(.caption).textSelection(.enabled)
-                        .accessibilityIdentifier("import-preview-hash")
-                    Text("Local import drafts await submission and confirmed revisions. No server import has run.").font(.caption)
-                    Section("Warnings and preserved source evidence") {
-                        Text("\(journal.bundle.exceptions.count) exceptions · \(journal.bundle.artifacts.count) original files retained")
-                            .accessibilityIdentifier("import-exceptions")
-                        ForEach(journal.bundle.sourceEvidence.filter { !$0.warnings.isEmpty }, id: \.sourceRecordId) { evidence in
-                            Text("\(evidence.sourceRelativePath):\(evidence.sourceLineNumber) · \(evidence.warnings.joined(separator: "; "))").font(.caption)
-                        }
-                        ForEach(journal.bundle.excludedSources, id: \.sourceRecordId) { excluded in
-                            Text("\(excluded.explanation) · \(excluded.sourceLineNumber.map { "line \($0)" } ?? "whole artifact"): \(excluded.rawLine ?? "opaque bytes retained")").font(.caption)
-                        }
-                    }
-                }.listStyle(.plain)
-            }
-        }.buttonStyle(.bordered).disabled(model.isBusy || model.requiresReload)
-    }
-
-    private var outbox: some View {
-        List {
-            Section("Workspace info") { Text("Run / mode: \(runID)").font(.caption) }
-            Section("Local actions") {
-                ForEach(model.snapshot?.actionGroups ?? [], id: \.group.operationId) { row in
-                    DisclosureGroup {
-                        Button("Cancel local action") { Task { await model.cancelGroup(row.group.operationId) } }
-                            .disabled(model.isBusy || row.status == .cancelled || row.status == .submitted)
-                            .accessibilityIdentifier("cancel-local-action-\(row.group.operationId.value.rawValue)")
-                        Text("Operation: \(row.group.operationId.value.rawValue)").font(.caption)
-                        Text("Local confirmation: \(row.group.localConfirmationHash)").font(.caption)
-                        if let inspection = model.actionInspection(row) { TaskActionInspectionDetails(value: inspection) }
-                    } label: {
-                        Text("\(row.status.rawValue) · \(row.group.preview.taskCount) tasks · \(row.group.preview.sessionCount) sessions")
-                            .accessibilityIdentifier("local-action-\(row.group.operationId.value.rawValue)")
-                    }
-                }
-            }
-            Section("Local outbox") {
-                Text("States: pending, in_flight, conflict, permission_required")
-                    .accessibilityIdentifier("outbox-states")
-                ForEach(model.snapshot?.outbox ?? [], id: \.clientEntryId) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.state.rawValue).accessibilityIdentifier("outbox-state-\(item.request.entityId.rawValue)")
-                        if item.state == .conflict, case let .task(record) = model.snapshot?.entity(item.request.entityId)?.confirmed {
-                            conflictReview(item, record: record)
-                        }
-                        Text("Entry: \(item.clientEntryId.rawValue) · mutation: \(item.request.mutationId.rawValue) · entity: \(item.request.entityId.rawValue)")
-                        Text("\(item.request.action.rawValue) · expected revision \(item.request.expectedRevision) · attempts \(item.attempts) · created \(item.clientCreatedAt.rawValue)")
-                        Text(String(decoding: item.requestBytes, as: UTF8.self))
-                            .accessibilityIdentifier("outbox-bytes-\(item.request.entityId.rawValue)")
-                        Text(item.lastError.map(errorText) ?? "No error")
-                            .accessibilityIdentifier("outbox-error-\(item.request.entityId.rawValue)")
-                    }.font(.caption).textSelection(.enabled)
-                }
-            }
-            #if DEBUG
-            if isSynthetic {
-                Section("Synthetic cache ingestion") {
-                    Text("Stage an edit on Synthetic plan, then ingest a higher synthetic confirmed revision. This preserves the draft and produces a real repository conflict. No server receipt is simulated.")
-                    Button("Ingest synthetic higher revision") { Task { await model.ingestSyntheticConflict() } }
-                        .accessibilityIdentifier("ingest-synthetic-conflict")
-                        .disabled(model.isBusy || model.snapshot?.pendingState(for: SyntheticWorkspaceSeed.conflictTaskID) != .pending)
-                }
-            }
-            #endif
-        }.listStyle(.plain)
-    }
-
-    @ViewBuilder private func conflictReview(_ item: OutboxItem, record: TaskRecord) -> some View {
-        let revision = record.metadata.revision
-        let deleted = record.metadata.deletedAt != nil
-        Text(deleted ? "Deleted on server at revision \(revision)" : "Server revision \(revision)")
-        if let fields = item.request.data {
-            let canonical = (try? JSONEncoder().encode(record)).flatMap { try? JSONDecoder().decode(JSONObject.self, from: $0) } ?? [:]
-            ForEach(fields.keys.sorted(), id: \.self) { field in
-                Text("\(field) · Your draft: \(errorText(fields[field] ?? .null))")
-                if !deleted { Text("Current server value: \(errorText(canonical[field] ?? .null))") }
-            }
+    private func openSettings() {
+        if let showWorkspaceSettings {
+            showWorkspaceSettings()
         } else {
-            Text("Your draft: \(item.request.action.rawValue)")
-            if !deleted { Text("Current server status: \(record.content.status.rawValue)") }
+            settingsPresented = true
         }
-        Button("Discard draft") { Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: false) } }
-        if !deleted, revision > item.request.expectedRevision,
-           [.updateTask, .completeTask, .reopenTask].contains(item.request.action) {
-            Button("Reapply against revision \(revision)") {
-                Task { await model.resolveConflict(item, reviewedRevision: revision, reapply: true) }
+    }
+
+    private func open(_ action: WorkspaceLaunchAction) {
+        projectPath = []
+        switch action {
+        case let .project(id):
+            if usesSplitShell {
+                sidebarSelection = .project(id)
+            } else {
+                tab = .lists
+                projectPath = [id]
             }
+        case .today:
+            tab = .today
+            sidebarSelection = .section(.today)
+        case let .schedule(day):
+            selectedScheduleDay = day
+            filteredScheduleDay = day
+            tab = .week
+            sidebarSelection = .section(.week)
+        case .capture:
+            tab = .today
+            sidebarSelection = .section(.today)
+            capture = model.beginTaskEditor()
+        case .weekPlanning:
+            selectedScheduleDay = nil
+            filteredScheduleDay = nil
+            tab = .week
+            sidebarSelection = .section(.week)
+            sessionSheet = .makeTime(nil)
+        case .assistant:
+            showAssistantShortcut = true
         }
     }
 
-    private func errorText(_ value: JSONValue) -> String {
-        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        return (try? String(decoding: encoder.encode(value), as: UTF8.self)) ?? "Unreadable error"
+    private func canAdjustSchedule(_ session: SessionProjection, eligible: Set<DomainID>) -> Bool {
+        model.canScheduleSessions && !model.isBusy && !model.requiresReload
+            && eligible.contains(session.taskId) && session.pendingState == nil
+            && session.localActionStatus == nil && model.snapshot?.entity(session.id)?.confirmedRevision != nil
     }
+}
 
-    private func dueText(_ due: DueValue) -> String {
-        switch due {
-        case let .date(date): "Deadline date: \(date.rawValue) (date only)"
-        case let .instant(at): "Deadline instant: \(at.rawValue)"
-        }
-    }
+/// iOS floating bottom dock: `Today | Week | Lists` + trailing `+` quick-capture button.
+private struct V2PaperDock: View {
+    @Binding var activeTab: RepositoryWorkspaceView.SectionName
+    let onQuickCapture: () -> Void
+    @Namespace private var dockNamespace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private func timingText(_ timing: SessionTiming) -> String {
-        switch timing {
-        case let .resolved(start, end, zone): "Resolved session: \(start.rawValue) – \(end.rawValue) · \(zone)"
-        case let .legacyLocalUnresolved(date, start, end, zone):
-            "Unresolved local session: \(date.rawValue) · minutes \(start)–\(end) · zone \(zone ?? "unknown"). No instant inferred."
+    private let items: [(section: RepositoryWorkspaceView.SectionName, title: String, icon: String)] = [
+        (.today, "Today", "sun.max"),
+        (.week, "Week", "calendar"),
+        (.lists, "Lists", "list.bullet"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                ForEach(items, id: \.section) { item in
+                    let isSelected = activeTab.normalizedPrimary == item.section
+                    Button {
+                        PaperMotion.perform(PaperMotion.interactive, reduceMotion: reduceMotion) {
+                            activeTab = item.section
+                        }
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: item.icon)
+                                .font(.system(size: 15, weight: .semibold))
+                            Text(item.title)
+                                .font(.editorialSans(11, weight: .medium))
+                        }
+                        .foregroundStyle(isSelected ? Color.inkPrimary : Color.inkMuted)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background {
+                            if isSelected {
+                                Capsule(style: .continuous)
+                                    .fill(Color.surfaceAccentSelected)
+                                    .overlay(
+                                        Capsule(style: .continuous)
+                                            .stroke(Color.selectionAccent, lineWidth: 0.5)
+                                    )
+                                    .matchedGeometryEffect(id: "v2-dock-pill", in: dockNamespace)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("dock-\(item.title.lowercased())")
+                }
+            }
+            .padding(6)
+            .paperSurface(fill: Color.surfaceOverlay, stroke: PaperTheme.softLine, shadow: true)
+
+            Button(action: onQuickCapture) {
+                Image(systemName: "plus")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Color.canvas)
+                    .frame(width: 50, height: 50)
+                    .background(Color.inkPrimary, in: Circle())
+                    .shadow(color: PaperTheme.shadow, radius: 5, x: 0, y: 2)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Add task")
+            .accessibilityIdentifier("add-task")
         }
     }
 }

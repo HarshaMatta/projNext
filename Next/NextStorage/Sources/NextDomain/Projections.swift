@@ -38,38 +38,97 @@ public struct ScheduleProjection: Equatable, Sendable {
     public let sessions: [SessionProjection]
 }
 
-extension RepositorySnapshot {
-    public var taskProjections: [TaskProjection] {
-        visibleEntities.compactMap { entity in
-            guard !entity.isDeleted, case let .task(content) = entity.visibleContent else { return nil }
-            if outbox.contains(where: { $0.request.entityId == entity.id && $0.request.action == .deleteTask }) { return nil }
+struct ProjectionIndex {
+    let visible: [CachedEntity]
+    var pending: [DomainID: OutboxState] = [:]
+    var creationOrder: [DomainID: Int] = [:]
+    var queuedDeletion: Set<DomainID> = []
+    var localAction: [DomainID: TaskUIActionStatus] = [:]
+
+    init(_ snapshot: RepositorySnapshot) {
+        visible = snapshot.visibleEntities
+        let sessionParents = Dictionary(uniqueKeysWithValues: snapshot.entities.compactMap { entity -> (DomainID, DomainID)? in
+            guard let content = entity.draft ?? entity.confirmed?.content, case let .session(session) = content else { return nil }
+            return (entity.id, session.taskId)
+        })
+        // Preserve the earliest outbox item per entity. Session writes also
+        // reserve their parent ticket, including updates and deletions.
+        for (order, item) in snapshot.outbox.enumerated() {
+            let id = item.request.entityId
+            if pending[id] == nil { pending[id] = item.state }
+            let parent: DomainID?
+            switch item.request.action {
+            case .createTask:
+                if creationOrder[id] == nil { creationOrder[id] = order }
+                parent = nil
+            case .deleteTask:
+                queuedDeletion.insert(id)
+                parent = nil
+            case .createSession:
+                if case let .string(task)? = item.request.data?["taskId"] { parent = DomainID(rawValue: task) }
+                else { parent = nil }
+            case .deleteSession:
+                queuedDeletion.insert(id)
+                parent = sessionParents[id]
+            case .updateSession:
+                parent = sessionParents[id]
+            default:
+                parent = nil
+            }
+            if let parent, pending[parent] == nil { pending[parent] = item.state }
+        }
+        for record in snapshot.actionGroups where record.holdsGuards {
+            for guardValue in record.group.preview.guards where localAction[guardValue.entityId] == nil {
+                localAction[guardValue.entityId] = record.status
+            }
+        }
+    }
+
+    var tasks: [TaskProjection] {
+        visible.compactMap { entity in
+            guard !entity.isDeleted, !queuedDeletion.contains(entity.id), case let .task(content) = entity.visibleContent else { return nil }
             return TaskProjection(id: entity.id, content: content, confirmedRevision: entity.confirmedRevision,
-                                  localVersion: entity.localVersion, pendingState: pendingState(for: entity.id), localActionStatus: localActionStatus(for: entity.id), importProvenance: entity.importProvenance)
+                                  localVersion: entity.localVersion, pendingState: pending[entity.id],
+                                  localActionStatus: localAction[entity.id], importProvenance: entity.importProvenance)
         }.sorted { lhs, rhs in
-            let leftCapture = outbox.firstIndex { $0.request.action == .createTask && $0.request.entityId == lhs.id }
-            let rightCapture = outbox.firstIndex { $0.request.action == .createTask && $0.request.entityId == rhs.id }
-            if let leftCapture, let rightCapture { return leftCapture < rightCapture }
-            if leftCapture != nil { return true }
-            if rightCapture != nil { return false }
+            let left = creationOrder[lhs.id], right = creationOrder[rhs.id]
+            if let left, let right { return left < right }
+            if left != nil { return true }
+            if right != nil { return false }
             return lhs.content.sortKey == rhs.content.sortKey ? lhs.id < rhs.id : lhs.content.sortKey < rhs.content.sortKey
         }
     }
 
-    public var scheduleProjection: ScheduleProjection {
-        let tasks = taskProjections
+    func schedule(for tasks: [TaskProjection]) -> ScheduleProjection {
         let visibleTaskIds = Set(tasks.map(\.id))
         let deadlines = tasks.compactMap { task -> DeadlineProjection? in
             guard let due = task.content.due else { return nil }
-            return DeadlineProjection(taskId: task.id, due: due, pendingState: task.pendingState, localActionStatus: task.localActionStatus, importProvenance: task.importProvenance)
+            return DeadlineProjection(taskId: task.id, due: due, pendingState: task.pendingState,
+                                      localActionStatus: task.localActionStatus, importProvenance: task.importProvenance)
         }
-        let sessions = visibleEntities.compactMap { entity -> SessionProjection? in
-            guard !entity.isDeleted, case let .session(content) = entity.visibleContent,
+        let sessions = visible.compactMap { entity -> SessionProjection? in
+            guard !entity.isDeleted, !queuedDeletion.contains(entity.id), case let .session(content) = entity.visibleContent,
                   visibleTaskIds.contains(content.taskId) else { return nil }
-            if outbox.contains(where: { $0.request.entityId == entity.id && $0.request.action == .deleteSession }) { return nil }
             return SessionProjection(id: entity.id, taskId: content.taskId, timing: content.timing,
-                                     pendingState: pendingState(for: entity.id), localActionStatus: localActionStatus(for: entity.id), importProvenance: entity.importProvenance)
+                                     pendingState: pending[entity.id], localActionStatus: localAction[entity.id],
+                                     importProvenance: entity.importProvenance)
         }.sorted { $0.id < $1.id }
         return ScheduleProjection(deadlines: deadlines, sessions: sessions)
+    }
+}
+
+public extension RepositorySnapshot {
+    var taskProjections: [TaskProjection] { ProjectionIndex(self).tasks }
+    var scheduleProjection: ScheduleProjection { taskAndScheduleProjections().schedule }
+
+    func taskAndScheduleProjections() -> (tasks: [TaskProjection], schedule: ScheduleProjection) {
+        let index = ProjectionIndex(self)
+        let tasks = index.tasks
+        return (tasks, index.schedule(for: tasks))
+    }
+
+    func scheduleProjection(for tasks: [TaskProjection]) -> ScheduleProjection {
+        ProjectionIndex(self).schedule(for: tasks)
     }
 }
 

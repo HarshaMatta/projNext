@@ -91,6 +91,8 @@ extension URLSessionSyncTransport {
         case 200: return try JSONDecoder().decode(T.self, from: bytes)
         case 401: throw SyncError.unauthorized
         case 403: throw SyncError.permissionRequired(code: "permission_denied", message: "Proposal access has changed.")
+        case 404 where request.httpMethod == "POST" && Self.isMissingResource(bytes):
+            throw SyncError.conflict(code: "not_found", message: "This proposal is no longer available.", deletedRevision: nil)
         case 409: throw SyncError.conflict(code: "revision_conflict", message: "This proposal needs a new review.", deletedRevision: nil)
         default: throw SyncError.serverError(statusCode: http.statusCode, message: "Unable to synchronize proposal review.")
         }
