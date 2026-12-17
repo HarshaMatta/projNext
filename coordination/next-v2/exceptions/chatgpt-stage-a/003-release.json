@@ -1,0 +1,10 @@
+{
+  "task": "CHATGPT-STAGE-A",
+  "actor": "HarshaMatta:day-read-1217",
+  "branch": "codex/chatgpt-day-planning",
+  "action": "release",
+  "at": "2026-12-17T15:56:49.018655Z",
+  "lease_until": null,
+  "note": "Local handoff codex/chatgpt-day-planning 05cb764da0667fc4f0de2e281eb1334a3bb3aa22. Clean hosted-profile bundle, populated forward upgrade, MCP, OAuth, sync, mutations, Swift storage replay, protocol and synthetic browser checks passed. Next independent review and explicit rollout approval. Live account, physical devices and automatic Calendar uploads unverified. No product push, deployment or merge.",
+  "scope": "Owner-approved isolated exception for hosted planning reads, permissions and synthetic tests only. No shared reservation or catalog changes. NX-077 retains ownership and review."
+}
