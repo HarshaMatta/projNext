@@ -29,6 +29,39 @@ export interface ConnectionGrant {
   includeInbox: boolean;
 }
 
+export async function loadEffectiveConnectionScope(
+  sql: TransactionQuery,
+  workspaceId: string,
+  connectionId: string,
+  grantVersion: number,
+) {
+  const projects = await sql`SELECT project_id FROM next_private.connection_projects
+    WHERE workspace_id = ${workspaceId} AND connection_id = ${connectionId}
+    ORDER BY project_id`;
+  const planningRows = await sql`SELECT settings FROM next_private.planning_access
+    WHERE workspace_id = ${workspaceId} AND connection_id = ${connectionId}
+      AND grant_version = ${grantVersion} FOR SHARE`;
+  const planningSettings = planningRows[0]?.settings as Record<string, unknown> | undefined;
+  const canCreateProjects = Boolean(planningSettings?.createProjects);
+  const manageCreatedProjects = Boolean(planningSettings?.manageCreatedProjects);
+  const assistantRows = await sql`SELECT ap.project_id FROM next_private.assistant_projects ap
+    JOIN next_private.entities e ON e.workspace_id = ap.workspace_id AND e.id = ap.project_id
+    WHERE ap.workspace_id = ${workspaceId} AND ap.connection_id = ${connectionId}
+      AND e.deleted_at IS NULL AND e.purged_at IS NULL
+    ORDER BY ap.project_id`;
+  const grantedIds = projects.map((p) => String(p.project_id));
+  const assistantIds = assistantRows.map((p) => String(p.project_id));
+  const effectiveProjectIds = manageCreatedProjects
+    ? [...new Set([...grantedIds, ...assistantIds])].sort()
+    : grantedIds;
+  return {
+    projectIds: effectiveProjectIds,
+    canCreateProjects,
+    manageCreatedProjects,
+    assistantProjectIds: assistantIds,
+  };
+}
+
 /** Trusted server adapter, never construct from request database/context parameters.
  * Pool login must be a non-superuser, NOBYPASSRLS member of next_gateway.
  * A callback runs on the same connection/transaction as all authorization locks.
@@ -202,10 +235,12 @@ export class PostgresAuthTransaction implements AuthTransaction {
       WHERE workspace_id = ${identity.workspaceId} AND id = ${row.id}
       AND deleted_at IS NULL AND purged_at IS NULL FOR SHARE`;
     if (metadata.length !== 1) return null;
-    const projects = await this
-      .sql`SELECT project_id FROM next_private.connection_projects
-      WHERE workspace_id = ${identity.workspaceId} AND connection_id = ${row.id}
-      ORDER BY project_id`;
+    const scope = await loadEffectiveConnectionScope(
+      this.sql,
+      identity.workspaceId,
+      row.id,
+      Number(row.grant_version),
+    );
     return {
       id: row.id,
       subjectUserId,
@@ -216,8 +251,11 @@ export class PostgresAuthTransaction implements AuthTransaction {
       revokedAt: row.revoked_at?.toISOString() ?? null,
       grantVersion: Number(row.grant_version),
       capabilities: row.capabilities,
-      projectIds: projects.map((p) => p.project_id),
+      projectIds: scope.projectIds,
       includeInbox: row.include_inbox,
+      canCreateProjects: scope.canCreateProjects,
+      manageCreatedProjects: scope.manageCreatedProjects,
+      assistantProjectIds: scope.assistantProjectIds,
     };
   }
   async getResource(id: string): Promise<ResourceRecord | null> {
