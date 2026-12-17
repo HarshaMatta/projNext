@@ -8,9 +8,9 @@ import XCTest
 final class Phases1To3RefreshTests: XCTestCase {
     private let binding = WorkspaceBinding(subject: UUID(), workspaceId: try! DomainID("ui-refresh-test"))
 
-    func testPlanningPreferencesEnableAppleCalendarByDefault() {
+    func testPlanningPreferencesRequireExplicitAppleCalendarOptInByDefault() {
         let prefs = WorkspacePlanningPreferences()
-        XCTAssertTrue(prefs.externalCalendar)
+        XCTAssertFalse(prefs.externalCalendar)
     }
 
     func testWorkspaceUndoControllerRegistersAndReversesAction() async {

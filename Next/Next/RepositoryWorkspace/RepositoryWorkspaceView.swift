@@ -184,7 +184,7 @@ struct RepositoryWorkspaceView: View {
                     model: model,
                     draft: draft,
                     projectTarget: model.projectTarget(for: draft.taskId),
-                    confirmDeadlineWarning: tab == .week
+                    confirmDeadlineWarning: true
                 )
             }
         }

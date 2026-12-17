@@ -2,6 +2,8 @@ import NextDomain
 import SwiftUI
 
 /// Deterministic vertical coordinate math for `MultiDayTimelineCanvas`.
+/// Uses elapsed seconds from `day.interval.start` so 23h spring-forward and 25h fall-back
+/// Daylight Saving transitions keep exact spacing and never skip or collide repeated hours.
 struct ScheduleLayoutMetrics: Equatable, Sendable {
     let hourHeight: CGFloat
     let timeGutterWidth: CGFloat
@@ -20,19 +22,32 @@ struct ScheduleLayoutMetrics: Equatable, Sendable {
         self.timeGutterWidth = max(36, timeGutterWidth)
         self.snapIntervalMinutes = max(5, snapIntervalMinutes)
         self.startHour = max(0, startHour)
-        self.endHour = min(24, max(startHour + 1, endHour))
+        self.endHour = min(25, max(startHour + 1, endHour))
     }
 
     var totalHours: Int { endHour - startHour }
     var totalHeight: CGFloat { CGFloat(totalHours) * hourHeight }
+
+    func totalHours(for day: PlanningDay) -> Int {
+        max(1, Int((day.interval.duration / 3600.0).rounded()))
+    }
+
+    func totalHeight(for day: PlanningDay) -> CGFloat {
+        CGFloat(max(totalHours(for: day) - startHour, 1)) * hourHeight
+    }
+
+    func maxHeight(for days: [PlanningDay]) -> CGFloat {
+        days.map { totalHeight(for: $0) }.max() ?? totalHeight
+    }
 
     func yOffset(for instant: Date, on day: PlanningDay) -> CGFloat {
         let clamped = min(max(instant, day.interval.start), day.interval.end)
         let seconds = clamped.timeIntervalSince(day.interval.start)
         let hours = seconds / 3600.0
         let raw = CGFloat(hours - Double(startHour)) * hourHeight
+        let dayHeight = totalHeight(for: day)
         guard raw.isFinite else { return 0 }
-        return min(max(raw, 0), totalHeight)
+        return min(max(raw, 0), dayHeight)
     }
 
     func height(start: Date, end: Date, on day: PlanningDay) -> CGFloat {
@@ -54,11 +69,54 @@ struct ScheduleLayoutMetrics: Equatable, Sendable {
         return min(max(snapped, startHour * 60), endHour * 60 - snapIntervalMinutes)
     }
 
+    func snappedInstant(forY y: CGFloat, on day: PlanningDay) -> Date {
+        let dayHeight = totalHeight(for: day)
+        let clampedY = min(max(y.isFinite ? y : 0, 0), dayHeight)
+        let rawMinutes = (Double(clampedY / hourHeight) + Double(startHour)) * 60.0
+        let step = Double(snapIntervalMinutes)
+        let snappedMinutes = Int((rawMinutes / step).rounded()) * snapIntervalMinutes
+        let candidate = day.interval.start.addingTimeInterval(Double(snappedMinutes) * 60.0)
+        let latestStart = max(day.interval.start, day.interval.end.addingTimeInterval(Double(-snapIntervalMinutes * 60)))
+        return min(max(candidate, day.interval.start), latestStart)
+    }
+
     func snappedDeltaMinutes(forTranslationY dy: CGFloat) -> Int {
         guard dy.isFinite else { return 0 }
         let rawMinutes = Double(dy / hourHeight) * 60.0
         let step = Double(snapIntervalMinutes)
         return Int((rawMinutes / step).rounded()) * snapIntervalMinutes
+    }
+
+    struct HourSlice: Identifiable, Equatable {
+        let index: Int
+        let start: Date
+        let label: String
+        var id: Int { index }
+    }
+
+    func hourSlices(for day: PlanningDay, zone: TimeZone) -> [HourSlice] {
+        let count = max(1, totalHours(for: day) - startHour)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let rawHours: [(index: Int, start: Date, hour24: Int)] = (startHour..<(startHour + count)).map { idx in
+            let instant = day.interval.start.addingTimeInterval(Double(idx) * 3600.0)
+            let comp = cal.dateComponents([.hour], from: instant)
+            return (idx, instant, comp.hour ?? (idx % 24))
+        }
+        return rawHours.enumerated().map { pos, item in
+            let prevSame = pos > 0 && rawHours[pos - 1].hour24 == item.hour24
+            let nextSame = pos + 1 < rawHours.count && rawHours[pos + 1].hour24 == item.hour24
+            let period = item.hour24 >= 12 ? "PM" : "AM"
+            let h12 = item.hour24 > 12 ? item.hour24 - 12 : (item.hour24 == 0 ? 12 : item.hour24)
+            let base = "\(h12) \(period)"
+            let label: String
+            if prevSame || nextSame, let abbr = zone.abbreviation(for: item.start) {
+                label = "\(base) \(abbr)"
+            } else {
+                label = base
+            }
+            return HourSlice(index: item.index, start: item.start, label: label)
+        }
     }
 }
 
@@ -66,6 +124,7 @@ struct ScheduleLayoutMetrics: Equatable, Sendable {
 struct TimelineColumnSessionLayout {
     struct Block: Identifiable {
         let session: SessionProjection
+        let revision: Int64?
         let start: Date
         let end: Date
         let lane: Int
@@ -77,7 +136,7 @@ struct TimelineColumnSessionLayout {
 
     let blocks: [Block]
 
-    init(day: PlanningDay, sessions: [SessionProjection]) {
+    init(day: PlanningDay, sessions: [SessionProjection], revisionsByID: [DomainID: Int64] = [:]) {
         let visible = sessions.compactMap { session -> (SessionProjection, Date, Date)? in
             guard case let .resolved(start, end, _) = session.timing,
                   start.date < end.date,
@@ -102,6 +161,7 @@ struct TimelineColumnSessionLayout {
         blocks = placed.map { session, start, end, lane, clippedStart, clippedEnd in
             Block(
                 session: session,
+                revision: revisionsByID[session.id],
                 start: start,
                 end: end,
                 lane: lane,
@@ -119,6 +179,7 @@ struct MultiDayTimelineCanvas: View {
     let tasksByID: [DomainID: TaskProjection]
     let projectsByID: [DomainID: ProjectProjection]
     let sessions: [SessionProjection]
+    var sessionRevisions: [DomainID: Int64] = [:]
     let overlappingSessionIDs: Set<DomainID>
     let externalEvents: [ExternalCalendarEvent]
     let previewBlocks: [MakeTimePreviewBlock]
@@ -128,10 +189,10 @@ struct MultiDayTimelineCanvas: View {
     let canEditSession: (SessionProjection) -> Bool
     let metrics: ScheduleLayoutMetrics
 
-    var onTapEmptySlot: ((PlanningDay, Int) -> Void)? = nil
-    var onDropTask: ((String, PlanningDay, Int) -> Bool)? = nil
-    var onMoveSession: ((SessionProjection, Date, Date) -> Void)? = nil
-    var onResizeSession: ((SessionProjection, Date) -> Void)? = nil
+    var onTapEmptySlot: ((PlanningDay, Date) -> Void)? = nil
+    var onDropTask: ((String, PlanningDay, Date) -> Bool)? = nil
+    var onMoveSession: ((SessionProjection, Int64?, Date, Date) -> Void)? = nil
+    var onResizeSession: ((SessionProjection, Int64?, Date) -> Void)? = nil
     var onToggleTaskCompletion: ((TaskProjection) -> Void)? = nil
     var onEditSessionDetails: ((SessionProjection) -> Void)? = nil
     var onReplanSession: ((SessionProjection) -> Void)? = nil
@@ -189,12 +250,13 @@ struct MultiDayTimelineCanvas: View {
                 }
 
                 ScrollViewReader { proxy in
+                    let gridHeight = metrics.maxHeight(for: days)
                     ScrollView(.vertical, showsIndicators: true) {
                         HStack(alignment: .top, spacing: 0) {
                             timeGutter
                             dayColumnsGrid
                         }
-                        .frame(height: metrics.totalHeight, alignment: .topLeading)
+                        .frame(height: gridHeight, alignment: .topLeading)
                         .coordinateSpace(name: "NextTimelineGrid")
                     }
                     .onAppear {
@@ -271,13 +333,25 @@ struct MultiDayTimelineCanvas: View {
 
     // MARK: - Time Gutter
 
+    private var gutterReferenceDay: PlanningDay? {
+        days.first(where: { metrics.totalHours(for: $0) != 24 }) ?? days.first
+    }
+
     private var timeGutter: some View {
-        VStack(spacing: 0) {
-            ForEach(metrics.startHour..<metrics.endHour, id: \.self) { hour in
+        let slices: [ScheduleLayoutMetrics.HourSlice] = {
+            if let ref = gutterReferenceDay {
+                return metrics.hourSlices(for: ref, zone: zone)
+            }
+            return (metrics.startHour..<metrics.endHour).map { hour in
+                ScheduleLayoutMetrics.HourSlice(index: hour, start: Date(), label: hourLabel(hour))
+            }
+        }()
+        return VStack(spacing: 0) {
+            ForEach(slices) { slice in
                 ZStack(alignment: .topTrailing) {
                     Color.clear
-                    if hour > 0 {
-                        Text(hourLabel(hour))
+                    if slice.index > 0 {
+                        Text(slice.label)
                             .font(.organicMono(10, weight: .medium))
                             .foregroundStyle(Color.inkMuted)
                             .padding(.trailing, 8)
@@ -285,7 +359,7 @@ struct MultiDayTimelineCanvas: View {
                     }
                 }
                 .frame(width: metrics.timeGutterWidth, height: metrics.hourHeight)
-                .id("timeline-hour-\(hour)")
+                .id("timeline-hour-\(slice.index)")
             }
         }
         .overlay(alignment: .trailing) {
@@ -298,32 +372,34 @@ struct MultiDayTimelineCanvas: View {
     private var dayColumnsGrid: some View {
         GeometryReader { geo in
             let colWidth = computedColumnWidth(totalGridColumnsWidth: geo.size.width)
-            HStack(spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(days.enumerated()), id: \.element.date) { index, day in
                     dayColumn(day, index: index, columnWidth: colWidth)
                 }
             }
         }
-        .frame(height: metrics.totalHeight)
+        .frame(height: metrics.maxHeight(for: days))
     }
 
     private func dayColumn(_ day: PlanningDay, index: Int, columnWidth: CGFloat) -> some View {
         let daySessions = sessions.filter { day.overlaps($0.timing) }
-        let layout = TimelineColumnSessionLayout(day: day, sessions: daySessions)
+        let layout = TimelineColumnSessionLayout(day: day, sessions: daySessions, revisionsByID: sessionRevisions)
         let dayEvents = externalEvents.filter { $0.end > day.interval.start && $0.start < day.interval.end }
         let dayPreviews = previewBlocks.filter { $0.end > day.interval.start && $0.start < day.interval.end }
         let isToday = day.date == todayDate
+        let daySlices = metrics.hourSlices(for: day, zone: zone)
+        let dayHeight = metrics.totalHeight(for: day)
 
         return ZStack(alignment: .topLeading) {
-            // Layer 1: Hour gridlines + tap-to-schedule slot targets
+            // Layer 1: Elapsed-hour gridlines + DST-safe tap-to-schedule slot targets
             VStack(spacing: 0) {
-                ForEach(metrics.startHour..<metrics.endHour, id: \.self) { hour in
+                ForEach(daySlices) { slice in
                     Rectangle()
                         .fill(Color.clear)
                         .frame(height: metrics.hourHeight)
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            onTapEmptySlot?(day, hour * 60)
+                            onTapEmptySlot?(day, slice.start)
                         }
                         .overlay(alignment: .top) {
                             Rectangle().fill(PaperTheme.softLine).frame(height: 0.5)
@@ -376,14 +452,14 @@ struct MultiDayTimelineCanvas: View {
                     metrics: metrics,
                     zone: zone,
                     onTap: { inspectedSession = block.session },
-                    onMove: { targetDayIndex, newStart, newEnd in
+                    onMove: { capturedRev, targetDayIndex, newStart, newEnd in
                         let clampedIndex = min(max(targetDayIndex, 0), days.count - 1)
                         let targetDay = days[clampedIndex]
-                        let shifted = shiftDates(newStart, newEnd, from: day, to: targetDay)
-                        onMoveSession?(block.session, shifted.start, shifted.end)
+                        let shifted = Self.shiftDates(newStart, newEnd, from: day, to: targetDay, zone: zone)
+                        onMoveSession?(block.session, capturedRev, shifted.start, shifted.end)
                     },
-                    onResize: { newEnd in
-                        onResizeSession?(block.session, newEnd)
+                    onResize: { capturedRev, newEnd in
+                        onResizeSession?(block.session, capturedRev, newEnd)
                     }
                 )
                 #if os(macOS)
@@ -464,7 +540,7 @@ struct MultiDayTimelineCanvas: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: metrics.totalHeight)
+        .frame(height: dayHeight)
         .overlay(alignment: .leading) {
             if days.count > 1 {
                 Rectangle().fill(PaperTheme.line).frame(width: 0.5)
@@ -472,18 +548,29 @@ struct MultiDayTimelineCanvas: View {
         }
         .dropDestination(for: String.self) { items, location in
             guard let id = items.first, let onDropTask else { return false }
-            let minute = metrics.snappedMinute(forY: location.y)
-            return onDropTask(id, day, minute)
+            let start = metrics.snappedInstant(forY: location.y, on: day)
+            return onDropTask(id, day, start)
         }
     }
 
     // MARK: - Preview Confirmation Bar
 
     private var previewConfirmationBar: some View {
-        HStack(spacing: 12) {
-            Text("Auto-plan preview: \(previewBlocks.count) session\(previewBlocks.count == 1 ? "" : "s")")
-                .font(.editorialSans(13, weight: .medium))
-                .foregroundStyle(Color.canvas)
+        let hasPastDeadline = previewBlocks.contains(where: \.endsAfterDeadline)
+        return HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                if hasPastDeadline {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color.warning)
+                }
+                Text(hasPastDeadline
+                     ? "Auto-plan preview: \(previewBlocks.count) session\(previewBlocks.count == 1 ? "" : "s") · includes past-deadline"
+                     : "Auto-plan preview: \(previewBlocks.count) session\(previewBlocks.count == 1 ? "" : "s")")
+                    .font(.editorialSans(13, weight: .medium))
+                    .foregroundStyle(Color.canvas)
+                    .lineLimit(1)
+            }
 
             Button("Discard") {
                 onDiscardPreviews?()
@@ -580,7 +667,8 @@ struct MultiDayTimelineCanvas: View {
                             let active = currentMinutes == minutes
                             Button {
                                 inspectedSession = nil
-                                onResizeSession?(session, resolved.start.addingTimeInterval(Double(minutes) * 60))
+                                let rev = sessionRevisions[session.id]
+                                onResizeSession?(session, rev, resolved.start.addingTimeInterval(Double(minutes) * 60))
                             } label: {
                                 Text(TaskEffort.label(Int64(minutes * 60)))
                                     .font(.organicMono(11, weight: .medium))
@@ -647,12 +735,32 @@ struct MultiDayTimelineCanvas: View {
 
     // MARK: - Helpers
 
-    private func shiftDates(_ start: Date, _ end: Date, from source: PlanningDay, to target: PlanningDay) -> (start: Date, end: Date) {
-        let dayDelta = target.interval.start.timeIntervalSince(source.interval.start)
-        let shiftedStart = start.addingTimeInterval(dayDelta)
-        let shiftedEnd = end.addingTimeInterval(dayDelta)
+    static func shiftDates(_ start: Date, _ end: Date, from source: PlanningDay, to target: PlanningDay, zone: TimeZone) -> (start: Date, end: Date) {
+        let duration = max(900, end.timeIntervalSince(start))
+        if source.date == target.date {
+            let clampedStart = min(max(start, target.interval.start), target.interval.end.addingTimeInterval(-900))
+            let clampedEnd = min(target.interval.end, clampedStart.addingTimeInterval(duration))
+            return (clampedStart, clampedEnd)
+        }
+        // Preserve civil wall-clock across DST day boundaries when moving between days; fall back to elapsed offset.
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        let timeComps = cal.dateComponents([.hour, .minute, .second], from: start)
+        var targetComps = cal.dateComponents([.year, .month, .day], from: target.interval.start)
+        targetComps.timeZone = zone
+        targetComps.hour = timeComps.hour
+        targetComps.minute = timeComps.minute
+        targetComps.second = timeComps.second
+        let shiftedStart: Date
+        if let civil = cal.date(from: targetComps),
+           civil >= target.interval.start,
+           civil < target.interval.end {
+            shiftedStart = civil
+        } else {
+            let dayDelta = target.interval.start.timeIntervalSince(source.interval.start)
+            shiftedStart = start.addingTimeInterval(dayDelta)
+        }
         let clampedStart = min(max(shiftedStart, target.interval.start), target.interval.end.addingTimeInterval(-900))
-        let duration = max(900, shiftedEnd.timeIntervalSince(shiftedStart))
         let clampedEnd = min(target.interval.end, clampedStart.addingTimeInterval(duration))
         return (clampedStart, clampedEnd)
     }
@@ -740,8 +848,8 @@ private struct TimelineSessionCard: View {
     let zone: TimeZone
 
     let onTap: () -> Void
-    let onMove: (Int, Date, Date) -> Void
-    let onResize: (Date) -> Void
+    let onMove: (Int64?, Int, Date, Date) -> Void
+    let onResize: (Int64?, Date) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @GestureState private var dragOffset: CGSize = .zero
@@ -893,12 +1001,13 @@ private struct TimelineSessionCard: View {
                 state = value.translation
             }
             .onEnded { value in
+                let capturedRev = block.revision
                 let deltaMin = metrics.snappedDeltaMinutes(forTranslationY: value.translation.height)
                 let colShift = totalDays > 1 ? Int((value.translation.width / max(columnWidth, 40)).rounded()) : 0
                 guard deltaMin != 0 || colShift != 0 else { return }
                 let newStart = block.start.addingTimeInterval(Double(deltaMin) * 60)
                 let newEnd = block.end.addingTimeInterval(Double(deltaMin) * 60)
-                onMove(dayIndex + colShift, newStart, newEnd)
+                onMove(capturedRev, dayIndex + colShift, newStart, newEnd)
             }
     }
 
@@ -908,11 +1017,12 @@ private struct TimelineSessionCard: View {
                 state = value.translation.height
             }
             .onEnded { value in
+                let capturedRev = block.revision
                 let deltaMin = metrics.snappedDeltaMinutes(forTranslationY: value.translation.height)
                 guard deltaMin != 0 else { return }
                 let candidateEnd = block.end.addingTimeInterval(Double(deltaMin) * 60)
                 let clampedEnd = min(day.interval.end, max(block.start.addingTimeInterval(900), candidateEnd))
-                onResize(clampedEnd)
+                onResize(capturedRev, clampedEnd)
             }
     }
 

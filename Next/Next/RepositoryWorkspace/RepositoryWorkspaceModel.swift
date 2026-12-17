@@ -247,23 +247,56 @@ import NextStorage
         previewBlocks = []
     }
 
+    enum DropScheduleOutcome {
+        case scheduled
+        case needsConfirmation(WorkspaceSessionDraft)
+        case failed
+    }
+
+    enum PlacementOutcome {
+        case placed
+        case needsConfirmation(WorkspaceSessionDraft)
+        case unavailable
+    }
+
     @discardableResult
     func scheduleDroppedTask(rawTaskID: String, on day: PlanningDay, startMinute: Int, zone: TimeZone) async -> Bool {
+        guard let start = day.instant(at: startMinute) else { return false }
+        let outcome = await dropTaskOutcome(rawTaskID: rawTaskID, on: day, start: start, zone: zone)
+        return if case .scheduled = outcome { true } else { false }
+    }
+
+    func dropTaskOutcome(rawTaskID: String, on day: PlanningDay, start: Date, zone: TimeZone) async -> DropScheduleOutcome {
         guard let snapshot,
               let taskID = DomainID(rawValue: rawTaskID),
-              let task = snapshot.taskAndScheduleProjections().tasks.first(where: { $0.id == taskID }),
-              let start = day.instant(at: startMinute) else { return false }
+              let task = sessionTaskChoices.first(where: { $0.id == taskID }) else {
+            return .failed
+        }
+        let bookings = PlanningBookings(sessions: snapshot.scheduleProjection.sessions, now: Date())
+        guard bookings.disputedSeconds(for: task.id) == 0 else {
+            errorMessage = "This task has unconfirmed or overlapping imported sessions. Review before scheduling."
+            return .failed
+        }
+        let clampedStart = min(max(start, day.interval.start), day.interval.end.addingTimeInterval(-900))
         let minutes = UnscheduledPlanningSupport.defaultDropDurationMinutes(for: task, in: snapshot, now: Date())
-        let end = min(day.interval.end, start.addingTimeInterval(TimeInterval(minutes * 60)))
-        guard end > start else { return false }
-        return await saveWorkSession(
+        let end = min(day.interval.end, clampedStart.addingTimeInterval(TimeInterval(minutes * 60)))
+        guard end > clampedStart else { return .failed }
+
+        if let cutoff = UnscheduledPlanningSupport.deadlineCutoff(for: task, in: snapshot, zone: zone), end > cutoff {
+            var draft = WorkspaceSessionDraft(taskId: task.id, timeZone: zone, start: clampedStart)
+            draft.end = end
+            return .needsConfirmation(draft)
+        }
+
+        let ok = await saveWorkSession(
             id: nil,
             taskId: task.id,
-            start: start,
+            start: clampedStart,
             end: end,
             timeZoneId: zone.identifier,
             reviewedRevision: nil
         )
+        return ok ? .scheduled : .failed
     }
 
     @discardableResult
@@ -271,8 +304,26 @@ import NextStorage
         _ task: TaskProjection,
         days: [PlanningDay],
         zone: TimeZone,
-        externalEvents: [ExternalCalendarEvent]
+        externalEvents: [ExternalCalendarEvent],
+        calendarChecked: Bool = false
     ) async -> Bool {
+        let outcome = await placeUnscheduledTaskOutcome(
+            task,
+            days: days,
+            zone: zone,
+            externalEvents: externalEvents,
+            calendarChecked: calendarChecked
+        )
+        return if case .placed = outcome { true } else { false }
+    }
+
+    func placeUnscheduledTaskOutcome(
+        _ task: TaskProjection,
+        days: [PlanningDay],
+        zone: TimeZone,
+        externalEvents: [ExternalCalendarEvent],
+        calendarChecked: Bool = false
+    ) async -> PlacementOutcome {
         guard let snapshot,
               let choice = UnscheduledPlanningSupport.singlePlacementChoice(
                 for: task,
@@ -281,9 +332,18 @@ import NextStorage
                 zone: zone,
                 preferences: planningPreferences,
                 externalEvents: externalEvents,
+                calendarChecked: calendarChecked,
                 now: Date()
-              ) else { return false }
-        return await saveWorkSession(
+              ) else { return .unavailable }
+
+        if choice.requiresDeadlineConfirmation {
+            var draft = WorkspaceSessionDraft(taskId: choice.taskID, timeZone: zone, start: choice.start)
+            draft.end = choice.end
+            draft.review = choice.review
+            return .needsConfirmation(draft)
+        }
+
+        let ok = await saveWorkSession(
             id: nil,
             taskId: choice.taskID,
             start: choice.start,
@@ -292,6 +352,7 @@ import NextStorage
             reviewedRevision: nil,
             review: choice.review
         )
+        return ok ? .placed : .unavailable
     }
 
     @discardableResult
@@ -325,45 +386,67 @@ import NextStorage
         let blocks = previewBlocks
         guard !blocks.isEmpty else { return false }
         let zoneId = (planningPreferences?.timeZone() ?? .current).identifier
-        var createdIDs: [DomainID] = []
+        var createdEntries: [(id: DomainID, start: Date, end: Date)] = []
+        var remainingBlocks: [MakeTimePreviewBlock] = []
         let previousUndo = isPerformingUndo
         isPerformingUndo = true
         for block in blocks {
-            let ok = await saveWorkSession(
+            let deadlineReview: SessionDeadlineReview? = {
+                guard block.endsAfterDeadline,
+                      let task = tasks.first(where: { $0.id == block.taskID }) else { return nil }
+                return SessionDeadlineReview(
+                    taskID: task.id,
+                    due: task.content.due,
+                    projectID: task.content.projectId,
+                    target: projectTarget(for: task.id)
+                )
+            }()
+            let result = await saveWorkSessionResult(
                 id: nil,
                 taskId: block.taskID,
                 start: block.start,
                 end: block.end,
                 timeZoneId: zoneId,
                 reviewedRevision: nil,
-                review: block.review
+                review: block.review,
+                deadlineReview: deadlineReview
             )
-            if ok, let latest = snapshot?.scheduleProjection.sessions.last(where: { $0.taskId == block.taskID }) {
-                createdIDs.append(latest.id)
+            if result.succeeded, let createdID = result.entityID {
+                let wireStart = Instant(date: block.start, fractionalSeconds: false).date
+                let wireEnd = Instant(date: block.end, fractionalSeconds: false).date
+                createdEntries.append((createdID, wireStart, wireEnd))
+            } else {
+                remainingBlocks.append(block)
             }
         }
         isPerformingUndo = previousUndo
-        previewBlocks = []
-        if !createdIDs.isEmpty && !isPerformingUndo {
-            let count = createdIDs.count
+        previewBlocks = remainingBlocks
+        if !createdEntries.isEmpty && !isPerformingUndo {
+            let count = createdEntries.count
             undoController.register(label: "Scheduled \(count) session\(count == 1 ? "" : "s")") { [weak self] in
                 guard let self else { return false }
                 let prev = self.isPerformingUndo
                 self.isPerformingUndo = true
                 defer { self.isPerformingUndo = prev }
                 var allSucceeded = true
-                for sessionID in createdIDs {
-                    if let rev = self.snapshot?.entity(sessionID)?.confirmedRevision {
-                        let ok = await self.deleteWorkSession(id: sessionID, reviewedRevision: rev)
-                        allSucceeded = allSucceeded && ok
-                    } else {
+                for entry in createdEntries {
+                    guard let entity = self.snapshot?.entity(entry.id),
+                          case let .session(session) = entity.visibleContent,
+                          case let .resolved(curStart, curEnd, _) = session.timing,
+                          abs(curStart.date.timeIntervalSince(entry.start)) < 0.01,
+                          abs(curEnd.date.timeIntervalSince(entry.end)) < 0.01,
+                          let rev = entity.confirmedRevision,
+                          self.recordBlockReason(entry.id) == nil else {
                         allSucceeded = false
+                        continue
                     }
+                    let ok = await self.deleteWorkSession(id: entry.id, reviewedRevision: rev)
+                    allSucceeded = allSucceeded && ok
                 }
                 return allSucceeded
             }
         }
-        return !createdIDs.isEmpty
+        return remainingBlocks.isEmpty
     }
 
     @discardableResult func toggle(_ id: DomainID) async -> Bool {
@@ -572,6 +655,29 @@ import NextStorage
 
     func saveWorkSession(id: DomainID?, taskId: DomainID, start: Date, end: Date, timeZoneId: String, reviewedRevision: Int64?,
                          review: MakeTimeReview? = nil, deadlineReview: SessionDeadlineReview? = nil) async -> Bool {
+        let result = await saveWorkSessionResult(
+            id: id,
+            taskId: taskId,
+            start: start,
+            end: end,
+            timeZoneId: timeZoneId,
+            reviewedRevision: reviewedRevision,
+            review: review,
+            deadlineReview: deadlineReview
+        )
+        return result.succeeded
+    }
+
+    private func saveWorkSessionResult(
+        id: DomainID?,
+        taskId: DomainID,
+        start: Date,
+        end: Date,
+        timeZoneId: String,
+        reviewedRevision: Int64?,
+        review: MakeTimeReview? = nil,
+        deadlineReview: SessionDeadlineReview? = nil
+    ) async -> (succeeded: Bool, entityID: DomainID?, postRevision: Int64?) {
         let taskTitle = tasks.first(where: { $0.id == taskId })?.content.title ?? "session"
         var previousTiming: (start: Date, end: Date, zone: String)?
         if let id, let entity = snapshot?.entity(id), case let .session(session) = entity.visibleContent,
@@ -617,26 +723,52 @@ import NextStorage
                 expectedRevision: reviewedRevision ?? 0, data: data), review: review, start: encodedStart.date, end: encodedEnd.date,
                 bookingTask: task, zone: TimeZone(identifier: timeZoneId), deadlineReview: deadlineReview)
         }
+        let wireStart = Instant(date: start, fractionalSeconds: id != nil).date
+        let wireEnd = Instant(date: end, fractionalSeconds: id != nil).date
+        let postRevision = ok ? targetID.flatMap { snapshot?.entity($0)?.confirmedRevision } : nil
         if ok && !isPerformingUndo {
             if let createdID = targetID, id == nil {
                 undoController.register(label: "Scheduled \"\(taskTitle)\"") { [weak self] in
-                    guard let self, let rev = self.snapshot?.entity(createdID)?.confirmedRevision else { return false }
+                    guard let self,
+                          let entity = self.snapshot?.entity(createdID),
+                          case let .session(session) = entity.visibleContent,
+                          session.taskId == taskId,
+                          case let .resolved(curStart, curEnd, _) = session.timing,
+                          abs(curStart.date.timeIntervalSince(wireStart)) < 0.01,
+                          abs(curEnd.date.timeIntervalSince(wireEnd)) < 0.01,
+                          let rev = entity.confirmedRevision,
+                          self.recordBlockReason(createdID) == nil else {
+                        self?.errorMessage = "This session changed or is still syncing before Undo."
+                        return false
+                    }
                     let prev = self.isPerformingUndo
                     self.isPerformingUndo = true
                     defer { self.isPerformingUndo = prev }
                     return await self.deleteWorkSession(id: createdID, reviewedRevision: rev)
                 }
             } else if let id, let previousTiming {
+                let expectedTaskID = taskId
                 undoController.register(label: "Updated \"\(taskTitle)\"") { [weak self] in
-                    guard let self, let rev = self.snapshot?.entity(id)?.confirmedRevision else { return false }
+                    guard let self,
+                          let entity = self.snapshot?.entity(id),
+                          case let .session(session) = entity.visibleContent,
+                          session.taskId == expectedTaskID,
+                          case let .resolved(curStart, curEnd, _) = session.timing,
+                          abs(curStart.date.timeIntervalSince(wireStart)) < 0.01,
+                          abs(curEnd.date.timeIntervalSince(wireEnd)) < 0.01,
+                          let rev = entity.confirmedRevision,
+                          self.recordBlockReason(id) == nil else {
+                        self?.errorMessage = "This session changed before Undo. Review before reverting."
+                        return false
+                    }
                     let prev = self.isPerformingUndo
                     self.isPerformingUndo = true
                     defer { self.isPerformingUndo = prev }
-                    return await self.saveWorkSession(id: id, taskId: taskId, start: previousTiming.start, end: previousTiming.end, timeZoneId: previousTiming.zone, reviewedRevision: rev)
+                    return await self.saveWorkSession(id: id, taskId: expectedTaskID, start: previousTiming.start, end: previousTiming.end, timeZoneId: previousTiming.zone, reviewedRevision: rev)
                 }
             }
         }
-        return ok
+        return (ok, targetID, postRevision)
     }
     func deleteWorkSession(id: DomainID, reviewedRevision: Int64) async -> Bool {
         var restoredSession: (taskId: DomainID, start: Date, end: Date, zone: String, title: String)?

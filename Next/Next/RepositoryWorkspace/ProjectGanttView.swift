@@ -170,6 +170,14 @@ struct ProjectGanttView: View {
 
             Spacer(minLength: 0)
 
+            Text("Device-local")
+                .font(.organicMono(10, weight: .medium))
+                .foregroundStyle(Color.inkMuted)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.line)
+                .accessibilityIdentifier("gantt-local-badge")
+
             Button {
                 showDependencies.toggle()
             } label: {

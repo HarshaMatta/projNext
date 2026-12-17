@@ -15,6 +15,7 @@ enum QuickPlanSolver {
         zone: TimeZone,
         preferences: WorkspacePlanningPreferences?,
         externalEvents: [ExternalCalendarEvent],
+        calendarChecked: Bool = false,
         now: Date
     ) -> [MakeTimePreviewBlock] {
         guard let today = try? PlanningDay(containing: now, timeZone: zone) else { return [] }
@@ -30,6 +31,7 @@ enum QuickPlanSolver {
                 zone: zone,
                 preferences: preferences,
                 externalEvents: externalEvents,
+                calendarChecked: calendarChecked,
                 now: now
             )
 
@@ -45,6 +47,7 @@ enum QuickPlanSolver {
                 zone: zone,
                 preferences: preferences,
                 externalEvents: externalEvents,
+                calendarChecked: calendarChecked,
                 now: now
             )
 
@@ -55,10 +58,11 @@ enum QuickPlanSolver {
             let windows = UnscheduledPlanningSupport.planningWindows(for: days, zone: zone, preferences: preferences, now: now)
             guard !windows.isEmpty else { return [] }
             let externalBusy = externalEvents.map { DateInterval(start: $0.start, end: $0.end) }
+            let bookings = PlanningBookings(sessions: projections.schedule.sessions, now: now)
 
             let pastSessions = projections.schedule.sessions.filter { session in
                 guard let owner = tasksByID[session.taskId],
-                      owner.content.status == .open,
+                      UnscheduledPlanningSupport.canSchedule(owner, in: snapshot, bookings: bookings),
                       case let .resolved(_, end, _) = session.timing else { return false }
                 return end.date < now
             }.prefix(5)
@@ -79,18 +83,20 @@ enum QuickPlanSolver {
                         focused: false,
                         move: move,
                         externalBusy: reservedWindows,
-                        checkedCalendar: true,
+                        checkedCalendar: calendarChecked,
                         protectedBreak: preferences?.protectedBreak
                       ),
                       let choice = plan.choices.first else { continue }
                 reservedWindows.append(DateInterval(start: choice.start, end: choice.end))
+                let cutoff = UnscheduledPlanningSupport.deadlineCutoff(for: owner, in: snapshot, zone: zone)
                 result.append(MakeTimePreviewBlock(
                     taskID: owner.id,
                     title: owner.content.title,
                     projectID: owner.content.projectId,
                     start: choice.start,
                     end: choice.end,
-                    review: choice.review
+                    review: choice.review,
+                    endsAfterDeadline: cutoff.map { choice.end > $0 } ?? false
                 ))
             }
             return result
@@ -104,6 +110,7 @@ enum QuickPlanSolver {
                 zone: zone,
                 preferences: preferences,
                 externalEvents: externalEvents,
+                calendarChecked: calendarChecked,
                 now: now
             ) {
                 return [MakeTimePreviewBlock(
@@ -112,7 +119,8 @@ enum QuickPlanSolver {
                     projectID: task.content.projectId,
                     start: choice.start,
                     end: choice.end,
-                    review: choice.review
+                    review: choice.review,
+                    endsAfterDeadline: choice.requiresDeadlineConfirmation
                 )]
             }
             return []
@@ -345,7 +353,8 @@ struct QuickPlanSheet: View {
         guard let snapshot = model.snapshot else { return }
         let spanEnd = Calendar(identifier: .gregorian).date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 86400)
         let spanInterval = DateInterval(start: now, end: spanEnd)
-        let externalEvents = (model.planningPreferences?.externalCalendar ?? true)
+        let externalChecked = (model.planningPreferences?.externalCalendar ?? false) && calendarService.isAccessGranted
+        let externalEvents = (model.planningPreferences?.externalCalendar ?? false)
             ? (calendarService.visibleEvents(in: spanInterval) ?? [])
             : []
 
@@ -355,6 +364,7 @@ struct QuickPlanSheet: View {
             zone: planningZone,
             preferences: model.planningPreferences,
             externalEvents: externalEvents,
+            calendarChecked: externalChecked,
             now: now
         )
         if previews.isEmpty {

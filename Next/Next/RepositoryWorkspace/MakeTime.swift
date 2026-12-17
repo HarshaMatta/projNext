@@ -599,8 +599,18 @@ struct MakeTimePreviewBlock: Identifiable, Equatable {
     let start: Date
     let end: Date
     let review: MakeTimeReview?
+    let endsAfterDeadline: Bool
 
-    init(id: UUID = UUID(), taskID: DomainID, title: String, projectID: DomainID?, start: Date, end: Date, review: MakeTimeReview? = nil) {
+    init(
+        id: UUID = UUID(),
+        taskID: DomainID,
+        title: String,
+        projectID: DomainID?,
+        start: Date,
+        end: Date,
+        review: MakeTimeReview? = nil,
+        endsAfterDeadline: Bool = false
+    ) {
         self.id = id
         self.taskID = taskID
         self.title = title
@@ -608,9 +618,10 @@ struct MakeTimePreviewBlock: Identifiable, Equatable {
         self.start = start
         self.end = end
         self.review = review
+        self.endsAfterDeadline = endsAfterDeadline
     }
 
     static func == (lhs: MakeTimePreviewBlock, rhs: MakeTimePreviewBlock) -> Bool {
-        lhs.id == rhs.id && lhs.taskID == rhs.taskID && lhs.start == rhs.start && lhs.end == rhs.end
+        lhs.id == rhs.id && lhs.taskID == rhs.taskID && lhs.start == rhs.start && lhs.end == rhs.end && lhs.endsAfterDeadline == rhs.endsAfterDeadline
     }
 }

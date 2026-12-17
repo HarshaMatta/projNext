@@ -27,6 +27,7 @@ struct UnscheduledPlacementChoice {
     let start: Date
     let end: Date
     let review: MakeTimeReview?
+    let requiresDeadlineConfirmation: Bool
 }
 
 /// Pure domain helpers powering Unscheduled eligibility (1:N), drag-drop sizing,
@@ -171,6 +172,53 @@ enum UnscheduledPlanningSupport {
         return bookedMinutes > 0
     }
 
+    static func canSchedule(
+        _ task: TaskProjection,
+        in snapshot: RepositorySnapshot,
+        bookings: PlanningBookings
+    ) -> Bool {
+        guard task.content.status == .open,
+              task.importProvenance == nil,
+              task.localActionStatus == nil,
+              snapshot.entity(task.id) != nil,
+              bookings.disputedSeconds(for: task.id) == 0 else {
+            return false
+        }
+        let hasUnresolvedBooking = snapshot.scheduleProjection.sessions.contains { session in
+            guard session.taskId == task.id else { return false }
+            if case .legacyLocalUnresolved = session.timing { return true }
+            return false
+        }
+        guard !hasUnresolvedBooking else { return false }
+        let taskWrites = snapshot.outbox.filter { $0.request.entityId == task.id }
+        if task.confirmedRevision == nil {
+            guard taskWrites.count == 1,
+                  let create = taskWrites.first,
+                  create.request.action == .createTask,
+                  create.state == .pending else {
+                return false
+            }
+        } else if snapshot.entity(task.id)?.draft != nil || !taskWrites.isEmpty {
+            return false
+        }
+        if let projectID = task.content.projectId,
+           snapshot.outbox.contains(where: { $0.request.entityId == projectID && ($0.state == .conflict || $0.state == .permissionRequired) }) {
+            return false
+        }
+        return true
+    }
+
+    static func deadlineCutoff(
+        for task: TaskProjection,
+        in snapshot: RepositorySnapshot,
+        zone: TimeZone
+    ) -> Date? {
+        let projectTarget = task.content.projectId.flatMap { pid in
+            snapshot.projectProjections.first(where: { $0.id == pid })?.content.planning?.target
+        }
+        return try? SchedulingConstraintSolverV2.effectiveCutoff(task.content.due, projectTarget: projectTarget, in: zone)
+    }
+
     static func autoPlanPreviews(
         in snapshot: RepositorySnapshot,
         tasks: [TaskProjection],
@@ -178,12 +226,17 @@ enum UnscheduledPlanningSupport {
         zone: TimeZone,
         preferences: WorkspacePlanningPreferences?,
         externalEvents: [ExternalCalendarEvent],
+        calendarChecked: Bool = false,
         now: Date,
         splitWork: Bool = true,
         blockLimit: Int? = 60
     ) -> [MakeTimePreviewBlock] {
         let windows = planningWindows(for: days, zone: zone, preferences: preferences, now: now)
         guard !windows.isEmpty, !tasks.isEmpty else { return [] }
+        let bookings = PlanningBookings(sessions: snapshot.scheduleProjection.sessions, now: now)
+        let eligibleTasks = tasks.filter { canSchedule($0, in: snapshot, bookings: bookings) }
+        guard !eligibleTasks.isEmpty else { return [] }
+
         let externalBusy = externalEvents.map { DateInterval(start: $0.start, end: $0.end) }
         let tasksByID = Dictionary(uniqueKeysWithValues: snapshot.taskAndScheduleProjections().tasks.map { ($0.id, $0) })
 
@@ -193,36 +246,38 @@ enum UnscheduledPlanningSupport {
 
         if let plan = try? MakeTimePlan(
             snapshot: snapshot,
-            tasks: tasks,
+            tasks: eligibleTasks,
             windows: windows,
             zone: zone,
             now: now,
             blockLimit: blockLimit,
             splitWork: splitWork,
-            focused: tasks.count == 1,
+            focused: eligibleTasks.count == 1,
             move: nil,
             externalBusy: externalBusy,
-            checkedCalendar: true,
+            checkedCalendar: calendarChecked,
             protectedBreak: preferences?.protectedBreak
         ) {
             for choice in plan.choices {
                 guard let task = tasksByID[choice.taskID] else { continue }
                 placedTaskIDs.insert(task.id)
                 reservedBusy.append(DateInterval(start: choice.start, end: choice.end))
+                let cutoff = deadlineCutoff(for: task, in: snapshot, zone: zone)
                 previews.append(MakeTimePreviewBlock(
                     taskID: task.id,
                     title: task.content.title,
                     projectID: task.content.projectId,
                     start: choice.start,
                     end: choice.end,
-                    review: choice.review
+                    review: choice.review,
+                    endsAfterDeadline: cutoff.map { choice.end > $0 } ?? false
                 ))
             }
         }
 
-        // Overdue / undated / unplaced fallback: assign clean conflict-free gaps using AvailabilitySchedule
+        // Overdue / undated / unplaced fallback: enforce same eligibility & calendar checks and flag deadline overrun explicitly
         let allSessions = snapshot.scheduleProjection.sessions
-        for task in tasks where !placedTaskIDs.contains(task.id) && previews.count < 8 {
+        for task in eligibleTasks where !placedTaskIDs.contains(task.id) && previews.count < 8 {
             let desiredMinutes = min(blockLimit ?? 60, defaultDropDurationMinutes(for: task, in: snapshot, now: now))
             guard let slot = nextAvailableGap(
                 desiredMinutes: desiredMinutes,
@@ -235,13 +290,16 @@ enum UnscheduledPlanningSupport {
             ) else { continue }
             reservedBusy.append(slot)
             placedTaskIDs.insert(task.id)
+            let cutoff = deadlineCutoff(for: task, in: snapshot, zone: zone)
+            let overrun = cutoff.map { slot.end > $0 } ?? false
             previews.append(MakeTimePreviewBlock(
                 taskID: task.id,
                 title: task.content.title,
                 projectID: task.content.projectId,
                 start: slot.start,
                 end: slot.end,
-                review: nil
+                review: nil,
+                endsAfterDeadline: overrun
             ))
         }
         return previews
@@ -254,8 +312,11 @@ enum UnscheduledPlanningSupport {
         zone: TimeZone,
         preferences: WorkspacePlanningPreferences?,
         externalEvents: [ExternalCalendarEvent],
+        calendarChecked: Bool = false,
         now: Date
     ) -> UnscheduledPlacementChoice? {
+        let bookings = PlanningBookings(sessions: snapshot.scheduleProjection.sessions, now: now)
+        guard canSchedule(task, in: snapshot, bookings: bookings) else { return nil }
         let windows = planningWindows(for: days, zone: zone, preferences: preferences, now: now)
         guard !windows.isEmpty else { return nil }
         let externalBusy = externalEvents.map { DateInterval(start: $0.start, end: $0.end) }
@@ -272,14 +333,16 @@ enum UnscheduledPlanningSupport {
             focused: true,
             move: nil,
             externalBusy: externalBusy,
-            checkedCalendar: true,
+            checkedCalendar: calendarChecked,
             protectedBreak: preferences?.protectedBreak
         ), let choice = plan.choices.first {
+            let cutoff = deadlineCutoff(for: task, in: snapshot, zone: zone)
             return UnscheduledPlacementChoice(
                 taskID: choice.taskID,
                 start: choice.start,
                 end: choice.end,
-                review: choice.review
+                review: choice.review,
+                requiresDeadlineConfirmation: cutoff.map { choice.end > $0 } ?? false
             )
         }
 
@@ -294,11 +357,13 @@ enum UnscheduledPlanningSupport {
         ) else {
             return nil
         }
+        let cutoff = deadlineCutoff(for: task, in: snapshot, zone: zone)
         return UnscheduledPlacementChoice(
             taskID: task.id,
             start: slot.start,
             end: slot.end,
-            review: nil
+            review: nil,
+            requiresDeadlineConfirmation: cutoff.map { slot.end > $0 } ?? false
         )
     }
 

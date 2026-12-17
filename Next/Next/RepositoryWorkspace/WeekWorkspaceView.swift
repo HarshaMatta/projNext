@@ -56,9 +56,15 @@ struct WeekWorkspaceView: View {
             let spanInterval = days.first.flatMap { first in
                 days.last.map { DateInterval(start: first.interval.start, end: $0.interval.end) }
             }
-            let externalEvents = (model.planningPreferences?.externalCalendar ?? true)
+            let externalChecked = (model.planningPreferences?.externalCalendar ?? false) && calendarService.isAccessGranted
+            let externalEvents = (model.planningPreferences?.externalCalendar ?? false)
                 ? (spanInterval.flatMap { calendarService.visibleEvents(in: $0) } ?? [])
                 : []
+            let sessionRevisions: [DomainID: Int64] = Dictionary(
+                uniqueKeysWithValues: (projections?.schedule.sessions ?? []).compactMap { session in
+                    model.snapshot?.entity(session.id)?.confirmedRevision.map { (session.id, $0) }
+                }
+            )
             let cutoff = days.last?.interval.end ?? .distantFuture
             let unscheduledItems = model.snapshot.map {
                 UnscheduledPlanningSupport.unscheduledItems(in: $0, now: now, zone: planningZone, cutoff: cutoff)
@@ -86,6 +92,7 @@ struct WeekWorkspaceView: View {
                         tasksByID: tasksByID,
                         projectsByID: projectsByID,
                         sessions: projections?.schedule.sessions ?? [],
+                        sessionRevisions: sessionRevisions,
                         overlappingSessionIDs: projections?.schedule.overlappingSessionIDs ?? [],
                         externalEvents: externalEvents,
                         previewBlocks: model.previewBlocks,
@@ -98,36 +105,75 @@ struct WeekWorkspaceView: View {
                             guard model.canScheduleSessions, !model.sessionTaskChoices.isEmpty else { return }
                             onOpenSessionSheet(.chooseTask)
                         },
-                        onDropTask: { rawID, day, minute in
-                            guard model.canScheduleSessions else { return false }
-                            Task { _ = await model.scheduleDroppedTask(rawTaskID: rawID, on: day, startMinute: minute, zone: planningZone) }
+                        onDropTask: { rawID, day, start in
+                            guard model.canScheduleSessions,
+                                  let taskID = DomainID(rawValue: rawID),
+                                  eligibleTaskIDs.contains(taskID) else { return false }
+                            Task {
+                                switch await model.dropTaskOutcome(rawTaskID: rawID, on: day, start: start, zone: planningZone) {
+                                case .scheduled, .failed:
+                                    break
+                                case let .needsConfirmation(draft):
+                                    onOpenSessionSheet(.edit(draft))
+                                }
+                            }
                             return true
                         },
-                        onMoveSession: { session, newStart, newEnd in
-                            guard let rev = model.snapshot?.entity(session.id)?.confirmedRevision else { return }
-                            Task {
-                                _ = await model.saveWorkSession(
-                                    id: session.id,
-                                    taskId: session.taskId,
-                                    start: newStart,
-                                    end: newEnd,
-                                    timeZoneId: planningZone.identifier,
-                                    reviewedRevision: rev
-                                )
+                        onMoveSession: { session, rev, newStart, newEnd in
+                            guard let rev,
+                                  let task = tasksByID[session.taskId] else { return }
+                            let needsReview: Bool = {
+                                if case .legacyLocalUnresolved = session.timing { return true }
+                                if let snapshot = model.snapshot,
+                                   let cutoff = UnscheduledPlanningSupport.deadlineCutoff(for: task, in: snapshot, zone: planningZone) {
+                                    return newEnd > cutoff
+                                }
+                                return false
+                            }()
+                            if needsReview {
+                                var draft = WorkspaceSessionDraft(record: session, revision: rev, displayZone: planningZone)
+                                draft.start = newStart
+                                draft.end = newEnd
+                                onOpenSessionSheet(.edit(draft))
+                            } else {
+                                Task {
+                                    _ = await model.saveWorkSession(
+                                        id: session.id,
+                                        taskId: session.taskId,
+                                        start: newStart,
+                                        end: newEnd,
+                                        timeZoneId: planningZone.identifier,
+                                        reviewedRevision: rev
+                                    )
+                                }
                             }
                         },
-                        onResizeSession: { session, newEnd in
-                            guard let rev = model.snapshot?.entity(session.id)?.confirmedRevision,
+                        onResizeSession: { session, rev, newEnd in
+                            guard let rev,
+                                  let task = tasksByID[session.taskId],
                                   case let .resolved(start, _, _) = session.timing else { return }
-                            Task {
-                                _ = await model.saveWorkSession(
-                                    id: session.id,
-                                    taskId: session.taskId,
-                                    start: start.date,
-                                    end: newEnd,
-                                    timeZoneId: planningZone.identifier,
-                                    reviewedRevision: rev
-                                )
+                            let needsReview: Bool = {
+                                if let snapshot = model.snapshot,
+                                   let cutoff = UnscheduledPlanningSupport.deadlineCutoff(for: task, in: snapshot, zone: planningZone) {
+                                    return newEnd > cutoff
+                                }
+                                return false
+                            }()
+                            if needsReview {
+                                var draft = WorkspaceSessionDraft(record: session, revision: rev, displayZone: planningZone)
+                                draft.end = newEnd
+                                onOpenSessionSheet(.edit(draft))
+                            } else {
+                                Task {
+                                    _ = await model.saveWorkSession(
+                                        id: session.id,
+                                        taskId: session.taskId,
+                                        start: start.date,
+                                        end: newEnd,
+                                        timeZoneId: planningZone.identifier,
+                                        reviewedRevision: rev
+                                    )
+                                }
                             }
                         },
                         onToggleTaskCompletion: { task in
@@ -166,10 +212,10 @@ struct WeekWorkspaceView: View {
                         showProjectNames: true,
                         isBusy: model.isBusy || !model.canScheduleSessions,
                         onPlace: { item in
-                            place(item: item, days: days, externalEvents: externalEvents)
+                            place(item: item, days: days, externalEvents: externalEvents, calendarChecked: externalChecked)
                         },
                         onAutoPlan: {
-                            autoPlan(items: unscheduledItems, days: days, externalEvents: externalEvents, now: now)
+                            autoPlan(items: unscheduledItems, days: days, externalEvents: externalEvents, calendarChecked: externalChecked, now: now)
                         },
                         onClose: { trayPresented = false }
                     )
@@ -187,6 +233,12 @@ struct WeekWorkspaceView: View {
                     .accessibilityIdentifier("week-unscheduled-panel")
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .macPreviousDay)) { _ in
+                stepSchedule(-1, currentCount: dayCount, now: now)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .macNextDay)) { _ in
+                stepSchedule(1, currentCount: dayCount, now: now)
+            }
             #if os(iOS)
             .sheet(isPresented: Binding(
                 get: { !usesSplitShell && trayPresented },
@@ -197,10 +249,10 @@ struct WeekWorkspaceView: View {
                     showProjectNames: true,
                     isBusy: model.isBusy || !model.canScheduleSessions,
                     onPlace: { item in
-                        place(item: item, days: days, externalEvents: externalEvents)
+                        place(item: item, days: days, externalEvents: externalEvents, calendarChecked: externalChecked)
                     },
                     onAutoPlan: {
-                        autoPlan(items: unscheduledItems, days: days, externalEvents: externalEvents, now: now)
+                        autoPlan(items: unscheduledItems, days: days, externalEvents: externalEvents, calendarChecked: externalChecked, now: now)
                     },
                     onClose: { trayPresented = false }
                 )
@@ -220,6 +272,7 @@ struct WeekWorkspaceView: View {
                 Button { stepSchedule(-1, currentCount: days.count, now: now) } label: {
                     Image(systemName: "chevron.left").frame(width: 28, height: 28)
                 }
+                .keyboardShortcut(.leftArrow, modifiers: .option)
                 Button("Today") {
                     selectedScheduleDay = nil
                     scrollResetID = UUID()
@@ -230,6 +283,7 @@ struct WeekWorkspaceView: View {
                 Button { stepSchedule(1, currentCount: days.count, now: now) } label: {
                     Image(systemName: "chevron.right").frame(width: 28, height: 28)
                 }
+                .keyboardShortcut(.rightArrow, modifiers: .option)
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.inkSecondary)
@@ -348,22 +402,28 @@ struct WeekWorkspaceView: View {
 
     // MARK: - Actions
 
-    private func place(item: UnscheduledTaskItem, days: [PlanningDay], externalEvents: [ExternalCalendarEvent]) {
+    private func place(item: UnscheduledTaskItem, days: [PlanningDay], externalEvents: [ExternalCalendarEvent], calendarChecked: Bool) {
         trayMessage = nil
         Task {
-            let ok = await model.placeUnscheduledTask(
+            switch await model.placeUnscheduledTaskOutcome(
                 item.task,
                 days: days,
                 zone: planningZone,
-                externalEvents: externalEvents
-            )
-            if !ok {
+                externalEvents: externalEvents,
+                calendarChecked: calendarChecked
+            ) {
+            case .placed:
+                break
+            case let .needsConfirmation(draft):
+                if !usesSplitShell { trayPresented = false }
+                onOpenSessionSheet(.edit(draft))
+            case .unavailable:
                 trayMessage = "No open gap on these days for \"\(item.task.content.title)\"."
             }
         }
     }
 
-    private func autoPlan(items: [UnscheduledTaskItem], days: [PlanningDay], externalEvents: [ExternalCalendarEvent], now: Date) {
+    private func autoPlan(items: [UnscheduledTaskItem], days: [PlanningDay], externalEvents: [ExternalCalendarEvent], calendarChecked: Bool, now: Date) {
         trayMessage = nil
         if !usesSplitShell {
             trayPresented = false
@@ -376,6 +436,7 @@ struct WeekWorkspaceView: View {
             zone: planningZone,
             preferences: model.planningPreferences,
             externalEvents: externalEvents,
+            calendarChecked: calendarChecked,
             now: now
         )
         if previews.isEmpty {

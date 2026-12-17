@@ -346,4 +346,231 @@ final class Phases4To6RefreshTests: XCTestCase {
         store.ensureDependency(taskID: idB, predecessorID: idA)
         XCTAssertEqual(store.record(for: idB).dependsOnTaskIds, [idA])
     }
+
+    func testAcceptPreviewBlocksRetainsFailedBlocksOnPartialFailureAndUndoesExactIDs() async throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let fixed = try Instant("2026-12-16T08:00:00Z")
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed([
+            .task(TaskRecord(
+                metadata: try RecordMetadata(id: DomainID("p-1"), workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+                content: TaskContent(title: "First block task", estimateSeconds: 3600)
+            )),
+            .task(TaskRecord(
+                metadata: try RecordMetadata(id: DomainID("p-2"), workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+                content: TaskContent(title: "Conflicting block task", estimateSeconds: 3600)
+            ))
+        ])
+
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+
+        let start1 = try Instant("2026-12-17T09:00:00Z").date
+        let end1 = try Instant("2026-12-17T10:00:00Z").date
+        // Second preview intentionally overlaps first so saveWorkSession rejects it as occupied
+        let start2 = try Instant("2026-12-17T09:30:00Z").date
+        let end2 = try Instant("2026-12-17T10:30:00Z").date
+
+        let preview1 = MakeTimePreviewBlock(taskID: try DomainID("p-1"), title: "First", projectID: nil, start: start1, end: end1)
+        let preview2 = MakeTimePreviewBlock(taskID: try DomainID("p-2"), title: "Conflict", projectID: nil, start: start2, end: end2)
+        model.setPreviewBlocks([preview1, preview2])
+
+        let allSucceeded = await model.acceptPreviewBlocks()
+        XCTAssertFalse(allSucceeded)
+        // Only the failed block remains in previewBlocks
+        XCTAssertEqual(model.previewBlocks.map(\.id), [preview2.id])
+        XCTAssertEqual(model.snapshot?.scheduleProjection.sessions.count, 1)
+        let createdSession = try XCTUnwrap(model.snapshot?.scheduleProjection.sessions.first)
+        XCTAssertEqual(createdSession.taskId.rawValue, "p-1")
+
+        // Acknowledge outbox create receipt so entity receives confirmedRevision 1, then verify Undo removes exact session ID
+        let entry = try XCTUnwrap(model.snapshot?.outbox.first)
+        let confirmedRecord = DomainRecord.session(WorkSessionRecord(
+            metadata: try RecordMetadata(id: createdSession.id, workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+            content: SessionContent(
+                taskId: try DomainID("p-1"),
+                timing: .resolved(startAt: try Instant("2026-12-17T09:00:00Z"), endAt: try Instant("2026-12-17T10:00:00Z"), timeZoneId: "UTC")
+            )
+        ))
+        try await repo.acknowledgeOutboxReceipt(
+            entryId: entry.clientEntryId,
+            receipt: MutationReceipt(
+                receiptId: try DomainID("rcpt-accept-1"),
+                mutationId: entry.request.mutationId,
+                entityId: createdSession.id,
+                action: .createSession,
+                beforeRevision: 0,
+                afterRevision: 1,
+                sequence: 1
+            ),
+            confirmedRecord: confirmedRecord
+        )
+        await model.refresh()
+
+        await model.performUndo()
+        let deleteQueued = model.snapshot?.outbox.first(where: { $0.request.action == .deleteSession })
+        XCTAssertEqual(deleteQueued?.request.entityId, createdSession.id)
+        XCTAssertEqual(deleteQueued?.request.expectedRevision, 1)
+        _ = zone
+    }
+
+    func testStaleRevisionRejectsDragMoveAndConcurrentRevisionBlocksUndo() async throws {
+        let fixed = try Instant("2026-12-16T08:00:00Z")
+        let repo = InMemoryRepository(binding: binding)
+        let taskID = try DomainID("drag-task")
+        let sessionID = try DomainID("drag-session")
+        try await repo.cacheConfirmed([
+            .task(TaskRecord(
+                metadata: try RecordMetadata(id: taskID, workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+                content: TaskContent(title: "Movable work", estimateSeconds: 3600)
+            )),
+            .session(WorkSessionRecord(
+                metadata: try RecordMetadata(id: sessionID, workspaceId: binding.workspaceId, revision: 2, createdAt: fixed, updatedAt: fixed),
+                content: SessionContent(
+                    taskId: taskID,
+                    timing: .resolved(startAt: try Instant("2026-12-17T09:00:00Z"), endAt: try Instant("2026-12-17T10:00:00Z"), timeZoneId: "UTC")
+                )
+            ))
+        ])
+
+        let model = RepositoryWorkspaceModel(repository: repo)
+        await model.refresh()
+
+        // Stale revision 1 vs confirmed revision 2 must fail cleanly without saving
+        let staleMoveOK = await model.saveWorkSession(
+            id: sessionID,
+            taskId: taskID,
+            start: try Instant("2026-12-17T11:00:00Z").date,
+            end: try Instant("2026-12-17T12:00:00Z").date,
+            timeZoneId: "UTC",
+            reviewedRevision: 1
+        )
+        XCTAssertFalse(staleMoveOK)
+
+        // Fresh revision 2 succeeds, confirm receipt to rev 3, then simulate concurrent remote edit to rev 99 at 14:00
+        let freshMoveOK = await model.saveWorkSession(
+            id: sessionID,
+            taskId: taskID,
+            start: try Instant("2026-12-17T11:00:00Z").date,
+            end: try Instant("2026-12-17T12:00:00Z").date,
+            timeZoneId: "UTC",
+            reviewedRevision: 2
+        )
+        XCTAssertTrue(freshMoveOK)
+        let moveEntry = try XCTUnwrap(model.snapshot?.outbox.first)
+        try await repo.acknowledgeOutboxReceipt(
+            entryId: moveEntry.clientEntryId,
+            receipt: MutationReceipt(
+                receiptId: try DomainID("rcpt-move-1"),
+                mutationId: moveEntry.request.mutationId,
+                entityId: sessionID,
+                action: .updateSession,
+                beforeRevision: 2,
+                afterRevision: 3,
+                sequence: 1
+            ),
+            confirmedRecord: .session(WorkSessionRecord(
+                metadata: try RecordMetadata(id: sessionID, workspaceId: binding.workspaceId, revision: 3, createdAt: fixed, updatedAt: fixed),
+                content: SessionContent(
+                    taskId: taskID,
+                    timing: .resolved(startAt: try Instant("2026-12-17T11:00:00Z"), endAt: try Instant("2026-12-17T12:00:00Z"), timeZoneId: "UTC")
+                )
+            ))
+        )
+
+        // Simulate concurrent remote revision bump after local move
+        try await repo.cacheConfirmed([
+            .session(WorkSessionRecord(
+                metadata: try RecordMetadata(id: sessionID, workspaceId: binding.workspaceId, revision: 99, createdAt: fixed, updatedAt: fixed),
+                content: SessionContent(
+                    taskId: taskID,
+                    timing: .resolved(startAt: try Instant("2026-12-17T14:00:00Z"), endAt: try Instant("2026-12-17T15:00:00Z"), timeZoneId: "UTC")
+                )
+            ))
+        ])
+        await model.refresh()
+
+        // Undo must refuse to clobber remote revision 99
+        await model.performUndo()
+        XCTAssertTrue(model.snapshot?.outbox.isEmpty == true)
+        let preserved = model.snapshot?.scheduleProjection.sessions.first(where: { $0.id == sessionID })
+        if case let .resolved(s, _, _) = preserved?.timing {
+            XCTAssertEqual(s.rawValue, "2026-12-17T14:00:00Z")
+        } else {
+            XCTFail("Expected remote session timing to remain intact")
+        }
+    }
+
+    func testScheduleLayoutMetricsHandles23And25HourDaylightSavingDays() throws {
+        let nyZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let metrics = ScheduleLayoutMetrics(hourHeight: 60)
+
+        let springDay = try PlanningDay(DateOnly("2026-03-08"), timeZone: nyZone)
+        XCTAssertEqual(metrics.totalHours(for: springDay), 23)
+        XCTAssertEqual(metrics.totalHeight(for: springDay), 23 * 60)
+        XCTAssertEqual(metrics.hourSlices(for: springDay, zone: nyZone).count, 23)
+
+        let fallDay = try PlanningDay(DateOnly("2026-11-01"), timeZone: nyZone)
+        XCTAssertEqual(metrics.totalHours(for: fallDay), 25)
+        XCTAssertEqual(metrics.totalHeight(for: fallDay), 25 * 60)
+        let fallSlices = metrics.hourSlices(for: fallDay, zone: nyZone)
+        XCTAssertEqual(fallSlices.count, 25)
+        XCTAssertTrue(fallSlices[1].label.contains("EDT"))
+        XCTAssertTrue(fallSlices[2].label.contains("EST"))
+
+        // 11:30 PM on 25-hour day sits at 24.5h offset, never clamped to 24h
+        let lateEvening = fallDay.interval.start.addingTimeInterval(24.5 * 3600.0)
+        XCTAssertEqual(metrics.yOffset(for: lateEvening, on: fallDay), 24.5 * 60, accuracy: 0.5)
+
+        // Cross-day move across spring-forward keeps 9:00 AM civil time
+        let dayBefore = try PlanningDay(DateOnly("2026-03-07"), timeZone: nyZone)
+        let sStart = try XCTUnwrap(dayBefore.instant(at: 9 * 60))
+        let sEnd = sStart.addingTimeInterval(3600)
+        let shifted = MultiDayTimelineCanvas.shiftDates(sStart, sEnd, from: dayBefore, to: springDay, zone: nyZone)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = nyZone
+        XCTAssertEqual(cal.component(.hour, from: shifted.start), 9)
+        XCTAssertEqual(shifted.end.timeIntervalSince(shifted.start), 3600, accuracy: 0.1)
+    }
+
+    func testOverdueSafeguardsFlagDeadlineOverrunAndRequireExplicitConfirmation() async throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let now = try Instant("2026-12-16T08:00:00Z").date
+        let fixed = try Instant("2026-12-01T12:00:00Z")
+        let day = try PlanningDay(DateOnly("2026-12-16"), timeZone: zone)
+
+        let repo = InMemoryRepository(binding: binding)
+        try await repo.cacheConfirmed([
+            .task(TaskRecord(
+                metadata: try RecordMetadata(id: DomainID("over-guard"), workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+                content: TaskContent(title: "Past deadline task", due: .date(DateOnly("2026-12-05")), estimateSeconds: 1800)
+            )),
+            .task(TaskRecord(
+                metadata: try RecordMetadata(id: DomainID("disputed-guard"), workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+                content: TaskContent(title: "Disputed booking task", due: .date(DateOnly("2026-12-18")), estimateSeconds: 1800)
+            )),
+            .session(WorkSessionRecord(
+                metadata: try RecordMetadata(id: DomainID("disputed-session"), workspaceId: binding.workspaceId, revision: 1, createdAt: fixed, updatedAt: fixed),
+                content: SessionContent(
+                    taskId: DomainID("disputed-guard"),
+                    timing: .legacyLocalUnresolved(localDate: DateOnly("2026-12-16"), startMinute: 600, endMinute: 630, timeZoneId: nil)
+                )
+            ))
+        ])
+
+        let snapshot = await repo.snapshot()
+        let tasks = snapshot.taskAndScheduleProjections().tasks
+        let overdueTask = try XCTUnwrap(tasks.first(where: { $0.id.rawValue == "over-guard" }))
+
+        let choice = UnscheduledPlanningSupport.singlePlacementChoice(
+            for: overdueTask, in: snapshot, days: [day], zone: zone, preferences: WorkspacePlanningPreferences(), externalEvents: [], now: now
+        )
+        XCTAssertEqual(choice?.requiresDeadlineConfirmation, true)
+
+        let previews = UnscheduledPlanningSupport.autoPlanPreviews(
+            in: snapshot, tasks: tasks, days: [day], zone: zone, preferences: WorkspacePlanningPreferences(), externalEvents: [], now: now
+        )
+        XCTAssertEqual(previews.map(\.taskID.rawValue), ["over-guard"])
+        XCTAssertTrue(previews[0].endsAfterDeadline)
+    }
 }
