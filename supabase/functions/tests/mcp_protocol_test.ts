@@ -55,7 +55,7 @@ Deno.test("MCP version support preserves Gemini and ChatGPT tool discovery", asy
     equal(preview.map((tool: { name: string }) => tool.name), ["list_tasks", "get_task", "create_task", "update_task"]);
     const chatgpt = await post({ jsonrpc: "2.0", id: "tools", method: "tools/list" }, version, "chatgpt");
     equal(chatgpt.status, 200);
-    equal((await chatgpt.json()).result.tools.length, 7);
+    equal((await chatgpt.json()).result.tools.length, 9);
   }
 });
 

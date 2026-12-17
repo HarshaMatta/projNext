@@ -1,3 +1,4 @@
+import { planningControls, taskDecisions } from "./planning.js";
 import { gateway, loadConfig, readStored, SESSION } from "./client.js";
 import { createAuthControls } from "./auth-ui.js";
 import { assistantConnections, finishAssistantRevocation, pendingAssistantSignIns } from "./assistant-access.js";
@@ -89,6 +90,9 @@ async function loadConnections(config) {
       else message.textContent = `${title} access was revoked. You can reconnect from ${title}.`;
     };
     row.append(button);
+    if (connection && provider === "chatgpt" && window.top === window.self) {
+      row.append(planningControls(config, owner, connection), taskDecisions(config, owner, connection));
+    }
     list.append(row);
   }
 

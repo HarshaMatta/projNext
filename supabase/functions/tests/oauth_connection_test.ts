@@ -494,7 +494,7 @@ Deno.test("NX065 local OAuth connection, transport and canonical Inbox boundary"
       const previewTools = (await (await send("/mcp", gemini, discovery)).json()).result.tools;
       equal(previewTools.map((value: { name: string }) => value.name), ["list_tasks", "get_task", "create_task", "update_task"]);
       const legacyTools = (await (await send("/mcp", chatgpt, discovery)).json()).result.tools;
-      equal(legacyTools.length, 7);
+      equal(legacyTools.length, 9);
       equal((await send("/mcp", gemini, discovery, "POST", disabled)).status, 403);
       equal((await send("/mcp", gemini, discovery, "POST", removed)).status, 403);
       equal((await send("/mcp", chatgpt, discovery, "POST", disabled)).status, 200);
