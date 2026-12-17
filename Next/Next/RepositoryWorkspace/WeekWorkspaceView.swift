@@ -233,12 +233,14 @@ struct WeekWorkspaceView: View {
                     .accessibilityIdentifier("week-unscheduled-panel")
                 }
             }
+            #if os(macOS)
             .onReceive(NotificationCenter.default.publisher(for: .macPreviousDay)) { _ in
                 stepSchedule(-1, currentCount: dayCount, now: now)
             }
             .onReceive(NotificationCenter.default.publisher(for: .macNextDay)) { _ in
                 stepSchedule(1, currentCount: dayCount, now: now)
             }
+            #endif
             #if os(iOS)
             .sheet(isPresented: Binding(
                 get: { !usesSplitShell && trayPresented },
