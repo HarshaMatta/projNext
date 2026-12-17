@@ -1,0 +1,10 @@
+{
+  "task": "CHATGPT-STAGE-A",
+  "actor": "HarshaMatta:day-read-1217",
+  "branch": "codex/chatgpt-day-planning",
+  "action": "claim",
+  "at": "2026-12-17T15:43:46.034847Z",
+  "lease_until": "2026-12-17T19:43:46.034847Z",
+  "note": "Start owner consent and scoped MCP read implementation from 3979ef7. Scoped exception outside frozen catalog.",
+  "scope": "Owner-approved isolated exception for hosted planning reads, permissions and synthetic tests only. No shared reservation or catalog changes. NX-077 retains ownership and review."
+}
