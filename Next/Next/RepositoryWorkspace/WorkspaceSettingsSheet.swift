@@ -131,6 +131,7 @@ struct WorkspaceSettingsSheet: View {
                 .padding(20)
                 .padding(.bottom, 32)
             }
+            .accessibilityIdentifier("settings-scroll")
             .background(Color.canvas)
             #if os(iOS)
             .safeAreaPadding(.bottom, 16)
@@ -334,6 +335,23 @@ struct WorkspaceSettingsSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("settings-legacy-import")
+
+                    NavigationLink {
+                        AllDaysAgendaView(model: model, isPresentedInSheet: false)
+                    } label: {
+                        let unresolvedCount = (model.snapshot?.scheduleProjection.sessions ?? []).filter {
+                            if case .legacyLocalUnresolved = $0.timing { return true }
+                            return false
+                        }.count
+                        settingsRowLabel(
+                            unresolvedCount > 0
+                                ? "All Days & Imported Sessions (\(unresolvedCount) unresolved)"
+                                : "All Days & Sessions",
+                            systemImage: "calendar.badge.clock"
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("settings-all-days")
                 }
 
                 Button(action: export) {

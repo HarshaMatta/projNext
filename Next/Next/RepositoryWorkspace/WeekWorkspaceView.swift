@@ -19,6 +19,10 @@ struct WeekWorkspaceView: View {
     @State private var trayPresented: Bool
     @State private var trayMessage: String?
     @State private var scrollResetID = UUID()
+    @State private var allDaysPresented = false
+    #if os(macOS)
+    @FocusState private var scheduleFocused: Bool
+    #endif
 
     init(
         model: RepositoryWorkspaceModel,
@@ -234,6 +238,9 @@ struct WeekWorkspaceView: View {
                 }
             }
             #if os(macOS)
+            .focusable()
+            .focused($scheduleFocused)
+            .onAppear { scheduleFocused = true }
             .onReceive(NotificationCenter.default.publisher(for: .macPreviousDay)) { _ in
                 stepSchedule(-1, currentCount: dayCount, now: now)
             }
@@ -263,6 +270,14 @@ struct WeekWorkspaceView: View {
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
             #endif
+            .sheet(isPresented: $allDaysPresented) {
+                NavigationStack {
+                    AllDaysAgendaView(model: model, isPresentedInSheet: true)
+                }
+                #if os(macOS)
+                .frame(minWidth: 520, minHeight: 580)
+                #endif
+            }
         }
     }
 
@@ -275,6 +290,8 @@ struct WeekWorkspaceView: View {
                     Image(systemName: "chevron.left").frame(width: 28, height: 28)
                 }
                 .keyboardShortcut(.leftArrow, modifiers: .option)
+                .accessibilityLabel("Previous")
+                .accessibilityIdentifier("week-prev")
                 Button("Today") {
                     selectedScheduleDay = nil
                     scrollResetID = UUID()
@@ -286,6 +303,8 @@ struct WeekWorkspaceView: View {
                     Image(systemName: "chevron.right").frame(width: 28, height: 28)
                 }
                 .keyboardShortcut(.rightArrow, modifiers: .option)
+                .accessibilityLabel("Next")
+                .accessibilityIdentifier("week-next")
             }
             .buttonStyle(.plain)
             .foregroundStyle(Color.inkSecondary)
@@ -349,6 +368,44 @@ struct WeekWorkspaceView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("week-unscheduled-button")
+
+            let unresolvedCount = (model.snapshot?.scheduleProjection.sessions ?? []).filter {
+                if case .legacyLocalUnresolved = $0.timing { return true }
+                return false
+            }.count
+            Menu {
+                Button(unresolvedCount > 0 ? "All days & sessions (\(unresolvedCount) unresolved)" : "All days & sessions") {
+                    allDaysPresented = true
+                }
+                .accessibilityIdentifier("week-open-all-days")
+                Button("Add work session…") {
+                    onOpenSessionSheet(.chooseTask)
+                }
+                .disabled(model.isBusy || model.requiresReload || !model.canScheduleSessions || model.sessionTaskChoices.isEmpty)
+                .accessibilityIdentifier("week-add-session")
+                Button("Make time…") {
+                    onOpenSessionSheet(.makeTime(nil))
+                }
+                .disabled(model.isBusy || model.requiresReload)
+                .accessibilityIdentifier("week-open-make-time")
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.inkSecondary)
+                        .frame(width: 30, height: 30)
+                        .paperSurface(fill: Color.surfaceMuted, stroke: PaperTheme.line)
+                    if unresolvedCount > 0 {
+                        Circle()
+                            .fill(Color.warning)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 2, y: -2)
+                    }
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .accessibilityLabel("Schedule options")
+            .accessibilityIdentifier("week-options-menu")
 
             if usesSplitShell {
                 Button(action: onOpenTaskCapture) {

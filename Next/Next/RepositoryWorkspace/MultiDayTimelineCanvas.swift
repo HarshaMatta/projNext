@@ -259,6 +259,7 @@ struct MultiDayTimelineCanvas: View {
                         .frame(height: gridHeight, alignment: .topLeading)
                         .coordinateSpace(name: "NextTimelineGrid")
                     }
+                    .accessibilityIdentifier("timeline-scroll")
                     .onAppear {
                         var tx = Transaction()
                         tx.disablesAnimations = true
@@ -654,6 +655,7 @@ struct MultiDayTimelineCanvas: View {
                             .paperSurface(fill: Color.surfaceSuccess, stroke: PaperTheme.emphasisLine)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("session-inspector-toggle-task")
                 }
 
                 if canEditSession(session), let resolved {
@@ -697,6 +699,7 @@ struct MultiDayTimelineCanvas: View {
                             .paperSurface(fill: Color.surface, stroke: PaperTheme.line)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("session-inspector-find-another-time")
                 }
 
                 Button {
@@ -712,6 +715,7 @@ struct MultiDayTimelineCanvas: View {
                         .paperSurface(fill: Color.surface, stroke: PaperTheme.line)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("session-inspector-edit-details")
 
                 if canEditSession(session) {
                     Button(role: .destructive) {
@@ -726,6 +730,7 @@ struct MultiDayTimelineCanvas: View {
                             .padding(.vertical, 9)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("session-inspector-unschedule")
                 }
             }
         }
@@ -992,6 +997,7 @@ private struct TimelineSessionCard: View {
         .simultaneousGesture(moveGesture, including: editable ? .all : .none)
         .zIndex(isDragging || isResizing ? 20 : 5)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("timeline-session-\(block.session.id.rawValue)")
     }
 
@@ -1001,14 +1007,18 @@ private struct TimelineSessionCard: View {
                 state = value.translation
             }
             .onEnded { value in
-                let capturedRev = block.revision
-                let deltaMin = metrics.snappedDeltaMinutes(forTranslationY: value.translation.height)
-                let colShift = totalDays > 1 ? Int((value.translation.width / max(columnWidth, 40)).rounded()) : 0
-                guard deltaMin != 0 || colShift != 0 else { return }
-                let newStart = block.start.addingTimeInterval(Double(deltaMin) * 60)
-                let newEnd = block.end.addingTimeInterval(Double(deltaMin) * 60)
-                onMove(capturedRev, dayIndex + colShift, newStart, newEnd)
+                commitMove(translation: value.translation)
             }
+    }
+
+    private func commitMove(translation: CGSize) {
+        let capturedRev = block.revision
+        let deltaMin = metrics.snappedDeltaMinutes(forTranslationY: translation.height)
+        let colShift = totalDays > 1 ? Int((translation.width / max(columnWidth, 40)).rounded()) : 0
+        guard deltaMin != 0 || colShift != 0 else { return }
+        let newStart = block.start.addingTimeInterval(Double(deltaMin) * 60)
+        let newEnd = block.end.addingTimeInterval(Double(deltaMin) * 60)
+        onMove(capturedRev, dayIndex + colShift, newStart, newEnd)
     }
 
     private var resizeGesture: some Gesture {

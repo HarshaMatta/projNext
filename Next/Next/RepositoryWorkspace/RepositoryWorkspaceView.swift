@@ -334,13 +334,21 @@ struct RepositoryWorkspaceView: View {
                 if case let .project(projectID) = sidebarSelection {
                     ProjectWorkspace(model: model, projectID: projectID, preferences: runID)
                 } else {
-                    mainSectionContent(showHeader: true)
+                    NavigationStack(path: $projectPath) {
+                        mainSectionContent(showHeader: true)
+                            .navigationDestination(for: DomainID.self) {
+                                ProjectWorkspace(model: model, projectID: $0, preferences: runID)
+                            }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.canvas)
         }
         .onChange(of: sidebarSelection) { _, selection in
+            if !projectPath.isEmpty {
+                projectPath.removeAll()
+            }
             if case let .section(section) = selection {
                 tab = section
             }
