@@ -93,6 +93,7 @@ struct RepositoryTodoWorkspace: View {
                             .paperSurface(fill: Color.surfaceAccentSelected, stroke: Color.selectionAccent)
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
                     .disabled(model.isBusy || model.requiresReload)
                     .accessibilityIdentifier("add-task")
                     #endif

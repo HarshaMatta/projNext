@@ -26,6 +26,7 @@ struct RepositoryMacCommands: Commands {
     var body: some Commands {
         CommandMenu("Inbox") {
             Button("Capture Task") { actions?.capture() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
                 .disabled(actions == nil)
             Button("Edit Selected Task") { actions?.edit?() }
                 .disabled(actions?.edit == nil)
