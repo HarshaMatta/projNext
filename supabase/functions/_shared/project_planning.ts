@@ -35,11 +35,23 @@ export function planningPatch(command: ObjectValue): ObjectValue | null {
   return patch;
 }
 
-function validDate(value: unknown): value is string | null {
+export function validProjectDate(value: unknown): value is string | null {
   if (value === null) return true;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
   const instant = Date.parse(value + "T00:00:00Z");
   return Number.isFinite(instant) && new Date(instant).toISOString().slice(0, 10) === value;
+}
+
+export function validateProjectDates(startDate: unknown, targetDate: unknown): { startDate: string | null; targetDate: string | null } {
+  if (!validProjectDate(startDate) || !validProjectDate(targetDate) ||
+      (startDate !== null && targetDate !== null && startDate > targetDate)) {
+    invalid("invalid_project_dates");
+  }
+  return { startDate, targetDate };
+}
+
+function validDate(value: unknown): value is string | null {
+  return validProjectDate(value);
 }
 
 function validSeconds(value: unknown): boolean {

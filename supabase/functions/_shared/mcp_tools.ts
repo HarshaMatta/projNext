@@ -1,9 +1,10 @@
 import { handleStartRun, handleReportRunOutcome } from "./runs_endpoints.ts";
 import type { AuthorizedAccess } from "./auth.ts";
 import { DomainError } from "./domain_error.ts";
-import { type Json, type ObjectValue, payloadHash, validateMutation } from "./mutation_json.ts";
-import { TaskMutationEngine } from "./task_mutations.ts";
+import { type Json, type ObjectValue, validateMutation } from "./mutation_json.ts";
+import { type MutationExtensions, TaskMutationEngine } from "./task_mutations.ts";
 import { PostgresAuthTransaction, type TransactionQuery } from "./postgres_auth.ts";
+import { validProjectDate } from "./project_planning.ts";
 
 export async function sha256Hex(str: string): Promise<string> {
   const data = new TextEncoder().encode(str);
@@ -22,8 +23,13 @@ export interface TaskRecord {
   notes: string;
   status: "open" | "completed";
   completedAt: string | null;
+  due: { kind: "date"; date: string } | { kind: "instant"; at: string } | null;
   dueDate: string | null;
+  dueAt: string | null;
   priority: "P1" | "P2" | "P3" | "P4" | null;
+  estimateSeconds: number | null;
+  remainingSeconds: number | null;
+  spentSeconds: number | null;
   tags: string[];
   links: string[];
   revision: number;
@@ -93,6 +99,74 @@ function inboxTaskSummary(row: Record<string, unknown>) {
   return { id: row.id, title: row.title, status: row.status, revision: Number(row.revision) };
 }
 
+export const PROJECT_PALETTES = [
+  "matcha",
+  "terracotta",
+  "slate",
+  "warmSand",
+  "dustyRose",
+  "indigoIris",
+  "none",
+] as const;
+
+const PALETTE_MAP = new Map<string, string>(
+  PROJECT_PALETTES.map((p) => [p.toLowerCase(), p]),
+);
+
+function parseProjectColor(value: unknown): { ok: true; value: string | null } | { ok: false; message: string } {
+  if (value === null) return { ok: true, value: null };
+  if (typeof value !== "string") return { ok: false, message: "color must be a supported palette name or null" };
+  const key = value.trim().toLowerCase().replace(/[_-\s]+/g, "");
+  const canonical = PALETTE_MAP.get(key);
+  if (!canonical) {
+    return { ok: false, message: `Unsupported color. Expected one of: ${PROJECT_PALETTES.join(", ")}` };
+  }
+  return { ok: true, value: canonical === "none" ? null : canonical };
+}
+
+function zoneValid(zone: unknown): zone is string {
+  if (typeof zone !== "string" || !(/^(UTC|[A-Za-z_]+\/[A-Za-z0-9_+\-/]+)$/.test(zone))) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function formatTaskRow(r: Record<string, unknown>, workspaceId: string, sources?: SourceRefRecord[]): TaskRecord {
+  const dueDate = r.due_date ? String(r.due_date) : null;
+  const dueAt = r.due_at ? (r.due_at as Date).toISOString() : null;
+  const due = r.due_kind === "date" && dueDate
+    ? { kind: "date" as const, date: dueDate }
+    : r.due_kind === "instant" && dueAt
+    ? { kind: "instant" as const, at: dueAt }
+    : null;
+  return {
+    id: r.id as string,
+    workspaceId,
+    projectId: (r.project_id as string) ?? null,
+    sortKey: r.sort_key as string,
+    title: r.title as string,
+    notes: (r.description_markdown as string) ?? "",
+    status: r.status as "open" | "completed",
+    completedAt: r.completed_at ? (r.completed_at as Date).toISOString() : null,
+    due,
+    dueDate,
+    dueAt,
+    priority: (r.priority as "P1" | "P2" | "P3" | "P4") ?? null,
+    estimateSeconds: r.estimate_seconds == null ? null : Number(r.estimate_seconds),
+    remainingSeconds: r.remaining_seconds == null ? null : Number(r.remaining_seconds),
+    spentSeconds: r.spent_seconds == null ? null : Number(r.spent_seconds),
+    tags: (r.tags as string[]) ?? [],
+    links: (r.links as string[]) ?? [],
+    revision: Number(r.revision),
+    createdAt: (r.created_at as Date).toISOString(),
+    updatedAt: (r.updated_at as Date).toISOString(),
+    ...(sources ? { sources } : {}),
+  };
+}
+
 /**
  * List tasks within granted scope
  */
@@ -103,9 +177,23 @@ export async function executeListTasks(
   inboxPreview = false,
 ): Promise<ToolResult> {
   const statusParam = typeof args.status === "string" ? args.status : "open";
+  if (!["open", "completed", "all"].includes(statusParam)) {
+    return toolError("invalid_request", "status must be open, completed, or all");
+  }
+  const maxLimit = inboxPreview ? 50 : 100;
   const limitParam = typeof args.limit === "number" && Number.isSafeInteger(args.limit)
-    ? Math.min(Math.max(1, args.limit), 50)
+    ? Math.min(Math.max(1, args.limit), maxLimit)
     : 50;
+  const priorityParam = typeof args.priority === "string" && ["P1", "P2", "P3", "P4"].includes(args.priority)
+    ? args.priority
+    : null;
+  if (args.priority !== undefined && priorityParam === null) {
+    return toolError("invalid_request", "priority must be P1, P2, P3, or P4");
+  }
+  const rawQuery = !inboxPreview && typeof args.query === "string" ? args.query.trim() : "";
+  const searchPattern = rawQuery
+    ? `%${rawQuery.replace(/[\\%_]/g, "\\$&")}%`
+    : null;
 
   const projectIdParam = inboxPreview ? null : typeof args.projectId === "string" && args.projectId.trim()
     ? args.projectId.trim()
@@ -124,170 +212,42 @@ export async function executeListTasks(
   }
 
   const workspaceId = access.workspaceId;
+  const allowedProjects = [...access.projectScope.projectIds];
+  const includeInbox = access.projectScope.includeInbox;
+  const specificProject = projectIdParam !== undefined;
+  const onlyInbox = projectIdParam === null;
+  const specificProjectId = typeof projectIdParam === "string" ? projectIdParam : "";
 
-  // Build query rows
-  let rows: Record<string, unknown>[] = [];
-  if (projectIdParam !== undefined) {
-    if (projectIdParam === null) {
-      // Inbox
-      if (statusParam === "all") {
-        rows = await tx.sql`
-          SELECT t.*, e.revision, e.created_at, e.updated_at
-          FROM next_private.tasks t
-          JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-          WHERE t.workspace_id = ${workspaceId}
-            AND t.project_id IS NULL
-            AND e.deleted_at IS NULL AND e.purged_at IS NULL
-          ORDER BY t.sort_key ASC
-          LIMIT ${limitParam}
-        `;
-      } else {
-        rows = await tx.sql`
-          SELECT t.*, e.revision, e.created_at, e.updated_at
-          FROM next_private.tasks t
-          JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-          WHERE t.workspace_id = ${workspaceId}
-            AND t.project_id IS NULL
-            AND t.status = ${statusParam}
-            AND e.deleted_at IS NULL AND e.purged_at IS NULL
-          ORDER BY t.sort_key ASC
-          LIMIT ${limitParam}
-        `;
-      }
-    } else {
-      // Specific project
-      if (statusParam === "all") {
-        rows = await tx.sql`
-          SELECT t.*, e.revision, e.created_at, e.updated_at
-          FROM next_private.tasks t
-          JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-          WHERE t.workspace_id = ${workspaceId}
-            AND t.project_id = ${projectIdParam}
-            AND e.deleted_at IS NULL AND e.purged_at IS NULL
-          ORDER BY t.sort_key ASC
-          LIMIT ${limitParam}
-        `;
-      } else {
-        rows = await tx.sql`
-          SELECT t.*, e.revision, e.created_at, e.updated_at
-          FROM next_private.tasks t
-          JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-          WHERE t.workspace_id = ${workspaceId}
-            AND t.project_id = ${projectIdParam}
-            AND t.status = ${statusParam}
-            AND e.deleted_at IS NULL AND e.purged_at IS NULL
-          ORDER BY t.sort_key ASC
-          LIMIT ${limitParam}
-        `;
-      }
-    }
-  } else {
-    // Unspecified project: if connector, scope to allowed projects + inbox if allowed
-    if (access.actorKind === "connector") {
-      const allowedProjects = [...access.projectScope.projectIds];
-      const includeInbox = access.projectScope.includeInbox;
-      if (allowedProjects.length > 0 && includeInbox) {
-        if (statusParam === "all") {
-          rows = await tx.sql`
-            SELECT t.*, e.revision, e.created_at, e.updated_at
-            FROM next_private.tasks t
-            JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-            WHERE t.workspace_id = ${workspaceId}
-              AND (t.project_id = ANY(${tx.sql.array(allowedProjects)}::text[]) OR t.project_id IS NULL)
-              AND e.deleted_at IS NULL AND e.purged_at IS NULL
-            ORDER BY t.sort_key ASC
-            LIMIT ${limitParam}
-          `;
-        } else {
-          rows = await tx.sql`
-            SELECT t.*, e.revision, e.created_at, e.updated_at
-            FROM next_private.tasks t
-            JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-            WHERE t.workspace_id = ${workspaceId}
-              AND (t.project_id = ANY(${tx.sql.array(allowedProjects)}::text[]) OR t.project_id IS NULL)
-              AND t.status = ${statusParam}
-              AND e.deleted_at IS NULL AND e.purged_at IS NULL
-            ORDER BY t.sort_key ASC
-            LIMIT ${limitParam}
-          `;
-        }
-      } else if (allowedProjects.length > 0) {
-        if (statusParam === "all") {
-          rows = await tx.sql`
-            SELECT t.*, e.revision, e.created_at, e.updated_at
-            FROM next_private.tasks t
-            JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-            WHERE t.workspace_id = ${workspaceId}
-              AND t.project_id = ANY(${tx.sql.array(allowedProjects)}::text[])
-              AND e.deleted_at IS NULL AND e.purged_at IS NULL
-            ORDER BY t.sort_key ASC
-            LIMIT ${limitParam}
-          `;
-        } else {
-          rows = await tx.sql`
-            SELECT t.*, e.revision, e.created_at, e.updated_at
-            FROM next_private.tasks t
-            JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-            WHERE t.workspace_id = ${workspaceId}
-              AND t.project_id = ANY(${tx.sql.array(allowedProjects)}::text[])
-              AND t.status = ${statusParam}
-              AND e.deleted_at IS NULL AND e.purged_at IS NULL
-            ORDER BY t.sort_key ASC
-            LIMIT ${limitParam}
-          `;
-        }
-      } else if (includeInbox) {
-        if (statusParam === "all") {
-          rows = await tx.sql`
-            SELECT t.*, e.revision, e.created_at, e.updated_at
-            FROM next_private.tasks t
-            JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-            WHERE t.workspace_id = ${workspaceId}
-              AND t.project_id IS NULL
-              AND e.deleted_at IS NULL AND e.purged_at IS NULL
-            ORDER BY t.sort_key ASC
-            LIMIT ${limitParam}
-          `;
-        } else {
-          rows = await tx.sql`
-            SELECT t.*, e.revision, e.created_at, e.updated_at
-            FROM next_private.tasks t
-            JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-            WHERE t.workspace_id = ${workspaceId}
-              AND t.project_id IS NULL
-              AND t.status = ${statusParam}
-              AND e.deleted_at IS NULL AND e.purged_at IS NULL
-            ORDER BY t.sort_key ASC
-            LIMIT ${limitParam}
-          `;
-        }
-      }
-    } else {
-      // Owner: all tasks
-      if (statusParam === "all") {
-        rows = await tx.sql`
-          SELECT t.*, e.revision, e.created_at, e.updated_at
-          FROM next_private.tasks t
-          JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-          WHERE t.workspace_id = ${workspaceId}
-            AND e.deleted_at IS NULL AND e.purged_at IS NULL
-          ORDER BY t.sort_key ASC
-          LIMIT ${limitParam}
-        `;
-      } else {
-        rows = await tx.sql`
-          SELECT t.*, e.revision, e.created_at, e.updated_at
-          FROM next_private.tasks t
-          JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
-          WHERE t.workspace_id = ${workspaceId}
-            AND t.status = ${statusParam}
-            AND e.deleted_at IS NULL AND e.purged_at IS NULL
-          ORDER BY t.sort_key ASC
-          LIMIT ${limitParam}
-        `;
-      }
-    }
-  }
+  const rows = !specificProject && access.actorKind === "connector" && !allowedProjects.length && !includeInbox
+    ? []
+    : await tx.sql`
+      SELECT t.*, t.due_date::text AS due_date, pp.remaining_seconds,
+        e.revision, e.created_at, e.updated_at
+      FROM next_private.tasks t
+      JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
+      LEFT JOIN next_private.project_planning pp
+        ON pp.workspace_id = t.workspace_id AND pp.entity_id = t.id AND pp.entity_type = 'task'
+      WHERE t.workspace_id = ${workspaceId}
+        AND e.deleted_at IS NULL AND e.purged_at IS NULL
+        AND (${statusParam === "all"} OR t.status = ${statusParam})
+        AND (${priorityParam === null} OR t.priority = ${priorityParam})
+        AND (${searchPattern === null}
+          OR t.title ILIKE ${searchPattern ?? ""} ESCAPE '\'
+          OR t.description_markdown ILIKE ${searchPattern ?? ""} ESCAPE '\')
+        AND (
+          CASE
+            WHEN ${specificProject} THEN
+              CASE WHEN ${onlyInbox} THEN t.project_id IS NULL ELSE t.project_id = ${specificProjectId} END
+            WHEN ${access.actorKind !== "connector"} THEN true
+            ELSE (
+              (${includeInbox} AND t.project_id IS NULL)
+              OR (${allowedProjects.length > 0} AND t.project_id = ANY(${tx.sql.array(allowedProjects)}::text[]))
+            )
+          END
+        )
+      ORDER BY t.sort_key ASC
+      LIMIT ${limitParam}
+    `;
 
   if (inboxPreview) return toolSuccess({ tasks: rows.map(inboxTaskSummary), count: rows.length });
 
@@ -318,25 +278,7 @@ export async function executeListTasks(
     }
   }
 
-  const tasks: TaskRecord[] = rows.map((r) => ({
-    id: r.id as string,
-    workspaceId,
-    projectId: (r.project_id as string) ?? null,
-    sortKey: r.sort_key as string,
-    title: r.title as string,
-    notes: (r.description_markdown as string) ?? "",
-    status: r.status as "open" | "completed",
-    completedAt: r.completed_at ? (r.completed_at as Date).toISOString() : null,
-    dueDate: r.due_date ? String(r.due_date) : null,
-    priority: (r.priority as "P1" | "P2" | "P3" | "P4") ?? null,
-    tags: (r.tags as string[]) ?? [],
-    links: (r.links as string[]) ?? [],
-    revision: Number(r.revision),
-    createdAt: (r.created_at as Date).toISOString(),
-    updatedAt: (r.updated_at as Date).toISOString(),
-    sources: sourcesByTask.get(r.id as string) ?? [],
-  }));
-
+  const tasks: TaskRecord[] = rows.map((r) => formatTaskRow(r, workspaceId, sourcesByTask.get(r.id as string) ?? []));
   return toolSuccess({ tasks, count: tasks.length });
 }
 
@@ -357,9 +299,12 @@ export async function executeGetTask(
   const workspaceId = access.workspaceId;
 
   const rows = await tx.sql`
-    SELECT t.*, e.revision, e.created_at, e.updated_at
+    SELECT t.*, t.due_date::text AS due_date, pp.remaining_seconds,
+      e.revision, e.created_at, e.updated_at
     FROM next_private.tasks t
     JOIN next_private.entities e ON e.workspace_id = t.workspace_id AND e.id = t.id
+    LEFT JOIN next_private.project_planning pp
+      ON pp.workspace_id = t.workspace_id AND pp.entity_id = t.id AND pp.entity_type = 'task'
     WHERE t.workspace_id = ${workspaceId}
       AND t.id = ${taskId}
       AND e.deleted_at IS NULL AND e.purged_at IS NULL
@@ -403,26 +348,250 @@ export async function executeGetTask(
     observedAt: (s.observed_at as Date).toISOString(),
   }));
 
-  const task: TaskRecord = {
-    id: r.id as string,
-    workspaceId,
-    projectId,
-    sortKey: r.sort_key as string,
-    title: r.title as string,
-    notes: (r.description_markdown as string) ?? "",
-    status: r.status as "open" | "completed",
-    completedAt: r.completed_at ? (r.completed_at as Date).toISOString() : null,
-    dueDate: r.due_date ? String(r.due_date) : null,
-    priority: (r.priority as "P1" | "P2" | "P3" | "P4") ?? null,
-    tags: (r.tags as string[]) ?? [],
-    links: (r.links as string[]) ?? [],
-    revision: Number(r.revision),
-    createdAt: (r.created_at as Date).toISOString(),
-    updatedAt: (r.updated_at as Date).toISOString(),
-    sources,
-  };
-
+  const task = formatTaskRow(r, workspaceId, sources);
   return toolSuccess(task);
+}
+
+/**
+ * Create a project with explicit permission, canonical receipt, and optional planning dates.
+ */
+export async function executeCreateProject(
+  args: Record<string, unknown>,
+  access: AuthorizedAccess,
+  tx: PostgresAuthTransaction,
+): Promise<ToolResult> {
+  const mutationId = typeof args.mutationId === "string" ? args.mutationId.trim() : "";
+  const projectId = typeof args.projectId === "string" ? args.projectId.trim() : "";
+  const name = typeof args.name === "string" ? args.name.trim() : "";
+  if (!mutationId || !projectId || !name) {
+    return toolError("invalid_request", "mutationId, projectId, and non-empty name are required");
+  }
+  if (access.actorKind === "connector") {
+    if (access.connectionProvider !== "chatgpt" || !access.capabilities.includes("routine_write") || !access.canCreateProjects) {
+      return toolError("forbidden", "Project creation is not enabled for this connection. Enable it in Next -> Manage assistant access -> ChatGPT planning.");
+    }
+  }
+  const data: ObjectValue = { title: name };
+  if (Object.hasOwn(args, "notes")) {
+    if (typeof args.notes !== "string") return toolError("invalid_request", "notes must be a string");
+    data.notesMarkdown = args.notes;
+  }
+  if (Object.hasOwn(args, "color")) {
+    const parsedColor = parseProjectColor(args.color);
+    if (!parsedColor.ok) return toolError("invalid_request", parsedColor.message);
+    data.palette = parsedColor.value;
+  }
+  const hasStart = Object.hasOwn(args, "startDate");
+  const hasTarget = Object.hasOwn(args, "targetDate");
+  if (hasStart && !validProjectDate(args.startDate)) {
+    return toolError("invalid_request", "startDate must be YYYY-MM-DD or null");
+  }
+  if (hasTarget && !validProjectDate(args.targetDate)) {
+    return toolError("invalid_request", "targetDate must be YYYY-MM-DD or null");
+  }
+  const extensions: MutationExtensions | undefined = hasStart || hasTarget
+    ? {
+      projectDates: {
+        ...(hasStart ? { startDate: args.startDate as string | null } : {}),
+        ...(hasTarget ? { targetDate: args.targetDate as string | null } : {}),
+      },
+    }
+    : undefined;
+  const workspaceId = access.workspaceId;
+  try {
+    const command = validateMutation({
+      workspaceId,
+      mutationId,
+      entityId: projectId,
+      expectedRevision: 0,
+      action: "create_project",
+      data,
+    });
+    const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, mutationId]));
+    const planId = "mcp-project-plan:" + key;
+    return await tx.sql.savepoint(async (sql) => {
+      const child = new PostgresAuthTransaction(sql as TransactionQuery);
+      const engine = new TaskMutationEngine(child, access);
+      const prior = await engine.readReceipt(mutationId);
+      if (access.actorKind === "connector") {
+        await engine.prepare({
+          workspaceId,
+          planId,
+          mutationId: "mcp-project-prepare:" + key,
+          expectedRevision: 0,
+          effects: [command],
+        }, null, extensions);
+      }
+      const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null, false, extensions);
+      const [row] = await child.sql`
+        SELECT p.id, p.title AS name, p.palette AS color,
+          pp.start_date::text AS "startDate", pp.target_date::text AS "targetDate",
+          e.revision::int AS revision
+        FROM next_private.projects p
+        JOIN next_private.entities e USING(workspace_id, id)
+        LEFT JOIN next_private.project_planning pp
+          ON pp.workspace_id = p.workspace_id AND pp.entity_id = p.id AND pp.entity_type = 'project'
+        WHERE p.workspace_id = ${workspaceId} AND p.id = ${projectId}
+      `;
+      const visibleIds = [...new Set([...access.projectScope.projectIds, ...(access.assistantProjectIds ?? [])])];
+      const [dup] = visibleIds.length
+        ? await child.sql`
+          SELECT count(*)::int AS count
+          FROM next_private.projects p
+          JOIN next_private.entities e USING(workspace_id, id)
+          WHERE p.workspace_id = ${workspaceId}
+            AND p.id <> ${projectId}
+            AND p.title = ${row.name}
+            AND e.deleted_at IS NULL AND e.purged_at IS NULL
+            AND (${access.projectScope.allOwned} OR p.id = ANY(${child.sql.array(visibleIds)}::text[]))
+        `
+        : [{ count: 0 }];
+      return toolSuccess({
+        status: prior ? "idempotent_replayed" : "created",
+        projectId,
+        revision: Number(result.body.afterRevision),
+        receipt: result.body,
+        project: {
+          id: row.id,
+          name: row.name,
+          color: row.color ?? null,
+          startDate: row.startDate ?? null,
+          targetDate: row.targetDate ?? null,
+          revision: Number(row.revision),
+        },
+        ...(Number(dup?.count ?? 0) > 0 ? { duplicateNameCount: Number(dup.count) } : {}),
+      });
+    });
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    return toolError(error.body.code === "revision_conflict" ? "conflict" : String(error.body.code), error.message);
+  }
+}
+
+/**
+ * Update an authorized assistant-created (or owned) project with optimistic revision check.
+ */
+export async function executeUpdateProject(
+  args: Record<string, unknown>,
+  access: AuthorizedAccess,
+  tx: PostgresAuthTransaction,
+): Promise<ToolResult> {
+  const mutationId = typeof args.mutationId === "string" ? args.mutationId.trim() : "";
+  const projectId = typeof args.projectId === "string" ? args.projectId.trim() : "";
+  const expectedRevision = typeof args.expectedRevision === "number" && Number.isSafeInteger(args.expectedRevision)
+    ? args.expectedRevision
+    : null;
+  if (!mutationId || !projectId || expectedRevision === null || expectedRevision < 1) {
+    return toolError("invalid_request", "mutationId, projectId, and valid expectedRevision are required");
+  }
+  if (access.actorKind === "connector") {
+    if (
+      access.connectionProvider !== "chatgpt" ||
+      !access.capabilities.includes("routine_write") ||
+      !access.manageCreatedProjects ||
+      !(access.assistantProjectIds ?? []).includes(projectId)
+    ) {
+      return toolError("forbidden", "Managing this project is not enabled for this connection.");
+    }
+  }
+  const patch: ObjectValue = {};
+  if (Object.hasOwn(args, "name")) {
+    if (typeof args.name !== "string" || !args.name.trim()) {
+      return toolError("invalid_request", "name must be a non-empty string");
+    }
+    patch.title = args.name.trim();
+  }
+  if (Object.hasOwn(args, "notes")) {
+    if (typeof args.notes !== "string") return toolError("invalid_request", "notes must be a string");
+    patch.notesMarkdown = args.notes;
+  }
+  if (Object.hasOwn(args, "color")) {
+    const parsedColor = parseProjectColor(args.color);
+    if (!parsedColor.ok) return toolError("invalid_request", parsedColor.message);
+    patch.palette = parsedColor.value;
+  }
+  const hasStart = Object.hasOwn(args, "startDate");
+  const hasTarget = Object.hasOwn(args, "targetDate");
+  if (hasStart && !validProjectDate(args.startDate)) {
+    return toolError("invalid_request", "startDate must be YYYY-MM-DD or null");
+  }
+  if (hasTarget && !validProjectDate(args.targetDate)) {
+    return toolError("invalid_request", "targetDate must be YYYY-MM-DD or null");
+  }
+  if (!Object.keys(patch).length && !hasStart && !hasTarget) {
+    return toolError("invalid_request", "At least one updatable field (name, color, startDate, targetDate, notes) is required");
+  }
+  const workspaceId = access.workspaceId;
+  const [current] = await tx.sql`
+    SELECT p.title FROM next_private.projects p
+    JOIN next_private.entities e USING(workspace_id, id)
+    WHERE p.workspace_id = ${workspaceId} AND p.id = ${projectId}
+      AND e.deleted_at IS NULL AND e.purged_at IS NULL
+  `;
+  if (!current) return toolError("not_found", `Project not found: ${projectId}`);
+  if (!Object.keys(patch).length) patch.title = String(current.title);
+  const extensions: MutationExtensions | undefined = hasStart || hasTarget
+    ? {
+      projectDates: {
+        ...(hasStart ? { startDate: args.startDate as string | null } : {}),
+        ...(hasTarget ? { targetDate: args.targetDate as string | null } : {}),
+      },
+    }
+    : undefined;
+  try {
+    const command = validateMutation({
+      workspaceId,
+      mutationId,
+      entityId: projectId,
+      expectedRevision,
+      action: "update_project",
+      data: patch,
+    });
+    const key = await sha256Hex(JSON.stringify([workspaceId, access.actorId, mutationId]));
+    const planId = "mcp-project-plan:" + key;
+    return await tx.sql.savepoint(async (sql) => {
+      const child = new PostgresAuthTransaction(sql as TransactionQuery);
+      const engine = new TaskMutationEngine(child, access);
+      const prior = await engine.readReceipt(mutationId);
+      if (access.actorKind === "connector") {
+        await engine.prepare({
+          workspaceId,
+          planId,
+          mutationId: "mcp-project-prepare:" + key,
+          expectedRevision: 0,
+          effects: [command],
+        }, null, extensions);
+      }
+      const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null, false, extensions);
+      const [row] = await child.sql`
+        SELECT p.id, p.title AS name, p.palette AS color,
+          pp.start_date::text AS "startDate", pp.target_date::text AS "targetDate",
+          e.revision::int AS revision
+        FROM next_private.projects p
+        JOIN next_private.entities e USING(workspace_id, id)
+        LEFT JOIN next_private.project_planning pp
+          ON pp.workspace_id = p.workspace_id AND pp.entity_id = p.id AND pp.entity_type = 'project'
+        WHERE p.workspace_id = ${workspaceId} AND p.id = ${projectId}
+      `;
+      return toolSuccess({
+        status: prior ? "idempotent_replayed" : "updated",
+        projectId,
+        revision: Number(result.body.afterRevision),
+        receipt: result.body,
+        project: {
+          id: row.id,
+          name: row.name,
+          color: row.color ?? null,
+          startDate: row.startDate ?? null,
+          targetDate: row.targetDate ?? null,
+          revision: Number(row.revision),
+        },
+      });
+    });
+  } catch (error) {
+    if (!(error instanceof DomainError)) throw error;
+    return toolError(error.body.code === "revision_conflict" ? "conflict" : String(error.body.code), error.message);
+  }
 }
 
 /**
@@ -446,6 +615,68 @@ export async function executeCreateTask(
   return await canonicalMutation(args, "create_task", 0, access, tx, inboxPreview);
 }
 
+async function resolveDueInput(
+  args: Record<string, unknown>,
+  tx: PostgresAuthTransaction,
+): Promise<{ ok: true; hasDue: boolean; due: Json } | { ok: false; message: string }> {
+  const hasScheduled = Object.hasOwn(args, "scheduledDate");
+  const hasDueDate = Object.hasOwn(args, "dueDate");
+  const hasDueAt = Object.hasOwn(args, "dueAt");
+  const hasTimeZone = Object.hasOwn(args, "timeZone");
+  if ([hasScheduled, hasDueDate, hasDueAt].filter(Boolean).length > 1) {
+    return { ok: false, message: "Specify at most one of dueDate, dueAt, or scheduledDate" };
+  }
+  if (hasTimeZone && !zoneValid(args.timeZone)) {
+    return { ok: false, message: "Invalid IANA timeZone" };
+  }
+  if (hasScheduled) {
+    const value = args.scheduledDate;
+    return {
+      ok: true,
+      hasDue: true,
+      due: value === null ? null : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? { kind: "date", date: value }
+        : { kind: "instant", at: value as Json },
+    };
+  }
+  if (hasDueDate) {
+    if (!validProjectDate(args.dueDate)) {
+      return { ok: false, message: "dueDate must be YYYY-MM-DD or null" };
+    }
+    return {
+      ok: true,
+      hasDue: true,
+      due: args.dueDate === null ? null : { kind: "date", date: args.dueDate },
+    };
+  }
+  if (hasDueAt) {
+    if (args.dueAt === null) return { ok: true, hasDue: true, due: null };
+    if (typeof args.dueAt !== "string") return { ok: false, message: "dueAt must be an ISO 8601 date-time or null" };
+    const raw = args.dueAt.trim();
+    const withOffset = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(?:Z|[+-]\d{2}:\d{2})$/i.exec(raw);
+    if (withOffset) {
+      if (!validProjectDate(withOffset[1]) || !Number.isFinite(Date.parse(raw))) {
+        return { ok: false, message: "dueAt is not a valid ISO 8601 timestamp" };
+      }
+      return { ok: true, hasDue: true, due: { kind: "instant", at: new Date(raw).toISOString() } };
+    }
+    const naive = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2})?)$/.exec(raw);
+    if (!naive) {
+      return { ok: false, message: "dueAt must be an ISO 8601 timestamp (YYYY-MM-DDTHH:MM:SSZ or local YYYY-MM-DDTHH:MM[:SS] with timeZone)" };
+    }
+    if (!validProjectDate(naive[1]) || !hasTimeZone) {
+      return { ok: false, message: "timeZone is required when dueAt omits a UTC offset" };
+    }
+    const localTimestamp = naive[2].length === 5 ? `${naive[1]} ${naive[2]}:00` : `${naive[1]} ${naive[2]}`;
+    const [resolved] = await tx.sql`
+      SELECT to_char((${localTimestamp}::text::timestamp AT TIME ZONE ${String(args.timeZone)}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS utc_iso
+    `;
+    if (!resolved?.utc_iso) return { ok: false, message: "Could not resolve dueAt in timeZone" };
+    return { ok: true, hasDue: true, due: { kind: "instant", at: new Date(String(resolved.utc_iso)).toISOString() } };
+  }
+  return { ok: true, hasDue: false, due: null };
+}
+
 // Both adapters submit the same normalized command to the transactional service.
 async function canonicalMutation(
   args: Record<string, unknown>, action: string, expectedRevision: number,
@@ -454,24 +685,32 @@ async function canonicalMutation(
 ): Promise<ToolResult> {
   const workspaceId = access.workspaceId, taskId = String(args.taskId).trim(), mutationId = String(args.mutationId).trim();
   try {
+    const resolvedDue = await resolveDueInput(args, tx);
+    if (!resolvedDue.ok) return toolError("invalid_request", resolvedDue.message);
+    let extensions: MutationExtensions | undefined;
+    if (Object.hasOwn(args, "remainingSeconds") && (action === "create_task" || action === "update_task")) {
+      const rem = args.remainingSeconds;
+      if (rem !== null && (typeof rem !== "number" || !Number.isSafeInteger(rem) || rem < 0)) {
+        return toolError("invalid_request", "remainingSeconds must be a non-negative integer or null");
+      }
+      extensions = { remainingSeconds: rem as number | null };
+    }
     const data: ObjectValue = {};
     for (const [field, value] of Object.entries(args)) {
-      if (["mutationId", "taskId", "expectedRevision"].includes(field)) continue;
+      if (["mutationId", "taskId", "expectedRevision", "scheduledDate", "dueDate", "dueAt", "timeZone", "remainingSeconds"].includes(field)) continue;
       if (field === "sourceRef" && action === "create_task") continue;
       if (field === "reason" && action === "delete_task") continue;
       if (field === "status" && action === "update_task") {
         if (value !== "completed" && value !== "open") return toolError("invalid_request", "Unsupported status");
         data.status = value;
-      } else if (field === "scheduledDate") {
-        data.due = value === null ? null : typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
-          ? { kind: "date", date: value } : { kind: "instant", at: value as Json };
       } else {
         data[field === "notes" ? "descriptionMarkdown" : field] = value as Json;
       }
     }
+    if (resolvedDue.hasDue) data.due = resolvedDue.due;
     const status = data.status;
     delete data.status;
-    if (status && !Object.keys(data).length) action = status === "completed" ? "complete_task" : "reopen_task";
+    if (status && !Object.keys(data).length && !extensions) action = status === "completed" ? "complete_task" : "reopen_task";
     const command = validateMutation({
       workspaceId, mutationId, entityId: taskId, expectedRevision, action,
       ...(Object.keys(data).length ? { data } : {}),
@@ -502,7 +741,7 @@ async function canonicalMutation(
         return toolSuccess({ status: "idempotent_replayed", receiptId: prior.receipt_id, mutationId,
           sequence: Number(prior.sequence), afterRevision: Number(prior.after_revision), taskId });
       }
-      if (prior && args.projectId != null && prior.payload_sha256 !== await payloadHash(command)) {
+      if (prior && args.projectId != null && prior.payload_sha256 !== await engine.commandHash(command, extensions)) {
         return toolError("idempotency_payload_mismatch", "Mutation ID already belongs to another request");
       }
       if (prior && action === "create_task") {
@@ -514,12 +753,12 @@ async function canonicalMutation(
         const prepared = await engine.prepare({
           workspaceId, planId, mutationId: "mcp-title-prepare:" + key,
           expectedRevision: 0, effects: [command],
-        });
+        }, null, extensions);
         if (prepared.status === 202) {
           return toolSuccess({ status: "proposed_for_review", planId, ...prepared.body });
         }
       }
-      const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null);
+      const result = await engine.mutate(command, access.actorKind === "connector" ? planId : null, false, extensions);
       const committed = inboxPreview ? result : await engine.canonicalTaskResult(result);
       const sourceRefId = args.sourceRef && action === "create_task" ? "mcp-source-ref:" + key : null;
       if (sourceRefId) {

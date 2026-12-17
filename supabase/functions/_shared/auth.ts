@@ -44,6 +44,9 @@ export interface ConnectionRecord {
   capabilities: readonly Capability[];
   projectIds: readonly string[];
   includeInbox: boolean;
+  canCreateProjects?: boolean;
+  manageCreatedProjects?: boolean;
+  assistantProjectIds?: readonly string[];
   provider?: string;
   revision?: number;
   schedule?: Record<string, unknown> | null;
@@ -95,6 +98,8 @@ export type AccessRequest = {
   destinationProjectId?: string | null;
   /** Explicit list filter. Omitted means use the returned server-derived project scope. */
   listProjectId?: string | null;
+  /** New project creation; valid only for routine_write/submit_proposals with no existing resource hints. */
+  newProject?: boolean;
 };
 export interface AuthorizedAccess extends DatabaseIdentity {
   readonly capabilities: readonly Capability[];
@@ -103,6 +108,9 @@ export interface AuthorizedAccess extends DatabaseIdentity {
   readonly connectionId: string | null;
   readonly connectionProvider?: string;
   readonly grantVersion: number | null;
+  readonly canCreateProjects?: boolean;
+  readonly manageCreatedProjects?: boolean;
+  readonly assistantProjectIds?: readonly string[];
   readonly projectScope: Readonly<
     { allOwned: boolean; projectIds: readonly string[]; includeInbox: boolean }
   >;
@@ -232,10 +240,12 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
       "newTaskProjectId",
       "destinationProjectId",
       "listProjectId",
+      "newProject",
     ]);
     if (
       !input || typeof input !== "object" ||
       (input.mutation !== undefined && typeof input.mutation !== "boolean") ||
+      (input.newProject !== undefined && typeof input.newProject !== "boolean") ||
       Object.keys(input).some((k) => !allowed.has(k)) ||
       !["read", "list", "routine_write", "submit_proposals", "owner"].includes(
         input.action,
@@ -274,13 +284,17 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
       (input.action !== "list" && own(input, "listProjectId")) ||
       (own(input, "newTaskProjectId") &&
         (own(input, "destinationProjectId") || !!input.resourceIds?.length)) ||
-      (own(input, "destinationProjectId") && !input.resourceIds?.length)
+      (own(input, "destinationProjectId") && !input.resourceIds?.length) ||
+      (own(input, "newProject") &&
+        (!writes || own(input, "newTaskProjectId") ||
+          own(input, "destinationProjectId") || !!input.resourceIds?.length))
     ) deny("invalid_request", 400);
     if (input.action === "read" && !input.resourceIds?.length) {
       deny("invalid_request", 400);
     }
     if (
-      writes && !input.resourceIds?.length && !own(input, "newTaskProjectId")
+      writes && !input.resourceIds?.length && !own(input, "newTaskProjectId") &&
+      !input.newProject
     ) deny("invalid_request", 400);
   }
 
@@ -349,6 +363,9 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
             ) ||
             !Array.isArray(connection.projectIds) ||
             connection.projectIds.some((p) => !DOMAIN_ID.test(p)) ||
+            (connection.assistantProjectIds !== undefined &&
+              (!Array.isArray(connection.assistantProjectIds) ||
+                connection.assistantProjectIds.some((p) => !DOMAIN_ID.test(p)))) ||
             typeof connection.includeInbox !== "boolean" ||
             (!connection.projectIds.length && !connection.includeInbox)
           ) deny("invalid_grant", 503);
@@ -360,6 +377,11 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
           if (
             input.action === "submit_proposals" &&
             !connection.capabilities.includes("submit_proposals")
+          ) deny();
+          if (
+            input.newProject &&
+            (!connection.capabilities.includes("routine_write") ||
+              !connection.canCreateProjects)
           ) deny();
         }
         const assertProject = async (projectId: string | null) => {
@@ -426,6 +448,9 @@ export function createAuthenticator(options: AuthOptions, store: AuthStore) {
           connectionId: connection?.id ?? null,
           ...(connection?.provider ? { connectionProvider: connection.provider } : {}),
           grantVersion: connection?.grantVersion ?? null,
+          canCreateProjects: connection ? Boolean(connection.canCreateProjects) : true,
+          manageCreatedProjects: connection ? Boolean(connection.manageCreatedProjects) : true,
+          assistantProjectIds: Object.freeze([...(connection?.assistantProjectIds ?? [])]),
           projectScope: Object.freeze({
             allOwned: !connection,
             projectIds: Object.freeze([...(connection?.projectIds ?? [])]),

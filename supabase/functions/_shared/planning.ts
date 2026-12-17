@@ -59,6 +59,8 @@ type Settings = {
   hours: Hours;
   overrides: Record<string, Hours>;
   calendar: "off" | "unknown" | "snapshot";
+  createProjects?: boolean;
+  manageCreatedProjects?: boolean;
   snapshot?: {
     from: string;
     to: string;
@@ -74,6 +76,8 @@ const defaults: Settings = {
   hours: [],
   overrides: {},
   calendar: "unknown",
+  createProjects: false,
+  manageCreatedProjects: false,
 };
 const dateOK = (s: unknown): s is string =>
   typeof s === "string" && /^\d{4}-\d\d-\d\d$/.test(s) && s >= "0001-01-01" &&
@@ -105,6 +109,8 @@ function valid(s: Settings, ids: Set<string>) {
       !(Object.hasOwn(defaults, k) || k === "snapshot")
     ) ||
     typeof s.details !== "boolean" || typeof s.availability !== "boolean" ||
+    (s.createProjects !== undefined && typeof s.createProjects !== "boolean") ||
+    (s.manageCreatedProjects !== undefined && typeof s.manageCreatedProjects !== "boolean") ||
     !zoneOK(s.timeZone) ||
     !Array.isArray(s.projects) || !s.projects.every((p) => ids.has(p)) ||
     new Set(s.projects).size !== s.projects.length ||
@@ -137,9 +143,25 @@ async function projects(
   ids?: string[],
 ) {
   return await tx
-    .sql`SELECT p.id,p.title AS name,pp.target_date::text AS target,'active' AS status
+    .sql`SELECT p.id,p.title AS name,p.palette AS color,pp.start_date::text AS "startDate",
+ pp.target_date::text AS target,pp.target_date::text AS "targetDate",e.revision::int AS revision,
+ 'active' AS status,
+ coalesce(stats.open_count,0)::int AS "openTaskCount",
+ stats.estimate_seconds::bigint AS "estimateSeconds",
+ stats.remaining_seconds::bigint AS "remainingSeconds"
  FROM next_private.projects p JOIN next_private.entities e USING(workspace_id,id)
- LEFT JOIN next_private.project_planning pp ON pp.workspace_id=p.workspace_id AND pp.project_id=p.id
+ LEFT JOIN next_private.project_planning pp ON pp.workspace_id=p.workspace_id AND pp.entity_id=p.id AND pp.entity_type='project'
+ LEFT JOIN (
+   SELECT t.project_id,
+     count(*) FILTER (WHERE t.status='open')::int AS open_count,
+     sum(t.estimate_seconds) FILTER (WHERE t.status='open')::bigint AS estimate_seconds,
+     sum(tp.remaining_seconds) FILTER (WHERE t.status='open')::bigint AS remaining_seconds
+   FROM next_private.tasks t
+   JOIN next_private.entities te USING(workspace_id,id)
+   LEFT JOIN next_private.project_planning tp ON tp.workspace_id=t.workspace_id AND tp.entity_id=t.id AND tp.entity_type='task'
+   WHERE t.workspace_id=${w} AND te.deleted_at IS NULL AND te.purged_at IS NULL AND t.project_id IS NOT NULL
+   GROUP BY t.project_id
+ ) stats ON stats.project_id=p.id
  WHERE p.workspace_id=${w} AND e.deleted_at IS NULL AND e.purged_at IS NULL
  AND (${ids === undefined} OR p.id=ANY(${
     tx.sql.array(ids ?? [])
@@ -168,16 +190,24 @@ export async function managePlanning(
   const [row] = await tx
     .sql`SELECT * FROM next_private.planning_access WHERE workspace_id=${w} AND connection_id=${id}`;
   const available = await projects(tx, w);
+  const assistantRows = await tx
+    .sql`SELECT project_id FROM next_private.assistant_projects WHERE workspace_id=${w} AND connection_id=${id} ORDER BY project_id`;
+  const assistantCreatedIds = assistantRows.map((r) => String(r.project_id));
   const version = Number(row?.version ?? 0),
     grantVersion = Number(c.grant_version);
   if (req.method === "GET") {
+    const active = row?.grant_version === c.grant_version ? row.settings : defaults;
     return Response.json({
       version,
       grantVersion,
       projects: available,
-      settings: row?.grant_version === c.grant_version
-        ? row.settings
-        : defaults,
+      assistantCreatedIds,
+      settings: {
+        ...defaults,
+        ...active,
+        createProjects: Boolean(active?.createProjects),
+        manageCreatedProjects: Boolean(active?.manageCreatedProjects),
+      },
     });
   }
   const raw = await req.text();
@@ -192,6 +222,17 @@ export async function managePlanning(
     return fail(409);
   }
   if (!valid(body.settings, new Set(available.map((p) => p.id)))) return fail();
+  if (body.revokeAssistantProjectIds !== undefined) {
+    if (!Array.isArray(body.revokeAssistantProjectIds) ||
+        body.revokeAssistantProjectIds.some((p: unknown) => typeof p !== "string" || !p)) {
+      return fail();
+    }
+    if (body.revokeAssistantProjectIds.length) {
+      await tx.sql`DELETE FROM next_private.assistant_projects
+        WHERE workspace_id=${w} AND connection_id=${id}
+          AND project_id=ANY(${tx.sql.array(body.revokeAssistantProjectIds)}::text[])`;
+    }
+  }
   await tx
     .sql`INSERT INTO next_private.planning_access(workspace_id,connection_id,grant_version,version,settings)
  VALUES(${w},${id},${grantVersion},${version + 1},${tx.sql.json(body.settings)})
@@ -425,6 +466,8 @@ export async function planningRead(
       actions: [
         "read project",
         ...(s.details ? ["read schedule details"] : []),
+        ...(s.createProjects ? ["create project"] : []),
+        ...(s.manageCreatedProjects ? ["manage created projects"] : []),
       ],
       settings: "Next → Manage assistant access → ChatGPT planning",
     };

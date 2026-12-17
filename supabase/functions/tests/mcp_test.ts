@@ -1223,6 +1223,301 @@ Deno.test("Hosted MCP adapter and AI connector routes over PostgreSQL", async (t
         if (adapter === "mcp" && entityId === "task-inbox") console.log("NX072_SNAPSHOT " + bytes);
       }
     });
+    await t.step("ChatGPT workspace management: project creation, updates, task metadata, permissions, and native sync", async () => {
+      await resetDb();
+      await admin.begin(async (sql) => {
+        await sql.unsafe(`
+          DELETE FROM next_private.connection_projects WHERE workspace_id='workspace-a';
+          DELETE FROM next_private.source_refs WHERE workspace_id='workspace-a';
+          DELETE FROM next_private.work_sessions WHERE workspace_id='workspace-a';
+          DELETE FROM next_private.tasks WHERE workspace_id='workspace-a';
+          DELETE FROM next_private.projects WHERE workspace_id='workspace-a';
+          DELETE FROM next_private.entities WHERE workspace_id='workspace-a' AND entity_type IN ('source_reference','work_session','task','project');
+          UPDATE next_private.connections SET provider='chatgpt', include_inbox=true, capabilities=ARRAY['read','routine_write']
+            WHERE workspace_id='workspace-a' AND id='connection-a';
+        `);
+      });
+      const owner = await token(), chat = await connectorToken();
+      const mcpCall = async (name: string, args: Record<string, unknown>, auth = chat) => {
+        const res = await router(new Request("https://local.example.invalid/v2/mcp", {
+          method: "POST",
+          headers: { authorization: "Bearer " + auth, "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: name, method: "tools/call", params: { name, arguments: args } }),
+        }));
+        const body = await res.json();
+        return { status: res.status, body, parsed: body.result?.content?.[0]?.text ? JSON.parse(body.result.content[0].text) : null };
+      };
+
+      // 1. Empty workspace & default-deny project creation
+      equal((await mcpCall("list_projects", {})).parsed.projects, []);
+      equal((await mcpCall("list_tasks", {})).parsed.tasks, []);
+      const deniedCreate = await mcpCall("create_project", {
+        mutationId: "cp-denied", projectId: "ws-p1", name: "Denied",
+      });
+      equal(deniedCreate.status, 403);
+
+      // Opt in to createProjects ONLY (manageCreatedProjects stays false)
+      const planningPath = "/v2/planning-access?connection=connection-a";
+      const getPlanning = async () => (await router(new Request("https://local.example.invalid" + planningPath, {
+        headers: { authorization: "Bearer " + owner },
+      }))).json();
+      const savePlanning = async (settings: Record<string, unknown>, extra: Record<string, unknown> = {}) => {
+        const cur = await getPlanning();
+        return await router(new Request("https://local.example.invalid" + planningPath, {
+          method: "POST",
+          headers: { authorization: "Bearer " + owner, "content-type": "application/json" },
+          body: JSON.stringify({ version: cur.version, grantVersion: cur.grantVersion, settings, ...extra }),
+        }));
+      };
+      const cfg0 = await getPlanning();
+      equal(cfg0.settings.createProjects, false);
+      equal(cfg0.settings.manageCreatedProjects, false);
+      equal((await savePlanning({ ...cfg0.settings, createProjects: true })).status, 200);
+
+      // 2a. Create project 1 while manageCreatedProjects=false -> created, idempotent replay works, but task/edit access is denied
+      const p1Res = await mcpCall("create_project", {
+        mutationId: "m-cp-1", projectId: "ws-p1", name: "Alpha Launch",
+        color: "matcha", startDate: "2026-12-18", targetDate: "2026-12-30",
+      });
+      equal(p1Res.status, 200);
+      equal(p1Res.parsed.status, "created");
+      equal(p1Res.parsed.projectId, "ws-p1");
+      equal(p1Res.parsed.revision, 1);
+      assert(p1Res.parsed.receipt?.receiptId);
+      equal((await mcpCall("create_project", {
+        mutationId: "m-cp-1", projectId: "ws-p1", name: "Alpha Launch",
+        color: "matcha", startDate: "2026-12-18", targetDate: "2026-12-30",
+      })).parsed.status, "idempotent_replayed");
+      equal((await mcpCall("create_task", {
+        mutationId: "m-t-denied", taskId: "t-denied", title: "Blocked", projectId: "ws-p1",
+      })).status, 403);
+      equal((await mcpCall("update_project", {
+        mutationId: "m-up-denied", projectId: "ws-p1", expectedRevision: 1, name: "Blocked",
+      })).status, 403);
+
+      // Enable manageCreatedProjects + details
+      equal((await savePlanning({
+        ...cfg0.settings, createProjects: true, manageCreatedProjects: true, details: true,
+        timeZone: "America/New_York", hours: [["09:00", "17:00"]], calendar: "off",
+      })).status, 200);
+
+      // 2b. Create projects 2..6 (including duplicate name "Sprint Alpha" on ws-p2 & ws-p3 without merging)
+      const specs = [
+        { id: "ws-p2", name: "Sprint Alpha", color: "terracotta", startDate: "2026-12-19", targetDate: "2026-12-28" },
+        { id: "ws-p3", name: "Sprint Alpha", color: "slate", startDate: "2026-12-20", targetDate: "2027-01-05" },
+        { id: "ws-p4", name: "Operations", color: "warmSand", startDate: "2026-12-21", targetDate: "2027-01-10" },
+        { id: "ws-p5", name: "Research", color: "dustyRose", startDate: "2026-12-22", targetDate: "2027-01-12" },
+        { id: "ws-p6", name: "Archive Prep", color: "indigoIris", startDate: "2026-12-23", targetDate: "2027-01-20" },
+      ];
+      for (const [idx, s] of specs.entries()) {
+        const res = await mcpCall("create_project", {
+          mutationId: `m-cp-${idx + 2}`, projectId: s.id, name: s.name,
+          color: s.color, startDate: s.startDate, targetDate: s.targetDate,
+        });
+        equal(res.status, 200);
+        equal(res.parsed.status, "created");
+        equal(res.parsed.project.color, s.color);
+        if (s.id === "ws-p3") equal(res.parsed.duplicateNameCount, 1);
+      }
+      // Validation & idempotency mismatch checks
+      equal((await mcpCall("create_project", {
+        mutationId: "m-cp-1", projectId: "ws-p1", name: "Alpha Launch",
+        color: "matcha", startDate: "2026-12-18", targetDate: "2026-12-31",
+      })).parsed.error, "idempotency_payload_mismatch");
+      equal((await mcpCall("create_project", {
+        mutationId: "m-bad-date", projectId: "ws-bad", name: "Bad",
+        startDate: "2026-12-30", targetDate: "2026-12-20",
+      })).parsed.error, "invalid_project_dates");
+
+      // 3 & 4. Create 5 tasks in each of the 6 projects (30 total) with priorities, estimates, remaining effort, dueDate & dueAt+timeZone
+      const priorities = ["P1", "P2", "P3", "P4", "P2"] as const;
+      const allProjectIds = ["ws-p1", "ws-p2", "ws-p3", "ws-p4", "ws-p5", "ws-p6"];
+      for (const pid of allProjectIds) {
+        for (let i = 1; i <= 5; i++) {
+          const tid = `${pid}-t${i}`;
+          const isTimed = i % 2 === 0;
+          const res = await mcpCall("create_task", {
+            mutationId: `m-ct-${tid}`,
+            taskId: tid,
+            projectId: pid,
+            title: `${pid} task ${i}${i === 1 ? " urgent" : ""}`,
+            priority: priorities[i - 1],
+            estimateSeconds: i * 1800,
+            remainingSeconds: i * 900,
+            ...(isTimed
+              ? { dueAt: `2026-12-${19 + i}T14:30:00`, timeZone: "America/New_York" }
+              : { dueDate: `2026-12-${19 + i}` }),
+          });
+          equal(res.status, 200);
+          equal(res.parsed.status, "created");
+        }
+      }
+      // Verify invalid timezone/conflicting due inputs fail cleanly
+      equal((await mcpCall("create_task", {
+        mutationId: "m-bad-tz", taskId: "t-bad-tz", projectId: "ws-p1", title: "Bad TZ",
+        dueAt: "2026-12-20T10:00:00",
+      })).parsed.error, "invalid_request");
+      equal((await mcpCall("create_task", {
+        mutationId: "m-bad-due", taskId: "t-bad-due", projectId: "ws-p1", title: "Bad Due",
+        dueDate: "2026-12-20", dueAt: "2026-12-20T10:00:00Z",
+      })).parsed.error, "invalid_request");
+
+      // 5. Update project 1 name and target date; ensure ticket deadlines do NOT change automatically
+      const upRes = await mcpCall("update_project", {
+        mutationId: "m-up-1", projectId: "ws-p1", expectedRevision: 1,
+        name: "Alpha Renamed", targetDate: "2027-01-15", color: "indigoIris",
+      });
+      equal(upRes.status, 200);
+      equal(upRes.parsed.status, "updated");
+      equal(upRes.parsed.revision, 2);
+      equal(upRes.parsed.project.name, "Alpha Renamed");
+      equal(upRes.parsed.project.targetDate, "2027-01-15");
+      equal(upRes.parsed.project.color, "indigoIris");
+      // Stale revision conflict
+      equal((await mcpCall("update_project", {
+        mutationId: "m-up-stale", projectId: "ws-p1", expectedRevision: 1, name: "Stale",
+      })).parsed.error, "conflict");
+      // Verify ticket deadlines in ws-p1 stayed intact
+      const p1t2 = (await mcpCall("get_task", { taskId: "ws-p1-t2" })).parsed;
+      equal(p1t2.dueAt, "2026-12-21T19:30:00.000Z"); // 14:30 America/New_York (EST, UTC-5) -> 19:30Z
+      equal(p1t2.estimateSeconds, 3600);
+      equal(p1t2.remainingSeconds, 1800);
+
+      // Update task planning metadata via update_task
+      const utRes = await mcpCall("update_task", {
+        mutationId: "m-ut-1", taskId: "ws-p1-t1", expectedRevision: 1,
+        estimateSeconds: 7200, remainingSeconds: 3000, dueAt: "2026-12-25T09:00:00", timeZone: "America/New_York",
+      });
+      equal(utRes.status, 200);
+      equal(utRes.parsed.revision, 2);
+      const p1t1After = (await mcpCall("get_task", { taskId: "ws-p1-t1" })).parsed;
+      equal(p1t1After.dueAt, "2026-12-25T14:00:00.000Z");
+      equal(p1t1After.estimateSeconds, 7200);
+      equal(p1t1After.remainingSeconds, 3000);
+
+      // 6. Retrieve all 6 projects and all 30 tasks + search/priority filtering + schedule
+      const listedProjects = (await mcpCall("list_projects", {})).parsed.projects;
+      equal(listedProjects.length, 6);
+      const listedP1 = listedProjects.find((p: { id: string }) => p.id === "ws-p1");
+      equal(listedP1.name, "Alpha Renamed");
+      equal(listedP1.revision, 2);
+      equal(listedP1.openTaskCount, 5);
+      const listedAllTasks = (await mcpCall("list_tasks", { limit: 100 })).parsed;
+      equal(listedAllTasks.count, 30);
+      const urgentP1 = (await mcpCall("list_tasks", { query: "urgent", priority: "P1", limit: 100 })).parsed;
+      equal(urgentP1.count, 6);
+      const sched = (await mcpCall("get_schedule", { date: "2026-12-21", timeZone: "America/New_York" })).parsed;
+      assert(sched.items.some((item: { kind: string; taskId?: string }) => item.kind === "deadline" && item.taskId === "ws-p1-t2"));
+
+      // 7 & 8. Retry selected mutations with identical IDs and confirm exact DB counts (6 projects, 30 tasks)
+      equal((await mcpCall("update_project", {
+        mutationId: "m-up-1", projectId: "ws-p1", expectedRevision: 1,
+        name: "Alpha Renamed", targetDate: "2027-01-15", color: "indigoIris",
+      })).parsed.status, "idempotent_replayed");
+      equal((await mcpCall("create_task", {
+        mutationId: "m-ct-ws-p2-t1", taskId: "ws-p2-t1", projectId: "ws-p2",
+        title: "ws-p2 task 1 urgent", priority: "P1", estimateSeconds: 1800, remainingSeconds: 900, dueDate: "2026-12-20",
+      })).parsed.status, "idempotent_replayed");
+      const utReplay = (await mcpCall("update_task", {
+        mutationId: "m-ut-1", taskId: "ws-p1-t1", expectedRevision: 1,
+        estimateSeconds: 7200, remainingSeconds: 3000, dueAt: "2026-12-25T09:00:00", timeZone: "America/New_York",
+      })).parsed;
+      equal(utReplay.receiptId, utRes.parsed.receiptId);
+      equal(utReplay.revision, 2);
+      const [counts] = await admin`
+        SELECT
+          (SELECT count(*)::int FROM next_private.projects p JOIN next_private.entities e USING(workspace_id,id)
+            WHERE p.workspace_id='workspace-a' AND e.deleted_at IS NULL) AS projects,
+          (SELECT count(*)::int FROM next_private.tasks t JOIN next_private.entities e USING(workspace_id,id)
+            WHERE t.workspace_id='workspace-a' AND e.deleted_at IS NULL) AS tasks
+      `;
+      equal(counts, { projects: 6, tasks: 30 });
+
+      // 9. Unauthorized projects remain inaccessible (private owner project & legacy task-only project)
+      const ownerMut = async (body: Record<string, unknown>) => await router(new Request("https://local.example.invalid/v2/mutations", {
+        method: "POST",
+        headers: { authorization: "Bearer " + owner, "content-type": "application/json" },
+        body: JSON.stringify({ workspaceId: "workspace-a", ...body }),
+      }));
+      equal((await ownerMut({
+        mutationId: "o-priv-p", entityId: "owner-private-proj", action: "create_project", expectedRevision: 0,
+        data: { title: "Private Secret Project" },
+      })).status, 200);
+      equal((await ownerMut({
+        mutationId: "o-priv-t", entityId: "owner-private-task", action: "create_task", expectedRevision: 0,
+        data: { title: "Private Secret Task", projectId: "owner-private-proj" },
+      })).status, 200);
+      equal((await ownerMut({
+        mutationId: "o-leg-p", entityId: "legacy-shared-proj", action: "create_project", expectedRevision: 0,
+        data: { title: "Legacy Task Only" },
+      })).status, 200);
+      await admin`INSERT INTO next_private.connection_projects(workspace_id,connection_id,project_id)
+        VALUES ('workspace-a','connection-a','legacy-shared-proj')`;
+
+      const visibleAfterPrivate = (await mcpCall("list_projects", {})).parsed.projects.map((p: { id: string }) => p.id);
+      assert(!visibleAfterPrivate.includes("owner-private-proj"));
+      assert(visibleAfterPrivate.includes("legacy-shared-proj"));
+      equal((await mcpCall("list_tasks", { projectId: "owner-private-proj" })).status, 403);
+      equal((await mcpCall("get_task", { taskId: "owner-private-task" })).status, 403);
+      equal((await mcpCall("create_task", {
+        mutationId: "m-priv-write", taskId: "t-priv-write", projectId: "owner-private-proj", title: "Nope",
+      })).status, 403);
+      equal((await mcpCall("update_project", {
+        mutationId: "m-priv-up", projectId: "owner-private-proj", expectedRevision: 1, name: "Hacked",
+      })).status, 403);
+      // Pre-existing legacy-shared-proj cannot be edited via update_project (not assistant-created)
+      equal((await mcpCall("update_project", {
+        mutationId: "m-leg-up", projectId: "legacy-shared-proj", expectedRevision: 1, name: "Hacked",
+      })).parsed.error, "forbidden");
+
+      // 11. Verify native repository synchronization (/v2/snapshot & /v2/changes with X-Next-Content-Version: 1)
+      const snapRes = await router(new Request(
+        "https://local.example.invalid/v2/snapshot?workspaceId=workspace-a&entityTypes=project,task,work_session&limit=500",
+        { headers: { authorization: "Bearer " + owner, "X-Next-Content-Version": "1" } },
+      ));
+      equal(snapRes.status, 200);
+      const snap = await snapRes.json();
+      const snapP1 = snap.records.find((r: { id: string }) => r.id === "ws-p1");
+      equal(snapP1.title, "Alpha Renamed");
+      equal(snapP1.palette, "indigoIris");
+      equal(snapP1.planning, { version: 1, startDate: "2026-12-18", targetDate: "2027-01-15" });
+      const snapT1 = snap.records.find((r: { id: string }) => r.id === "ws-p1-t1");
+      equal(snapT1.estimateSeconds, 7200);
+      equal(snapT1.due?.kind, "instant");
+      equal(snapT1.due?.at, "2026-12-25T14:00:00.000Z");
+      equal(snapT1.planning.remainingSeconds, 3000);
+      assert(snap.resumeCursor);
+
+      // 10. Revoke per-project assistant management, turn off manageCreatedProjects, and revoke connection
+      const curSettings = (await getPlanning()).settings;
+      equal((await savePlanning(curSettings, { revokeAssistantProjectIds: ["ws-p6"] })).status, 200);
+      assert(!(await mcpCall("list_projects", {})).parsed.projects.some((p: { id: string }) => p.id === "ws-p6"));
+      equal((await mcpCall("create_task", {
+        mutationId: "m-p6-revoked", taskId: "t-p6-rev", projectId: "ws-p6", title: "Blocked",
+      })).status, 403);
+
+      const curSettings2 = (await getPlanning()).settings;
+      equal((await savePlanning({ ...curSettings2, manageCreatedProjects: false })).status, 200);
+      assert(!(await mcpCall("list_projects", {})).parsed.projects.some((p: { id: string }) => p.id === "ws-p1"));
+      equal((await mcpCall("create_task", {
+        mutationId: "m-p1-off", taskId: "t-p1-off", projectId: "ws-p1", title: "Blocked",
+      })).status, 403);
+
+      const [connRow] = await admin`SELECT e.revision FROM next_private.entities e WHERE workspace_id='workspace-a' AND id='connection-a'`;
+      const revRes = await router(new Request("https://local.example.invalid/v2/connections/connection-a", {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + owner, "content-type": "application/json" },
+        body: JSON.stringify({
+          mutationId: "revoke-conn-ws", workspaceId: "workspace-a", entityId: "connection-a",
+          action: "revoke_connection", expectedRevision: Number(connRow.revision),
+        }),
+      }));
+      equal(revRes.status, 200);
+      equal((await mcpCall("list_projects", {})).status, 403);
+      equal((await mcpCall("create_project", {
+        mutationId: "m-cp-1", projectId: "ws-p1", name: "Alpha Launch",
+      })).status, 403);
+    });
     if ((await Deno.permissions.query({ name: "env", variable: "NEXT_NATIVE_TITLE_REPLAY" })).state === "granted" &&
         Deno.env.get("NEXT_NATIVE_TITLE_REPLAY") === "1") {
       await t.step("native SQLite clients recover across interrupted HTTP title edits", async () => {

@@ -35,9 +35,33 @@ export function planningControls(config, token, connection) {
 
         return input;
       }
+      add("h3", "Project creation and workspace management");
+      const createProjects = field(
+        "Allow ChatGPT to create new projects",
+        Boolean(s.createProjects),
+      );
+      const manageCreatedProjects = field(
+        "Allow ChatGPT to manage projects it creates (edit details and read/create/update tasks inside them)",
+        Boolean(s.manageCreatedProjects),
+      );
+      const assistantCreated = new Set(data.assistantCreatedIds ?? []);
+      const revokedAssistantIds = new Set();
+      if (assistantCreated.size) {
+        add("p", "Projects created by ChatGPT (uncheck to revoke assistant management for a project):");
+        for (const p of data.projects.filter((q) => assistantCreated.has(q.id))) {
+          const keep = field(
+            p.name + (p.target ? " · " + p.target : "") + " · assistant-created",
+            true,
+          );
+          keep.onchange = () => {
+            if (keep.checked) revokedAssistantIds.delete(p.id);
+            else revokedAssistantIds.add(p.id);
+          };
+        }
+      }
       add("h3", "Share project names and targets");
       const base = new Set(connection.grant.projects.projectIds);
-      const projects = data.projects.filter((p) => !base.has(p.id)).map(
+      const projects = data.projects.filter((p) => !base.has(p.id) && !(s.manageCreatedProjects && assistantCreated.has(p.id))).map(
         (p) => [
           p.id,
           field(
@@ -121,6 +145,8 @@ export function planningControls(config, token, connection) {
             hours: parse(hours.value),
             overrides: exceptions,
             calendar: off.checked ? "off" : "unknown",
+            createProjects: createProjects.checked,
+            manageCreatedProjects: manageCreatedProjects.checked,
           };
           if (
             !off.checked && availability.checked && s.snapshot &&
@@ -133,6 +159,7 @@ export function planningControls(config, token, connection) {
             version: data.version,
             grantVersion: data.grantVersion,
             settings,
+            ...(revokedAssistantIds.size ? { revokeAssistantProjectIds: [...revokedAssistantIds] } : {}),
           });
           data.version = saved.version;
 

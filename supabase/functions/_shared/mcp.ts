@@ -4,12 +4,15 @@ import { PostgresAuthTransaction } from "./postgres_auth.ts";
 import { conforms, type Json } from "./mutation_json.ts";
 import {
   executeAttachSource,
+  executeCreateProject,
   executeCreateTask,
   executeDeleteTask,
   executeGetTask,
   executeListTasks,
   executeRecordSyncResult,
+  executeUpdateProject,
   executeUpdateTask,
+  PROJECT_PALETTES,
   type ToolResult,
 } from "./mcp_tools.ts";
 
@@ -70,8 +73,17 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         limit: {
           type: "integer",
           minimum: 1,
-          maximum: 50,
-          description: "Maximum tasks to return (default: 50)",
+          maximum: 100,
+          description: "Maximum tasks to return (default: 50, max: 100)",
+        },
+        priority: {
+          type: "string",
+          enum: ["P1", "P2", "P3", "P4"],
+          description: "Optional priority filter",
+        },
+        query: {
+          type: "string",
+          description: "Optional case-insensitive text search across task title and notes",
         },
       },
     },
@@ -113,13 +125,32 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           description: "Optional project ID (omit or null for inbox)",
         },
         scheduledDate: {
+          anyOf: [{ type: "string" }, { type: "null" }],
+          description: "Legacy deadline alias (YYYY-MM-DD or ISO timestamp). Prefer dueDate or dueAt; scheduled work sessions are separate.",
+        },
+        dueDate: {
+          anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          description: "Optional all-day deadline date (YYYY-MM-DD). Distinct from scheduled work sessions.",
+        },
+        dueAt: {
+          anyOf: [{ type: "string" }, { type: "null" }],
+          description: "Optional timed deadline (ISO 8601 with offset, or local YYYY-MM-DDTHH:MM[:SS] with timeZone).",
+        },
+        timeZone: {
           type: "string",
-          description: "Optional ISO date (YYYY-MM-DD)",
+          description: "Optional IANA time zone (e.g. America/New_York) used when dueAt omits a UTC offset.",
         },
         priority: {
-          type: "string",
-          enum: ["P1", "P2", "P3", "P4"],
+          anyOf: [{ type: "string", enum: ["P1", "P2", "P3", "P4"] }, { type: "null" }],
           description: "Optional task priority",
+        },
+        estimateSeconds: {
+          anyOf: [{ type: "integer", minimum: 1 }, { type: "null" }],
+          description: "Optional estimated effort in seconds (>= 1).",
+        },
+        remainingSeconds: {
+          anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }],
+          description: "Optional remaining effort in seconds (>= 0; defaults to estimateSeconds).",
         },
         notes: {
           type: "string",
@@ -167,13 +198,32 @@ export const MCP_TOOLS: McpToolDefinition[] = [
           description: "Destination project ID (or null for inbox)",
         },
         scheduledDate: {
+          anyOf: [{ type: "string" }, { type: "null" }],
+          description: "Legacy deadline alias (YYYY-MM-DD or ISO timestamp, or null to clear). Prefer dueDate or dueAt.",
+        },
+        dueDate: {
+          anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          description: "Updated all-day deadline date (YYYY-MM-DD, or null to clear). Distinct from scheduled work sessions.",
+        },
+        dueAt: {
+          anyOf: [{ type: "string" }, { type: "null" }],
+          description: "Updated timed deadline (ISO 8601 with offset, or local YYYY-MM-DDTHH:MM[:SS] with timeZone, or null to clear).",
+        },
+        timeZone: {
           type: "string",
-          description: "Updated ISO scheduled date (YYYY-MM-DD)",
+          description: "Optional IANA time zone (e.g. America/New_York) used when dueAt omits a UTC offset.",
         },
         priority: {
-          type: "string",
-          enum: ["P1", "P2", "P3", "P4"],
-          description: "Updated task priority",
+          anyOf: [{ type: "string", enum: ["P1", "P2", "P3", "P4"] }, { type: "null" }],
+          description: "Updated task priority (or null to clear)",
+        },
+        estimateSeconds: {
+          anyOf: [{ type: "integer", minimum: 1 }, { type: "null" }],
+          description: "Updated estimated effort in seconds (>= 1, or null to clear).",
+        },
+        remainingSeconds: {
+          anyOf: [{ type: "integer", minimum: 0 }, { type: "null" }],
+          description: "Updated remaining effort in seconds (>= 0, or null for unknown).",
         },
         notes: {
           type: "string",
@@ -288,6 +338,116 @@ for (const tool of MCP_TOOLS) {
     openWorldHint: false };
   tool.inputSchema.additionalProperties = false;
 }
+
+const PROJECT_WRITE_TOOLS: McpToolDefinition[] = [
+  {
+    name: "create_project",
+    description:
+      "Create a new Next project when project creation is enabled. Generate a stable projectId and reuse mutationId on retries. Duplicate names create separate projects rather than merging.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["mutationId", "projectId", "name"],
+      properties: {
+        mutationId: {
+          type: "string",
+          description: "Unique mutation ID for client idempotency",
+        },
+        projectId: {
+          type: "string",
+          description: "Stable unique entity ID for the new project",
+        },
+        name: {
+          type: "string",
+          minLength: 1,
+          pattern: "\\S",
+          description: "Project name",
+        },
+        color: {
+          anyOf: [
+            { type: "string", enum: [...PROJECT_PALETTES] },
+            { type: "null" },
+          ],
+          description: "Optional project palette color (matcha, terracotta, slate, warmSand, dustyRose, indigoIris, none)",
+        },
+        startDate: {
+          anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          description: "Optional project start date (YYYY-MM-DD)",
+        },
+        targetDate: {
+          anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          description: "Optional project target deadline (YYYY-MM-DD)",
+        },
+        notes: {
+          type: "string",
+          description: "Optional markdown project notes",
+        },
+      },
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  {
+    name: "update_project",
+    description:
+      "Update an assistant-managed Next project (name, color, startDate, targetDate, notes) with optimistic revision check. Does not alter task deadlines.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["mutationId", "projectId", "expectedRevision"],
+      properties: {
+        mutationId: {
+          type: "string",
+          description: "Unique mutation ID for client idempotency",
+        },
+        projectId: {
+          type: "string",
+          description: "The project entity ID to update",
+        },
+        expectedRevision: {
+          type: "integer",
+          minimum: 1,
+          description: "Expected current project revision",
+        },
+        name: {
+          type: "string",
+          minLength: 1,
+          pattern: "\\S",
+          description: "Updated project name",
+        },
+        color: {
+          anyOf: [
+            { type: "string", enum: [...PROJECT_PALETTES] },
+            { type: "null" },
+          ],
+          description: "Updated project palette color",
+        },
+        startDate: {
+          anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          description: "Updated project start date (YYYY-MM-DD, or null to clear)",
+        },
+        targetDate: {
+          anyOf: [{ type: "string", format: "date" }, { type: "null" }],
+          description: "Updated project target deadline (YYYY-MM-DD, or null to clear)",
+        },
+        notes: {
+          type: "string",
+          description: "Updated markdown project notes",
+        },
+      },
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+];
 
 const inboxId = { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$" };
 const inboxWriteFields = {
@@ -412,6 +572,21 @@ export async function resolveMcpAccessRequest(request: Request): Promise<AccessR
     if (toolName === "record_sync_result") {
       return { action: "list", mutation: true };
     }
+
+    if (toolName === "create_project") {
+      return { action: "routine_write", mutation: true, newProject: true };
+    }
+
+    if (toolName === "update_project") {
+      const projectId = typeof args.projectId === "string" && args.projectId.trim()
+        ? args.projectId.trim()
+        : "nonexistent";
+      return {
+        action: "routine_write",
+        mutation: true,
+        resourceIds: [projectId],
+      };
+    }
   }
 
   return { action: "list" };
@@ -466,7 +641,11 @@ export async function handleMcpJsonRpc(
       jsonrpc: "2.0",
       id,
       result: {
-        tools: inboxPreview ? GEMINI_INBOX_TOOLS : access.connectionProvider === "chatgpt" ? [...MCP_TOOLS, ...planningTools] : MCP_TOOLS,
+        tools: inboxPreview
+          ? GEMINI_INBOX_TOOLS
+          : access.connectionProvider === "chatgpt"
+          ? [...MCP_TOOLS, ...planningTools, ...PROJECT_WRITE_TOOLS]
+          : MCP_TOOLS,
       },
     };
   }
@@ -531,6 +710,18 @@ export async function handleMcpJsonRpc(
         break;
       case "record_sync_result":
         toolResult = await executeRecordSyncResult(toolArgs, access, tx);
+        break;
+      case "create_project":
+        if (access.actorKind === "connector" && access.connectionProvider !== "chatgpt") {
+          return { jsonrpc: "2.0", id, error: { code: -32601, message: "Tool is unavailable for this connection" } };
+        }
+        toolResult = await executeCreateProject(toolArgs, access, tx);
+        break;
+      case "update_project":
+        if (access.actorKind === "connector" && access.connectionProvider !== "chatgpt") {
+          return { jsonrpc: "2.0", id, error: { code: -32601, message: "Tool is unavailable for this connection" } };
+        }
+        toolResult = await executeUpdateProject(toolArgs, access, tx);
         break;
       default:
         return {
