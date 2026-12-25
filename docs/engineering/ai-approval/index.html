@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI proposals with human approval — Next</title>
+  <meta name="description" content="How Next lets external AI assistants work with tasks while pausing deletions and protected edits for human approval.">
+  <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://harshamatta.github.io/projNext/engineering/ai-approval/">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../site.css?v=20261224-v4">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../../">
+        <img src="../../assets/logo-128.webp" alt="" width="24" height="24">
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="../../#work">Work</a>
+        <a href="https://github.com/HarshaMatta/projNext">Code</a>
+        <a href="https://harshamatta.github.io/">About me</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <header class="story-header">
+      <a class="story-back" href="../../#problems">← Back to Next</a>
+      <h1>How can an AI change your calendar without being trusted?</h1>
+    </header>
+
+    <section class="story-section">
+      <h2>Problem</h2>
+      <p>Connecting an external assistant to your task list is useful for capturing new items, but letting it quietly delete tasks or overwrite hours you set yourself is risky. An assistant can also retry the same request after a timeout, or send an edit based on an outdated copy of a task.</p>
+    </section>
+
+    <section class="story-section">
+      <h2>Decision</h2>
+      <p>The gateway does not treat every change the same. Adding a new task (<code>create_task</code>) or updating an unprotected field commits directly inside the user’s granted scope. Two cases pause as a proposal for review inside Next instead: deleting a task (<code>deletion_requires_review</code>), and touching any field you protected after overriding an assistant edit (<code>protected_field</code>).</p>
+      <p>If an assistant retries a request with the same mutation ID, the server replays the saved receipt instead of creating a duplicate. If it sends an older expected revision than the server holds, the server rejects the edit with a conflict.</p>
+      <div class="diagram-wrap">
+        <svg class="diagram-svg" viewBox="0 0 760 92" role="img" aria-label="Path from assistant request to policy check to either proposal waiting for approval or direct commit.">
+          <defs>
+            <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-muted)"/>
+            </marker>
+          </defs>
+          <rect x="8" y="20" width="144" height="48" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.2"/>
+          <text x="80" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">1. Tool request</text>
+          <line x1="152" y1="44" x2="184" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#aa)"/>
+
+          <rect x="188" y="20" width="174" height="48" rx="6" fill="var(--warn-tint)" stroke="var(--warn)" stroke-width="1.2"/>
+          <text x="275" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">2. Proposal (HTTP 202)</text>
+          <line x1="362" y1="44" x2="394" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#aa)"/>
+
+          <rect x="398" y="20" width="154" height="48" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.2"/>
+          <text x="475" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">3. Owner approval</text>
+          <line x1="552" y1="44" x2="584" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#aa)"/>
+
+          <rect x="588" y="20" width="160" height="48" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <text x="668" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">4. SQL commit</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <h2>Tradeoff</h2>
+      <p>Checking each change against field ownership adds extra state to track and slows down automated cleanup: once you manually adjust a time slot an assistant picked, future assistant edits to that slot stop for your approval. In exchange, low-risk capture stays fast without giving outside tools free rein.</p>
+    </section>
+
+    <section class="story-section" id="demo">
+      <h2>Demo</h2>
+      <p>Select which proposed changes to approve. Only the checked items are applied to the calendar below.</p>
+      <div class="demo-box">
+        <ul class="approval-list" id="approval-list">
+          <li>
+            <label class="approval-item">
+              <input type="checkbox" value="mon" checked>
+              <span>Move “Draft notes” to Mon 09:00<small>Flagged: protected_field</small></span>
+            </label>
+          </li>
+          <li>
+            <label class="approval-item">
+              <input type="checkbox" value="tue" checked>
+              <span>Block “Review launch” on Tue 14:00<small>Flagged: protected_field</small></span>
+            </label>
+          </li>
+          <li>
+            <label class="approval-item">
+              <input type="checkbox" value="wed">
+              <span>Remove “Old standup prep” on Wed 11:00<small>Flagged: deletion_requires_review</small></span>
+            </label>
+          </li>
+        </ul>
+        <div class="actions" style="margin-top:20px;">
+          <button type="button" class="btn btn-primary btn-small" id="ai-apply">Apply approved</button>
+          <button type="button" class="btn btn-secondary btn-small" id="ai-reset">Reset</button>
+        </div>
+        <div class="demo-output" id="ai-status" role="status" aria-live="polite">2 changes selected. Click Apply approved to update the calendar.</div>
+        <div class="cal-grid" aria-label="Resulting calendar preview">
+          <div class="cal-col"><h4>Monday</h4><div id="cal-mon"></div></div>
+          <div class="cal-col"><h4>Tuesday</h4><div id="cal-tue"></div></div>
+          <div class="cal-col"><h4>Wednesday</h4><div id="cal-wed"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <h2>Evidence</h2>
+      <ul>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/supabase/functions/_shared/mcp_tools.ts"><code>mcp_tools.ts</code></a> (<code>develop</code> at <code>b1cce74</code>) — receipt replay and proposal creation returning <code>proposed_for_review</code>.</li>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/supabase/functions/_shared/task_mutations.ts"><code>task_mutations.ts</code></a> (<code>b1cce74</code>) — sets <code>deletion_requires_review</code> for connector deletes and <code>protected_field</code> for owner-locked fields.</li>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/supabase/functions/tests/mcp_test.ts"><code>mcp_test.ts</code></a> (<code>b1cce74</code>) — tests <code>delete_task by connector creates EffectPlan/Proposal</code>, <code>idempotent_replayed</code> and <code>protected_field</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-links">
+      <a href="https://github.com/HarshaMatta/projNext">Code</a>
+      <a href="https://harshamatta.github.io/">Portfolio</a>
+      <a href="https://harshamatta.github.io/">Contact</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="../../support/">Support</a>
+      <a href="../../terms/">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var LABELS = {
+        mon: 'Draft notes · 09:00',
+        tue: 'Review launch · 14:00',
+        wed: 'Removed: Old standup prep'
+      };
+      var DEFAULTS = ['mon', 'tue'];
+      var checks = Array.prototype.slice.call(document.querySelectorAll('#approval-list input[type="checkbox"]'));
+      var statusEl = document.getElementById('ai-status');
+
+      function selected() {
+        return checks.filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+      }
+
+      function renderCalendar(ids) {
+        ['mon', 'tue', 'wed'].forEach(function (d) {
+          var slot = document.getElementById('cal-' + d);
+          if (ids.indexOf(d) !== -1) {
+            slot.innerHTML = '<div class="cal-event">' + LABELS[d] + '</div>';
+          } else {
+            slot.innerHTML = '<span style="font-size:14px;color:var(--ink-muted);">No change</span>';
+          }
+        });
+      }
+
+      function updateStatus() {
+        var ids = selected();
+        statusEl.className = 'demo-output';
+        statusEl.textContent = ids.length + ' change' + (ids.length === 1 ? '' : 's') + ' selected. Click Apply approved to update the calendar.';
+      }
+
+      checks.forEach(function (c) { c.addEventListener('change', updateStatus); });
+
+      document.getElementById('ai-apply').addEventListener('click', function () {
+        var ids = selected();
+        renderCalendar(ids);
+        statusEl.className = 'demo-output ok';
+        statusEl.textContent = ids.length
+          ? 'Applied ' + ids.length + ' approved change' + (ids.length === 1 ? '' : 's') + '. Unchecked proposals were left untouched.'
+          : '0 changes applied. Your calendar is unchanged.';
+      });
+
+      document.getElementById('ai-reset').addEventListener('click', function () {
+        checks.forEach(function (c) { c.checked = DEFAULTS.indexOf(c.value) !== -1; });
+        renderCalendar([]);
+        updateStatus();
+      });
+
+      renderCalendar([]);
+      updateStatus();
+    }());
+  </script>
+</body>
+</html>
