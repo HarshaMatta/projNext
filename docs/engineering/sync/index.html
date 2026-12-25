@@ -156,24 +156,29 @@
 
       var online = true;
       var nextId = 1;
-      var serverRev = 3;
+      var taskRevs = {};
       var queue = [];
 
       var connBtn = document.getElementById('sync-conn');
       var statusEl = document.getElementById('sync-status');
       var listEl = document.getElementById('sync-list');
 
+      function revOf(entityId) {
+        return taskRevs[entityId] || 1;
+      }
+
       function render() {
         connBtn.textContent = online ? 'Online' : 'Offline';
         connBtn.setAttribute('aria-pressed', online ? 'true' : 'false');
         if (!queue.length) {
-          listEl.innerHTML = '<li class="sync-item"><span>Outbox empty</span><span class="sync-state">Server revision ' + serverRev + '</span></li>';
+          listEl.innerHTML = '<li class="sync-item"><span>Outbox empty</span><span class="sync-state">Ready to queue edits</span></li>';
           return;
         }
         listEl.innerHTML = queue.map(function (item) {
+          var current = revOf(item.entityId);
           var cls = item.state === 'conflict' ? 'conflict' : item.state === 'confirmed' ? 'confirmed' : '';
           var label = item.state === 'conflict'
-            ? 'Conflict — draft kept (expected rev ' + item.rev + ', server rev ' + serverRev + ')'
+            ? 'Conflict — draft kept (expected rev ' + item.rev + ', server rev ' + current + ')'
             : item.state === 'confirmed'
               ? 'Confirmed (rev ' + item.afterRev + ')'
               : item.state === 'pending'
@@ -189,19 +194,20 @@
         var conflicts = 0;
         queue.forEach(function (item) {
           if (item.state !== 'pending') return;
-          if (item.rev < serverRev) {
+          var current = revOf(item.entityId);
+          if (item.rev < current) {
             item.state = 'conflict';
             conflicts += 1;
           } else {
-            serverRev += 1;
-            item.afterRev = serverRev;
+            taskRevs[item.entityId] = current + 1;
+            item.afterRev = taskRevs[item.entityId];
             item.state = 'confirmed';
             flushed += 1;
           }
         });
         statusEl.className = 'demo-output ' + (conflicts ? 'warn' : 'ok');
         statusEl.textContent = conflicts
-          ? 'Reconnected: ' + flushed + ' confirmed, ' + conflicts + ' kept for manual review because the server had a newer revision.'
+          ? 'Reconnected: ' + flushed + ' confirmed, ' + conflicts + ' kept for manual review because another device updated that task first.'
           : 'Reconnected: ' + flushed + ' queued edit(s) confirmed by the server.';
         render();
       }
@@ -218,7 +224,9 @@
       });
 
       document.getElementById('sync-edit').addEventListener('click', function () {
-        var entry = { id: nextId++, title: 'Rename task draft #' + (nextId - 1), rev: serverRev, state: 'pending', afterRev: null };
+        var n = nextId++;
+        var entityId = 'task-' + n;
+        var entry = { id: n, entityId: entityId, title: 'Rename task draft #' + n, rev: revOf(entityId), state: 'pending', afterRev: null };
         queue.push(entry);
         if (online) {
           flushQueue();
@@ -238,15 +246,17 @@
       });
 
       document.getElementById('sync-conflict').addEventListener('click', function () {
-        var stale = serverRev;
-        serverRev += 1;
-        var entry = { id: nextId++, title: 'Conflicting edit #' + (nextId - 1), rev: stale, state: 'pending', afterRev: null };
+        var n = nextId++;
+        var entityId = 'shared-task';
+        var stale = revOf(entityId);
+        taskRevs[entityId] = stale + 1;
+        var entry = { id: n, entityId: entityId, title: 'Conflicting edit #' + n + ' (shared task)', rev: stale, state: 'pending', afterRev: null };
         queue.push(entry);
         if (online) {
           flushQueue();
         } else {
           statusEl.className = 'demo-output warn';
-          statusEl.textContent = 'Another device bumped the server to revision ' + serverRev + '. Reconnect to see the conflict.';
+          statusEl.textContent = 'Another device updated the shared task to revision ' + taskRevs[entityId] + '. Reconnect to see only that edit conflict.';
           render();
         }
       });
@@ -254,7 +264,7 @@
       document.getElementById('sync-reset').addEventListener('click', function () {
         online = true;
         nextId = 1;
-        serverRev = 3;
+        taskRevs = {};
         queue = [];
         statusEl.className = 'demo-output';
         statusEl.textContent = 'Online. Queue an edit or toggle offline to test the outbox.';
