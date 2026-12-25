@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scheduling across clock changes — Next</title>
+  <meta name="description" content="How Next handles skipped spring-forward hours and repeated fall-back hours when planning tasks.">
+  <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://harshamatta.github.io/projNext/engineering/scheduling/">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../site.css?v=20261224-v4">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../../">
+        <img src="../../assets/logo-128.webp" alt="" width="24" height="24">
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="../../#work">Work</a>
+        <a href="https://github.com/HarshaMatta/projNext">Code</a>
+        <a href="https://harshamatta.github.io/">About me</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <header class="story-header">
+      <a class="story-back" href="../../#problems">← Back to Next</a>
+      <h1>What happens to 2:30 AM when the clocks skip it?</h1>
+    </header>
+
+    <section class="story-section">
+      <h2>Problem</h2>
+      <p>On the Sunday clocks spring forward in New York, time jumps straight from 1:59 AM to 3:00 AM. There is no 2:30 AM. If you ask Apple’s calendar API to build a timestamp for 2:30 AM that morning, it does not fail—it quietly shifts the time forward to 3:30 AM, potentially dropping a task on top of something else. In autumn, 1:30 AM happens twice, so a plain wall-clock label cannot tell which hour you meant.</p>
+    </section>
+
+    <section class="story-section">
+      <h2>First approach</h2>
+      <p>Earlier scheduling clipped bookings to local day boundaries and assumed a standard minute grid. Once DST transitions were tested explicitly in commit <a href="https://github.com/HarshaMatta/projNext/commit/a8eaa2d"><code>a8eaa2d</code></a>, the scheduler needed a way to keep automatic proposals out of missing or repeated hours without hiding valid time later the same day.</p>
+    </section>
+
+    <section class="story-section">
+      <h2>Decision</h2>
+      <p><code>PlanningDay</code> models each day as a half-open interval from local midnight to the next local midnight, so days can be 23, 24 or 25 hours long. When resolving a minute back into a timestamp, it checks that the resulting hour and minute match what was requested; otherwise it returns <code>nil</code>. For automatic suggestions, <code>clockChangeMinutes</code> blocks the transition hour while leaving valid openings on both sides usable.</p>
+      <div class="diagram-wrap">
+        <svg class="diagram-svg" viewBox="0 0 760 116" role="img" aria-label="Spring forward day timeline showing 02:00 to 03:00 skipped and guarded while time before and after stays valid.">
+          <rect x="10" y="28" width="210" height="44" rx="5" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <text x="115" y="55" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="14">00:00–02:00 valid</text>
+          <rect x="228" y="28" width="144" height="44" rx="5" fill="var(--warn-tint)" stroke="var(--warn)" stroke-width="1.2" stroke-dasharray="4 3"/>
+          <text x="300" y="55" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="14">02:00–03:00 skipped</text>
+          <rect x="380" y="28" width="370" height="44" rx="5" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <text x="565" y="55" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="14">03:00–24:00 valid (starts at 03:00)</text>
+          <text x="10" y="98" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="13">Overlapping busy events are merged into one union before finding open slots, so capacity is never counted twice.</text>
+        </svg>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <h2>Tradeoff</h2>
+      <p>The minute grid cannot distinguish the first 1:30 AM from the second 1:30 AM on a fall-back night, so automatic suggestions skip the whole repeated hour even though an hour of real time exists there. Imported legacy tasks with no time zone stay unresolved until the owner picks a zone instead of guessing one.</p>
+    </section>
+
+    <section class="story-section" id="demo">
+      <h2>Demo</h2>
+      <p>This browser demo is a direct port of the Swift logic. Both implementations are checked against the same clock-change cases. Pick a day type, then select any time slot.</p>
+      <div class="demo-box">
+        <div class="demo-bar">
+          <div class="seg" role="group" aria-label="Day type">
+            <button type="button" data-day="normal" aria-pressed="false">Normal (24h)</button>
+            <button type="button" data-day="spring" aria-pressed="true">Spring forward (23h)</button>
+            <button type="button" data-day="fall" aria-pressed="false">Fall back (25h)</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-small" id="sched-reset">Reset</button>
+        </div>
+        <div class="slot-grid" id="slot-grid" role="group" aria-label="Early morning time slots"></div>
+        <div class="demo-output" id="sched-output" role="status" aria-live="polite">Select a slot above to check whether Next accepts or guards it.</div>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <h2>Evidence</h2>
+      <ul>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/Next/NextStorage/Sources/NextDomain/PlanningDay.swift"><code>PlanningDay.swift</code></a> (<code>develop</code> at <code>b1cce74</code>) — strict <code>instant(at:)</code> check and <code>clockChangeMinutes</code> guard.</li>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/Next/NextStorage/Sources/NextDomain/SchedulingConstraintSolverV2.swift"><code>SchedulingConstraintSolverV2.swift</code></a> (<code>b1cce74</code>) — merges busy intervals and excludes clock-change windows.</li>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/Next/NextStorage/Tests/NextStorageTests/PlanningDayTests.swift"><code>PlanningDayTests.swift</code></a> (<code>b1cce74</code>) — tests <code>springGapIsNotAWorkHour</code>, <code>aClockChangeDoesNotHideLaterValidTime</code> and <code>springWindowCanFinishAtClockJump</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-links">
+      <a href="https://github.com/HarshaMatta/projNext">Code</a>
+      <a href="https://harshamatta.github.io/">Portfolio</a>
+      <a href="https://harshamatta.github.io/">Contact</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="../../support/">Support</a>
+      <a href="../../terms/">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Port of PlanningDay.instant(at:) and clockChangeMinutes for America/New_York
+      var SLOTS = [0, 30, 60, 90, 120, 150, 180, 210, 240];
+      var dayMode = 'spring';
+      var selected = null;
+
+      function fmt(min) {
+        var h = Math.floor(min / 60);
+        var m = min % 60;
+        return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+      }
+
+      function evaluateSlot(mode, minute) {
+        if (mode === 'spring' && minute >= 120 && minute < 180) {
+          return { status: 'skipped', text: fmt(minute) + ' refused. On spring-forward Sunday (2026-03-08 in America/New_York), this clock time does not exist. PlanningDay.instant(at: ' + minute + ') returns nil instead of shifting forward.' };
+        }
+        if (mode === 'fall' && minute >= 60 && minute < 120) {
+          return { status: 'repeated', text: fmt(minute) + ' guarded for automatic planning. On fall-back Sunday (2026-11-01 in America/New_York), this hour occurs twice, so the minute grid cannot tell which copy was intended.' };
+        }
+        return { status: 'valid', text: fmt(minute) + ' accepted. It maps to a single unambiguous instant, and the scheduler can place work here.' };
+      }
+
+      var grid = document.getElementById('slot-grid');
+      var output = document.getElementById('sched-output');
+      var dayBtns = Array.prototype.slice.call(document.querySelectorAll('[data-day]'));
+
+      function render() {
+        dayBtns.forEach(function (b) {
+          b.setAttribute('aria-pressed', b.dataset.day === dayMode ? 'true' : 'false');
+        });
+        grid.innerHTML = SLOTS.map(function (min) {
+          var res = evaluateSlot(dayMode, min);
+          var cls = 'slot-btn ' + (res.status === 'valid' ? '' : res.status) + (selected === min ? ' selected' : '');
+          var sub = res.status === 'skipped' ? 'skipped' : res.status === 'repeated' ? 'repeated' : 'open';
+          return '<button type="button" class="' + cls.trim() + '" data-min="' + min + '" aria-pressed="' + (selected === min ? 'true' : 'false') + '">' + fmt(min) + '<small>' + sub + '</small></button>';
+        }).join('');
+
+        Array.prototype.slice.call(grid.querySelectorAll('[data-min]')).forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            selected = parseInt(btn.dataset.min, 10);
+            var res = evaluateSlot(dayMode, selected);
+            output.textContent = res.text;
+            output.className = 'demo-output ' + (res.status === 'valid' ? 'ok' : 'warn');
+            render();
+          });
+        });
+      }
+
+      dayBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          dayMode = btn.dataset.day;
+          selected = dayMode === 'spring' ? 150 : dayMode === 'fall' ? 90 : null;
+          if (selected !== null) {
+            var res = evaluateSlot(dayMode, selected);
+            output.textContent = res.text;
+            output.className = 'demo-output ' + (res.status === 'valid' ? 'ok' : 'warn');
+          } else {
+            output.textContent = 'Select a slot above to check whether Next accepts or guards it.';
+            output.className = 'demo-output';
+          }
+          render();
+        });
+      });
+
+      document.getElementById('sched-reset').addEventListener('click', function () {
+        dayMode = 'spring';
+        selected = null;
+        output.textContent = 'Select a slot above to check whether Next accepts or guards it.';
+        output.className = 'demo-output';
+        render();
+      });
+
+      render();
+    }());
+  </script>
+</body>
+</html>

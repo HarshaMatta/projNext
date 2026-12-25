@@ -1,543 +1,216 @@
 <!doctype html>
-<html lang="en" prefix="og: http://ogp.me/ns#">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Next — To-do list and calendar with AI scheduling</title>
-  <meta name="description" content="Next is a to-do list and calendar in one. An AI plans your day around the time you actually have — and nothing changes until you approve it.">
-  <meta name="theme-color" content="#F4EFEA" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1E2018" media="(prefers-color-scheme: dark)">
+  <title>Next — A task planner by Harsha Matta</title>
+  <meta name="description" content="Next, a task planner I built for iPhone, iPad and Mac. Written in Swift, shipped on the App Store, then rebuilt around offline sync and AI scheduling.">
+  <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://harshamatta.github.io/projNext/">
-
-  <!-- Open Graph / LinkedIn / Facebook — landscape 1200×630 -->
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Next">
-  <meta property="og:url" content="https://harshamatta.github.io/projNext/">
-  <meta property="og:title" content="Next — Your tasks, scheduled.">
-  <meta property="og:description" content="A to-do list and calendar in one, with an AI that plans your day around the time you actually have. Nothing changes until you approve it.">
-  <meta property="og:image" content="https://harshamatta.github.io/projNext/assets/og-image.png?v=2">
-  <meta property="og:image:secure_url" content="https://harshamatta.github.io/projNext/assets/og-image.png?v=2">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Next — To-do list and calendar with AI scheduling for Mac, iPhone, and iPad">
-
-  <!-- Twitter / X -->
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Next — Your tasks, scheduled.">
-  <meta name="twitter:description" content="A to-do list and calendar in one, with an AI that plans your day around the time you actually have. Nothing changes until you approve it.">
-  <meta name="twitter:image" content="https://harshamatta.github.io/projNext/assets/og-image.png?v=2">
-  <meta name="twitter:image:alt" content="Next — To-do list and calendar with AI scheduling for Mac, iPhone, and iPad">
-  <meta name="apple-itunes-app" content="app-id=6781007283">
-
-  <!-- Icons -->
   <link rel="icon" href="assets/favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-
-  <!-- Fonts: Newsreader (serif headlines) — single weight range, display swap -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
-
-  <!-- Stylesheet -->
-  <link rel="stylesheet" href="site.css?v=20260928">
+  <link rel="stylesheet" href="site.css?v=20261224-v4">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <!-- ── NAV ──────────────────────────────────────────────────────────────── -->
   <header class="site-header">
     <div class="wrap nav">
-      <a class="wordmark" href="./" aria-label="Next — home">
-        <img class="wordmark-logo" src="assets/logo-128.webp" alt="" width="28" height="28">
+      <a class="brand" href="./">
+        <img src="assets/logo-128.webp" alt="" width="24" height="24">
         <span>Next</span>
       </a>
-      <nav class="nav-links" aria-label="Site navigation">
-        <a href="#features">Features</a>
-        <a href="support/">Support</a>
-        <a href="privacy/">Privacy</a>
-        <a class="nav-cta" href="https://apps.apple.com/us/app/projectnext/id6781007283"
-           target="_blank" rel="noopener" aria-label="Download Next on the App Store">
-          <svg class="nav-apple-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
-          </svg>
-          App Store
-        </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#work">Work</a>
+        <a href="https://github.com/HarshaMatta/projNext">Code</a>
+        <a href="https://harshamatta.github.io/">About me</a>
       </nav>
     </div>
   </header>
 
   <main id="main">
-
-    <!-- ── HERO ─────────────────────────────────────────────────────────── -->
+    <!-- Hero -->
     <section class="hero">
-      <div class="wrap hero-inner">
-        <div class="hero-copy">
-          <span class="eyebrow">Mac · iPhone · iPad</span>
-          <h1>Your tasks, scheduled.</h1>
-          <p class="hero-lede">
-            Next is a to-do list and calendar in one, with an AI that plans your day around the time you actually have. Nothing changes until you approve it.
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="https://apps.apple.com/us/app/projectnext/id6781007283"
-               target="_blank" rel="noopener">
-              <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
-              </svg>
-              Download on the App Store
-            </a>
-          </div>
-          <p class="hero-caption">No account required · Universal purchase</p>
-        </div>
-
-        <div class="hero-visual" aria-label="Next running on Mac and iPhone">
-          <div class="mac-chrome">
-            <div class="mac-titlebar" aria-hidden="true">
-              <span class="mac-dot mac-dot-r"></span>
-              <span class="mac-dot mac-dot-y"></span>
-              <span class="mac-dot mac-dot-g"></span>
-            </div>
-            <img src="assets/mac-schedule.webp"
-                 alt="Next on Mac — schedule view showing today's plan and calendar busy blocks."
-                 width="1600" height="900"
-                 loading="eager"
-                 fetchpriority="high">
-          </div>
-          <div class="iphone-badge" aria-hidden="true">
-            <img src="assets/iphone-dashboard.webp"
-                 alt=""
-                 width="800" height="1576"
-                 loading="lazy">
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── AI DEMO ────────────────────────────────────────────────────────── -->
-    <section class="demo-section" id="ai-demo">
       <div class="wrap">
-        <div class="demo-header">
-          <span class="eyebrow">How the AI works</span>
-          <div class="demo-header-top">
-            <h2>Ask. Review. Done.</h2>
-            <div class="demo-controls">
-              <ol class="demo-steps" aria-label="Demo progress" aria-live="polite">
-                <li class="demo-step active" data-step="1" aria-current="step">Ask</li>
-                <li class="demo-step" data-step="2">Review</li>
-                <li class="demo-step" data-step="3">Scheduled</li>
-              </ol>
-              <button class="demo-replay" id="demo-replay" aria-label="Replay the demo">↺ Replay</button>
-            </div>
-          </div>
+        <h1>Next, a task planner I built for iPhone, iPad and Mac.</h1>
+        <p class="hero-lede">Written in Swift, shipped on the App Store, then rebuilt around offline sync and AI scheduling.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/HarshaMatta/projNext">View code</a>
+          <a class="btn btn-secondary" href="https://apps.apple.com/us/app/projectnext/id6781007283">App Store</a>
         </div>
-
-
-        <div class="demo-stage" id="demo-stage">
-
-          <!-- PANE 1: Typing prompt (default hidden — JS will show) -->
-          <!-- Default markup = final state (works without JS) -->
-          <div class="demo-pane hidden" id="pane-ask" aria-label="Step 1: Enter a prompt" role="region">
-            <p class="chat-label">You</p>
-            <div class="chat-window">
-              <div class="chat-bubble">
-                <span id="typed-text" aria-label="Typed prompt"></span><span class="cursor" aria-hidden="true"></span>
-              </div>
-            </div>
-          </div>
-
-          <!-- PANE 2: Proposal (default hidden) -->
-          <div class="demo-pane hidden" id="pane-proposal" aria-label="Step 2: Review proposed tasks" role="region">
-            <div class="proposal-card">
-              <div class="proposal-header">
-                <span class="proposal-title">Next suggests</span>
-                <span class="proposal-sub">Nothing is written until you apply.</span>
-              </div>
-              <ul class="proposal-list" aria-label="Proposed tasks">
-                <li class="proposal-row">
-                  <span class="proposal-toggle on" aria-label="Included" aria-checked="true" role="checkbox"></span>
-                  <span class="proposal-task-name">Finish the report</span>
-                  <span class="proposal-time">Tue · 9:00–11:00</span>
-                </li>
-                <li class="proposal-row">
-                  <span class="proposal-toggle on" aria-label="Included" aria-checked="true" role="checkbox"></span>
-                  <span class="proposal-task-name">Gym</span>
-                  <span class="proposal-time">Mon, Wed, Fri · 7:00–8:00</span>
-                </li>
-                <li class="proposal-row">
-                  <span class="proposal-toggle on" aria-label="Included" aria-checked="true" role="checkbox"></span>
-                  <span class="proposal-task-name">Prep for Friday</span>
-                  <span class="proposal-time">Thu · 4:00–5:00</span>
-                </li>
-              </ul>
-              <div class="proposal-actions">
-                <button class="btn btn-primary" id="btn-approve">Apply 3 placements</button>
-                <button class="btn btn-secondary" id="btn-reject">Reject</button>
-              </div>
-              <p class="proposal-notice">You can toggle or edit each placement before applying.</p>
-            </div>
-          </div>
-
-          <!-- PANE 3: Day timeline — DEFAULT visible (works without JS) -->
-          <div class="demo-pane" id="pane-timeline" aria-label="Step 3: Tasks placed on the schedule" role="region">
-            <div class="day-timeline">
-              <p class="tl-label">Monday</p>
-              <div class="tl-track" role="list" aria-label="Monday schedule">
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">7 am</div>
-                  <div class="tl-slot">
-                    <div class="tl-task" style="animation-delay:0ms">Gym</div>
-                  </div>
-                </div>
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">8 am</div>
-                  <div class="tl-slot">
-                    <div class="tl-busy">Standup (Calendar)</div>
-                  </div>
-                </div>
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">9 am</div>
-                  <div class="tl-slot"></div>
-                </div>
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">10 am</div>
-                  <div class="tl-slot">
-                    <div class="tl-busy">Team sync (Calendar)</div>
-                  </div>
-                </div>
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">11 am</div>
-                  <div class="tl-slot"></div>
-                </div>
-              </div>
-              <p class="tl-label" style="margin-top:1.5rem">Tuesday</p>
-              <div class="tl-track" role="list" aria-label="Tuesday schedule">
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">9 am</div>
-                  <div class="tl-slot">
-                    <div class="tl-task" style="animation-delay:80ms">Finish the report</div>
-                  </div>
-                </div>
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">10 am</div>
-                  <div class="tl-slot">
-                    <div class="tl-task" style="animation-delay:120ms">Finish the report (cont.)</div>
-                  </div>
-                </div>
-                <div class="tl-row" role="listitem">
-                  <div class="tl-hour">11 am</div>
-                  <div class="tl-slot">
-                    <div class="tl-busy">Lunch (Calendar)</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- PANE 4: Reject state (hidden by default) -->
-          <div class="demo-pane hidden" id="pane-reject" aria-label="Proposal rejected" role="region">
-            <div class="demo-reject-state">
-              <p>Nothing was written to your files. The proposal was discarded.</p>
-              <button class="btn btn-secondary" id="btn-replay-from-reject">↺ Try again</button>
-            </div>
-          </div>
-
-        </div><!-- /demo-stage -->
+        <figure class="hero-media">
+          <video id="hero-video"
+                 src="assets/hero-drag.mp4"
+                 poster="assets/hero-drag-poster.jpg"
+                 width="1280" height="822"
+                 muted loop playsinline autoplay preload="metadata"
+                 aria-label="Dragging a task from the unscheduled tray onto the weekly calendar in Next for Mac.">
+          </video>
+          <figcaption class="hero-media-caption">
+            <span>Dragging a task onto the week view in Next V1 for Mac (on the App Store). V2 is in development on the <code>develop</code> branch.</span>
+            <button type="button" class="text-btn" id="hero-toggle">Pause</button>
+          </figcaption>
+        </figure>
       </div>
     </section>
 
-    <!-- ── BENTO: THREE VIEWS ─────────────────────────────────────────────── -->
-    <section class="section" id="features" aria-label="App views">
-      <div class="wrap-wide">
-        <span class="eyebrow">One app, three views</span>
-        <h2 class="bento-heading">Everything in its place.</h2>
-        <div class="bento">
-
-          <div class="bento-card">
-            <div class="bento-body">
-              <h3>To-do</h3>
-              <p>Projects, tasks, and due dates in one focused list.</p>
-            </div>
-            <div class="bento-shot">
-              <img src="assets/iphone-todo.webp"
-                   srcset="assets/iphone-todo-400.webp 400w, assets/iphone-todo.webp 800w"
-                   sizes="(max-width: 900px) 340px, (max-width: 1100px) 290px, 390px"
-                   alt="Next To-do view on iPhone — projects and tasks grouped together."
-                   width="800" height="1576"
-                   loading="lazy">
-            </div>
-          </div>
-
-          <div class="bento-card">
-            <div class="bento-body">
-              <h3>Schedule</h3>
-              <p>A visual day timeline that fits your work into the hours you actually have.</p>
-            </div>
-            <div class="bento-shot">
-              <img src="assets/iphone-schedule.webp"
-                   srcset="assets/iphone-schedule-400.webp 400w, assets/iphone-schedule.webp 800w"
-                   sizes="(max-width: 900px) 340px, (max-width: 1100px) 290px, 390px"
-                   alt="Next Schedule view on iPhone — a daily timeline with tasks placed in time slots."
-                   width="800" height="1576"
-                   loading="lazy">
-            </div>
-          </div>
-
-          <div class="bento-card bento-card-ai">
-            <div class="bento-body">
-              <h3>AI planning</h3>
-              <p>Describe your week. AI proposes placements. You toggle each one, then apply them all at once.</p>
-            </div>
-            <div class="bento-shot">
-              <img src="assets/iphone-ai-proposal.webp"
-                   srcset="assets/iphone-ai-proposal-400.webp 400w, assets/iphone-ai-proposal.webp 800w"
-                   sizes="(max-width: 900px) 340px, (max-width: 1100px) 290px, 390px"
-                   alt="Next AI proposal sheet on iPhone — a list of proposed task placements with toggles and an Apply button."
-                   width="800" height="1576"
-                   loading="lazy">
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <!-- ── TRUST BAND ─────────────────────────────────────────────────────── -->
-    <section class="trust-section" id="trust" aria-label="Privacy and trust">
-      <div class="wrap-wide">
-        <div class="trust-grid" role="list">
-
-          <div class="trust-col" role="listitem">
-            <div class="trust-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="4.5,12.5 9.5,17.5 19.5,6.5" />
-              </svg>
-            </div>
-            <h3 class="trust-title">Plain Markdown</h3>
-            <p class="trust-text">Every task is a line in a <code class="trust-code">.tasks.md</code> file, in a folder you choose.</p>
-          </div>
-
-          <div class="trust-col" role="listitem">
-            <div class="trust-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="4.5,12.5 9.5,17.5 19.5,6.5" />
-              </svg>
-            </div>
-            <h3 class="trust-title">No account</h3>
-            <p class="trust-text">No sign-in. No developer-run analytics.</p>
-          </div>
-
-          <div class="trust-col" role="listitem">
-            <div class="trust-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="4.5,12.5 9.5,17.5 19.5,6.5" />
-              </svg>
-            </div>
-            <h3 class="trust-title">Your choice of AI</h3>
-            <p class="trust-text">Use OpenAI, Anthropic, or Gemini, or on-device Apple Intelligence.</p>
-          </div>
-
-          <div class="trust-col" role="listitem">
-            <div class="trust-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="4.5,12.5 9.5,17.5 19.5,6.5" />
-              </svg>
-            </div>
-            <h3 class="trust-title">You approve first</h3>
-            <p class="trust-text">Nothing is written to your files until you approve the proposal.</p>
-          </div>
-
-        </div>
-
-        <div class="trust-footer">
-          <a class="trust-link" href="privacy/">How AI and privacy work →</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ── EVERY DEVICE ───────────────────────────────────────────────────── -->
-    <section class="section" aria-label="Platforms">
+    <!-- What I built -->
+    <section class="section" id="work">
       <div class="wrap">
-        <span class="eyebrow">Every device</span>
-        <h2 style="margin-top:.6rem; margin-bottom:2.5rem;">Where you work, Next works.</h2>
-        <div class="device-list">
-          <div class="device-row">
-            <span class="device-name">Mac</span>
-            <p class="device-desc">Full keyboard shortcuts, native menu bar, and an expansive schedule view at your desk.</p>
-          </div>
-          <div class="device-row">
-            <span class="device-name">iPhone</span>
-            <p class="device-desc">Quick capture, a focused task list, and your day's schedule always one tap away.</p>
-          </div>
-          <div class="device-row">
-            <span class="device-name">iPad</span>
-            <p class="device-desc">Side-by-side planning — to-do on one side, schedule on the other.</p>
-          </div>
+        <h2>What I built</h2>
+        <div class="feature-list">
+          <article class="feature-row">
+            <div class="feature-media">
+              <img src="assets/iphone-todo.webp" width="800" height="1576" loading="lazy" alt="Next tasks list grouped by project on iPhone.">
+            </div>
+            <div class="feature-copy">
+              <h3>Tasks grouped by project</h3>
+              <p>Keep open work, priorities and due dates organized across projects without leaving a single list.</p>
+            </div>
+          </article>
+
+          <article class="feature-row reverse">
+            <div class="feature-media">
+              <img src="assets/iphone-schedule.webp" width="800" height="1576" loading="lazy" alt="Next daily calendar schedule on iPhone.">
+            </div>
+            <div class="feature-copy">
+              <h3>Calendar scheduling</h3>
+              <p>Place tasks into open hours beside read-only calendar events so plans match real time.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <div class="feature-media">
+              <img src="assets/iphone-ai-proposal.webp" width="800" height="1576" loading="lazy" alt="Next AI proposal sheet showing checkboxes and an approve button on iPhone.">
+            </div>
+            <div class="feature-copy">
+              <h3>AI planning you review</h3>
+              <p>External assistants suggest schedules and risky edits, and you decide which changes apply.</p>
+            </div>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- ── CLOSING CTA ────────────────────────────────────────────────────── -->
-    <section class="cta-section" aria-label="Download">
+    <!-- Hard problems -->
+    <section class="section" id="problems">
       <div class="wrap">
-        <img class="cta-logo" src="assets/logo-128.webp" alt="Next app icon" width="72" height="72">
-        <h2>Ready to plan your week?</h2>
-        <p>Universal purchase — one download for every Apple device you own.</p>
-        <a class="btn btn-primary" href="https://apps.apple.com/us/app/projectnext/id6781007283"
-           target="_blank" rel="noopener">
-          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.89.04-1.98.6-2.62 1.35-.57.65-1.07 1.71-1.02 2.76 1 .08 2.01-.49 2.63-1.24z"/>
+        <h2>Hard problems</h2>
+        <div class="problem-list">
+          <a class="problem-link" href="engineering/scheduling/">
+            <span class="problem-q">What happens to 2:30 AM when the clocks skip it?</span>
+            <span class="problem-arrow">Read story →</span>
+          </a>
+          <a class="problem-link" href="engineering/sync/">
+            <span class="problem-q">How does an edit made offline survive a crash and a conflict?</span>
+            <span class="problem-arrow">Read story →</span>
+          </a>
+          <a class="problem-link" href="engineering/ai-approval/">
+            <span class="problem-q">How can an AI change your calendar without being trusted?</span>
+            <span class="problem-arrow">Read story →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- System diagram (5 boxes max) -->
+    <section class="section" id="system">
+      <div class="wrap">
+        <h2>How the pieces fit</h2>
+        <p>The App Store V1 app stores tasks in Markdown files you pick. The V2 rebuild on <code>develop</code> replaces that runtime store with the five-part flow below.</p>
+        <div class="diagram-wrap">
+          <svg class="diagram-svg" viewBox="0 0 960 220" role="img" aria-label="Five-box diagram connecting the app, local database, sync and AI gateway, server database, and external assistants.">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-muted)"/>
+              </marker>
+            </defs>
+
+            <!-- Boxes -->
+            <rect x="10" y="64" width="144" height="72" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.25"/>
+            <text x="82" y="96" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="15" font-weight="600">Next app</text>
+            <text x="82" y="117" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="13">iPhone, iPad, Mac</text>
+
+            <rect x="226" y="64" width="154" height="72" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.25"/>
+            <text x="303" y="96" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="15" font-weight="600">Local database</text>
+            <text x="303" y="117" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="13">SQLite &amp; outbox</text>
+
+            <rect x="466" y="64" width="166" height="72" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.5"/>
+            <text x="549" y="96" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="15" font-weight="600">Sync &amp; AI gateway</text>
+            <text x="549" y="117" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="13">OAuth &amp; MCP server</text>
+
+            <rect x="720" y="128" width="170" height="72" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.25"/>
+            <text x="805" y="160" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="15" font-weight="600">Server database</text>
+            <text x="805" y="181" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="13">PostgreSQL</text>
+
+            <rect x="720" y="16" width="170" height="72" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.25"/>
+            <text x="805" y="48" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="15" font-weight="600">External assistants</text>
+            <text x="805" y="69" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="13">ChatGPT, Gemini, Muse</text>
+
+            <!-- Arrows -->
+            <line x1="154" y1="100" x2="222" y2="100" stroke="var(--ink-muted)" stroke-width="1.3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+            <text x="190" y="88" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="12">edits &amp; views</text>
+
+            <line x1="380" y1="100" x2="462" y2="100" stroke="var(--ink-muted)" stroke-width="1.3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+            <text x="423" y="88" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="12">queued edits</text>
+            <text x="423" y="121" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="12">changes &amp; receipts</text>
+
+            <path d="M 632 82 L 716 54" fill="none" stroke="var(--ink-muted)" stroke-width="1.3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+            <text x="670" y="54" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="12">tool calls</text>
+
+            <path d="M 632 118 L 716 158" fill="none" stroke="var(--ink-muted)" stroke-width="1.3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+            <text x="668" y="160" text-anchor="middle" fill="var(--ink-muted)" font-family="system-ui, sans-serif" font-size="12">SQL commits</text>
           </svg>
-          Download on the App Store
-        </a>
+        </div>
+        <p class="diagram-note">V2 lives on the <a href="https://github.com/HarshaMatta/projNext/tree/b1cce74">develop branch</a> (commit <code>b1cce74</code>).</p>
       </div>
     </section>
 
+    <!-- My role (exact verbatim text) -->
+    <section class="section" id="role">
+      <div class="wrap">
+        <h2>My role</h2>
+        <p class="role-quote">I built Next, shipped it to the App Store and kept iterating. As software moved toward plugins, I changed my approach: besides the AI inside the app, I designed a way for outside assistants to work with it, with approval for deletions and protected fields.</p>
+      </div>
+    </section>
   </main>
 
-  <!-- ── FOOTER ─────────────────────────────────────────────────────────── -->
   <footer class="site-footer">
-    <div class="wrap footer-row">
-      <div class="footer-brand">
-        <img class="footer-logo" src="assets/logo-128.webp" alt="" width="20" height="20">
-        <span>© 2026 Harsha Matta · Next</span>
-      </div>
-      <nav class="footer-links" aria-label="Footer navigation">
-        <a href="support/">Support</a>
-        <a href="privacy/">Privacy</a>
-        <a href="https://apps.apple.com/us/app/projectnext/id6781007283" target="_blank" rel="noopener">App Store</a>
-        <a href="https://github.com/HarshaMatta/projNext" target="_blank" rel="noopener">GitHub</a>
-      </nav>
+    <div class="wrap footer-links">
+      <a href="https://github.com/HarshaMatta/projNext">Code</a>
+      <a href="https://harshamatta.github.io/">Portfolio</a>
+      <a href="https://harshamatta.github.io/">Contact</a>
+      <a href="privacy/">Privacy</a>
+      <a href="support/">Support</a>
+      <a href="terms/">Terms</a>
     </div>
   </footer>
 
   <script>
-  (function () {
-    'use strict';
-
-    // ── Reduce motion check ────────────────────────────────────────────
-    const noMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    // ── Element refs ───────────────────────────────────────────────────
-    const paneAsk      = document.getElementById('pane-ask');
-    const paneProposal = document.getElementById('pane-proposal');
-    const paneTimeline = document.getElementById('pane-timeline');
-    const paneReject   = document.getElementById('pane-reject');
-    const typedEl      = document.getElementById('typed-text');
-    const replayBtn    = document.getElementById('demo-replay');
-    const approveBtn   = document.getElementById('btn-approve');
-    const rejectBtn    = document.getElementById('btn-reject');
-    const replayFromRejectBtn = document.getElementById('btn-replay-from-reject');
-    const stepEls      = document.querySelectorAll('.demo-step');
-
-    const PROMPT = 'Plan my week: finish the report, gym three times, prep for Friday';
-    let timers = [];
-    let demoStarted = false;
-
-    // ── Show/hide panes ────────────────────────────────────────────────
-    function showOnly(pane) {
-      [paneAsk, paneProposal, paneTimeline, paneReject].forEach(function (p) {
-        if (p) p.classList.toggle('hidden', p !== pane);
-      });
-    }
-
-    // ── Step indicators ────────────────────────────────────────────────
-    function setStep(n) {
-      stepEls.forEach(function (el) {
-        var s = parseInt(el.dataset.step, 10);
-        el.classList.toggle('active', s <= n);
-        if (s === n) el.setAttribute('aria-current', 'step');
-        else el.removeAttribute('aria-current');
-      });
-    }
-
-    // ── Clear all timers ───────────────────────────────────────────────
-    function clearTimers() {
-      timers.forEach(clearTimeout);
-      timers = [];
-    }
-
-    // ── Typing animation ───────────────────────────────────────────────
-    function typePrompt(onDone) {
-      if (!typedEl) { onDone(); return; }
-      typedEl.textContent = '';
-      var i = 0;
-      function tick() {
-        if (i <= PROMPT.length) {
-          typedEl.textContent = PROMPT.slice(0, i++);
-          timers.push(setTimeout(tick, 32));
+    (function () {
+      var video = document.getElementById('hero-video');
+      var btn = document.getElementById('hero-toggle');
+      if (!video || !btn) return;
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) {
+        video.removeAttribute('autoplay');
+        video.pause();
+        btn.textContent = 'Play';
+      }
+      btn.addEventListener('click', function () {
+        if (video.paused) {
+          video.play().catch(function () {});
+          btn.textContent = 'Pause';
         } else {
-          timers.push(setTimeout(onDone, 500));
+          video.pause();
+          btn.textContent = 'Play';
         }
-      }
-      tick();
-    }
-
-    // ── Run the full demo ──────────────────────────────────────────────
-    function runDemo() {
-      clearTimers();
-      demoStarted = true;
-
-      if (noMotion) {
-        // Skip straight to timeline (final state)
-        showOnly(paneTimeline);
-        setStep(3);
-        return;
-      }
-
-      // Step 1: typing
-      showOnly(paneAsk);
-      setStep(1);
-
-      typePrompt(function () {
-        // Step 2: proposal
-        showOnly(paneProposal);
-        setStep(2);
       });
-    }
-
-    // ── Approve ────────────────────────────────────────────────────────
-    if (approveBtn) {
-      approveBtn.addEventListener('click', function () {
-        showOnly(paneTimeline);
-        setStep(3);
-      });
-    }
-
-    // ── Reject ─────────────────────────────────────────────────────────
-    if (rejectBtn) {
-      rejectBtn.addEventListener('click', function () {
-        showOnly(paneReject);
-        // Step stays at 2 (nothing written)
-      });
-    }
-
-    // ── Replay (from reject state) ─────────────────────────────────────
-    if (replayFromRejectBtn) {
-      replayFromRejectBtn.addEventListener('click', runDemo);
-    }
-
-    // ── Replay button ──────────────────────────────────────────────────
-    if (replayBtn) {
-      replayBtn.addEventListener('click', runDemo);
-    }
-
-    // ── IntersectionObserver: trigger on scroll-into-view ─────────────
-    var demoSection = document.getElementById('ai-demo');
-    if (demoSection && 'IntersectionObserver' in window) {
-      var obs = new IntersectionObserver(function (entries) {
-        if (entries[0].isIntersecting && !demoStarted) {
-          runDemo();
-        }
-      }, { threshold: 0.25 });
-      obs.observe(demoSection);
-    }
-
-    // Keyboard: Escape on demo stage replays
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && demoStarted) runDemo();
-    });
-
-  }());
+    }());
   </script>
 </body>
 </html>

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline writes and sync — Next</title>
+  <meta name="description" content="How an edit made offline survives app restarts, retries, and revision conflicts in Next V2.">
+  <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141412" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://harshamatta.github.io/projNext/engineering/sync/">
+  <link rel="icon" href="../../assets/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../site.css?v=20261224-v4">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="../../">
+        <img src="../../assets/logo-128.webp" alt="" width="24" height="24">
+        <span>Next</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="../../#work">Work</a>
+        <a href="https://github.com/HarshaMatta/projNext">Code</a>
+        <a href="https://harshamatta.github.io/">About me</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <header class="story-header">
+      <a class="story-back" href="../../#problems">← Back to Next</a>
+      <h1>How does an edit made offline survive a crash and a conflict?</h1>
+    </header>
+
+    <section class="story-section">
+      <h2>Problem</h2>
+      <p>You rename a task on a train with no signal, close the app, and reopen it an hour later—while a newer edit from your Mac has already reached the server. If the phone only keeps edits in memory, the rename disappears. If it blindly overwrites the server, it destroys the Mac edit.</p>
+    </section>
+
+    <section class="story-section">
+      <h2>First approach</h2>
+      <p>The first SQLite repository kept persistence simple by loading the entire cached database on every operation, including reading a single sync cursor. On a 3,000-task, 3,000-session synthetic fixture, that meant decoding thousands of rows just to check where incremental sync left off.</p>
+    </section>
+
+    <section class="story-section">
+      <h2>Decision</h2>
+      <p>Every local write commits inside one SQLite transaction: the optimistic draft and an ordered outbox entry carrying a unique mutation ID and expected revision. On relaunch, any entry left mid-send returns to pending so it can retry. If the server rejects a stale revision, that draft stays visible for review while unrelated edits keep syncing.</p>
+      <div class="diagram-wrap">
+        <svg class="diagram-svg" viewBox="0 0 760 92" role="img" aria-label="Lifecycle of one edit: local transaction, outbox queue, retry, conflict check, acknowledgement.">
+          <defs>
+            <marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--ink-muted)"/>
+            </marker>
+          </defs>
+          <rect x="8" y="20" width="128" height="48" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.2"/>
+          <text x="72" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">1. Local commit</text>
+          <line x1="136" y1="44" x2="160" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+
+          <rect x="164" y="20" width="118" height="48" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.2"/>
+          <text x="223" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">2. Outbox</text>
+          <line x1="282" y1="44" x2="306" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+
+          <rect x="310" y="20" width="118" height="48" rx="6" fill="var(--bg-subtle)" stroke="var(--ink)" stroke-width="1.2"/>
+          <text x="369" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">3. Retry</text>
+          <line x1="428" y1="44" x2="452" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+
+          <rect x="456" y="20" width="132" height="48" rx="6" fill="var(--warn-tint)" stroke="var(--warn)" stroke-width="1.2"/>
+          <text x="522" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">4. Conflict check</text>
+          <line x1="588" y1="44" x2="612" y2="44" stroke="var(--ink-muted)" stroke-width="1.2" marker-end="url(#sa)"/>
+
+          <rect x="616" y="20" width="134" height="48" rx="6" fill="var(--accent-tint)" stroke="var(--accent)" stroke-width="1.2"/>
+          <text x="683" y="49" text-anchor="middle" fill="var(--ink)" font-family="system-ui, sans-serif" font-size="13">5. Receipt ack</text>
+        </svg>
+      </div>
+
+      <p>Commit <a href="https://github.com/HarshaMatta/projNext/commit/681b712"><code>681b712</code></a> fixed the slow cursor read by isolating sync metadata into <code>loadSyncMetadata(db)</code> and writing row deltas instead of rewriting the whole state. Commit <a href="https://github.com/HarshaMatta/projNext/commit/5a0e0ca"><code>5a0e0ca</code></a> then reused thread-local ISO date parsers.</p>
+
+      <div class="chart-box" aria-label="Before and after median time for reading the sync cursor at 3,000 tasks and 3,000 sessions">
+        <div class="chart-row">
+          <div class="chart-label">Before (<code>10ace10</code>)</div>
+          <div class="chart-track">
+            <div class="chart-bar" style="width:100%;"></div>
+            <span class="chart-val">4,874.3 ms</span>
+          </div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-label">After fix (<code>5a0e0ca</code>)</div>
+          <div class="chart-track">
+            <div class="chart-bar after" style="width:0.8%;"></div>
+            <span class="chart-val">0.383 ms</span>
+          </div>
+        </div>
+        <div class="chart-row">
+          <div class="chart-label">Integrated (<code>a24350e</code>)</div>
+          <div class="chart-track">
+            <div class="chart-bar after" style="width:0.6%;"></div>
+            <span class="chart-val">0.298 ms</span>
+          </div>
+        </div>
+        <p style="margin-top:16px;font-size:14px;">Median cursor read in Swift Release builds, 3,000 tasks / 3,000 sessions (5 repetitions) on Apple M6 (macOS 27.2.1, Swift 6.4.4). The earlier draft mixed two runs: 0.383 ms is from commit <code>5a0e0ca</code> and 0.298 ms is from the later integrated build <code>a24350e</code>. Both ran the same fixture and are sub-millisecond.</p>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <h2>Tradeoff</h2>
+      <p>Routing every write through one SQLite actor keeps local state predictable, but it also makes large mutations slower than fire-and-forget memory updates. And when a revision conflicts, Next pauses that edit for manual resolution rather than attempting automatic text merges.</p>
+    </section>
+
+    <section class="story-section" id="demo">
+      <h2>Demo</h2>
+      <p>Go offline, queue one or more edits, simulate a restart, then reconnect—or mark an edit as conflicting to watch it stay visible while other edits finish.</p>
+      <div class="demo-box">
+        <div class="demo-bar">
+          <div class="seg">
+            <button type="button" id="sync-conn" aria-pressed="true">Online</button>
+            <button type="button" id="sync-edit">Edit task</button>
+            <button type="button" id="sync-restart">Simulate restart</button>
+            <button type="button" id="sync-conflict">Cause conflict</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-small" id="sync-reset">Reset</button>
+        </div>
+        <div class="demo-output" id="sync-status" role="status" aria-live="polite">Online. Queue an edit or toggle offline to test the outbox.</div>
+        <ul class="sync-list" id="sync-list" aria-label="Outbox queue"></ul>
+      </div>
+    </section>
+
+    <section class="story-section">
+      <h2>Evidence</h2>
+      <ul>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/Next/NextStorage/Sources/NextStorage/SQLiteRepository.swift"><code>SQLiteRepository.swift</code></a> (<code>develop</code> at <code>b1cce74</code>) — atomic staging, restart recovery and isolated <code>loadSyncMetadata(db)</code>.</li>
+        <li><a href="https://github.com/HarshaMatta/projNext/blob/b1cce74/Next/NextStorage/Tests/NextStorageTests/OutboxSyncTests.swift"><code>OutboxSyncTests.swift</code></a> (<code>b1cce74</code>) — tests <code>editsSurviveAppTerminationBeforeUpload</code> and <code>offlineEditsReconcileDeterministically</code>.</li>
+        <li>Benchmark commits: <a href="https://github.com/HarshaMatta/projNext/commit/681b712"><code>681b712</code></a> (metadata isolation) and <a href="https://github.com/HarshaMatta/projNext/commit/5a0e0ca"><code>5a0e0ca</code></a> (parser reuse).</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-links">
+      <a href="https://github.com/HarshaMatta/projNext">Code</a>
+      <a href="https://harshamatta.github.io/">Portfolio</a>
+      <a href="https://harshamatta.github.io/">Contact</a>
+      <a href="../../privacy/">Privacy</a>
+      <a href="../../support/">Support</a>
+      <a href="../../terms/">Terms</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var online = true;
+      var nextId = 1;
+      var taskRevs = {};
+      var queue = [];
+
+      var connBtn = document.getElementById('sync-conn');
+      var statusEl = document.getElementById('sync-status');
+      var listEl = document.getElementById('sync-list');
+
+      function revOf(entityId) {
+        return taskRevs[entityId] || 1;
+      }
+
+      function render() {
+        connBtn.textContent = online ? 'Online' : 'Offline';
+        connBtn.setAttribute('aria-pressed', online ? 'true' : 'false');
+        if (!queue.length) {
+          listEl.innerHTML = '<li class="sync-item"><span>Outbox empty</span><span class="sync-state">Ready to queue edits</span></li>';
+          return;
+        }
+        listEl.innerHTML = queue.map(function (item) {
+          var current = revOf(item.entityId);
+          var cls = item.state === 'conflict' ? 'conflict' : item.state === 'confirmed' ? 'confirmed' : '';
+          var label = item.state === 'conflict'
+            ? 'Conflict — draft kept (expected rev ' + item.rev + ', server rev ' + current + ')'
+            : item.state === 'confirmed'
+              ? 'Confirmed (rev ' + item.afterRev + ')'
+              : item.state === 'pending'
+                ? 'Queued in outbox (expected rev ' + item.rev + ')'
+                : 'Sending…';
+          return '<li class="sync-item"><span>' + item.title + '</span><span class="sync-state ' + cls + '">' + label + '</span></li>';
+        }).join('');
+      }
+
+      function flushQueue() {
+        if (!online) return;
+        var flushed = 0;
+        var conflicts = 0;
+        queue.forEach(function (item) {
+          if (item.state !== 'pending') return;
+          var current = revOf(item.entityId);
+          if (item.rev < current) {
+            item.state = 'conflict';
+            conflicts += 1;
+          } else {
+            taskRevs[item.entityId] = current + 1;
+            item.afterRev = taskRevs[item.entityId];
+            item.state = 'confirmed';
+            flushed += 1;
+          }
+        });
+        statusEl.className = 'demo-output ' + (conflicts ? 'warn' : 'ok');
+        statusEl.textContent = conflicts
+          ? 'Reconnected: ' + flushed + ' confirmed, ' + conflicts + ' kept for manual review because another device updated that task first.'
+          : 'Reconnected: ' + flushed + ' queued edit(s) confirmed by the server.';
+        render();
+      }
+
+      connBtn.addEventListener('click', function () {
+        online = !online;
+        if (online) {
+          flushQueue();
+        } else {
+          statusEl.className = 'demo-output warn';
+          statusEl.textContent = 'Offline. New edits save locally to the outbox until you reconnect.';
+          render();
+        }
+      });
+
+      document.getElementById('sync-edit').addEventListener('click', function () {
+        var n = nextId++;
+        var entityId = 'task-' + n;
+        var entry = { id: n, entityId: entityId, title: 'Rename task draft #' + n, rev: revOf(entityId), state: 'pending', afterRev: null };
+        queue.push(entry);
+        if (online) {
+          flushQueue();
+        } else {
+          statusEl.className = 'demo-output';
+          statusEl.textContent = 'Saved in SQLite outbox. Still queued because you are offline.';
+          render();
+        }
+      });
+
+      document.getElementById('sync-restart').addEventListener('click', function () {
+        var pending = queue.filter(function (i) { return i.state === 'pending' || i.state === 'sending'; }).length;
+        queue.forEach(function (i) { if (i.state === 'sending') i.state = 'pending'; });
+        statusEl.className = 'demo-output';
+        statusEl.textContent = 'Restart simulated: ' + pending + ' unconfirmed edit(s) reloaded from disk as pending.';
+        render();
+      });
+
+      document.getElementById('sync-conflict').addEventListener('click', function () {
+        var n = nextId++;
+        var entityId = 'shared-task';
+        var stale = revOf(entityId);
+        taskRevs[entityId] = stale + 1;
+        var entry = { id: n, entityId: entityId, title: 'Conflicting edit #' + n + ' (shared task)', rev: stale, state: 'pending', afterRev: null };
+        queue.push(entry);
+        if (online) {
+          flushQueue();
+        } else {
+          statusEl.className = 'demo-output warn';
+          statusEl.textContent = 'Another device updated the shared task to revision ' + taskRevs[entityId] + '. Reconnect to see only that edit conflict.';
+          render();
+        }
+      });
+
+      document.getElementById('sync-reset').addEventListener('click', function () {
+        online = true;
+        nextId = 1;
+        taskRevs = {};
+        queue = [];
+        statusEl.className = 'demo-output';
+        statusEl.textContent = 'Online. Queue an edit or toggle offline to test the outbox.';
+        render();
+      });
+
+      render();
+    }());
+  </script>
+</body>
+</html>
